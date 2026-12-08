@@ -131,6 +131,8 @@ h2{margin:10px 0 0;font-size:clamp(28px,3.8vw,40px);line-height:1.1;letter-spaci
 @media (prefers-color-scheme:dark){.areas svg{color:#6f98ff}}
 .areas h3{margin:14px 0 6px;font-size:18px;color:var(--ink);letter-spacing:-.01em}
 .areas p{margin:0;font-size:15.5px}
+/* A tenth card would sit alone in a row of three: let it close the grid across the full width. */
+@media (min-width:861px){.areas li:last-child:nth-child(3n+1){grid-column:1/-1}.areas li:last-child:nth-child(3n+1) p{max-width:62ch}}
 @media (max-width:860px){.areas{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.areas{grid-template-columns:1fr}}
 
@@ -332,6 +334,11 @@ footer .right{margin-left:auto}
         <h3>Robust against bad files</h3>
         <p>A file that cannot be read fails with a clear exception, never a hang. The test suite mutates every sample file thousands of times and refuses streams that decode past 256 MB.</p>
       </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>
+        <h3>Archive as PDF/A-3b</h3>
+        <p>Set <code>PdfA3b</code> on a new invoice or report and Arkki writes the XMP metadata and an sRGB output profile, and keeps the source XML inside the file as associated data. Anything the mode does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+      </li>
     </ul>
   </section>
 
@@ -487,7 +494,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
         <tr><th scope="col">Package</th><th scope="col">Contents</th><th scope="col">Depends on</th></tr>
         <tr>
           <td><a href="https://www.nuget.org/packages/Arkki.Pdf">Arkki.Pdf</a></td>
-          <td>Writer, layout engine, fonts, images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, encryption</td>
+          <td>Writer, layout engine, fonts, images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, PDF/A-3b, encryption</td>
           <td>Nothing</td>
         </tr>
         <tr>
@@ -506,7 +513,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
     <p class="intro">Better to know before you start than after.</p>
     <ul class="limits">
       <li>Tagged PDF and PDF/UA</li>
-      <li>PDF/A profiles other than 3b; PDF/A-3b is for new, unsigned documents with optional XML data</li>
+      <li>PDF/A for imported pages, forms, links, encrypted or signed files, and profiles other than 3b</li>
       <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
       <li>Rendering pages to images</li>
       <li>SVG</li>
