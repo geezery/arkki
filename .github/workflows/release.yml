@@ -96,14 +96,23 @@ jobs:
             gh release create "$TAG" artifacts/* --title "Arkki $VERSION" --notes-file notes.md --generate-notes --verify-tag $PRERELEASE
           fi
 
-      # nuget.org needs the maintainer's key in the NUGET_API_KEY secret (RELEASING.md). Without it the
-      # release still has the packages attached; run this workflow again for the tag once the key is set.
+      # nuget.org trusts this workflow through a Trusted Publishing policy (RELEASING.md): the login
+      # step trades the run's GitHub identity for a key that lasts an hour, so no long-lived key is
+      # stored. Without the NUGET_USER variable the release still has the packages attached; run this
+      # workflow again for the tag once it is set.
+      - name: Sign in to nuget.org
+        id: nuget
+        if: vars.NUGET_USER != ''
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push to nuget.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
           if [ -z "$NUGET_API_KEY" ]; then
-            echo "::warning::The NUGET_API_KEY secret is missing: the packages were not pushed to nuget.org. See RELEASING.md."
+            echo "::warning::The NUGET_USER variable is missing: the packages were not pushed to nuget.org. See RELEASING.md."
             exit 0
           fi
           dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

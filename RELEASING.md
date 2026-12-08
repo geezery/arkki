@@ -6,24 +6,28 @@ their provenance, publishes them on [Releases](https://github.com/geezery/arkki/
 them to [nuget.org](https://www.nuget.org/packages/Arkki.Pdf).
 Before publishing, it installs the packed files in a fresh console project and creates and verifies a signed PDF.
 
-## Before the first release: the nuget.org key
+## Before the first release: trust on nuget.org
 
-Pushing to nuget.org needs a key that only the owner of the nuget.org account can make. Once:
+The workflow pushes with nuget.org's [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing):
+nuget.org trusts this repository's release workflow, and each run gets a key that lasts an hour.
+No long-lived key is stored anywhere. Only the owner of the nuget.org account can set it up. Once:
 
-1. Sign in at <https://www.nuget.org>, open **API Keys** and create a key with the scope
-   *Push new packages and package versions* and the glob pattern `Arkki.*`.
-2. Save it as the repository secret `NUGET_API_KEY`:
+1. Sign in at <https://www.nuget.org>, open **Trusted Publishing** in the user menu and create a
+   policy: repository owner `geezery`, repository `arkki`, workflow file `release.yml`, and no
+   environment.
+2. Save the nuget.org user name (the profile name, not the e-mail address) as the repository
+   variable `NUGET_USER`:
 
    ```sh
-   gh secret set NUGET_API_KEY --repo geezery/arkki
+   gh variable set NUGET_USER --repo geezery/arkki --body "<user name>"
    ```
 
-Without the secret the release workflow still builds, attests and publishes the GitHub release, and
-ends with a warning that nothing was pushed to nuget.org. Set the secret and run the workflow again
-for the same tag (see below) to push the packages.
+Without the variable the release workflow still builds, attests and publishes the GitHub release,
+and ends with a warning that nothing was pushed to nuget.org. Set it and run the workflow again for
+the same tag (see below) to push the packages.
 
-A key expires after at most a year. When a release warns about a rejected key, make a new one and
-set the secret again.
+When a release fails at *Sign in to nuget.org*, the policy no longer matches: check its repository
+and workflow file name on nuget.org.
 
 ## Make a release
 
