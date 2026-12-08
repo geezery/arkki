@@ -1,9 +1,13 @@
 name: CI
 
+# The homepage and the wiki have workflows of their own and nothing here reads them, so a change
+# to them alone does not build or test. README.md still does: a test compiles its samples.
 on:
   push:
     branches: [main]
+    paths-ignore: ['site/**', 'docs/wiki/**', '.github/workflows/pages.yml', '.github/workflows/wiki.yml']
   pull_request:
+    paths-ignore: ['site/**', 'docs/wiki/**', '.github/workflows/pages.yml', '.github/workflows/wiki.yml']
 
 permissions:
   contents: read
