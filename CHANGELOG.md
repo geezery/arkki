@@ -5,7 +5,10 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Found by porting a production invoice from another library to Arkki.
+## [1.0.0] - 2026-12-08
+
+The first stable release: PDF/A-3b for new documents, and fixes found by porting a production invoice
+from another library to Arkki and by testing on macOS.
 
 ### Added
 
@@ -100,5 +103,6 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
 [1.0.0-rc.2]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.1

@@ -3,7 +3,8 @@
 [![Arkki: PDF for .NET, in pure managed C#. Layout engine, forms, encryption and PAdES signatures. No dependencies, no native code.](https://raw.githubusercontent.com/geezery/arkki/main/docs/assets/hero.png)](https://geezery.github.io/arkki/)
 
 [![CI](https://github.com/geezery/arkki/actions/workflows/ci.yml/badge.svg)](https://github.com/geezery/arkki/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/geezery/arkki?include_prereleases)](https://github.com/geezery/arkki/releases)
+[![NuGet](https://img.shields.io/nuget/v/Arkki.Pdf?label=Arkki.Pdf)](https://www.nuget.org/packages/Arkki.Pdf)
+[![Release](https://img.shields.io/github/v/release/geezery/arkki)](https://github.com/geezery/arkki/releases)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-1f5eff)](https://github.com/geezery/arkki/blob/main/LICENSE)
 
 PDF for .NET, written in C#: create documents with a paginating layout engine, open and edit existing
@@ -19,20 +20,13 @@ License 2.0.
 
 Requires .NET 10.
 
-Download `Arkki.Pdf.1.0.0-rc.2.nupkg` from the [GitHub release](https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2)
-into a `packages` folder beside your project's `.csproj`. Run these commands from that project directory:
-
 ```sh
-dotnet add package Arkki.Pdf --version 1.0.0-rc.2 --source ./packages
+dotnet add package Arkki.Pdf
+dotnet add package Arkki.Pdf.Signing   # only for digital signatures
 ```
 
-For digital signatures, download `Arkki.Pdf.Signing.1.0.0-rc.2.nupkg` into the same folder.
-Restore from both sources so NuGet can also fetch Microsoft's cryptography dependency:
-
-```sh
-dotnet add package Arkki.Pdf.Signing --version 1.0.0-rc.2 --no-restore
-dotnet restore --source ./packages --source https://api.nuget.org/v3/index.json
-```
+The same packages are attached to every [GitHub release](https://github.com/geezery/arkki/releases),
+with checksums and build provenance, for installing from a local folder.
 
 [Homepage](https://geezery.github.io/arkki/) · [Wiki](https://github.com/geezery/arkki/wiki) ·
 [Changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) · [Contributing](https://github.com/geezery/arkki/blob/main/CONTRIBUTING.md) · [Security](https://github.com/geezery/arkki/blob/main/SECURITY.md)

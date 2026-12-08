@@ -2,8 +2,19 @@
 
 ## Install
 
-Arkki needs .NET 10. Download the packages from [GitHub Releases](https://github.com/geezery/arkki/releases)
-and follow the [installation commands](https://github.com/geezery/arkki#arkki). The signing package is optional.
+Arkki needs .NET 10.
+
+```
+dotnet add package Arkki.Pdf
+```
+
+For digital signatures, add the second package too:
+
+```
+dotnet add package Arkki.Pdf.Signing
+```
+
+The same packages are attached to every [GitHub release](https://github.com/geezery/arkki/releases).
 
 ## Bring your own fonts
 
