@@ -106,6 +106,27 @@ internal static class ReadmeTests
         _ = PdfDocument.Merge([pdf, stamped]).ToArray();
         _ = PdfDocument.ExtractPages(stamped, 0, 1);
 
+        // Read attachments, bookmarks and text with its place
+        PdfReader read = PdfReader.Open(stamped);
+        foreach (PdfAttachment a in read.GetAttachments()) _ = $"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes";
+        foreach (PdfBookmarkInfo b in read.GetBookmarks()) _ = $"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it";
+        var contract = new PdfDocument();
+        contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
+        byte[] contractPdf = contract.ToArray();
+        PdfTextRun label = PdfReader.Open(contractPdf).FindText(0, "Signature:")[0];
+        var toSign = PdfDocument.Open(contractPdf);
+        toSign.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+        Check("README reading examples run", read.GetAttachments().Count == 1 && read.GetBookmarks().Count == 1 && toSign.ToArray().Length > contractPdf.Length);
+
+        // PDF/A-3b with the hooks for hybrid invoices
+        var hybrid = new PdfDocument { PdfA3b = true };
+        hybrid.AddPage().Canvas.Text(hybrid.AddFont(TestData.Regular), 11, 60, 100, "Invoice");
+        hybrid.Attach("factur-x.xml", "<invoice/>"u8.ToArray(), "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
+        hybrid.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx", "Factur-X PDFA Extension Schema")
+            .Set("DocumentType", "INVOICE", "The type of the hybrid document")
+            .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
+        Check("README hybrid example runs", PdfReader.Open(hybrid.ToArray()).GetAttachments()[0].Relationship == PdfAttachmentRelationship.Alternative);
+
         // Forms
         var formDoc = PdfDocument.Open(TestData.Pdf("form-pypdf"));
         formDoc.Form.SetValue("customer.email", "maija@example.com");

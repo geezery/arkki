@@ -66,6 +66,18 @@ Yes, for new documents. Set `PdfDocument.PdfA3b` before saving and attach the
 XML as `application/xml`. See the [PDF/A-3b example](https://github.com/geezery/arkki#archive-new-documents-as-pdfa-3b)
 for the supported content and how to run veraPDF.
 
+**Can it make a Factur-X or ZUGFeRD invoice?**
+The library has the hooks and a sample puts them together: a PDF/A-3b document,
+the XML attached with the relationship `Alternative`, and the standard's
+properties in the XMP metadata with their schema description. See the
+[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX).
+Arkki does not write or validate the invoice XML itself; that comes from your
+invoicing system.
+
+**Can it read the XML out of an invoice I received?**
+Yes. `PdfReader.GetAttachments()` lists the embedded files, and each one's
+`Data` gives its bytes. See [[Editing and Merging]].
+
 **Can a signature be visible, long-term, or made with a key on a device?**
 Yes to all three. A signature can be drawn on its page with text, a picture
 and your own font; a signed file can be taken to PAdES B-LT and B-LTA with
@@ -108,7 +120,9 @@ plug in language rules with `IHyphenator`.
 
 **Is there a complete example?**
 The [samples folder](https://github.com/geezery/arkki/tree/main/samples) shows
-a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode and its payment QR code. It is an example to copy, not part of the library.
+a complete Finnish Finvoice invoice with the credit transfer form, its bank
+barcode and its payment QR code, and the same invoice as a Factur-X hybrid.
+They are examples to copy, not part of the library.
 
 **How do I build and test it myself?**
 

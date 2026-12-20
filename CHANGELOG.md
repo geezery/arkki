@@ -84,8 +84,32 @@ Fixes and additions found by moving a production application's documents to Arkk
 - Signing a file that has no identifier (`/ID`) gives it one made of the file's own bytes instead of random
   bytes, so signing such a file with a fixed time and key is repeatable.
 
+- **Reading attachments**: `PdfReader.GetAttachments` lists a file's embedded files with their name, description,
+  MIME type and relationship; `PdfAttachment.Data` decodes the bytes when first read.
+- **Reading bookmarks**: `PdfReader.GetBookmarks` gives the outline as a tree of `PdfBookmarkInfo`: title, target
+  page, position on it, and the bookmarks underneath. Named destinations and go-to actions are followed.
+- **Text with positions**: `PdfReader.ExtractTextRuns` gives a page's text as runs (`PdfTextRun`) with their boxes
+  in the canvas's coordinates, and `PdfReader.FindText` finds a string and returns its boxes, to place a
+  signature field next to the words "Signature:", for example.
+- `PdfAttachment.Relationship` (`PdfAttachmentRelationship`: source, data, alternative, supplement, unspecified)
+  sets what an attached file is to the document. Unset, a file is written as before: data in PDF/A-3b, unspecified
+  otherwise.
+- **Custom XMP properties**: `PdfDocument.AddXmpSchema` adds a namespace and prefix, `PdfXmpSchema.Set` its text
+  properties. In PDF/A-3b mode Arkki also writes the extension schema description PDF/A requires for them.
+- A Factur-X / ZUGFeRD sample (`samples/Arkki.Samples.FacturX`): the sample invoice as a hybrid PDF/A-3 with
+  Cross Industry Invoice XML inside, built on the two hooks above. veraPDF checks it in CI.
+
+### Changed
+
+- `PdfReader.ExtractText` also reads text inside form XObjects, and follows character spacing, word spacing and
+  horizontal scaling when it works out where text ended.
+
 ### Fixed
 
+- `PdfDocument.Open` dropped a file's attachments and bookmarks when it was saved. They are now carried over:
+  listed in `Attachments` and `Outline`, and written with the pages. A bookmark keeps the way its destination fits
+  the page, its colour, style and action; an attachment's stream is copied as stored. A bookmark whose page was
+  removed is dropped, as a new one is.
 - Content that was asked to stay whole but cannot fit on an empty page no longer ends in
   `InvalidOperationException`; the keeps are given up as a last resort, only as far as needed. A heading kept
   with a block that cannot share a page with it stays where it is and the block starts the next page. A

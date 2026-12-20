@@ -93,4 +93,6 @@ using Arkki.Pdf.Signing;    // PdfSigner, PdfSignatureVerifier (the Arkki.Pdf.Si
 - [[Forms]] to fill a form someone sent you, or to make one.
 - [[Editing and Merging]] to work on files that already exist.
 - The [samples folder](https://github.com/geezery/arkki/tree/main/samples)
-  shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode and its payment QR code. It is an example to copy, not part of the library.
+  shows a complete Finnish Finvoice invoice with the credit transfer form, its
+  bank barcode and its payment QR code, and the same invoice as a Factur-X
+  hybrid. They are examples to copy, not part of the library.

@@ -15,6 +15,7 @@
 
 ```
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
+(sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
 Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocument)
                  Canvas:   immediate-mode drawing, top-left origin     (PdfCanvas)
                  Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
@@ -45,7 +46,18 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
   parser.
 - **Reader.** `PdfReader` parses the cross-reference (tables, streams, `/Prev` chains, hybrid
   files) and falls back to scanning for `n g obj` when it is missing or wrong. Objects are parsed
-  on demand; stream data is never decoded except for cross-reference and object streams.
+  on demand; stream data is never decoded except for cross-reference and object streams, a page's
+  content when its text is asked for, and an attachment when its bytes are. What the reader follows
+  through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
+  visited once and limited in depth and count.
+- **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
+  attachments. They stay objects of the source and are copied when the document is saved, like the
+  pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
+  as stored.
+- **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
+  attachment and four properties in the XMP. The core has the general hooks (an attachment's
+  relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the
+  sample puts them together.
 - **Merging.** Imported pages are written by `PageImporter`, which copies each referenced object
   once per source and writes objects with identical bytes once in total, keyed by SHA-256. The
   logo and fonts shared by a batch of invoices are therefore stored once. References to pages
@@ -95,6 +107,8 @@ samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Sample
   Messages/      Finvoice model and FinvoiceReader
   Giro/          credit transfer form, GiroTexts + giro-texts.json
   Invoices/      FinvoiceRenderer, InvoiceTheme, InvoiceTexts + invoice-texts-fi.json
+samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
+                 HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
 ```
 
@@ -147,6 +161,8 @@ Open points, to be checked against a printed original:
 - `PrintScaling /None` is set so viewers print at actual size; printing with "fit to page"
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
+- The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
+  veraPDF checks the PDF/A-3b side in CI.
 
 ## Roadmap
 

@@ -198,9 +198,32 @@ byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
 ```
 
+`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks and attachments
+come along and are saved with the pages.
+
 The reader (`PdfReader`) handles cross-reference tables and streams, object streams, incremental updates,
 damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256 with a
-user or owner password). It extracts text (`ExtractText`) and reads metadata (`Info`).
+user or owner password). It extracts text (`ExtractText`) and reads metadata (`Info`), attachments, bookmarks
+and text with its place on the page:
+
+```csharp
+PdfReader reader = PdfReader.Open(pdf);
+
+// A received invoice with its XML inside.
+foreach (PdfAttachment a in reader.GetAttachments())
+    Console.WriteLine($"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes");
+
+// The outline as a tree.
+foreach (PdfBookmarkInfo b in reader.GetBookmarks())
+    Console.WriteLine($"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it");
+
+// Text with its box, in the canvas's coordinates: put a signature field next to the words "Signature:".
+PdfTextRun label = reader.FindText(0, "Signature:")[0];
+doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+```
+
+An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
+its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 
 ## Archive new documents as PDF/A-3b
 
@@ -217,6 +240,21 @@ XML attachments (`application/xml` or `text/xml`) are associated as document dat
 validate the XML against an invoice schema. Use TrueType fonts that cover the drawn text and RGB or
 grayscale images. This mode rejects imported pages, page graphics (`PdfGraphic`), encryption, forms and other annotations. Signing
 and converting an existing PDF to PDF/A are outside this mode's scope.
+
+Two hooks cover the standards that build on this, such as
+hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of
+your own, for which Arkki writes the schema description PDF/A requires.
+
+```csharp
+doc.Attach("factur-x.xml", xml, "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
+doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx", "Factur-X PDFA Extension Schema")
+    .Set("DocumentType", "INVOICE", "The type of the hybrid document")
+    .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
+```
+
+Both hooks work outside PDF/A too. The library itself knows nothing about invoices:
+`samples/Arkki.Samples.FacturX` is the complete hybrid invoice, written by
+`dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --facturx`.
 
 Run `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --pdfa` for the complete sample.
 To check the output independently, run `verapdf --flavour 3b samples/output/invoice-pdfa.pdf`.
@@ -380,7 +418,8 @@ every barcode is read back (CI installs them on Linux and fails if an external c
 widen the fuzz run.
 
 The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
-and its payment QR code; it is an example to copy, not part of the library.
+and its payment QR code, and the same invoice as a Factur-X hybrid with its XML inside; they are examples to
+copy, not part of the library.
 
 ## License
 
