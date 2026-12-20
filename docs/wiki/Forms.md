@@ -3,7 +3,8 @@
 Arkki reads, fills and creates PDF form fields (AcroForm): text fields, check
 boxes, radio buttons, combo boxes and list boxes. A filled field gets a new
 appearance, so its value shows in every viewer, not only in the ones that redraw
-fields themselves.
+fields themselves. A filled form can be flattened into a finished paper, and a
+signed file can be filled without breaking its signatures.
 
 ## Read the fields of any file
 
@@ -74,6 +75,96 @@ if (country is { Kind: PdfFieldKind.Choice })
 | Gave a combo or list box a value that is not an option | `ArgumentException`, naming the options |
 | Gave several values to a field that takes one | `InvalidOperationException` |
 | Called `SetChecked` on something that is not a check box, or `SetValues` on something that is not a combo or list box | `InvalidOperationException` |
+| Filled a field that a signature has locked, with `PdfForm.Fill` | `InvalidOperationException`, naming the field and the signature |
+
+## Flatten a form
+
+Flattening turns the fields into ordinary page content: what each field shows
+is painted into its page, and the field leaves the form. The saved file is a
+finished paper with nothing to edit.
+
+```csharp
+var doc = PdfDocument.Open(File.ReadAllBytes("application.pdf"));
+doc.Form.SetValue("customer.name", "Maija Meikäläinen");
+doc.Form.SetChecked("agree", true);
+
+doc.Form.Flatten();                                  // every field
+File.WriteAllBytes("application-final.pdf", doc.ToArray());
+```
+
+`Flatten(names)` flattens the named fields and leaves the others as fields:
+
+```csharp
+var doc = PdfDocument.Open(File.ReadAllBytes("application.pdf"));
+doc.Form.Flatten("customer.name", "agree");
+```
+
+- Fill first. A flattened field is gone from `doc.Form` at once, so setting it
+  afterwards throws `KeyNotFoundException`. Fields added or imported after the
+  call are not flattened.
+- The fields are painted over the page's own content and over anything you drew
+  on its canvas, as a viewer shows them.
+- A field that is hidden, or shown only in print, is removed without being
+  painted.
+- A text field, combo box or list box without an appearance gets one first, in
+  Helvetica as for a filled field. The same happens in a form that tells
+  viewers to draw the values themselves (`/NeedAppearances`), because the
+  appearances stored in such a file may be stale.
+- **Signature fields stay** when you flatten everything: an empty one is still
+  there to be signed afterwards. Name a signature field in `Flatten(names)` to
+  flatten it too. That leaves its empty box on the page, or for a signed field
+  the picture of the signature, which is then only a picture: saving an opened
+  file writes a new file, and no signature made on the old one is valid in it.
+- An unknown name throws `KeyNotFoundException` and flattens nothing.
+- In a file merged from several forms, a name flattens the field in every one
+  of them.
+
+## Fill a signed file
+
+`PdfDocument.Open` followed by a save writes a new file, so every signature the
+file had stops being valid. `PdfForm.Fill` appends the new values to the file
+as an incremental update instead. The bytes the signatures cover stay as they
+were, and the signatures stay valid:
+
+```csharp
+byte[] contract = File.ReadAllBytes("certified-contract.pdf");
+
+byte[] filled = PdfForm.Fill(contract, form =>
+{
+    form.SetValue("buyer.name", "Maija Meikäläinen");
+    form.SetChecked("agree", true);
+    form.SetValue("delivery", "courier");
+});
+
+File.WriteAllBytes("filled-contract.pdf", filled);
+```
+
+This is how the next party fills a contract that its author certified with
+`PdfCertificationLevel.FormFilling`, and then signs it in turn with
+`PdfSigner` (see [[Encryption and Signing]]). Both signatures verify; the first
+no longer covers the whole file, as after any later signature.
+
+The action gets the file's form and uses `SetValue`, `SetChecked` and
+`SetValues` as above. What the file's signatures forbid is refused when you set
+the value, with `InvalidOperationException`:
+
+| The file has | Refused |
+|---|---|
+| A certification that allows no changes (`PdfCertificationLevel.NoChanges`) | Every field |
+| A signature that locked fields (FieldMDP, or a signed field's `/Lock`) | The locked fields; a lock that names a parent covers the fields under it |
+| Any other signature, or none | Nothing |
+
+- When the action sets nothing, `Fill` returns the bytes it was given.
+- An encrypted file, and an XFA form, end in `NotSupportedException`.
+- The update holds only the changed fields and their new appearances; an
+  unsigned file can be filled this way too, when the rest of it must stay byte
+  for byte as it was.
+- Flattening rewrites pages, which an update cannot do: `Flatten` inside the
+  action throws `InvalidOperationException`.
+- Some validators classify what was appended after a signature. A change to a
+  radio group touches its buttons, which are objects of their own, and
+  pyHanko's default rules do not count that as form filling, whoever made the
+  change. The signature itself stays intact.
 
 ## Create fields
 
@@ -171,8 +262,9 @@ page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
   é, ü and the euro sign. Other characters are stored in the field's value but
   show as `?` in the appearance Arkki draws. See [[Troubleshooting]].
 - **Radio button values are plain ASCII names**, as above.
-- **Not included:** push buttons, JavaScript actions and calculated fields.
-  Push buttons are read (their `Kind` says so) but have no value to set.
+- **Not included:** push buttons, JavaScript actions, calculated fields and
+  XFA forms. Push buttons are read (their `Kind` says so) but have no value to
+  set. Arkki does not write field locks; it obeys the ones a file has.
 - **Signature fields** are read, and an empty one is created with
   `page.AddSignatureField(name, x, y, width, height)`: a framed box that marks
   where a signature goes. It has no value to set; it is signed by its name with

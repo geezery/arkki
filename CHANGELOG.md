@@ -65,6 +65,14 @@ Fixes and additions found by moving a production application's documents to Arkk
   symbology back from a rendered page with zxing-cpp.
 - The Finvoice sample prints a payment QR code on the credit transfer form: the EPC code for a SEPA credit
   transfer, placed and filled as Finance Finland's guideline says. The sample's output changes with it.
+- `PdfForm.Flatten()` turns the fields of a form into ordinary page content and removes them, so a filled
+  application goes on as a finished paper; `Flatten(names)` does it for the named fields. Signature fields
+  stay unless named. A text or choice field without an appearance gets one first, and hidden fields are
+  removed without being drawn.
+- `PdfForm.Fill(pdf, fill)` fills the form of an existing file by appending an incremental update, so the
+  signatures in the file stay valid: a contract certified with form filling allowed can be filled and
+  signed by the next party. A certification that allows no changes and fields a signature has locked
+  refuse with `InvalidOperationException`; encrypted files and XFA forms end in `NotSupportedException`.
 
 ### Changed
 
@@ -73,6 +81,8 @@ Fixes and additions found by moving a production application's documents to Arkk
   the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
 - Packing checks the public API of both packages against the last release with the .NET SDK's package
   validation, in CI and in the release workflow: a public member that went away or changed fails the build.
+- Signing a file that has no identifier (`/ID`) gives it one made of the file's own bytes instead of random
+  bytes, so signing such a file with a fixed time and key is repeatable.
 
 ### Fixed
 

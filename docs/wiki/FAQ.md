@@ -51,7 +51,7 @@ elements; see [[Layout]].
 **What is not included?**
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic,
 Indic), rendering pages to images, SVG, and CFF font subsetting. In forms: push
-buttons, JavaScript actions and calculated fields. In signing: RSA-PSS with an
+buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS with an
 external signer, signature policies, locking fields with a signature, and
 signing encrypted PDFs; the full list is on [[Encryption and Signing]].
 
@@ -75,6 +75,14 @@ in an HSM or with a signing service. See [[Encryption and Signing]].
 **Which form fields can it handle?**
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read,
 filled and created; see [[Forms]].
+
+**Can I make a filled form uneditable?**
+Yes: `doc.Form.Flatten()` paints the values into the pages and removes the
+fields. See [[Forms]].
+
+**Can I fill a form that is already signed?**
+Yes, with `PdfForm.Fill`, which appends the values to the file so its
+signatures stay valid, as long as they allow form filling. See [[Forms]].
 
 **Which encryption does it write and read?**
 It writes AES-256 (PDF 2.0, revision 6) and reads every standard security

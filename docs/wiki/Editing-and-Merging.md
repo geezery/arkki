@@ -17,6 +17,10 @@ File.WriteAllBytes("copy.pdf", doc.ToArray());
 An encrypted file takes its password as the second argument; see
 [[Encryption and Signing]].
 
+Saving writes a new file, so signatures the opened file had are no longer valid
+in it. To fill the form of a signed file and keep its signatures, use
+`PdfForm.Fill`; see [[Forms]].
+
 ## Stamp: draw over a page
 
 An imported page has a canvas like a new one. Whatever you draw lies on top of

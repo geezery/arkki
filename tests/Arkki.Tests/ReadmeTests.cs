@@ -121,6 +121,10 @@ internal static class ReadmeTests
         formDoc.Form.SetValue("language", "Svenska");
         formDoc.Form.SetValues("days", ["Mon", "Wed"]);
         foreach (PdfFormField f in PdfReader.Open(formDoc.ToArray()).GetFormFields()) _ = $"{f.Name} = {f.Value}";
+        var flatDoc = PdfDocument.Open(formDoc.ToArray());
+        flatDoc.Form.Flatten("customer.email", "agree");
+        flatDoc.Form.Flatten();
+        Check("README: a flattened form has no fields left", PdfReader.Open(flatDoc.ToArray()).GetFormFields().Count == 0);
 
         // Encryption
         doc.Encryption = new PdfEncryption(userPassword: "open", ownerPassword: "owner", permissions: PdfPermissions.Print | PdfPermissions.Copy);
@@ -146,6 +150,12 @@ internal static class ReadmeTests
             _ = $"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}, trusted {s.ChainTrusted}, revocation {s.Revocation}";
         formPage.AddSignatureField("approval", 50, 300, 200, 60);
         byte[] inField = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", Certification = PdfCertificationLevel.FormFilling });
+        byte[] filledSigned = PdfForm.Fill(inField, form =>
+        {
+            form.SetValue("email", "maija@example.com");
+            form.SetChecked("newsletter", true);
+        });
+        Check("README: a certified file filled by appending keeps its signature", PdfSignatureVerifier.Verify(filledSigned)[0].IsIntact);
         byte[] external = PdfSigner.SignAsync(pdf, pki.External(pki.Signer), new PdfSignatureOptions()).GetAwaiter().GetResult();
 
         Check("README examples run", reader.PageCount > 1 && signed.Length > pdf.Length && visible.Length > signed.Length

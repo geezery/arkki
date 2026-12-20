@@ -245,13 +245,33 @@ page.AddListBox("days", x: 50, y: 240, width: 120, height: 40, ["Mon", "Tue", "W
 
 // Read the fields of any file.
 foreach (PdfFormField f in PdfReader.Open(pdf).GetFormFields()) Console.WriteLine($"{f.Name} = {f.Value}");
+
+// Flatten: the fields become page content and leave the form, so the saved file has nothing to edit.
+doc.Form.Flatten();                                 // or only some: doc.Form.Flatten("customer.name", "agree")
+
+// Fill a signed file by appending to it, so its signatures stay valid.
+byte[] filled = PdfForm.Fill(certifiedContract, form =>
+{
+    form.SetValue("buyer.name", "Maija Meikäläinen");
+    form.SetChecked("agree", true);
+});
 ```
 
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read, filled and created; empty
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
 with the same group name form one field, on one page or several. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
-Western European characters. Not included: push buttons, JavaScript actions and calculated fields.
+Western European characters. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
+
+- **Flattening.** `Form.Flatten()` paints what every field shows into its page and removes the field. Signature
+  fields stay, so the flattened file can still be signed in its box; name one in `Flatten(names)` to flatten it
+  too, which leaves its empty box, or the picture of its signature, as page content. Hidden fields are removed
+  without being drawn.
+- **Signed files.** `PdfDocument.Open` followed by a save writes a new file, which ends the validity of the
+  signatures it had. `PdfForm.Fill` appends the values as an incremental update instead: the next party fills a
+  contract certified with `PdfCertificationLevel.FormFilling` and signs it in turn, and both signatures verify.
+  A field the file does not let change (a certification that allows no changes, or a field a signature has
+  locked) refuses with `InvalidOperationException`; an encrypted file with `NotSupportedException`.
 
 ## Encryption
 

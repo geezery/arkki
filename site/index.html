@@ -302,7 +302,7 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="M4.8 17l1.2 1.2 2-2.4M13 17h8"/></svg>
         <h3>Forms</h3>
-        <p>Text fields, check boxes, radio buttons, combo boxes and list boxes. Fill an existing form by its field names, create fields on new pages, and read the fields of any file. Filled fields get their own appearance, so they show in every viewer.</p>
+        <p>Text fields, check boxes, radio buttons, combo boxes and list boxes. Fill an existing form by its field names, create fields on new pages, and read the fields of any file. Filled fields get their own appearance, so they show in every viewer. Flatten a filled form into a finished paper, or fill a signed file without breaking its signatures.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg>
@@ -429,7 +429,14 @@ page.AddListBox("days", x: 50, y: 240, width: 120, height: 40,
 
 // Read the fields of any file.
 foreach (PdfFormField f in PdfReader.Open(pdf).GetFormFields())
-    Console.WriteLine($"{f.Name} = {f.Value}");</code></pre>
+    Console.WriteLine($"{f.Name} = {f.Value}");
+
+// Flatten: the fields become page content, with nothing left to edit.
+doc.Form.Flatten();
+
+// Fill a signed file by appending to it: its signatures stay valid.
+byte[] filled = PdfForm.Fill(certifiedContract, form =&gt;
+    form.SetValue("buyer.name", "Maija Meikäläinen"));</code></pre>
     </div>
 
     <div class="sample">

@@ -51,6 +51,12 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
   logo and fonts shared by a batch of invoices are therefore stored once. References to pages
   that are not imported (links, outlines) become null so they do not pull the rest of the source
   in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped.
+- **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
+  their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
+  through it, because both must leave what earlier signatures cover exactly as it is.
+- **Forms.** Field appearances are form XObjects written by `FieldAppearance`, into a new file or into
+  an update. Flattening paints those same forms into the page content after everything else and drops
+  the widgets and the fields, so a flattened page looks as the form did.
 - **Layout.** Every element answers one question: "given this width and height, what fits?"
   The answer is `Full`, `Partial` (with a remainder for the next page) or `None`. Layout
   produces fragments; drawing happens after pagination, so "page 2 (5)" needs no second pass.

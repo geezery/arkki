@@ -13,7 +13,7 @@ hang.
 | `PdfPasswordException` | The file is encrypted and the password does not open it. | Ask for the password, then pass it to `Open`. |
 | `NotSupportedException` | The file, font or image uses a feature Arkki does not read. The message names the feature. | See the cases below. |
 | `KeyNotFoundException` | A form has no field with the name you gave. | List `doc.Form.Fields` to see the names. |
-| `InvalidOperationException` | The field is not of the kind the call is for. | See [[Forms]]. |
+| `InvalidOperationException` | The field is not of the kind the call is for, or a signature in the file has locked it. | See [[Forms]]. |
 
 Catching the three reading failures apart:
 
@@ -119,6 +119,10 @@ editable. Print `field.Options` to see what it takes.
 **A radio button's value is refused when creating it.**
 Values are plain names: ASCII letters, digits, `.`, `_` and `-`, and not `Off`.
 Put the human-readable label next to the button as text.
+
+**The signatures are broken after filling a signed form.**
+`PdfDocument.Open` and a save write a new file. Fill a signed file with
+`PdfForm.Fill`, which appends to it; see [[Forms]].
 
 **A created field has no label.**
 Fields draw their box only. Draw the label with the canvas; see [[Forms]].
