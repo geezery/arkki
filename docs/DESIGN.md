@@ -14,7 +14,7 @@
 ## Layers
 
 ```
-(sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode
+(sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
 Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocument)
                  Canvas:   immediate-mode drawing, top-left origin     (PdfCanvas)
                  Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
@@ -79,7 +79,7 @@ src/Arkki.Pdf/
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
-  Payments/      Iban, PaymentReference, BankBarcode
+  Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
   Formatting/    FiFormat, JSON text loader
   Messages/      Finvoice model and FinvoiceReader
   Giro/          credit transfer form, GiroTexts + giro-texts.json
@@ -109,8 +109,9 @@ lambda-style builder can be added later as a thin layer that produces the same t
 
 ## Sample: credit transfer form, specification and measured result
 
-Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensions) and
-*Pankkiviivakoodi-opas / Bank Bar Code Guide* 5.3.
+Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensions),
+*Pankkiviivakoodi-opas / Bank Bar Code Guide* 5.3 and *Guidelines for the QR code in the Credit
+Transfer Forms* (July 2015), which applies the European Payments Council's EPC069-12.
 
 | Item | Specification | Rendered (600 dpi measurement) |
 |---|---|---|
@@ -124,6 +125,7 @@ Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensi
 | Guide texts | 7 pt; title 8 pt; legal text 6 pt | as specified |
 | Printed data | at least 9 pt | 10 pt |
 | Barcode | Code 128 set C, 54 digits, length 70–105 mm, height 10.0–12.7 mm, quiet zones 20 mm | 104.0 mm × 12.0 mm, quiet zones 20.3 / 22.3 mm |
+| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide |
 
 Open points, to be checked against a printed original:
 
@@ -145,5 +147,4 @@ Library:
 4. Templates as data (JSON) and a lambda-style builder on top of the element tree.
 5. Tagged PDF / PDF/UA.
 
-Finvoice sample: payment QR on the form, Swedish
-and English texts.
+Finvoice sample: Swedish and English texts.

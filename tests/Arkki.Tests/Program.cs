@@ -47,6 +47,7 @@ EncryptionTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();
+PaymentQrTests.Run();
 PaymentFormatTests.Run();
 FinvoiceReaderTests.Run();
 InvoiceTextsTests.Run();

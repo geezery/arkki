@@ -50,6 +50,8 @@ Fixes and additions found by moving a production application's documents to Arkk
   compaction; `ErrorCorrectionLevel` and `Columns` are chosen from the data unless set) and `Itf14` (a GTIN-14
   with its check digit and bearer bars). They draw and lay out like the other symbologies. CI reads every
   symbology back from a rendered page with zxing-cpp.
+- The Finvoice sample prints a payment QR code on the credit transfer form: the EPC code for a SEPA credit
+  transfer, placed and filled as Finance Finland's guideline says. The sample's output changes with it.
 
 ### Changed
 

@@ -13,4 +13,7 @@ public sealed class GiroData
 
     /// <summary>54-digit bank barcode data, or null to leave the barcode out.</summary>
     public string? Barcode { get; set; }
+
+    /// <summary>The text of the payment QR code from <see cref="PaymentQr.TryBuild"/>, or null to leave the code out.</summary>
+    public string? PaymentQr { get; set; }
 }

@@ -100,8 +100,7 @@ plug in language rules with `IHyphenator`.
 
 **Is there a complete example?**
 The [samples folder](https://github.com/geezery/arkki/tree/main/samples) shows
-a complete Finnish Finvoice invoice with the bank barcode and the credit
-transfer form. It is an example to copy, not part of the library.
+a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode and its payment QR code. It is an example to copy, not part of the library.
 
 **How do I build and test it myself?**
 

@@ -351,8 +351,8 @@ Python with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated fi
 every barcode is read back (CI installs them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
 widen the fuzz run.
 
-The `samples` folder shows a complete Finnish Finvoice invoice with the bank barcode and the credit transfer
-form; it is an example to copy, not part of the library.
+The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
+and its payment QR code; it is an example to copy, not part of the library.
 
 ## License
 
