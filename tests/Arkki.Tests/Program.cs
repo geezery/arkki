@@ -11,6 +11,7 @@ if (args is ["--pdfa"])
 Code128Tests.Run();
 BarcodeTests.Run();
 TrueTypeFontTests.Run();
+ShapingTests.Run();
 LayoutTests.Run();
 CanvasPathTests.Run();
 SpanAndBreakTests.Run();
@@ -18,6 +19,8 @@ RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
 KeepAndSpaceTests.Run();
+TextFeatureTests.Run();
+FallbackFontTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();

@@ -64,7 +64,7 @@ public sealed partial class PdfDocument
     public PdfFont AddFont(TrueTypeFont face)
     {
         ArgumentNullException.ThrowIfNull(face);
-        var font = new PdfFont(face, "AkF" + (_fonts.Count + 1));
+        var font = new PdfFont(face, "AkF" + (_fonts.Count + 1), this);
         _fonts.Add(font);
         return font;
     }

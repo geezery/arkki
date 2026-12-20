@@ -9,15 +9,17 @@ namespace Arkki.Pdf;
 /// those are embedded. Text is encoded as two-byte glyph ids (Identity-H), and a ToUnicode map is
 /// written so the text stays searchable and copyable.
 /// </summary>
-public sealed class PdfFont
+public sealed partial class PdfFont
 {
     private readonly SortedDictionary<int, int> _used = new(); // glyph id -> code point
     private readonly double _scale;
+    private readonly PdfDocument _document;
 
-    internal PdfFont(TrueTypeFont face, string resourceName)
+    internal PdfFont(TrueTypeFont face, string resourceName, PdfDocument document)
     {
         Face = face;
         ResourceName = resourceName;
+        _document = document;
         _scale = 1.0 / face.UnitsPerEm;
     }
 
@@ -50,7 +52,7 @@ public sealed class PdfFont
         {
             int g = Face.GlyphIndex(r.Value);
             if (g != 0) _used.TryAdd(g, r.Value);
-            else HasMissingGlyph = true;
+            else Missing(r.Value);
             b.Hex16(g);
         }
         b.Byte((byte)'>');
@@ -128,7 +130,7 @@ public sealed class PdfFont
             for (int j = i; j < i + n; j++)
             {
                 b.Byte((byte)'<').Hex16(entries[j].Key).Ascii("> <");
-                foreach (char c in char.ConvertFromUtf32(entries[j].Value)) b.Hex16(c);
+                foreach (char c in _ligatures?.GetValueOrDefault(entries[j].Key) ?? char.ConvertFromUtf32(entries[j].Value)) b.Hex16(c);
                 b.Ascii(">\n");
             }
             b.Ascii("endbfchar\n");

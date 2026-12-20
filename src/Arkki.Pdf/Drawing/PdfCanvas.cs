@@ -106,6 +106,7 @@ public sealed partial class PdfCanvas
         ArgumentNullException.ThrowIfNull(font);
         FontSize(size); F(x); F(y);
         if (text.IsEmpty) return;
+        font.Require(text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
         font.Encode(text, _b);
@@ -150,6 +151,7 @@ public sealed partial class PdfCanvas
         ArgumentNullException.ThrowIfNull(font);
         FontSize(size); F(x); F(y); F(degrees);
         if (text.IsEmpty) return;
+        font.Require(text);
         double rad = degrees * Math.PI / 180, cos = Math.Cos(rad), sin = Math.Sin(rad);
         BeginText(font, size);
         _b.Num(cos).Sp().Num(-sin).Sp().Num(-sin).Sp().Num(-cos).Sp().Num(x).Sp().Num(y).Ascii(" Tm ");
