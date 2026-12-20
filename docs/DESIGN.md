@@ -182,7 +182,7 @@ Open points, to be checked against a printed original:
 Library:
 
 1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-2. Hyphenation and CFF-based OpenType fonts.
+2. Hyphenation, and subsetting of CFF-based OpenType fonts (they are embedded whole today).
 3. A lambda-style builder on top of the element tree.
 4. Tagged PDF / PDF/UA.
 

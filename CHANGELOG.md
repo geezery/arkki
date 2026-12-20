@@ -5,7 +5,9 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Fixes and additions found by moving a production application's documents to Arkki 1.0.0.
+Tables that split and carry totals, text and font features, canvas paths, a PDF page as a graphic, form
+flattening and fills of signed files, more of the reader, templates as data and more barcodes; and the fixes
+found on the way and by moving a production application's documents to Arkki 1.0.0.
 
 ### Added
 
@@ -85,17 +87,6 @@ Fixes and additions found by moving a production application's documents to Arkk
   signatures in the file stay valid: a contract certified with form filling allowed can be filled and
   signed by the next party. A certification that allows no changes and fields a signature has locked
   refuse with `InvalidOperationException`; encrypted files and XFA forms end in `NotSupportedException`.
-
-### Changed
-
-- A JPEG is drawn the way its EXIF orientation says, as viewers show it, and `PdfImage.Width` and `Height`
-  report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
-  the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
-- Packing checks the public API of both packages against the last release with the .NET SDK's package
-  validation, in CI and in the release workflow: a public member that went away or changed fails the build.
-- Signing a file that has no identifier (`/ID`) gives it one made of the file's own bytes instead of random
-  bytes, so signing such a file with a fixed time and key is repeatable.
-
 - **Reading attachments**: `PdfReader.GetAttachments` lists a file's embedded files with their name, description,
   MIME type and relationship; `PdfAttachment.Data` decodes the bytes when first read.
 - **Reading bookmarks**: `PdfReader.GetBookmarks` gives the outline as a tree of `PdfBookmarkInfo`: title, target
@@ -113,6 +104,13 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 ### Changed
 
+- A JPEG is drawn the way its EXIF orientation says, as viewers show it, and `PdfImage.Width` and `Height`
+  report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
+  the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
+- Packing checks the public API of both packages against the last release with the .NET SDK's package
+  validation, in CI and in the release workflow: a public member that went away or changed fails the build.
+- Signing a file that has no identifier (`/ID`) gives it one made of the file's own bytes instead of random
+  bytes, so signing such a file with a fixed time and key is repeatable.
 - `PdfReader.ExtractText` also reads text inside form XObjects, and follows character spacing, word spacing and
   horizontal scaling when it works out where text ended.
 
@@ -150,6 +148,8 @@ Fixes and additions found by moving a production application's documents to Arkk
 - A file made of tens of thousands of objects that each reference the next ended the process with a stack
   overflow when it was read or its pages were imported; it now fails with `InvalidDataException`.
 - A PNG whose header claims more pixels than its data can hold is refused before memory is allocated for it.
+- A long `Column` over many pages cost its length times its page count, because each page copied the children
+  that were left: a hundred thousand page breaks took over twenty seconds and now take a tenth of one.
 
 ## [1.0.0] - 2026-12-08
 
