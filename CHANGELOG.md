@@ -52,6 +52,11 @@ Fixes and additions found by moving a production application's documents to Arkk
   report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
   the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
 
+### Changed
+
+- Packing checks the public API of both packages against the last release with the .NET SDK's package
+  validation, in CI and in the release workflow: a public member that went away or changed fails the build.
+
 ### Fixed
 
 - `KeepWithNext` looks past white space, such as a `Spacer`, to the next element with content, and the space

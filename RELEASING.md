@@ -48,19 +48,41 @@ and workflow file name on nuget.org.
 Then watch **Actions → Release**. It takes a few minutes. A version with a suffix (`v1.0.0-rc.1`)
 becomes a pre-release on GitHub and a prerelease package on nuget.org.
 
+5. Once nuget.org lists the new version, move the API baseline to it: set
+   `<PackageValidationBaselineVersion>` in `Directory.Build.props` to the version just released, then
+   commit and push. Do this after a stable release only, not after a release candidate, and never
+   before the tag: the workflow refuses a release whose baseline is its own version.
+
+## The API check
+
+`dotnet pack` compares the public API of both packages with the baseline release, which it downloads
+from nuget.org (the .NET SDK's package validation). A public member that went away, was renamed or
+changed its signature fails the pack in CI and in the release workflow, so a break cannot ship in a
+minor or patch version by accident. New members pass.
+
+- A finding is fixed in the code: put the old member back, or add an overload or an init-only
+  property instead of changing a signature.
+- A major version breaks on purpose. Generate the list of its breaks once with
+  `dotnet pack src/Arkki.Pdf -c Release -p:ApiCompatGenerateSuppressionFile=true`, review the
+  `CompatibilitySuppressions.xml` it writes, and commit it; delete the file when the baseline moves
+  to that major version.
+
 ## Numbering
 
 Arkki uses [semantic versioning](https://semver.org/):
 
 - `v1.0.1`: fixes only
-- `v1.1.0`: new features, nothing existing breaks
+- `v1.1.0`: new features, nothing existing breaks (the API check holds this)
 - `v2.0.0`: a public API changed or went away
 - `v1.1.0-rc.1`: a release candidate of 1.1.0
 
 ## If something goes wrong
 
-- **The workflow fails in Version:** the tag is not a version, or `CHANGELOG.md` has no section for it.
-  Fix the changelog on `main`, delete the tag (`git push origin :v1.0.0`, `git tag -d v1.0.0`) and tag again.
+- **The workflow fails in Version:** the tag is not a version, `CHANGELOG.md` has no section for it, or
+  the API baseline is missing or is the release's own version.
+  Fix it on `main`, delete the tag (`git push origin :v1.0.0`, `git tag -d v1.0.0`) and tag again.
+- **The workflow fails in Pack with `CP0002` or another `CP` error:** the public API broke since the
+  baseline release. See *The API check* above.
 - **Build it again for the same tag:** Actions → Release → *Run workflow*, and enter the tag. The files
   on the existing GitHub release are replaced, and packages already on nuget.org are skipped.
 - **A broken release went out:** nuget.org never lets a version be replaced. Unlist it on nuget.org

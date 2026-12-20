@@ -8,6 +8,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <Version>1.0.0</Version>
+    <!-- The last release on nuget.org. Packing compares the public API with it and fails when a member
+         has gone or changed (the two libraries set EnablePackageValidation). RELEASING.md says when to move it. -->
+    <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
     <Authors>Arkki contributors</Authors>
     <Copyright>Arkki contributors</Copyright>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>

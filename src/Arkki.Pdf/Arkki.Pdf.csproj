@@ -2,6 +2,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnablePackageValidation>true</EnablePackageValidation>
     <IsAotCompatible>true</IsAotCompatible>
     <Description>PDF for .NET in pure managed code with no dependencies: a paginating layout engine, TrueType/OpenType fonts, images, barcodes, reading, merging, stamping, forms, links, bookmarks, attachments and AES-256 encryption. Windows, Linux and macOS.</Description>
   </PropertyGroup>
