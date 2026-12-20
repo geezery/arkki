@@ -6,5 +6,6 @@
     <ProjectReference Include="..\..\src\Arkki.Pdf\Arkki.Pdf.csproj" />
     <ProjectReference Include="..\..\src\Arkki.Pdf.Signing\Arkki.Pdf.Signing.csproj" />
     <ProjectReference Include="..\..\samples\Arkki.Samples.Finvoice\Arkki.Samples.Finvoice.csproj" />
+    <ProjectReference Include="..\..\samples\Arkki.Samples.FacturX\Arkki.Samples.FacturX.csproj" />
   </ItemGroup>
 </Project>

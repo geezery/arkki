@@ -4,6 +4,7 @@
     <Project Path="src/Arkki.Pdf/Arkki.Pdf.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Arkki.Samples.FacturX/Arkki.Samples.FacturX.csproj" />
     <Project Path="samples/Arkki.Samples.Finvoice/Arkki.Samples.Finvoice.csproj" />
     <Project Path="samples/Arkki.Samples.Invoice/Arkki.Samples.Invoice.csproj" />
   </Folder>
