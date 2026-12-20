@@ -20,7 +20,7 @@ Install: `dotnet add package Arkki.Pdf` (and `dotnet add package Arkki.Pdf.Signi
 
 ## What it does
 
-- Layout: a tree of elements (`FlowDocument`, `Column`, `Row`, `Box`, `TextBlock`, `ListBlock`, `Table`) flows onto as many pages as it needs. Mixed-style paragraphs; left, right, centred and justified text; soft hyphens and a pluggable `IHyphenator`; bulleted, numbered and lettered lists; tables with headers repeated on each page, column spans, cell fills and borders; space before and after paragraphs (the larger of two wins); `KeepTogether`, `KeepWithNext`, `PageBreak`; headers and footers with page numbers.
+- Layout: a tree of elements (`FlowDocument`, `Column`, `Row`, `Box`, `TextBlock`, `ListBlock`, `Table`) flows onto as many pages as it needs. Mixed-style paragraphs; left, right, centred and justified text; soft hyphens and a pluggable `IHyphenator`; bulleted, numbered and lettered lists; tables with headers repeated on each page, column spans, cell fills and borders; space before and after paragraphs (the larger of two wins); `KeepTogether`, `KeepWithNext`, `PageBreak`; headers and footers with page numbers and their own gaps.
 - Canvas: `PdfPage.Canvas` draws text, rotated text, opacity, images and barcodes at exact positions.
 - Fonts: TrueType fonts are embedded as subsets; OpenType CFF fonts are embedded whole. Fonts are loaded from bytes; Arkki never looks for system fonts.
 - Images: PNG (transparency as a soft mask) and JPEG, stored in the cheapest lossless form and once per document.

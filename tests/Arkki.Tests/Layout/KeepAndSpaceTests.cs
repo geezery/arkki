@@ -5,7 +5,7 @@ using static Arkki.Tests.Assert;
 
 namespace Arkki.Tests;
 
-/// <summary>Keep-with-next across white space and split elements, and paragraph spacing.</summary>
+/// <summary>Keep-with-next across white space and split elements, paragraph spacing and the footer gap.</summary>
 internal static class KeepAndSpaceTests
 {
     public static void Run()
@@ -19,6 +19,7 @@ internal static class KeepAndSpaceTests
 
         KeepWithNext(style, line, Lines, Heading, Height);
         Spacing(style, line, Lines, Height);
+        FooterGap();
     }
 
     private static void KeepWithNext(TextStyle style, double line, Func<int, TextBlock> Lines, Func<string, TextBlock> Heading, Func<Element, double, double> Height)
@@ -91,5 +92,31 @@ internal static class KeepAndSpaceTests
 
         Throws<ArgumentOutOfRangeException>("a negative space before fails", () => _ = new TextBlock("x", style) { SpaceBefore = -1 });
         Throws<ArgumentOutOfRangeException>("a space after that is not a number fails", () => _ = new TextBlock("x", style) { SpaceAfter = double.NaN });
+    }
+
+    private static void FooterGap()
+    {
+        // One-line header and footer, a 20 pt header gap, and exactly as many lines as fit with no footer gap.
+        int Pages(double? footerGap)
+        {
+            var d = new PdfDocument();
+            var s = new TextStyle(new FontFamily(d.AddFont(TestData.Regular), d.AddFont(TestData.Bold)), 10);
+            double available = PageSize.A4.Height - 80 - 2 * s.LineAdvance - 20;
+            int lines = (int)Math.Floor((available + 0.001) / s.LineAdvance);
+            new FlowDocument
+            {
+                Margins = new Margins(40, 40, 40, 40),
+                Header = _ => new TextBlock("header", s),
+                Footer = _ => new TextBlock("footer", s),
+                HeaderGap = 20,
+                FooterGap = footerGap,
+                Content = new TextBlock(string.Join("\n", Enumerable.Repeat("x", lines)), s),
+            }.RenderTo(d);
+            return d.Pages.Count;
+        }
+        Equal("a zero footer gap gives the footer's gap to the content", 1, Pages(0));
+        Equal("without a footer gap the header gap is used above the footer", 2, Pages(null));
+        Equal("a footer gap of its own is used above the footer", 2, Pages(20));
+        Throws<ArgumentOutOfRangeException>("a negative footer gap fails", () => _ = new FlowDocument { Content = new Spacer(0), FooterGap = -1 });
     }
 }

@@ -11,6 +11,7 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 - `TextBlock.SpaceBefore` and `SpaceAfter`: space between paragraphs in a `Column`, where the larger of two
   neighbours' spaces is used, not their sum.
+- `FlowDocument.FooterGap` sets the space above the footer apart from `HeaderGap`; unset, it is `HeaderGap` as before.
 
 ### Fixed
 

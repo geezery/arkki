@@ -24,6 +24,20 @@ The header and footer are functions of the page, so they can show the page
 number and the page count, or differ on the first page (`page.IsFirst`) and the
 last (`page.IsLast`). Return `null` for a page that has none.
 
+`HeaderGap` (4 mm by default) is the space below the header. `FooterGap` is the
+space above the footer; leave it unset and it is the same as `HeaderGap`:
+
+```csharp
+var flow = new FlowDocument
+{
+    Header = page => page.IsFirst ? null : new TextBlock("Order 1187, continued", body),
+    Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body, HAlign.Right),
+    HeaderGap = Unit.Mm(5),
+    FooterGap = Unit.Mm(2),
+    Content = new TextBlock("Hello", body),
+};
+```
+
 `PageOverlay` draws on every page with the canvas after the content, for
 example a watermark:
 

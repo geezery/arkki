@@ -23,8 +23,17 @@ public sealed class FlowDocument
     /// <summary>What flows over the pages.</summary>
     public required Element Content { get; init; }
 
-    /// <summary>Gap between header and content, and between content and footer.</summary>
+    /// <summary>Gap between header and content, and between content and footer unless <see cref="FooterGap"/> is set.</summary>
     public double HeaderGap { get; init; } = Unit.Mm(4);
+
+    /// <summary>Gap between content and footer, in points; null (the default) uses <see cref="HeaderGap"/>.</summary>
+    public double? FooterGap
+    {
+        get => _footerGap;
+        init => _footerGap = value is null || (double.IsFinite(value.Value) && value.Value >= 0) ? value
+            : throw new ArgumentOutOfRangeException(nameof(FooterGap), value, "The footer gap must be zero or a positive number of points.");
+    }
+    private readonly double? _footerGap;
 
     /// <summary>
     /// Extra space kept free at the bottom of the last page (below the footer), for a form such
@@ -54,7 +63,7 @@ public sealed class FlowDocument
             double headerHeight = Measure(Header?.Invoke(probe), contentWidth);
             double footerHeight = Measure(Footer?.Invoke(probe), contentWidth);
             double top = Margins.Top + headerHeight + (headerHeight > 0 ? HeaderGap : 0);
-            double available = PageHeight - Margins.Bottom - footerHeight - (footerHeight > 0 ? HeaderGap : 0) - top;
+            double available = PageHeight - Margins.Bottom - footerHeight - (footerHeight > 0 ? FooterGap ?? HeaderGap : 0) - top;
 
             LayoutResult r = pending.Layout(contentWidth, available);
             if (r.Status == LayoutStatus.Full && LastPageReserve > 0 && r.Fragment!.Height > available - LastPageReserve)
