@@ -8,7 +8,7 @@ The complete PDF libraries for .NET are commercial, or free only under the AGPL 
 
 ## Version
 
-- Current release: 1.0.0, 2026-12-08
+- Current release: 1.1.0, 2026-12-20
 - Requires .NET 10
 
 ## Packages
