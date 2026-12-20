@@ -125,7 +125,7 @@ internal static class KeepAndSpaceTests
     {
         static byte[] Drawn(Action<PdfCanvas, PdfFont> draw)
         {
-            var d = new PdfDocument();
+            var d = new PdfDocument { Info = { CreationDate = TestData.Date } };
             PdfFont font = d.AddFont(TestData.Regular);
             draw(d.AddPage().Canvas, font);
             return d.ToArray();

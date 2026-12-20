@@ -116,7 +116,7 @@ internal static class ShapingTests
         static string Content(PdfDocument d) => Encoding.Latin1.GetString(d.ToArray());
         PdfDocument New(out TextStyle style)
         {
-            var d = new PdfDocument { Compression = CompressionLevel.NoCompression };
+            var d = new PdfDocument { Compression = CompressionLevel.NoCompression, Info = { CreationDate = TestData.Date } };
             style = new TextStyle(new FontFamily(d.AddFont(made), d.AddFont(TestData.Bold)), 10);
             return d;
         }

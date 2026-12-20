@@ -56,7 +56,7 @@ internal static class SectionTests
         // One section rendered alone is the flow itself, byte for byte.
         static byte[] One(bool all)
         {
-            var d = new PdfDocument();
+            var d = new PdfDocument { Info = { CreationDate = TestData.Date } };
             var s = new TextStyle(new FontFamily(d.AddFont(TestData.Regular), d.AddFont(TestData.Bold)), 10);
             var flow = new FlowDocument { Content = Lines(s, 80), Footer = page => new TextBlock($"{page.PageNumber}/{page.PageCount}", s), LastPageReserve = 100 };
             if (all) FlowDocument.RenderAll(d, flow); else flow.RenderTo(d);

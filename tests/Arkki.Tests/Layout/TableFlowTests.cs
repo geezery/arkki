@@ -315,7 +315,7 @@ internal static class TableFlowTests
 
     private static byte[] Drawn(Func<TextStyle, Element> build)
     {
-        var d = new PdfDocument();
+        var d = new PdfDocument { Info = { CreationDate = TestData.Date } };
         var s = new TextStyle(new FontFamily(d.AddFont(TestData.Regular), d.AddFont(TestData.Bold)), 10);
         build(s).Layout(200, 500).Fragment!.Draw(d.AddPage().Canvas, 20, 20);
         return d.ToArray();

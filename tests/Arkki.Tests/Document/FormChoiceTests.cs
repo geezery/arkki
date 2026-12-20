@@ -22,7 +22,7 @@ internal static class FormChoiceTests
 
     private static PdfDocument NewForm()
     {
-        var doc = new PdfDocument();
+        var doc = new PdfDocument { Info = { CreationDate = TestData.Date } };
         PdfPage page = doc.AddPage(), second = doc.AddPage();
         page.AddRadioButton("delivery", "post", 72, 72, 12, selected: true);
         page.AddRadioButton("delivery", "courier", 72, 92, 12);

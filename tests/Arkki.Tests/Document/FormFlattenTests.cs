@@ -23,7 +23,7 @@ internal static class FormFlattenTests
     /// <summary>An application with one field of each kind, filled.</summary>
     internal static PdfDocument Application()
     {
-        var doc = new PdfDocument();
+        var doc = new PdfDocument { Info = { CreationDate = TestData.Date } };
         PdfFont font = doc.AddFont(TestData.Regular);
         PdfPage page = doc.AddPage();
         page.Canvas.Text(font, 14, 72, 50, "Hakemus");
