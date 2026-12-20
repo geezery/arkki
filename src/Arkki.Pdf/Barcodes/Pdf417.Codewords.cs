@@ -1,3 +1,8 @@
+// The codeword patterns in this file are the values of ISO/IEC 15438 Annex A, taken as they are listed
+// in the ZXing project (https://github.com/zxing/zxing), which is under the Apache License 2.0:
+// CODEWORD_TABLE in core/src/main/java/com/google/zxing/pdf417/encoder/PDF417.java, as of commit
+// 163c00b4157e3daacd4e8b6389eb052cc9d40b61. Each value is stored here without its last bit.
+
 namespace Arkki.Pdf.Barcodes;
 
 public sealed partial class Pdf417
