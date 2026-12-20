@@ -67,7 +67,7 @@ src/Arkki.Pdf/
   Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize   (Arkki.Pdf)
   Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
-  Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, QrCode (Arkki.Pdf.Barcodes)
+  Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)
   Layout/        element tree and pagination                        (Arkki.Pdf.Layout)
     Core/        Element, Fragment, LayoutResult, Len, modifiers
     Text/        TextBlock, TextStyle, FontFamily, line breaking

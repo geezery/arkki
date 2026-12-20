@@ -161,8 +161,16 @@ var flow = new FlowDocument
 
 ## Barcodes
 
-Code 128, EAN-13 and QR code are drawn as vector rectangles, so they stay sharp
-at any size.
+Barcodes are drawn as vector rectangles, so they stay sharp at any size.
+
+| Symbology | Class | Text it takes |
+|---|---|---|
+| Code 128 | `Code128` | Printable ASCII; an even number of digits takes half the width |
+| EAN-13 | `Ean13` | 12 digits, or 13 with the check digit |
+| ITF-14 | `Itf14` | 13 digits of a GTIN-14, or 14 with the check digit |
+| QR code | `QrCode` | Any text (UTF-8), error correction L to H |
+| Data Matrix | `DataMatrix` | Latin-1 text, or a GS1 element string with `Gs1 = true` |
+| PDF417 | `Pdf417` | Latin-1 text |
 
 ```csharp
 var doc = new PdfDocument();
@@ -174,6 +182,69 @@ page.Canvas.Barcode(new QrCode(QrErrorCorrection.M).Encode("https://example.com"
 
 // In the flow:
 var inFlow = new BarcodeBox(new QrCode(), "https://example.com", width: 80, height: 80, HAlign.Center);
+```
+
+`Canvas.Barcode` draws the dark modules into the rectangle you give and leaves
+the light margin around it to you: `BarcodeMatrix.QuietZone` says how many
+modules a scanner needs. A `BarcodeBox` keeps that margin inside its size.
+
+### Data Matrix
+
+`DataMatrix` picks the smallest square symbol that holds the text, from 10 × 10
+to 144 × 144 modules (ECC 200). Pairs of digits take half the room of other
+characters. The text is stored as ISO 8859-1; a character outside it, such as
+€, is an `ArgumentException`.
+
+With `Gs1 = true` the text is a GS1 element string as it is written for people,
+each application identifier in parentheses. The parentheses are not encoded:
+the symbol starts with FNC1, and an element whose length its identifier does
+not fix ends with FNC1, so a scanner reports GS1 data.
+
+```csharp
+var pack = new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", width: 60, height: 60);
+var part = new BarcodeBox(new DataMatrix(), "P/N 4471-B  S/N 000318", width: 50, height: 50);
+```
+
+An identifier with a predefined length, such as (01) or (17), must have a
+value of exactly that length.
+
+### PDF417
+
+`Pdf417` packs runs of 13 or more digits as numbers, printable ASCII as text
+and everything else as bytes (ISO 8859-1). Two things are chosen from the data
+unless you set them:
+
+- `ErrorCorrectionLevel`, 0 to 8. Unset, it is the level the standard
+  recommends for the amount of data: 2 for short texts, up to 5 for long ones.
+- `Columns`, 1 to 30 data columns. Unset, the symbol is about three times as
+  wide as it is high. Set it when the label's width is given: the symbol is
+  17 × columns + 69 modules wide and grows downwards.
+
+```csharp
+var carrier = new Pdf417 { Columns = 8 };
+BarcodeMatrix symbol = carrier.Encode("Arkki Oy;Satamakatu 1;00160;Helsinki;FI;12,5 kg");
+double module = 0.9;   // points: the width of the narrowest bar
+var label = new BarcodeBox(symbol, (symbol.Columns + 2 * symbol.QuietZone) * module, (symbol.Rows + 2 * symbol.QuietZone) * module);
+```
+
+Each row of the symbol is three modules high in the matrix, the least a scanner
+should be given, so a box with the matrix's proportions reads. A taller box
+makes taller rows. A symbol holds at most 925 codewords of data: about 1 800
+capital letters, 2 700 digits or 1 100 bytes.
+
+### ITF-14
+
+`Itf14` prints a GTIN-14 for a carton in Interleaved 2 of 5, with a bearer bar
+along the top and the bottom. Give it 13 digits and it adds the check digit, or
+14 and it checks it. Unlike the other symbologies, its matrix is the whole
+symbol: the light margins are inside it and `QuietZone` is 0, so the rectangle
+you give to `Canvas.Barcode` or `BarcodeBox` is everything that is printed.
+Each bearer bar takes an eighth of the height.
+
+```csharp
+// GS1's full-size symbol is about 142 mm × 41 mm with its margins and bearer bars.
+var carton = new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(142), Unit.Mm(41));
+string digits = Itf14.WithCheckDigit("0950600013435");   // print these under the bars
 ```
 
 ### Another symbology

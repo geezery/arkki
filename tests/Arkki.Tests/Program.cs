@@ -10,6 +10,9 @@ if (args is ["--pdfa"])
 // Library
 Code128Tests.Run();
 BarcodeTests.Run();
+Itf14Tests.Run();
+DataMatrixTests.Run();
+Pdf417Tests.Run();
 TrueTypeFontTests.Run();
 ShapingTests.Run();
 LayoutTests.Run();

@@ -71,6 +71,15 @@ internal static class ReadmeTests
         }.RenderTo(doc);
         byte[] pdf = doc.ToArray();
 
+        // Fonts and images: barcodes
+        var labelDoc = new PdfDocument();
+        var labels = new Column(
+            new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),
+            new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", 60, 60),
+            new BarcodeBox(new Pdf417 { Columns = 6 }, "Arkki Oy, Satamakatu 1, 00160 Helsinki", 230, 60));
+        new FlowDocument { Content = labels }.RenderTo(labelDoc);
+        External.QpdfClean("readme barcodes", labelDoc.ToArray());
+
         // Open, edit and merge
         var edit = PdfDocument.Open(pdf);
         PdfFont stampFont = edit.AddFont(TestData.Regular);

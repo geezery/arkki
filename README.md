@@ -145,7 +145,15 @@ Paths are built with `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` and painted w
   drawn upright, the way its EXIF orientation says.
 - A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
   exists only as vector art. It is stored once per document and stays sharp at any size.
-- Barcodes: Code 128, EAN-13 and QR code as vector rectangles; others plug in through `IBarcodeSymbology`.
+- Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
+  (plain or GS1) and PDF417; others plug in through `IBarcodeSymbology`.
+
+```csharp
+var labels = new Column(
+    new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),             // carton: GTIN-14, check digit added
+    new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", 60, 60),
+    new BarcodeBox(new Pdf417 { Columns = 6 }, "Arkki Oy, Satamakatu 1, 00160 Helsinki", 230, 60));
+```
 
 ```csharp
 PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));   // load once, share everywhere
@@ -339,8 +347,8 @@ dotnet run -c Release --project tests/Arkki.Tests
 ```
 
 The tests run anywhere; where `qpdf`, poppler (`pdftotext`, `pdfinfo`, `pdftoppm`, `pdfsig`, `pdffonts`),
-Python with `pypdf` and `pyHanko` are installed, every generated file is also checked by them (CI installs
-them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
+Python with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated file is also checked by them and
+every barcode is read back (CI installs them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
 widen the fuzz run.
 
 The `samples` folder shows a complete Finnish Finvoice invoice with the bank barcode and the credit transfer

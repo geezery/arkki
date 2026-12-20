@@ -45,15 +45,17 @@ Fixes and additions found by moving a production application's documents to Arkk
   weight and slant. List markers use them too.
 - `PdfDocument.ThrowOnMissingGlyph`: drawing a character no font has a glyph for throws an `ArgumentException`
   that names the character and the font, instead of drawing the font's empty box.
+- **Barcodes**: `DataMatrix` (ECC 200 in the smallest square size that holds the text, and GS1 DataMatrix from
+  an element string such as `(01)09506000134352(10)A1B2` with `Gs1 = true`), `Pdf417` (text, byte and numeric
+  compaction; `ErrorCorrectionLevel` and `Columns` are chosen from the data unless set) and `Itf14` (a GTIN-14
+  with its check digit and bearer bars). They draw and lay out like the other symbologies. CI reads every
+  symbology back from a rendered page with zxing-cpp.
 
 ### Changed
 
 - A JPEG is drawn the way its EXIF orientation says, as viewers show it, and `PdfImage.Width` and `Height`
   report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
   the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
-
-### Changed
-
 - Packing checks the public API of both packages against the last release with the .NET SDK's package
   validation, in CI and in the release workflow: a public member that went away or changed fails the build.
 

@@ -82,7 +82,7 @@ The namespaces used on these pages:
 using Arkki.Pdf;            // PdfDocument, PdfPage, PdfCanvas, PdfFont, PdfImage, PageSize, Unit, Color
 using Arkki.Pdf.Layout;     // FlowDocument, TextBlock, Table, Column, Row ...
 using Arkki.Pdf.Fonts;      // TrueTypeFont
-using Arkki.Pdf.Barcodes;   // Code128, Ean13, QrCode
+using Arkki.Pdf.Barcodes;   // Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417
 using Arkki.Pdf.Reading;    // PdfReader
 using Arkki.Pdf.Signing;    // PdfSigner, PdfSignatureVerifier (the Arkki.Pdf.Signing package)
 ```

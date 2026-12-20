@@ -37,7 +37,7 @@ public sealed class BarcodeMatrix
 
 /// <summary>
 /// A barcode symbology. Implement it to add one that Arkki does not ship; the result draws and lays
-/// out like the built-in Code 128, EAN-13 and QR code.
+/// out like the built-in ones.
 /// </summary>
 public interface IBarcodeSymbology
 {
