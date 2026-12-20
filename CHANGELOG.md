@@ -9,6 +9,15 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 ### Added
 
+- Templates as data: `DocumentTemplate` reads a document layout from JSON (the page set-up, styles, header,
+  footer and the element tree) and `Bind` fills it with `TemplateData` into the same `FlowDocument` code
+  builds. Texts take `{{name}}` placeholders, a `"repeat"` entry is read for each item of a list (table rows,
+  column children, list items), an element with `"when"` is present only when its value is, and `{{page}}`
+  and `{{pages}}` work in the header and footer. Fonts, images, styles and hyphenators are named in the
+  template and supplied through `TemplateResources`; a template never names a file or an address. A template
+  is untrusted input: mistakes fail with `InvalidDataException` and a JSON path, and size, nesting and
+  repeats are bounded. `Validate` checks a template without data, and `DocumentTemplate.From` writes a tree
+  built in code as a template.
 - A table row taller than an empty page splits between the lines of its cells and continues on the next page
   under the repeated header. A row that fits on an empty page still moves there whole, as before.
 - `Table.Footer` and `Table.Opening`: a row at the bottom and at the top of each page's part of a table, built

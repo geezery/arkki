@@ -46,7 +46,8 @@ roughly 100 kB including the logo and two subset fonts.
 
 **Can it convert HTML to PDF?**
 No. There is no browser engine in Arkki. You build the document from layout
-elements; see [[Layout]].
+elements; see [[Layout]]. A layout that has to live in a database and not in
+code is a JSON template; see [[Templates]].
 
 **What is not included?**
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic,

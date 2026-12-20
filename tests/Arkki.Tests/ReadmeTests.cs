@@ -54,6 +54,35 @@ internal static class ReadmeTests
         _ = PageSize.Landscape(PageSize.A4);
         _ = PageSize.Mm(100, 200);
 
+        // Templates as data
+        const string json = """
+            {
+              "version": 1,
+              "styles": { "body": { "font": "sans", "size": 10 }, "bold": { "base": "body", "bold": true } },
+              "footer": { "type": "text", "text": "Page {{page}} ({{pages}})", "style": "body", "align": "right" },
+              "content": { "type": "column", "spacing": 8, "children": [
+                { "type": "text", "text": "Order {{number}}", "style": "bold" },
+                { "type": "text", "when": "reference", "text": "Your reference: {{reference}}", "style": "body" },
+                { "type": "table", "textStyle": "body",
+                  "columns": [ { "width": "*" }, { "width": "30mm", "align": "right" } ],
+                  "header": { "textStyle": "bold", "cells": [ "Item", "Amount" ] },
+                  "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{amount}}" ] } } ] }
+              ] }
+            }
+            """;
+        DocumentTemplate template = DocumentTemplate.Parse(json);
+        var resources = new TemplateResources().AddFont("sans", fonts);
+        var data = new TemplateData()
+            .Set("number", "1187")
+            .Set("reference", "")
+            .Set("lines", [new TemplateData().Set("name", "Machining").Set("amount", "258,00")]);
+        template.Bind(resources, data).RenderTo(doc);
+        template.Validate(resources);
+        string templateText = PdfReader.Open(doc.ToArray()).ExtractText(doc.Pages.Count - 1);
+        Check("README template: placeholders, a repeated row and a page number", templateText.Contains("Order 1187") && templateText.Contains("Machining") && templateText.Contains("Page 1 (1)"), templateText);
+        Check("README template: the element without its value is left out", !templateText.Contains("Your reference"));
+        _ = DocumentTemplate.From(new FlowDocument { Content = new TextBlock("Order {{number}}", body) }, resources).ToJson();
+
         PdfFont font = fonts.Select(false, false);
         PdfPage page = doc.AddPage(PageSize.A4);
         page.Canvas.Text(font, 12, Unit.Mm(20), Unit.Mm(30), "Exactly here");

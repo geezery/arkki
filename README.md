@@ -140,6 +140,51 @@ Paths are built with `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` and painted w
 `FillAndStroke`; ellipses, rounded rectangles and polygons come ready-made, and `SetDash`, `SetLineCap` and
 `SetLineJoin` style the strokes.
 
+## Templates as data
+
+A layout can live in a database instead of in code: an invoice that each tenant of a system adjusts is a
+JSON template, filled with that tenant's data when it is rendered. Binding gives the same `FlowDocument` and
+elements as the code above.
+
+```json
+{
+  "version": 1,
+  "styles": { "body": { "font": "sans", "size": 10 }, "bold": { "base": "body", "bold": true } },
+  "footer": { "type": "text", "text": "Page {{page}} ({{pages}})", "style": "body", "align": "right" },
+  "content": { "type": "column", "spacing": 8, "children": [
+    { "type": "text", "text": "Order {{number}}", "style": "bold" },
+    { "type": "text", "when": "reference", "text": "Your reference: {{reference}}", "style": "body" },
+    { "type": "table", "textStyle": "body",
+      "columns": [ { "width": "*" }, { "width": "30mm", "align": "right" } ],
+      "header": { "textStyle": "bold", "cells": [ "Item", "Amount" ] },
+      "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{amount}}" ] } } ] }
+  ] }
+}
+```
+
+```csharp
+DocumentTemplate template = DocumentTemplate.Parse(json);     // once; safe to share between threads
+
+var resources = new TemplateResources().AddFont("sans", fonts);
+var data = new TemplateData()
+    .Set("number", "1187")
+    .Set("reference", "")                                     // empty or null: the "when" element is left out
+    .Set("lines", [new TemplateData().Set("name", "Machining").Set("amount", "258,00")]);
+template.Bind(resources, data).RenderTo(doc);
+```
+
+- A template names its fonts, images and styles; the application supplies the objects. It never names a file
+  or an address.
+- Data enters in three ways: a placeholder `{{name}}`, an entry repeated for each item of a list, and an
+  element present only `"when"` a value is. There are no expressions and no formats: pass finished texts.
+- A template is untrusted input. A mistake ends in `InvalidDataException` with its place as a JSON path
+  (`$.content.children[2].rows[0]`), and size, nesting and repeats are bounded. `Validate` checks a template
+  when a tenant saves it.
+- `DocumentTemplate.From` writes a tree built in code as a template to start from. What is code, such as a
+  `Custom` element, is refused with `NotSupportedException`.
+
+The format is described in the wiki: [Templates](https://github.com/geezery/arkki/wiki/Templates).
+
 ## Fonts and images
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
@@ -398,7 +443,7 @@ Bad arguments fail at once with `ArgumentException` and its kin. A file that can
 `InvalidDataException` (damaged), `PdfPasswordException` (wrong password) or `NotSupportedException`
 (a feature Arkki does not read), never with another exception or a hang. The test suite mutates every sample
 file thousands of times and tries hand-made traps: deep nesting, reference cycles, huge counts and lengths,
-and a decompression bomb (streams decoding past 256 MB are refused).
+and a decompression bomb (streams decoding past 256 MB are refused). A JSON template is read the same way.
 
 ## Not included
 

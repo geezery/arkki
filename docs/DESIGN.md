@@ -16,7 +16,8 @@
 ```
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
 (sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
-Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocument)
+Arkki.Pdf        Template: JSON + data -> Element tree, and back       (DocumentTemplate)
+                 Layout:   Element tree -> Fragments -> pages          (FlowDocument)
                  Canvas:   immediate-mode drawing, top-left origin     (PdfCanvas)
                  Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
                  Writer:   objects, streams, xref                      (PdfWriter, internal)
@@ -77,6 +78,16 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
   whole, so `KeepTogether`, `Row`, `Table` and `Column` give up a keep exactly there, as a last
   resort, instead of waiting for a page that never comes. Elements written outside the library
   do not see the page height and behave as they always did.
+- **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
+  top of the layout and adds nothing to it: binding builds the elements code would build, and from then
+  on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
+  value is. There are no expressions and no formats, since formatting needs a culture and Arkki has
+  none. Fonts and images are named in the template and supplied by the application, so a template can
+  never reach the file system or the network. The JSON is read with `JsonDocument` and written with
+  `Utf8JsonWriter` by hand: no serializer, no reflection. A tenant writes the template, so it is
+  untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
+  size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
+  and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
 
 ## Source layout
 
@@ -98,6 +109,7 @@ src/Arkki.Pdf/
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
     Tables/      Table, TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart
     Pagination/  FlowDocument, Margins, PageContext, FlowMeasure
+    Templates/   DocumentTemplate, TemplateResources, TemplateData, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
@@ -129,8 +141,9 @@ Three styles were considered.
 
 Arkki uses the third style, with the canvas available underneath (`Custom` element, page
 overlays) for fixed forms such as the giro. The deciding reason is the ERP use case: tenant
-specific invoice templates must be storable as data, which a lambda DSL cannot express. A
-lambda-style builder can be added later as a thin layer that produces the same tree.
+specific invoice templates must be storable as data, which a lambda DSL cannot express.
+`DocumentTemplate` is that storage. A lambda-style builder can be added later as a thin layer that
+produces the same tree.
 
 ## Sample: credit transfer form, specification and measured result
 
@@ -170,7 +183,7 @@ Library:
 
 1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
 2. Hyphenation and CFF-based OpenType fonts.
-3. Templates as data (JSON) and a lambda-style builder on top of the element tree.
+3. A lambda-style builder on top of the element tree.
 4. Tagged PDF / PDF/UA.
 
 Finvoice sample: Swedish and English texts.
