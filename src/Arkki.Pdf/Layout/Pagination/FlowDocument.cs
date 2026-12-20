@@ -41,6 +41,12 @@ public sealed class FlowDocument
     /// </summary>
     public double LastPageReserve { get; init; }
 
+    /// <summary>
+    /// Draws directly on every page before its header, content and footer, so those lie on top: a letterhead
+    /// (see <see cref="PdfCanvas.Graphic"/>), a tinted page, a frame.
+    /// </summary>
+    public Action<PdfCanvas, PageContext>? PageBackground { get; init; }
+
     /// <summary>Draws directly on every page after its content, header and footer, e.g. a watermark.</summary>
     public Action<PdfCanvas, PageContext>? PageOverlay { get; init; }
 
@@ -88,6 +94,7 @@ public sealed class FlowDocument
         {
             var context = new PageContext(i + 1, plans.Count);
             PdfCanvas canvas = document.AddPage(PageWidth, PageHeight).Canvas;
+            PageBackground?.Invoke(canvas, context);
 
             if (Header?.Invoke(context) is { } header && header.Layout(contentWidth, PageHeight).Fragment is { } hf)
                 hf.Draw(canvas, Margins.Left, Margins.Top);

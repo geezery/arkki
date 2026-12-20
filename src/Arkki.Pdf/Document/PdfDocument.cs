@@ -14,7 +14,7 @@ namespace Arkki.Pdf;
 /// thread-safe, but any number of documents can be built in parallel and they can share <see cref="TrueTypeFont"/> and
 /// <see cref="PdfImage"/> instances.
 /// </summary>
-public sealed class PdfDocument
+public sealed partial class PdfDocument
 {
     /// <summary>The /Producer written into every document's metadata.</summary>
     public const string Producer = "Arkki 1.0";
@@ -56,7 +56,7 @@ public sealed class PdfDocument
 
     /// <summary>
     /// Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts,
-    /// RGB and grayscale images, and XML attachments. Imported pages, encryption and annotations are not supported in this mode.
+    /// RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
     /// </summary>
     public bool PdfA3b { get; set; }
 
@@ -295,6 +295,7 @@ public sealed class PdfDocument
             _images[i].Write(w, id);
             xobjects.Ascii(" /AkI").Int(i + 1).Sp().Int(id).Ascii(" 0 R");
         }
+        WriteGraphics(w, xobjects);
         var states = new ByteBuf(64);
         for (int i = 0; i < _opacities.Count; i++)
             states.Ascii(" /AkG").Int(i + 1).Ascii(" << /ca ").Num(_opacities[i]).Ascii(" /CA ").Num(_opacities[i]).Ascii(" >>");
@@ -433,6 +434,8 @@ public sealed class PdfDocument
         if (Encryption is not null) throw new InvalidOperationException("PDF/A-3b does not allow encryption.");
         if (_pages.Any(p => p.IsImported || p.Annotations.Count != 0))
             throw new InvalidOperationException("PDF/A-3b mode supports only new pages without annotations or form fields.");
+        if (_graphics.Count != 0)
+            throw new InvalidOperationException("PDF/A-3b mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
         if (_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400))
             throw new InvalidOperationException("PDF/A-3b page dimensions must be between 3 and 14400 points.");
         if (_fonts.Any(f => f.IsUsed && f.Face.IsCff) || _images.Any(i => i.IsCmyk))

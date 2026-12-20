@@ -72,6 +72,17 @@ internal static class FuzzTests
             reader.GetFormFields();
             if (reader.PageCount > 0)
             {
+                // The file's first page as a graphic, drawn and saved. A documented refusal here must not keep
+                // the import below from being tried.
+                try
+                {
+                    PdfGraphic graphic = PdfGraphic.Load(data);
+                    var drawn = new PdfDocument();
+                    drawn.AddPage().Canvas.Graphic(graphic, 0, 0, graphic.Width, graphic.Height);
+                    drawn.ToArray();
+                }
+                catch (Exception e) when (Allowed.Any(t => t.IsInstanceOfType(e))) { }
+
                 var doc = PdfDocument.Open(data);
                 doc.ToArray();
             }

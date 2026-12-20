@@ -196,6 +196,19 @@ public sealed partial class PdfCanvas
     }
 
     /// <summary>
+    /// Draws a page of another PDF into the given rectangle, as a viewer shows that page. The rectangle is filled
+    /// exactly: give it the proportions of <see cref="PdfGraphic.Width"/> and <see cref="PdfGraphic.Height"/> to keep the shape.
+    /// </summary>
+    public void Graphic(PdfGraphic graphic, double x, double y, double width, double height)
+    {
+        ArgumentNullException.ThrowIfNull(graphic);
+        F(x); F(y); F(width); F(height);
+        var (a, b, c, d, e, f) = graphic.Placement(x, y, width, height);
+        _b.Ascii("q ").Num(a).Sp().Num(b).Sp().Num(c).Sp().Num(d).Sp().Num(e).Sp().Num(f)
+            .Ascii(" cm /").Ascii(_document.GraphicName(graphic)).Ascii(" Do Q\n");
+    }
+
+    /// <summary>
     /// Fills a run of bars. <paramref name="modules"/> holds alternating bar/space widths in
     /// modules, starting with a bar. All bars are emitted as one path and filled once.
     /// </summary>
