@@ -12,6 +12,7 @@ Code128Tests.Run();
 BarcodeTests.Run();
 TrueTypeFontTests.Run();
 LayoutTests.Run();
+CanvasPathTests.Run();
 SpanAndBreakTests.Run();
 RowStyleTests.Run();
 RichTextTests.Run();

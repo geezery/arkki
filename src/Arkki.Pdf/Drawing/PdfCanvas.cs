@@ -7,7 +7,7 @@ namespace Arkki.Pdf;
 /// y grows downwards; units are points. Every call appends PDF operators directly to the page's
 /// content stream, so there is no intermediate object model to allocate.
 /// </summary>
-public sealed class PdfCanvas
+public sealed partial class PdfCanvas
 {
     private readonly ByteBuf _b = new(4096);
     private Color _fill = Color.Black, _stroke = Color.Black;

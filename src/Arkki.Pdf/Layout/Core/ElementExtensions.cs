@@ -13,8 +13,15 @@ public static class ElementExtensions
     /// <summary>Puts a fill behind the element.</summary>
     public static Box Background(this Element e, Color color) => new(e) { Background = color };
 
+    /// <summary>Puts a fill with rounded corners behind the element; <paramref name="cornerRadius"/> is in points.</summary>
+    public static Box Background(this Element e, Color color, double cornerRadius) => new(e) { Background = color, CornerRadius = cornerRadius };
+
     /// <summary>Draws a border around the element.</summary>
     public static Box Border(this Element e, Color color, double width = 0.5) => new(e) { BorderColor = color, BorderWidth = width };
+
+    /// <summary>Draws a border with rounded corners around the element; <paramref name="cornerRadius"/> is in points.</summary>
+    public static Box Border(this Element e, Color color, double width, double cornerRadius) =>
+        new(e) { BorderColor = color, BorderWidth = width, CornerRadius = cornerRadius };
 
     /// <summary>Keeps the element on one page: moved to the next page whole rather than split.</summary>
     public static KeepTogether KeepTogether(this Element e) => new(e);
