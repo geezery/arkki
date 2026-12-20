@@ -131,6 +131,10 @@ Fixes and additions found by moving a production application's documents to Arkk
 - A kept element that can split now leaves only its last line to go on with the next element, instead of
   moving whole. What continues on the next page, after a split or when nothing fitted, still keeps with the
   next element; before, the wrapper was lost.
+- Stamping a file that Arkki itself wrote: an image, a font, an opacity or a page graphic drawn on such a page
+  got a resource name the page already used (`/AkI1` twice in one dictionary), so the page's own image or
+  font, or the stamp's, was lost. The stamp's resource now takes a name that is free on that page. Stamps on
+  pages without such a clash are written byte for byte as before.
 - A file made of tens of thousands of objects that each reference the next ended the process with a stack
   overflow when it was read or its pages were imported; it now fails with `InvalidDataException`.
 - A PNG whose header claims more pixels than its data can hold is refused before memory is allocated for it.

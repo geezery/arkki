@@ -45,6 +45,7 @@ PdfReaderTests.Run();
 AttachmentAndBookmarkTests.Run();
 MergeTests.Run();
 PageGraphicTests.Run();
+StampNameTests.Run();
 TextExtractionTests.Run();
 TextPositionTests.Run();
 FileSizeTests.Run();

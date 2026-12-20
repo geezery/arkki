@@ -274,12 +274,16 @@ public sealed partial class PdfDocument
 
         // Page content streams: a new page's drawing, an imported page's stamp, and after either the flattened fields.
         var contentIds = new int[_pages.Count];
+        var renames = new Dictionary<string, string>?[_pages.Count];
         for (int i = 0; i < _pages.Count; i++)
         {
             ReadOnlySpan<byte> flattened = flattening is null ? default : flattening.Content(i);
             if (_pages[i].IsImported && _pages[i].Canvas.IsEmpty && flattened.IsEmpty) continue;
             contentIds[i] = w.Reserve();
-            ReadOnlySpan<byte> content = flattened.IsEmpty ? _pages[i].Canvas.Content : WithFlattenedFields(_pages[i].Canvas.Content, flattened);
+            ReadOnlySpan<byte> content = _pages[i].Canvas.Content;
+            // A stamp on a page that already uses this document's resource names is written with names free there.
+            if (_pages[i].IsImported && (renames[i] = StampRenames(_pages[i])) is { } map) content = StampNames.Apply(content, map);
+            if (!flattened.IsEmpty) content = WithFlattenedFields(content, flattened);
             w.WriteStream(contentIds[i], "", content, compress: Compression != CompressionLevel.NoCompression);
         }
 
@@ -327,7 +331,7 @@ public sealed partial class PdfDocument
             if (page.IsImported)
             {
                 importer!.WritePage(page.Source!, page.SourcePage!, pageIds[i], pagesId,
-                    new PageExtras(page.Rotation, contentIds[i], own, annots));
+                    new PageExtras(page.Rotation, contentIds[i], renames[i] is { } map ? StampNames.Apply(own, map) : own, annots));
                 continue;
             }
             b.Reset();
