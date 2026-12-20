@@ -48,6 +48,8 @@ public sealed class Box : Element
             Height = child.Height + box.Top + box.Bottom;
         }
 
+        internal override bool IsBlank => _box.Background is null && _box.BorderColor is null && _child.IsBlank;
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
             if (_box.Background is { } bg)

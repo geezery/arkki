@@ -89,6 +89,16 @@ var text = new TextBlock("kirjasto", body, HAlign.Justify) { Hyphenator = new My
 
 - Italic needs its own font file:
   `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
+- `SpaceBefore` and `SpaceAfter` put space between paragraphs in a `Column`.
+  Two neighbours' spaces do not add up: the larger one is used, and so is the
+  column's `Spacing` when it is larger still. There is no space at the top or
+  bottom of a column or a page.
+
+```csharp
+var heading = new TextBlock("Terms", body with { Bold = true }) { SpaceBefore = 12, SpaceAfter = 4 };
+var para = new TextBlock("Delivered within two weeks.", body) { SpaceBefore = 6, SpaceAfter = 6 };
+var content = new Column(para, heading, para);   // 12 pt above the heading, 6 pt below it
+```
 
 ## Lists
 
@@ -176,6 +186,11 @@ var heading = new TextBlock("Terms", body with { Bold = true }).KeepWithNext(); 
 var block = new Column(new TextBlock("Signed", body), new Spacer(30)).KeepTogether();   // moves whole to the next page
 var content = new Column(heading, block, new PageBreak(), new TextBlock("Appendix", body));
 ```
+
+`KeepWithNext` looks past white space such as a `Spacer` to the next element
+with content, and the space moves to the next page with the heading. A kept
+element that can split, such as a paragraph of several lines, stays on the page
+except for its last line, which goes on with the next element.
 
 ## Images and barcodes in the flow
 

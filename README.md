@@ -93,6 +93,7 @@ Text and layout:
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
 - Tables with headers repeated on each page, column spans, cell fills and borders, row styles.
 - `Row`, `Column`, `Box`, padding, `KeepTogether`, `KeepWithNext`, `PageBreak`, images and barcodes in the flow.
+- Space before and after paragraphs, where the larger of two neighbours' spaces wins.
 - Italic needs its own font file: `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
 Paper sizes: `PageSize.A0`–`A7`, `B4`, `B5`, `C4`–`C6`, `DL`, `Letter`, `Legal`, `Tabloid`, `Executive`,

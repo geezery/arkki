@@ -9,4 +9,7 @@ public sealed class KeepTogether(Element child) : Element
         LayoutResult r = child.Layout(width, height);
         return r.Status == LayoutStatus.Full ? r : LayoutResult.None(this);
     }
+
+    internal override double SpaceAbove => child.SpaceAbove;
+    internal override double SpaceBelow => child.SpaceBelow;
 }

@@ -11,5 +11,6 @@ public sealed class Spacer(double height) : Element
     {
         public EmptyFragment(double width, double height) { Width = width; Height = height; }
         public override void Draw(PdfCanvas canvas, double x, double y) { }
+        internal override bool IsBlank => true;
     }
 }

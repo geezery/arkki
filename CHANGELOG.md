@@ -5,6 +5,21 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Fixes and additions found by moving a production application's documents to Arkki 1.0.0.
+
+### Added
+
+- `TextBlock.SpaceBefore` and `SpaceAfter`: space between paragraphs in a `Column`, where the larger of two
+  neighbours' spaces is used, not their sum.
+
+### Fixed
+
+- `KeepWithNext` looks past white space, such as a `Spacer`, to the next element with content, and the space
+  moves to the next page with the kept element. Before, a heading followed by a spacer could still end a page.
+- A kept element that can split now leaves only its last line to go on with the next element, instead of
+  moving whole. What continues on the next page, after a split or when nothing fitted, still keeps with the
+  next element; before, the wrapper was lost.
+
 ## [1.0.0] - 2026-12-08
 
 The first stable release: PDF/A-3b for new documents, and fixes found by porting a production invoice

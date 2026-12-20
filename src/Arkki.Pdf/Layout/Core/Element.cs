@@ -9,4 +9,10 @@ public abstract class Element
 {
     /// <summary>Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.</summary>
     public abstract LayoutResult Layout(double width, double height);
+
+    /// <summary>Space wanted above the element when a <see cref="Column"/> stacks it below another; the larger of two neighbours' spaces wins.</summary>
+    internal virtual double SpaceAbove => 0;
+
+    /// <summary>Space wanted below the element when a <see cref="Column"/> stacks another below it.</summary>
+    internal virtual double SpaceBelow => 0;
 }

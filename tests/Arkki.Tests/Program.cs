@@ -16,6 +16,7 @@ SpanAndBreakTests.Run();
 RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
+KeepAndSpaceTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();

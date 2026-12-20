@@ -9,6 +9,7 @@ public sealed class TextBlock : Element
     private List<WrappedLine>? _lines;
     private double _wrappedWidth = -1;
     private int _start;
+    private readonly double _spaceBefore, _spaceAfter;
 
     /// <summary>A paragraph in one style.</summary>
     public TextBlock(string text, TextStyle style, HAlign align = HAlign.Left) : this([new TextSpan(text, style)], align) { }
@@ -33,6 +34,25 @@ public sealed class TextBlock : Element
     /// <summary>Where words may be hyphenated when they do not fit; null breaks only at soft hyphens (U+00AD) and a compound's own hyphen.</summary>
     public IHyphenator? Hyphenator { get; init; }
 
+    /// <summary>
+    /// Space above the paragraph, in points, when a <see cref="Column"/> stacks it below another element. Two
+    /// neighbours' spaces do not add up: the larger of this and the space after the element above is used. None is
+    /// left at the top of a column or a page.
+    /// </summary>
+    public double SpaceBefore { get => _spaceBefore; init => _spaceBefore = CheckSpace(value, nameof(SpaceBefore)); }
+
+    /// <summary>
+    /// Space below the paragraph, in points, when a <see cref="Column"/> stacks another element below it. The larger
+    /// of this and the space before the element below is used. None is left at the bottom of a column or a page.
+    /// </summary>
+    public double SpaceAfter { get => _spaceAfter; init => _spaceAfter = CheckSpace(value, nameof(SpaceAfter)); }
+
+    internal override double SpaceAbove => _spaceBefore;
+    internal override double SpaceBelow => _spaceAfter;
+
+    private static double CheckSpace(double value, string name) =>
+        double.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(name, value, "The space must be zero or a positive number of points.");
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height)
     {
@@ -48,7 +68,8 @@ public sealed class TextBlock : Element
         int take = Math.Min(fits, remaining);
         var fragment = new TextFragment(_lines, _start, take, Style, Align, width);
         if (take == remaining) return LayoutResult.Full(fragment);
-        var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, _lines = _lines, _wrappedWidth = width, _start = _start + take };
+        // The rest starts the next page, where no space is left above it.
+        var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, _lines = _lines, _wrappedWidth = width, _start = _start + take };
         return new LayoutResult(LayoutStatus.Partial, fragment, rest);
     }
 
