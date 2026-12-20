@@ -192,7 +192,7 @@ internal sealed class FormFlattening
     private string Name(int id)
     {
         if (_names.TryGetValue(id, out string? name)) return name;
-        do name = "AkX" + (++_nextName).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        do name = "AkW" + (++_nextName).ToString(System.Globalization.CultureInfo.InvariantCulture);
         while (_takenNames.Contains(name));
         _names[id] = name;
         _xobjects.Append(System.Globalization.CultureInfo.InvariantCulture, $" /{name} {id} 0 R");

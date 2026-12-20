@@ -66,7 +66,7 @@ internal static class FormFlattenTests
         // Eight widgets on the first page: two text fields, two check boxes, two radio buttons, the combo and the list.
         Equal("every field of the first page is painted once", 8, Count(PageContent(reader, 0), " Do Q"));
         Equal("and both of the second", 2, Count(PageContent(reader, 1), " Do Q"));
-        Check("a field is painted at its box", PageContent(reader, 0).Contains("q 1 0 0 1 72 751.8898 cm /AkX1 Do Q"), PageContent(reader, 0));
+        Check("a field is painted at its box", PageContent(reader, 0).Contains("q 1 0 0 1 72 751.8898 cm /AkW1 Do Q"), PageContent(reader, 0));
 
         Check("flattening is repeatable: the same bytes again", flat.AsSpan().SequenceEqual(doc.ToArray()));
         Check("the unflattened file still had its fields", PdfReader.Open(asForm).GetFormFields().Count == 8);
@@ -234,7 +234,7 @@ internal static class FormFlattenTests
         PdfDocument scaled = PdfDocument.Open(Encoding.Latin1.GetBytes(odd));
         scaled.Form.Flatten();
         string scaledOps = PageContent(PdfReader.Open(scaled.ToArray()), 0);
-        Check("an appearance half the size of its field is painted at twice its size", scaledOps.Contains("q 2 0 0 2 72 749.8898 cm /AkX1 Do Q"), scaledOps);
+        Check("an appearance half the size of its field is painted at twice its size", scaledOps.Contains("q 2 0 0 2 72 749.8898 cm /AkW1 Do Q"), scaledOps);
 
         static PdfDocument OneField()
         {
