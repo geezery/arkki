@@ -58,20 +58,33 @@ error, not something to skip: a mistyped key should not vanish in silence.
 
 ## Resources: what a template names
 
-A template never names a file or an address, and Arkki never opens one. It
-names fonts, images, styles and hyphenators, and the application supplies the
-objects:
+A template never names a file, and Arkki never opens one. It names fonts,
+images, page graphics, styles and hyphenators, and the application supplies
+the objects:
 
 ```csharp
 var resources = new TemplateResources()
     .AddFont("sans", fonts)                       // "font": "sans"
     .AddImage("logo", logo)                       // "image": "logo"
+    .AddGraphic("letterhead", letterhead)         // "graphic": "letterhead", a PdfGraphic
     .AddStyle("legal", new TextStyle(fonts, 6))   // "style": "legal"
     .AddHyphenator("fi", finnish);                // "hyphenator": "fi"
 ```
 
 Fonts belong to one `PdfDocument`, so make the resources for each document. The
-parsed `DocumentTemplate` and the images are shared.
+parsed `DocumentTemplate`, the images and the graphics are shared. Fallback
+fonts are part of the `FontFamily` you supply (`Fallbacks`), so a template
+gets them with the font it names.
+
+What only code can draw is set on the resources as well, and becomes the bound
+document's `PageBackground`, `PageOverlay` and `LastPageOverlay`:
+
+```csharp
+resources.LastPageOverlay = (canvas, page) => DrawPaymentSlip(canvas);
+```
+
+That is how a payment slip is drawn into the space `"lastPageReserve"` keeps
+free.
 
 A name is 1 to 64 letters, digits, `_`, `.` or `-`.
 
@@ -113,6 +126,28 @@ left.
 **The page number and the page count** are `{{page}}` and `{{pages}}`, known in
 the header and the footer only. The data cannot use those two names.
 
+### Carried forward and brought forward
+
+A table that runs over pages can show a row at the bottom of each page's part,
+and one at the top of the next:
+
+```json
+{ "type": "table", "textStyle": "body",
+  "columns": [ { "width": "*" }, { "width": "30mm", "align": "right" } ],
+  "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{amount}}" ] } } ],
+  "carriedForward": { "cells": [ "Carried forward", "{{runningTotal}}" ] },
+  "broughtForward": { "cells": [ "Brought forward", "{{runningTotal}}" ] } }
+```
+
+The template does no arithmetic. The placeholders of these two rows take their
+values from the last repeated row before the break, so the application sets the
+running total on each item of the list, formatted, next to the item's other
+values. Set the value in the document's own data as well: it is used when the
+table breaks before its first repeated row, and it is what the total starts
+from. `"carriedForward"` is left out of the part that ends the table and
+`"broughtForward"` out of the part that starts it. Both are rows like any
+other, with `"style"` and `"textStyle"`.
+
 ## The page
 
 All keys of `"page"` are optional; without them the page is `FlowDocument`'s
@@ -127,11 +162,13 @@ own: A4, margins of 20 mm on the left and 15 mm elsewhere.
 | `headerGap`, `footerGap` | The space below the header and above the footer |
 | `lastPageReserve` | Space kept free at the bottom of the last page |
 
-`"header"` and `"footer"` are elements, read again for each page.
+`"header"` and `"footer"` are elements, read again for each page. A page is at
+most 14 400 points on a side.
 
-Overlays are code, so they are given at binding:
-`template.Bind(resources, data, pageOverlay, lastPageOverlay)`. That is how a
-payment slip is drawn into the space `lastPageReserve` keeps free.
+A template is one flow. A document of several sections, each with its own page
+set-up, is several templates: bind each and pass the documents to
+`FlowDocument.RenderAll`, and `{{page}}` and `{{pages}}` count over all of
+them.
 
 ## Values
 
@@ -144,7 +181,9 @@ payment slip is drawn into the space `lastPageReserve` keeps free.
 - **Style:** the name of a style, or an object that defines one in place.
 
 A style starts from a `"font"`, or from a `"base"` style whose properties it
-changes: `size`, `bold`, `italic`, `ink`, `lineHeight`. Styles under `"styles"`
+changes: `size`, `bold`, `italic`, `ink`, `lineHeight`, `underline`,
+`strikethrough`, `position` (`normal`, `superscript`, `subscript`), `kerning`,
+`ligatures`. Styles under `"styles"`
 are read in the order written, so a style builds on one above it or on one the
 application supplies. A template's style takes the place of an application's
 style of the same name, which is how a tenant changes the house style:
@@ -160,26 +199,37 @@ classes on [[Layout]].
 
 | `type` | Keys |
 |---|---|
-| `text` | `text` or `spans` (each `{ "text", "style" }`), `style`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter` |
+| `text` | `text` or `spans` (each `{ "text", "style", "link" }`), `style`, `link`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak` |
 | `column` | `children`, `spacing` |
-| `row` | `cells` (each `{ "width", "content" }`), `spacing` |
-| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth` |
+| `row` | `cells` (each `{ "width", "content" }`), `spacing`, `verticalAlign` |
+| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align" }`), `rows`, `header`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth` |
+| `table` | `columns` (each `{ "width", "align" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign` |
 | `columnSpan` | `columns`, `content` |
+| `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |
 | `spacer` | `height` |
 | `rule` | `color`, `thickness` |
 | `pageBreak` | |
-| `image` | `image`, `maxWidth`, `maxHeight`, `align` |
-| `barcode` | `symbology` (`code128`, `ean13`, `qr`), `text`, `width`, `height`, `align`, and for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`) |
+| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align` |
+| `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
 
 A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optional
 `"style"` (`background`, `ruleAbove`, `ruleBelow`, `ruleWidth`, `paddingTop`,
-`paddingBottom`, `minHeight`, `keepWithNext`) and `"textStyle"`. A cell is an
-element, or just a text: that becomes a paragraph in the row's `textStyle`, or
-else the table's, aligned as its column says.
+`paddingBottom`, `minHeight`, `keepWithNext`, `verticalAlign`) and
+`"textStyle"`. A cell is an element, or just a text: that becomes a paragraph
+in the row's `textStyle`, or else the table's, aligned as its column says.
+`verticalAlign` is `top`, `middle` or `bottom`.
+
+A `"link"` on a text or a span is the address it opens when clicked. It may
+hold placeholders, so each invoice can open its own payment page, and it must
+start with `https:`, `http:`, `mailto:` or `tel:`. A link is an annotation,
+which PDF/A-3b mode does not accept.
+
+```json
+{ "type": "text", "text": "Pay online", "style": "body", "link": "https://example.com/pay/{{number}}" }
+```
 
 A paragraph that mixes styles:
 
@@ -219,9 +269,11 @@ The limits, so that no template can grow without end:
 | A barcode's text | 8 000 characters |
 | A page | 14 400 points on a side |
 
-A bound document is laid out like any other. Content that cannot fit on a page,
-such as an image or a `keepTogether` taller than the page, fails in `RenderTo`
-with `InvalidOperationException`, the same as for a tree built in code.
+A bound document is laid out like any other. What is taller than an empty page
+and can break does so as a last resort: a `keepTogether`, a row or a table row
+is split there instead of kept whole. What cannot break at all, such as an
+image or a single line of text taller than the page, fails in `RenderTo` with
+`InvalidOperationException`, the same as for a tree built in code.
 
 ## Writing a template from code
 
@@ -235,13 +287,14 @@ DocumentTemplate template = DocumentTemplate.From(flow, header: null, footer, re
 string json = template.ToJson();     // indented, with line feeds; ToUtf8Json() for bytes
 ```
 
-- The resources give the names: a font family, an image or a hyphenator the
-  tree uses must be in them. A text style they do not name is defined in the
+- The resources give the names: a font family, an image, a page graphic or a
+  hyphenator the tree uses must be in them. A text style they do not name is defined in the
   template as `style1`, `style2`, ….
 - Texts keep their placeholders. Repeats and `"when"` have no element in code;
   add them to the JSON.
 - What is code cannot be data and is refused with `NotSupportedException`: a
   `Custom` element, an element class of your own, `FlowDocument.Header`,
-  `Footer` and the overlays (pass the header and footer as elements), and a
-  `BarcodeBox` made from a finished matrix instead of a symbology and a text.
+  `Footer`, `PageBackground` and the overlays (pass the header and footer as
+  elements), `Table.Footer` and `Table.Opening`, and a `BarcodeBox` made from
+  a finished matrix instead of a symbology and a text.
 - Lengths are written in points, and a value equal to its default is left out.

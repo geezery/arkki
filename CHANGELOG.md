@@ -13,8 +13,11 @@ Fixes and additions found by moving a production application's documents to Arkk
   footer and the element tree) and `Bind` fills it with `TemplateData` into the same `FlowDocument` code
   builds. Texts take `{{name}}` placeholders, a `"repeat"` entry is read for each item of a list (table rows,
   column children, list items), an element with `"when"` is present only when its value is, and `{{page}}`
-  and `{{pages}}` work in the header and footer. Fonts, images, styles and hyphenators are named in the
-  template and supplied through `TemplateResources`; a template never names a file or an address. A template
+  and `{{pages}}` work in the header and footer. A table's `"carriedForward"` and `"broughtForward"` rows
+  show, between two pages, the values of the last repeated row before the break. Fonts, images, page graphics,
+  styles and hyphenators are named in the template and supplied through `TemplateResources`, which also takes
+  the page background and the overlays; a template never names a file. A link in a text is limited to
+  `https`, `http`, `mailto` and `tel`. A template
   is untrusted input: mistakes fail with `InvalidDataException` and a JSON path, and size, nesting and
   repeats are bounded. `Validate` checks a template without data, and `DocumentTemplate.From` writes a tree
   built in code as a template.

@@ -15,7 +15,7 @@ namespace Arkki.Pdf.Layout;
 /// var data = new TemplateData().Set("number", "1187");
 /// template.Bind(resources, data).RenderTo(document);
 /// </code>
-/// A template names its fonts and images and never a file or an address; the application supplies the
+/// A template names its fonts and images and never a file to open; the application supplies the
 /// objects. It has placeholders (<c>{{name}}</c>), repeated entries (<c>"repeat"</c>) and elements that
 /// are present only <c>"when"</c> a value is, and no expressions or formats: the application passes
 /// finished texts.
