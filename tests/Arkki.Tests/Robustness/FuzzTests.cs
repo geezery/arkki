@@ -124,8 +124,8 @@ internal static class FuzzTests
         {
             var b = new StringBuilder("%PDF-1.7\n");
             var offsets = new List<int>();
-            for (int i = 0; i < objects.Length; i++) { offsets.Add(Encoding.Latin1.GetByteCount(b.ToString())); b.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n"); }
-            int xref = Encoding.Latin1.GetByteCount(b.ToString());
+            for (int i = 0; i < objects.Length; i++) { offsets.Add(b.Length); /* Latin-1: one byte a character */ b.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n"); }
+            int xref = b.Length;
             b.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
             foreach (int o in offsets) b.Append($"{o:D10} 00000 n \n");
             b.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
@@ -160,6 +160,12 @@ internal static class FuzzTests
             "<< /Type /ObjStm /N 1 /First 4 /Length 12 /Extends 3 0 R >>\nstream\n3 0 3 0 R\nendstream"));
         yield return ("text operators with missing operands", WithXref(catalog, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", "<< /Length 40 >>\nstream\nBT Tf Tj TJ ' \" Td TD Tm T* ET ET ET Q Q\nendstream"));
+        yield return ("a chain of 60 000 objects, each referencing the next", WithXref([catalog, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /Resources << /Properties << /C 4 0 R >> >> >>",
+            .. Enumerable.Range(4, 60_000).Select(i => $"<< /Next {i + 1} 0 R >>"), "<< /End true >>"]));
+        yield return ("a chain of 60 000 streams, each with its length in the next", WithXref([catalog, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+            .. Enumerable.Range(4, 60_000).Select(i => $"<< /Length {i + 1} 0 R >>\nstream\nx\nendstream"), "1"]));
         yield return ("unterminated string", WithXref(catalog + " (never closed"));
         yield return ("unterminated dictionary at the end", Pdf("1 0 obj\n<< /Type /Catalog /Pages << /Kids [ "));
         yield return ("binary noise after the header", Pdf(Encoding.Latin1.GetString(Enumerable.Range(0, 4000).Select(i => (byte)((i * 7919) % 251)).ToArray())));

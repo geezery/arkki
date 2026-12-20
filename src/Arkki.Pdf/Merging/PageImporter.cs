@@ -147,6 +147,11 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
             return ph;
         }
 
+        // Objects are copied depth first, so a file made to chain tens of thousands of objects one after another
+        // would use up the stack: that is refused as damage while there is still room to throw.
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidDataException("Objects reference each other too deeply to copy.");
+
         PdfValue value = Source(reader, number) ?? PdfNull.Instance;
         _inProgress.Add(key);
         var b = new ByteBuf(256);

@@ -462,6 +462,10 @@ public sealed class PdfReader
     {
         if (_cache.TryGetValue(number, out PdfValue? cached)) return cached;
         if (!_xref.TryGetValue(number, out XrefEntry e) || e.Type == 0) return null;
+        // A stream whose /Length is another stream, whose /Length is another, and so on for tens of thousands, is
+        // read depth first: refused as damage while there is still stack left to throw on.
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidDataException("Objects reference each other too deeply.");
         if (!_resolving.Add(number)) return null; // a /Length that refers back to its own stream
         try
         {
