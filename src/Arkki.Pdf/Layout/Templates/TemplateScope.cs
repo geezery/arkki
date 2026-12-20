@@ -1,0 +1,162 @@
+namespace Arkki.Pdf.Layout;
+
+/// <summary>
+/// What a template is read against: the application's resources, the data, the styles the template defined,
+/// and the limits that keep a hostile template from growing without end. In a check there is no data: every
+/// value counts as present, every placeholder is empty and every list has one item, so all of the template is read.
+/// </summary>
+internal sealed class TemplateScope
+{
+    /// <summary>How deep elements may nest. Layout recurses once for each level.</summary>
+    public const int MaxDepth = 64;
+    /// <summary>
+    /// How many elements, rows and repeated items one document may hold: a repeat inside a repeat multiplies.
+    /// Room for a statement of tens of thousands of rows, and low enough that laying the document out ends:
+    /// a column that breaks over pages copies its remaining children for each page.
+    /// </summary>
+    public const int MaxElements = 250_000;
+    /// <summary>How many characters of text one document may hold after its placeholders are filled.</summary>
+    public const long MaxCharacters = 16_000_000;
+
+    private readonly List<TemplateData> _data = [];
+    private readonly Dictionary<string, TextStyle> _styles;
+    private int _depth, _elements;
+    private long _characters;
+
+    /// <param name="resources">The application's fonts, styles, images and hyphenators.</param>
+    /// <param name="data">The values; null for a check.</param>
+    /// <param name="styles">The styles the template defines, by name.</param>
+    /// <param name="page">The page, in a header or a footer; null in the content.</param>
+    public TemplateScope(TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles, PageContext? page)
+    {
+        Resources = resources;
+        if (data is not null) _data.Add(data);
+        Check = data is null;
+        _styles = styles;
+        Page = page;
+    }
+
+    /// <summary>The application's objects.</summary>
+    public TemplateResources Resources { get; }
+    /// <summary>True when the template is only checked, with no data.</summary>
+    public bool Check { get; }
+    /// <summary>The page a header or footer is built for; null elsewhere.</summary>
+    public PageContext? Page { get; }
+
+    /// <summary>Counts an element and a level of nesting; pair with <see cref="Leave"/>.</summary>
+    public void Enter(TemplateNode node)
+    {
+        Count(node);
+        if (++_depth > MaxDepth) throw node.Error($"elements are nested more than {MaxDepth} deep.");
+    }
+
+    /// <summary>Leaves the level <see cref="Enter"/> opened.</summary>
+    public void Leave() => _depth--;
+
+    /// <summary>Counts one element, row or repeated item against the limit.</summary>
+    public void Count(TemplateNode node)
+    {
+        if (++_elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat multiplies.");
+    }
+
+    // ---- styles ----
+
+    /// <summary>The style of that name: one the template defined, or else one the application supplied.</summary>
+    public bool TryGetStyle(string name, out TextStyle style) => _styles.TryGetValue(name, out style!) || Resources.Styles.TryGet(name, out style);
+
+    /// <summary>Records a style the template defines, in place of any earlier one of the same name.</summary>
+    public void DefineStyle(string name, TextStyle style) => _styles[name] = style;
+
+    // ---- data ----
+
+    private bool TryGet(string name, out object value)
+    {
+        // The innermost repeated item first, then what is around it.
+        for (int i = _data.Count - 1; i >= 0; i--)
+            if (_data[i].TryGet(name, out value)) return true;
+        value = "";
+        return false;
+    }
+
+    /// <summary>The text under a key that must be there, with its placeholders filled.</summary>
+    public string Text(TemplateNode owner, string key) => Expand(owner.Required(key));
+
+    /// <summary>The text of a node, with its placeholders filled.</summary>
+    public string Expand(TemplateNode text)
+    {
+        string result;
+        try
+        {
+            result = TemplateText.Expand(text.Text, (Scope: this, Node: text), static (s, name) => s.Scope.Value(s.Node, name));
+        }
+        catch (FormatException e)
+        {
+            throw text.Error(e.Message);
+        }
+        if ((_characters += result.Length) > MaxCharacters) throw text.Error($"the document's text grows past {MaxCharacters} characters.");
+        return result;
+    }
+
+    private string Value(TemplateNode node, string name)
+    {
+        if (name is TemplateText.PageNumber or TemplateText.PageCount)
+        {
+            if (Page is not { } page) throw node.Error($"{{{{{name}}}}} is known only in the header and the footer.");
+            return (name == TemplateText.PageNumber ? page.PageNumber : page.PageCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        if (Check) return "";
+        if (!TryGet(name, out object value)) throw node.Error($"the data has no value named '{name}'.");
+        return value as string ?? throw node.Error($"'{name}' is a list in the data; a placeholder takes a text.");
+    }
+
+    /// <summary>True when the data has a text that is not empty, or a list that is not empty, under the name.</summary>
+    public bool IsPresent(TemplateNode node, string name)
+    {
+        if (!TemplateText.IsName(name)) throw node.Error("when", "must be the name of a value in the data.");
+        if (Check) return true;
+        return TryGet(name, out object value) && value is not ("" or TemplateData[] { Length: 0 });
+    }
+
+    /// <summary>
+    /// Visits the entries of the array under a key, in order. An entry <c>{"repeat": "lines", "item": …}</c> is
+    /// visited once for each item of that list, with the item's values in front of the others, and an object
+    /// with <c>"when"</c> is skipped when its value is absent.
+    /// </summary>
+    public void Each(TemplateNode owner, string key, Action<TemplateNode> visit, bool required = false)
+    {
+        foreach (TemplateNode entry in owner.Items(key, required)) Visit(entry, visit);
+    }
+
+    private void Visit(TemplateNode entry, Action<TemplateNode> visit)
+    {
+        if (!entry.IsObject || !entry.Has("repeat"))
+        {
+            if (!entry.IsObject || entry.String("when") is not { } when || IsPresent(entry, when)) visit(entry);
+            return;
+        }
+
+        string name = entry.RequiredString("repeat");
+        if (!TemplateText.IsName(name)) throw entry.Error("repeat", "must be the name of a list in the data.");
+        TemplateNode item = entry.Required("item");
+        entry.Done();
+        Enter(entry);
+        try
+        {
+            if (Check)
+            {
+                Visit(item, visit);
+                return;
+            }
+            if (!TryGet(name, out object value)) throw entry.Error("repeat", $"the data has no list named '{name}'.");
+            if (value is not TemplateData[] items) throw entry.Error("repeat", $"'{name}' is a text in the data; a repeat takes a list.");
+            foreach (TemplateData data in items)
+            {
+                Count(entry);
+                _data.Add(data);
+                try { Visit(item.Again(), visit); }
+                finally { _data.RemoveAt(_data.Count - 1); }
+            }
+        }
+        finally { Leave(); }
+    }
+}
