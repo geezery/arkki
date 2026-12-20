@@ -3,6 +3,7 @@ using Arkki.Tests;
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
+    XmpTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -38,6 +39,7 @@ ValidationTests.Run();
 ReadmeTests.Run();
 PdfDocumentTests.Run();
 PdfA3bTests.Run();
+XmpTests.Run();
 PdfReaderTests.Run();
 AttachmentAndBookmarkTests.Run();
 MergeTests.Run();

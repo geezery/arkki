@@ -242,12 +242,8 @@ public sealed partial class PdfDocument
         if (_pages.Count == 0) throw new InvalidOperationException("A PDF document needs at least one page.");
 
         DateTimeOffset created = Info.CreationDate ?? DateTimeOffset.Now;
-        byte[]? archivalMetadata = null;
-        if (PdfA3b)
-        {
-            ValidatePdfA3b();
-            archivalMetadata = PdfA3bWriter.Metadata(Info, created);
-        }
+        if (PdfA3b) ValidatePdfA3b();
+        byte[]? metadata = PdfA3bWriter.Metadata(Info, created, PdfA3b, _xmpSchemas);
         string date = FormatDate(created);
         byte[] id16 = SHA256.HashData(Encoding.UTF8.GetBytes($"{Info.Title}|{date}|{_pages.Count}|{ContentFingerprint()}"))[..16];
 
@@ -371,7 +367,7 @@ public sealed partial class PdfDocument
         if (PrintAtActualSize) b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
-        if (archivalMetadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, archivalMetadata);
+        if (metadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, metadata, outputIntent: PdfA3b);
         if (associated.Count > 0)
         {
             b.Ascii(" /AF [");
