@@ -12,6 +12,11 @@ internal static partial class TemplateCodec
     private static readonly (string, HAlign)[] Aligns =
         [("left", HAlign.Left), ("center", HAlign.Center), ("right", HAlign.Right), ("justify", HAlign.Justify)];
 
+    private static readonly (string, TextPosition)[] Positions =
+        [("normal", TextPosition.Normal), ("superscript", TextPosition.Superscript), ("subscript", TextPosition.Subscript)];
+
+    private static readonly (string, TabAlign)[] TabAligns = [("left", TabAlign.Left), ("right", TabAlign.Right)];
+
     private static readonly (string, ListMarker)[] Markers =
         [("bullet", ListMarker.Bullet), ("dash", ListMarker.Dash), ("number", ListMarker.Number), ("lowerLetter", ListMarker.LowerLetter), ("none", ListMarker.None)];
 
@@ -130,6 +135,11 @@ internal static partial class TemplateCodec
                 Italic = v.Bool("italic", style.Italic),
                 Ink = v.Color("ink") ?? style.Ink,
                 LineHeight = v.Number("lineHeight", style.LineHeight, 0, 100),
+                Underline = v.Bool("underline", style.Underline),
+                Strikethrough = v.Bool("strikethrough", style.Strikethrough),
+                Position = v.Choice("position", style.Position, Positions),
+                Kerning = v.Bool("kerning", style.Kerning),
+                Ligatures = v.Bool("ligatures", style.Ligatures),
             };
             v.Done();
             return style;
@@ -155,6 +165,11 @@ internal static partial class TemplateCodec
         w.Bool("italic", style.Italic, plain.Italic);
         w.Color("ink", style.Ink);
         w.Number("lineHeight", style.LineHeight, plain.LineHeight);
+        w.Bool("underline", style.Underline, plain.Underline);
+        w.Bool("strikethrough", style.Strikethrough, plain.Strikethrough);
+        w.Choice("position", style.Position, plain.Position, Positions);
+        w.Bool("kerning", style.Kerning, plain.Kerning);
+        w.Bool("ligatures", style.Ligatures, plain.Ligatures);
         w.End();
     }
 

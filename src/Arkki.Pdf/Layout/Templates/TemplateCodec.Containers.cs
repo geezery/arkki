@@ -66,6 +66,7 @@ internal static partial class TemplateCodec
             Background = n.Color("background"),
             BorderColor = n.Color("borderColor"),
             BorderWidth = n.Length("borderWidth", 0.5),
+            CornerRadius = n.Length("cornerRadius", 0),
         };
     }
 
@@ -83,6 +84,7 @@ internal static partial class TemplateCodec
         w.Color("background", e.Background);
         w.Color("borderColor", e.BorderColor);
         w.Number("borderWidth", e.BorderWidth, 0.5);
+        w.Number("cornerRadius", e.CornerRadius, 0);
         w.Element("child", e.Child);
         w.End();
     }

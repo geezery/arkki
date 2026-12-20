@@ -90,6 +90,12 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
         if (value != fallback) json.WriteNumber(key, value);
     }
 
+    /// <summary>Writes a whole number when there is one.</summary>
+    public void Int(string key, int? value)
+    {
+        if (value is { } v) json.WriteNumber(key, v);
+    }
+
     /// <summary>Writes true or false unless it is the default.</summary>
     public void Bool(string key, bool value, bool fallback)
     {
@@ -162,6 +168,9 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
 
     /// <summary>Writes an image by the name the resources give it.</summary>
     public void Image(string key, PdfImage image) => json.WriteString(key, NameOf(resources.Images, image));
+
+    /// <summary>Writes a page graphic by the name the resources give it.</summary>
+    public void Graphic(string key, PdfGraphic graphic) => json.WriteString(key, NameOf(resources.Graphics, graphic));
 
     /// <summary>Writes a hyphenator, when there is one, by the name the resources give it.</summary>
     public void Hyphenator(string key, IHyphenator? hyphenator)

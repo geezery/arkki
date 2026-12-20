@@ -40,7 +40,7 @@ public sealed class DocumentTemplate
 
     /// <summary>
     /// Reads a template from UTF-8 JSON. Only the JSON itself is checked here; the elements are checked by
-    /// <see cref="Validate"/> and <see cref="Bind(TemplateResources, TemplateData)"/>, which know the fonts.
+    /// <see cref="Validate"/> and <see cref="Bind"/>, which know the fonts.
     /// </summary>
     /// <exception cref="InvalidDataException">The text is not a JSON object, or is larger than 4 MiB.</exception>
     public static DocumentTemplate Parse(ReadOnlySpan<byte> utf8Json)
@@ -108,8 +108,8 @@ public sealed class DocumentTemplate
     /// Texts keep their placeholders, so write <c>"Invoice {{number}}"</c> where the data goes. Repeats and
     /// <c>"when"</c> have no element in code and are added to the JSON afterwards.
     /// </summary>
-    /// <param name="document">The page set-up and the content. Its header, footer and overlays must be unset: they are code.</param>
-    /// <param name="resources">Names for every font family, image and hyphenator the tree uses. A text style the resources do not name is defined in the template.</param>
+    /// <param name="document">The page set-up and the content. Its header, footer, background and overlays must be unset: they are code.</param>
+    /// <param name="resources">Names for every font family, image, page graphic and hyphenator the tree uses. A text style the resources do not name is defined in the template.</param>
     /// <exception cref="NotSupportedException">The tree holds something that is code and not data, such as a <see cref="Custom"/> element.</exception>
     /// <exception cref="ArgumentException">The tree uses an object the resources do not name, or a value a template cannot hold.</exception>
     public static DocumentTemplate From(FlowDocument document, TemplateResources resources) => From(document, null, null, resources);
@@ -118,10 +118,10 @@ public sealed class DocumentTemplate
     /// Makes a template from a document built in code, with a header and a footer given as elements. In
     /// their texts <c>{{page}}</c> and <c>{{pages}}</c> stand for the page number and the page count.
     /// </summary>
-    /// <param name="document">The page set-up and the content. Its header, footer and overlays must be unset: they are code.</param>
+    /// <param name="document">The page set-up and the content. Its header, footer, background and overlays must be unset: they are code.</param>
     /// <param name="header">The element at the top of every page; null for none.</param>
     /// <param name="footer">The element at the bottom of every page; null for none.</param>
-    /// <param name="resources">Names for every font family, image and hyphenator the tree uses. A text style the resources do not name is defined in the template.</param>
+    /// <param name="resources">Names for every font family, image, page graphic and hyphenator the tree uses. A text style the resources do not name is defined in the template.</param>
     /// <exception cref="NotSupportedException">The tree holds something that is code and not data, such as a <see cref="Custom"/> element.</exception>
     /// <exception cref="ArgumentException">The tree uses an object the resources do not name, or a value a template cannot hold.</exception>
     public static DocumentTemplate From(FlowDocument document, Element? header, Element? footer, TemplateResources resources)
@@ -160,35 +160,23 @@ public sealed class DocumentTemplate
     public void Validate(TemplateResources resources)
     {
         ArgumentNullException.ThrowIfNull(resources);
-        TemplateCodec.ReadDocument(_root, resources, null, null, null);
+        TemplateCodec.ReadDocument(_root, resources, null);
     }
 
     /// <summary>
     /// Fills the template with <paramref name="data"/> and gives the document to render. The content is
-    /// built now; the header and the footer are built again for each page while rendering.
+    /// built now; the header and the footer are built again for each page while rendering. The page background
+    /// and the overlays, which are code, come from the resources.
     /// </summary>
     /// <param name="resources">The fonts, styles, images and hyphenators the template names, made for the document it is rendered to.</param>
     /// <param name="data">The values for the placeholders and the lists for the repeats. Do not change it before the document is rendered.</param>
     /// <exception cref="InvalidDataException">The template has a mistake, or names a value, a font or an image that was not supplied; the message says where.</exception>
     /// <exception cref="NotSupportedException">The template is of a newer format version than this library reads.</exception>
-    public FlowDocument Bind(TemplateResources resources, TemplateData data) => Bind(resources, data, null, null);
-
-    /// <summary>
-    /// Fills the template and adds what only code can draw: an overlay on every page, such as a watermark,
-    /// and one on the last page, such as a payment slip in the space the template keeps free with
-    /// <c>"lastPageReserve"</c>.
-    /// </summary>
-    /// <param name="resources">The fonts, styles, images and hyphenators the template names, made for the document it is rendered to.</param>
-    /// <param name="data">The values for the placeholders and the lists for the repeats. Do not change it before the document is rendered.</param>
-    /// <param name="pageOverlay">Becomes <see cref="FlowDocument.PageOverlay"/>; null for none.</param>
-    /// <param name="lastPageOverlay">Becomes <see cref="FlowDocument.LastPageOverlay"/>; null for none.</param>
-    /// <exception cref="InvalidDataException">The template has a mistake, or names a value, a font or an image that was not supplied; the message says where.</exception>
-    /// <exception cref="NotSupportedException">The template is of a newer format version than this library reads.</exception>
-    public FlowDocument Bind(TemplateResources resources, TemplateData data, Action<PdfCanvas, PageContext>? pageOverlay, Action<PdfCanvas, PageContext>? lastPageOverlay)
+    public FlowDocument Bind(TemplateResources resources, TemplateData data)
     {
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(data);
-        return TemplateCodec.ReadDocument(_root, resources, data, pageOverlay, lastPageOverlay);
+        return TemplateCodec.ReadDocument(_root, resources, data);
     }
 
     /// <summary>The template as indented JSON in UTF-8, with line feeds on every platform.</summary>

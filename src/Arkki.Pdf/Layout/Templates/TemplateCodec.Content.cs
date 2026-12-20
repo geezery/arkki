@@ -17,26 +17,37 @@ internal static partial class TemplateCodec
     }
 
     // {"type": "image", "image": "logo", "maxWidth": "50mm", "maxHeight": "20mm", "align": "right"}
+    // {"type": "image", "graphic": "vector-logo", "maxWidth": "50mm", "maxHeight": "20mm"}
     private static ImageBox ReadImage(TemplateNode n, TemplateScope s)
     {
+        double maxWidth = n.RequiredLength("maxWidth"), maxHeight = n.RequiredLength("maxHeight");
+        HAlign align = n.Choice("align", HAlign.Left, Aligns);
+        if (n.Child("graphic") is { } graphicName)
+        {
+            if (n.Has("image")) throw n.Error("give either \"image\" or \"graphic\", not both.");
+            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align)
+                : throw graphicName.Error($"no graphic is named '{Shorten(graphicName.Text)}'; {s.Resources.Graphics.Describe()}.");
+        }
         TemplateNode name = n.Required("image");
-        if (!s.Resources.Images.TryGet(name.Text, out PdfImage? image))
-            throw name.Error($"no image is named '{Shorten(name.Text)}'; {s.Resources.Images.Describe()}.");
-        return new ImageBox(image, n.RequiredLength("maxWidth"), n.RequiredLength("maxHeight"), n.Choice("align", HAlign.Left, Aligns));
+        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align)
+            : throw name.Error($"no image is named '{Shorten(name.Text)}'; {s.Resources.Images.Describe()}.");
     }
 
     private static void WriteImage(ImageBox e, TemplateOutput w)
     {
         w.Begin("image");
-        w.Image("image", e.Image);
+        if (e.Image is { } image) w.Image("image", image);
+        else w.Graphic("graphic", e.Graphic!);
         w.Number("maxWidth", e.MaxWidth);
         w.Number("maxHeight", e.MaxHeight);
         w.Choice("align", e.Align, HAlign.Left, Aligns);
         w.End();
     }
 
-    // More than the largest QR code holds; a longer text is refused before any symbology sizes a matrix for it.
+    // More than the largest symbol of any of them holds; a longer text is refused before any symbology sizes a matrix for it.
     private const int MaxBarcodeText = 8000;
+
+    private const string Symbologies = "code128, ean13, itf14, qr, dataMatrix, pdf417";
 
     // {"type": "barcode", "symbology": "code128", "text": "{{barcode}}", "width": "105mm", "height": "12mm"}
     private static BarcodeBox ReadBarcode(TemplateNode n, TemplateScope s)
@@ -46,8 +57,11 @@ internal static partial class TemplateCodec
         {
             "code128" => new Code128(),
             "ean13" => new Ean13(),
+            "itf14" => new Itf14(),
             "qr" => new QrCode(n.Choice("errorCorrection", QrErrorCorrection.M, QrLevels)),
-            _ => throw name.Error("must be one of: code128, ean13, qr."),
+            "dataMatrix" => new DataMatrix { Gs1 = n.Bool("gs1", false) },
+            "pdf417" => new Pdf417 { ErrorCorrectionLevel = n.Int("errorCorrectionLevel", 0, 8), Columns = n.Int("columns", 1, 30) },
+            _ => throw name.Error($"must be one of: {Symbologies}."),
         };
         TemplateNode text = n.Required("text");
         double width = n.RequiredLength("width"), height = n.RequiredLength("height");
@@ -75,9 +89,19 @@ internal static partial class TemplateCodec
         {
             case Code128: w.Json.WriteString("symbology", "code128"); break;
             case Ean13: w.Json.WriteString("symbology", "ean13"); break;
+            case Itf14: w.Json.WriteString("symbology", "itf14"); break;
             case QrCode qr:
                 w.Json.WriteString("symbology", "qr");
                 w.Choice("errorCorrection", qr.Level, QrErrorCorrection.M, QrLevels);
+                break;
+            case DataMatrix matrix:
+                w.Json.WriteString("symbology", "dataMatrix");
+                w.Bool("gs1", matrix.Gs1, false);
+                break;
+            case Pdf417 pdf417:
+                w.Json.WriteString("symbology", "pdf417");
+                w.Int("errorCorrectionLevel", pdf417.ErrorCorrectionLevel);
+                w.Int("columns", pdf417.Columns);
                 break;
             default:
                 throw new NotSupportedException($"{e.Symbology.GetType().Name} is not a barcode symbology a template can name.");

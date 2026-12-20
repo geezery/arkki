@@ -1,9 +1,10 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>
-/// The objects a template names: font families, text styles, images and hyphenators. A template holds names
-/// only, never a file path or a URL; the application loads the objects and hands them over here. Fonts belong
-/// to one <see cref="PdfDocument"/>, so a set of resources is made for each document.
+/// The objects a template names: font families, text styles, images, page graphics and hyphenators. A template
+/// holds names only, never a file path; the application loads the objects and hands them over here. Fonts
+/// belong to one <see cref="PdfDocument"/>, so a set of resources is made for each document. What only code can
+/// draw, the page background and the overlays, is given here too.
 /// <code>var resources = new TemplateResources().AddFont("sans", fonts).AddImage("logo", logo);</code>
 /// </summary>
 public sealed class TemplateResources
@@ -11,6 +12,7 @@ public sealed class TemplateResources
     private readonly Named<FontFamily> _fonts = new("font");
     private readonly Named<TextStyle> _styles = new("style");
     private readonly Named<PdfImage> _images = new("image");
+    private readonly Named<PdfGraphic> _graphics = new("graphic");
     private readonly Named<IHyphenator> _hyphenators = new("hyphenator");
 
     /// <summary>Supplies the font family a template calls <paramref name="name"/>.</summary>
@@ -25,12 +27,28 @@ public sealed class TemplateResources
     /// <summary>Supplies the image a template calls <paramref name="name"/>.</summary>
     public TemplateResources AddImage(string name, PdfImage image) { _images.Add(name, image); return this; }
 
+    /// <summary>Supplies the page graphic, such as a vector logo, that a template calls <paramref name="name"/>.</summary>
+    public TemplateResources AddGraphic(string name, PdfGraphic graphic) { _graphics.Add(name, graphic); return this; }
+
     /// <summary>Supplies the hyphenation rules a template calls <paramref name="name"/>.</summary>
     public TemplateResources AddHyphenator(string name, IHyphenator hyphenator) { _hyphenators.Add(name, hyphenator); return this; }
+
+    /// <summary>Becomes <see cref="FlowDocument.PageBackground"/> of the bound document: drawn on every page under its content, such as a letterhead.</summary>
+    public Action<PdfCanvas, PageContext>? PageBackground { get; set; }
+
+    /// <summary>Becomes <see cref="FlowDocument.PageOverlay"/> of the bound document: drawn on every page over its content, such as a watermark.</summary>
+    public Action<PdfCanvas, PageContext>? PageOverlay { get; set; }
+
+    /// <summary>
+    /// Becomes <see cref="FlowDocument.LastPageOverlay"/> of the bound document: drawn on the last page, such as
+    /// a payment slip in the space the template keeps free with <c>"lastPageReserve"</c>.
+    /// </summary>
+    public Action<PdfCanvas, PageContext>? LastPageOverlay { get; set; }
 
     internal Named<FontFamily> Fonts => _fonts;
     internal Named<TextStyle> Styles => _styles;
     internal Named<PdfImage> Images => _images;
+    internal Named<PdfGraphic> Graphics => _graphics;
     internal Named<IHyphenator> Hyphenators => _hyphenators;
 
     /// <summary>Objects of one kind by name, in the order they were added, so that every answer and message is the same on each run.</summary>

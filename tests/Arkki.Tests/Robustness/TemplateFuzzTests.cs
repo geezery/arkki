@@ -63,6 +63,12 @@ internal static class TemplateFuzzTests
         {
             Content = new Column(
                 new TextBlock([new TextSpan("Due ", body), new TextSpan("{{due}}", body with { Bold = true, Ink = Color.Gray(0.35) })], HAlign.Justify) { SpaceAfter = 4 },
+                new TextBlock([new TextSpan("office\t{{name}}", body with { Underline = true, Kerning = true, Ligatures = true, Position = TextPosition.Superscript }) { Link = new Uri("https://example.com/{{name}}") }])
+                    { TabStops = [new TabStop(200, TabAlign.Right, ".")], MinLinesAtBreak = 2 },
+                new Box(new Spacer(10)) { Background = Color.Gray(0.9), CornerRadius = 4 },
+                new BarcodeBox(new Arkki.Pdf.Barcodes.DataMatrix { Gs1 = true }, "(01)06401234567891", 40, 40),
+                new BarcodeBox(new Arkki.Pdf.Barcodes.Pdf417 { Columns = 4 }, "{{name}}", 150, 40),
+                new BarcodeBox(new Arkki.Pdf.Barcodes.Itf14(), "0640123456789", 150, 40),
                 new Row { Spacing = 4 }.Add(Len.Star(), new TextBlock("left", body).Padding(4).Border(Color.Black)).Add(Len.Pt(80), new ImageBox(TemplateSamples.Logo, 80, 30)),
                 new Rule(Color.Black), new Spacer(10), new TextBlock("Heading", body).KeepWithNext(), table.KeepTogether(),
                 new ListBlock(body, ListMarker.LowerLetter).Add("one").Add(new ListBlock(body).Add("nested")),

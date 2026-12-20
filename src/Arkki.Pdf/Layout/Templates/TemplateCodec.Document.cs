@@ -22,8 +22,7 @@ internal static partial class TemplateCodec
     /// Reads a whole template into a document ready to render. With no <paramref name="data"/> the template
     /// is only checked: every part of it is read, with every value counted as present.
     /// </summary>
-    public static FlowDocument ReadDocument(JsonElement json, TemplateResources resources, TemplateData? data,
-        Action<PdfCanvas, PageContext>? pageOverlay, Action<PdfCanvas, PageContext>? lastPageOverlay)
+    public static FlowDocument ReadDocument(JsonElement json, TemplateResources resources, TemplateData? data)
     {
         var root = new TemplateNode(json);
         if (!root.IsObject) throw root.Error("a template is a JSON object.");
@@ -96,7 +95,7 @@ internal static partial class TemplateCodec
             Footer = PageElement(footer, resources, data, styles),
             Content = content,
             HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
-            PageOverlay = pageOverlay, LastPageOverlay = lastPageOverlay,
+            PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
         };
     }
 
@@ -119,9 +118,9 @@ internal static partial class TemplateCodec
         if (document.Header is not null || document.Footer is not null)
             throw new NotSupportedException(
                 "FlowDocument.Header and FlowDocument.Footer are code, which a template cannot store. Leave them unset and pass the header and footer as elements; {{page}} and {{pages}} in their texts stand for the page number and the page count.");
-        if (document.PageOverlay is not null || document.LastPageOverlay is not null)
+        if (document.PageBackground is not null || document.PageOverlay is not null || document.LastPageOverlay is not null)
             throw new NotSupportedException(
-                "FlowDocument.PageOverlay and FlowDocument.LastPageOverlay are code, which a template cannot store. Leave them unset and pass them to DocumentTemplate.Bind.");
+                "FlowDocument.PageBackground, FlowDocument.PageOverlay and FlowDocument.LastPageOverlay are code, which a template cannot store. Leave them unset and set them on the TemplateResources the template is bound with.");
 
         var plain = new FlowDocument { Content = document.Content };
         w.Json.WriteStartObject();

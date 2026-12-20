@@ -112,9 +112,22 @@ internal static class TemplateTests
         Check("a template's style takes the place of the application's", house.AsSpan().SequenceEqual(code));
 
         // Overlays are code: they come in at binding.
-        int drawn = 0, last = 0;
-        Render(sans => DocumentTemplate.Parse(Invoice).Bind(Resources(sans), InvoiceData(lines: 120), (_, _) => drawn++, (_, _) => last++));
-        Check("overlays given at binding are drawn", drawn == 4 && last == 1, $"{drawn} and {last}");
+        int under = 0, drawn = 0, last = 0;
+        Render(sans =>
+        {
+            TemplateResources resources = Resources(sans);
+            resources.PageBackground = (_, _) => under++;
+            resources.PageOverlay = (_, _) => drawn++;
+            resources.LastPageOverlay = (_, _) => last++;
+            return DocumentTemplate.Parse(Invoice).Bind(resources, InvoiceData(lines: 120));
+        });
+        Check("the background and the overlays of the resources are drawn", under == 4 && drawn == 4 && last == 1, $"{under}, {drawn} and {last}");
+
+        // A link takes a placeholder, so each invoice can open its own payment page.
+        string linked = Doc("""{"type": "text", "text": "Pay here", "style": "body", "link": "https://example.com/pay/{{number}}"}""");
+        byte[] withLink = Render(linked, new TemplateData().Set("number", "1187"));
+        byte[] linkInCode = Render(sans => new FlowDocument { Content = new TextBlock([new TextSpan("Pay here", new TextStyle(sans, 10)) { Link = new Uri("https://example.com/pay/1187") }]) });
+        Check("a link with a placeholder", withLink.AsSpan().SequenceEqual(linkInCode));
     }
 
     /// <summary>A tree with every element and property a template holds, built in code.</summary>
@@ -123,6 +136,8 @@ internal static class TemplateTests
         var body = new TextStyle(sans, 9);
         TextStyle bold = body with { Bold = true };
         TextStyle odd = new(sans, 11.5, Bold: true, Ink: Color.Gray(0.35), LineHeight: 1.4, Italic: true);
+        TextStyle marked = body with { Underline = true, Strikethrough = true, Kerning = true, Ligatures = true };
+        TextStyle raised = body with { Position = TextPosition.Superscript };
         var table = new Table([new TableColumn(Len.Star(2)), new TableColumn(Len.Pt(60.5), HAlign.Right), new TableColumn(Len.Star(), HAlign.Center)])
         {
             CellPaddingX = 4, CellPaddingY = 3, HeaderBackground = Color.Gray(0.9), HeaderRule = Color.Black, RowRule = Color.FromHex("#cccccc"), RuleWidth = 0.6,
@@ -139,6 +154,11 @@ internal static class TemplateTests
             Content = new Column(
                 new TextBlock("Everything {{number}}", odd, HAlign.Center) { SpaceBefore = 3, SpaceAfter = 9 },
                 new TextBlock([new TextSpan("Due ", body), new TextSpan("7.12.2026", bold), new TextSpan(" kirjasto­kortti", odd)], HAlign.Justify) { Hyphenator = hyphenator },
+                new TextBlock([new TextSpan("AVATAR office", marked), new TextSpan("2", raised), new TextSpan("x", body with { Position = TextPosition.Subscript }),
+                    new TextSpan(" arkki.dev", body) { Link = new Uri("https://arkki.dev/a?b=c") }]) { MinLinesAtBreak = 2 },
+                new TextBlock([new TextSpan("mail us", bold) { Link = new Uri("mailto:info@example.com") }]),
+                new TextBlock("Terms of delivery\t12\tend", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, "."), new TabStop(100)] },
+                new Box(new ImageBox(Vector, 60, 40, HAlign.Center)) { Left = 3, Top = 3, Right = 3, Bottom = 3, Background = Color.Gray(0.9), BorderColor = Color.Black, CornerRadius = 4 },
                 new Row { Spacing = 10 }
                     .Add(Len.Star(), new TextBlock("left", body).Padding(4).Background(Color.Gray(0.95)))
                     .Add(Len.Mm(30), new Box(new TextBlock("right", body)) { Left = 1, Top = 2, Right = 3, Bottom = 4, BorderColor = Color.Black, BorderWidth = 1.5 })
@@ -156,8 +176,26 @@ internal static class TemplateTests
                 new BarcodeBox(new Code128(), "A-1187", 200, 40, HAlign.Center),
                 new BarcodeBox(new Ean13(), "640123456789", 120, 50),
                 new BarcodeBox(new QrCode(QrErrorCorrection.Q), "https://example.com/{{number}}", 80, 80, HAlign.Right),
-                new BarcodeBox(new QrCode(), "plain", 60, 60)) { Spacing = 5 },
+                new BarcodeBox(new QrCode(), "plain", 60, 60),
+                new BarcodeBox(new Itf14(), "0640123456789", 150, 40),
+                new BarcodeBox(new DataMatrix(), "plain", 40, 40),
+                new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)06401234567891", 40, 40),
+                new BarcodeBox(new Pdf417(), "plain", 150, 40),
+                new BarcodeBox(new Pdf417 { ErrorCorrectionLevel = 4, Columns = 5 }, "with options", 150, 60)) { Spacing = 5 },
         };
+    }
+
+    /// <summary>A page of a PDF as a graphic: a rule and a word.</summary>
+    private static readonly PdfGraphic Vector = MakeVector();
+
+    private static PdfGraphic MakeVector()
+    {
+        var document = new PdfDocument();
+        document.Info.CreationDate = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        PdfCanvas canvas = document.AddPage(120, 80).Canvas;
+        canvas.Line(10, 40, 110, 40);
+        canvas.Text(document.AddFont(TestData.Regular), 12, 10, 30, "vector");
+        return PdfGraphic.Load(document.ToArray());
     }
 
     private sealed class EveryThird : IHyphenator
@@ -174,7 +212,7 @@ internal static class TemplateTests
         byte[] fromCode = Render(sans => Everything(sans, hyphenator));
         byte[] fromJson = Render(sans =>
         {
-            TemplateResources resources = Resources(sans).AddHyphenator("third", hyphenator).AddStyle("body", new TextStyle(sans, 9));
+            TemplateResources resources = Resources(sans).AddHyphenator("third", hyphenator).AddStyle("body", new TextStyle(sans, 9)).AddGraphic("vector", Vector);
             json = DocumentTemplate.From(Everything(sans, hyphenator), resources).ToJson();
             return DocumentTemplate.Parse(json).Bind(resources, data);
         });
@@ -228,6 +266,11 @@ internal static class TemplateTests
             () => DocumentTemplate.From(new FlowDocument { Content = new Spacer(1), Footer = _ => null }, resources));
         Refused<NotSupportedException>("an overlay is refused", "LastPageOverlay",
             () => DocumentTemplate.From(new FlowDocument { Content = new Spacer(1), LastPageOverlay = (_, _) => { } }, resources));
+        Refused<NotSupportedException>("a page background is refused", "PageBackground",
+            () => DocumentTemplate.From(new FlowDocument { Content = new Spacer(1), PageBackground = (_, _) => { } }, resources));
+        Refused<ArgumentException>("a graphic the resources do not name", "graphic", () => DocumentTemplate.From(Flow(new ImageBox(Vector, 10, 10)), resources));
+        Refused<ArgumentException>("a link of a kind a template does not hold", "$.content.link",
+            () => DocumentTemplate.From(Flow(new TextBlock([new TextSpan("x", body) { Link = new Uri("ftp://example.com/") }])), resources));
         Refused<NotSupportedException>("a barcode from a matrix is refused", "matrix",
             () => DocumentTemplate.From(Flow(new BarcodeBox(new Code128().Encode("1"), 50, 20)), resources));
         Refused<NotSupportedException>("a symbology of the application's own is refused by name", nameof(OwnSymbology),
@@ -345,6 +388,17 @@ internal static class TemplateTests
         Bad("a style name that is no name", """{"version": 1, "styles": {"a b": {"font": "sans"}}, "content": {"type": "pageBreak"}}""", "$.styles");
         Bad("a missing image", Doc("""{"type": "image", "image": "stamp", "maxWidth": 10, "maxHeight": 10}"""), "$.content.image: no image is named 'stamp'; the application supplies: logo");
         Bad("a file path is only a name that is missing", Doc("""{"type": "image", "image": "C:\\logo.png", "maxWidth": 10, "maxHeight": 10}"""), "$.content.image");
+        Bad("a missing graphic", Doc("""{"type": "image", "graphic": "letterhead", "maxWidth": 10, "maxHeight": 10}"""), "$.content.graphic: no graphic is named 'letterhead'; the application supplies no graphics");
+        Bad("an image and a graphic", Doc("""{"type": "image", "image": "logo", "graphic": "logo", "maxWidth": 10, "maxHeight": 10}"""), "not both");
+        Bad("a link that runs a script", Doc("""{"type": "text", "text": "x", "style": "body", "link": "javascript:alert(1)"}"""), "$.content.link");
+        Bad("a link to a file", Doc("""{"type": "text", "text": "x", "style": "body", "link": "file:///etc/passwd"}"""), "$.content.link");
+        Bad("a link that is no address", Doc("""{"type": "text", "text": "x", "style": "body", "link": "example.com"}"""), "$.content.link");
+        Bad("a link from the data that is no address", Doc("""{"type": "text", "text": "x", "style": "body", "link": "{{url}}"}"""), "$.content.link", new TemplateData().Set("url", "javascript:alert(1)"));
+        Bad("a link beside spans", Doc("""{"type": "text", "style": "body", "link": "https://example.com", "spans": [{"text": "x"}]}"""), "$.content");
+        Bad("a tab stop with an empty leader", Doc("""{"type": "text", "text": "x", "style": "body", "tabStops": [{"position": 10, "leader": ""}]}"""), "$.content.tabStops[0]");
+        Bad("no lines at a break", Doc("""{"type": "text", "text": "x", "style": "body", "minLinesAtBreak": 0}"""), "$.content.minLinesAtBreak");
+        Bad("a text position that is none", Doc("""{"type": "text", "text": "x", "style": {"base": "body", "position": "above"}}"""), "$.content.style.position");
+        Bad("a PDF417 level out of range", Doc("""{"type": "barcode", "symbology": "pdf417", "errorCorrectionLevel": 9, "text": "1", "width": 50, "height": 20}"""), "$.content.errorCorrectionLevel");
         Bad("a missing hyphenator", Doc("""{"type": "text", "text": "x", "style": "body", "hyphenator": "fi"}"""), "$.content.hyphenator: no hyphenator is named 'fi'; the application supplies no hyphenators");
         Bad("a negative length", Doc("""{"type": "spacer", "height": -1}"""), "$.content.height");
         Bad("a length in an unknown unit", Doc("""{"type": "spacer", "height": "2cm"}"""), "$.content.height");
@@ -363,7 +417,7 @@ internal static class TemplateTests
         Bad("a header that does not cover the columns", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}, {"width": "*"}], "header": {"cells": ["a"]}, "rows": []}"""), "$.content.header");
         Bad("an unknown key in a row style", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}], "rows": [{"style": {"colour": 1}, "cells": ["a"]}]}"""), "$.content.rows[0].style");
         Bad("a span of no columns", Doc("""{"type": "columnSpan", "columns": 0, "content": {"type": "pageBreak"}}"""), "$.content.columns");
-        Bad("an unknown symbology", Doc("""{"type": "barcode", "symbology": "pdf417", "text": "1", "width": 50, "height": 20}"""), "$.content.symbology");
+        Bad("an unknown symbology", Doc("""{"type": "barcode", "symbology": "aztec", "text": "1", "width": 50, "height": 20}"""), "$.content.symbology");
         Bad("a text the barcode cannot hold", Doc("""{"type": "barcode", "symbology": "ean13", "text": "12", "width": 50, "height": 20}"""), "$.content.text: the ean13 barcode cannot hold this text");
         Bad("data the barcode cannot hold", Doc("""{"type": "barcode", "symbology": "ean13", "text": "{{ean}}", "width": 50, "height": 20}"""), "$.content.text", new TemplateData().Set("ean", "abc"));
         Bad("an error correction level on a linear barcode", Doc("""{"type": "barcode", "symbology": "code128", "errorCorrection": "H", "text": "1", "width": 50, "height": 20}"""), "\"errorCorrection\"");

@@ -145,6 +145,9 @@ internal sealed class TemplateNode
         return n;
     }
 
+    /// <summary>A whole number in a range; null when the key is absent.</summary>
+    public int? Int(string key, int min, int max) => Has(key) ? Int(key, min, min, max) : null;
+
     /// <summary>A plain number in a range, such as a line height.</summary>
     public double Number(string key, double fallback, double min, double max) =>
         Find(key, out JsonElement v) ? ParseNumber(v, key, min, max) : fallback;
