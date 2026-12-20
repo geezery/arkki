@@ -14,10 +14,12 @@
 ## Layers
 
 ```
-(sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode
-Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocument)
+(sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
+(sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
+Arkki.Pdf        Template: JSON + data -> Element tree, and back       (DocumentTemplate)
+                 Layout:   Element tree -> Fragments -> pages          (FlowDocument)
                  Canvas:   immediate-mode drawing, top-left origin     (PdfCanvas)
-                 Objects:  fonts, images, barcodes                     (PdfFont, PdfImage, barcodes)
+                 Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
                  Writer:   objects, streams, xref                      (PdfWriter, internal)
                  Reader:   xref, objects, page tree of existing files  (PdfReader)
                  Merging:  copy pages and what they reference          (PageImporter, internal)
@@ -27,20 +29,65 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
+- **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
+  `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
+  script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
+  applied against a space, so a word measures the same alone and in a line, and a justified line
+  can be drawn word by word. A fallback family is chosen character by character. The canvas never
+  shapes: forms are measured with `PdfFont.Width`.
 - **Images.** `PdfImage` is decoded and compressed once, then reused by every document. A PNG
   is stored in the smallest lossless form found: grey for grey RGB, an indexed palette for up to
-  256 colours, and Flate with per-row PNG prediction only when that beats plain Flate.
+  256 colours, and Flate with per-row PNG prediction only when that beats plain Flate. A JPEG's
+  data is never decoded; its EXIF orientation is read and applied in the matrix that places it.
+- **Page graphics.** `PdfGraphic` copies one page of a PDF, with everything it references, into
+  serialized objects whose references are left open, and forgets the reader: that makes it
+  immutable and shareable like a `PdfImage`. A document that draws it numbers the objects and
+  writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
+  applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
+  parser.
 - **Reader.** `PdfReader` parses the cross-reference (tables, streams, `/Prev` chains, hybrid
   files) and falls back to scanning for `n g obj` when it is missing or wrong. Objects are parsed
-  on demand; stream data is never decoded except for cross-reference and object streams.
+  on demand; stream data is never decoded except for cross-reference and object streams, a page's
+  content when its text is asked for, and an attachment when its bytes are. What the reader follows
+  through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
+  visited once and limited in depth and count.
+- **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
+  attachments. They stay objects of the source and are copied when the document is saved, like the
+  pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
+  as stored.
+- **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
+  attachment and four properties in the XMP. The core has the general hooks (an attachment's
+  relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the
+  sample puts them together.
 - **Merging.** Imported pages are written by `PageImporter`, which copies each referenced object
   once per source and writes objects with identical bytes once in total, keyed by SHA-256. The
   logo and fonts shared by a batch of invoices are therefore stored once. References to pages
   that are not imported (links, outlines) become null so they do not pull the rest of the source
   in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped.
+- **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
+  their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
+  through it, because both must leave what earlier signatures cover exactly as it is.
+- **Forms.** Field appearances are form XObjects written by `FieldAppearance`, into a new file or into
+  an update. Flattening paints those same forms into the page content after everything else and drops
+  the widgets and the fields, so a flattened page looks as the form did.
 - **Layout.** Every element answers one question: "given this width and height, what fits?"
   The answer is `Full`, `Partial` (with a remainder for the next page) or `None`. Layout
   produces fragments; drawing happens after pagination, so "page 2 (5)" needs no second pass.
+  `FlowDocument` also tells each element how much height an empty page would give it (an internal
+  overload of `Layout`; the public one is unchanged). What is taller than that can never be kept
+  whole, so `KeepTogether`, `Row`, `Table` and `Column` give up a keep exactly there, as a last
+  resort, instead of waiting for a page that never comes. Elements written outside the library
+  do not see the page height and behave as they always did.
+- **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
+  top of the layout and adds nothing to it: binding builds the elements code would build, and from then
+  on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
+  value is. There are no expressions and no formats, since formatting needs a culture and Arkki has
+  none. Fonts and images are named in the template and supplied by the application, so a template can
+  never reach the file system or the network. The JSON is read with `JsonDocument` and written with
+  `Utf8JsonWriter` by hand: no serializer, no reflection. A tenant writes the template, so it is
+  untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
+  size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
+  and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
 
 ## Source layout
 
@@ -51,26 +98,29 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 ```
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
-  Drawing/       PdfCanvas, Color, Unit, PageSize                   (Arkki.Pdf)
+  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize   (Arkki.Pdf)
   Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
-  Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, QrCode (Arkki.Pdf.Barcodes)
+  Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)
   Layout/        element tree and pagination                        (Arkki.Pdf.Layout)
     Core/        Element, Fragment, LayoutResult, Len, modifiers
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
-    Tables/      Table, TableColumn, ColumnSpan
-    Pagination/  FlowDocument, Margins, PageContext
+    Tables/      Table, TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure
+    Templates/   DocumentTemplate, TemplateResources, TemplateData, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
-  Merging/       PageImporter                                       (Arkki.Pdf.Merging, internal)
+  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
-  Payments/      Iban, PaymentReference, BankBarcode
+  Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
   Formatting/    FiFormat, JSON text loader
   Messages/      Finvoice model and FinvoiceReader
   Giro/          credit transfer form, GiroTexts + giro-texts.json
   Invoices/      FinvoiceRenderer, InvoiceTheme, InvoiceTexts + invoice-texts-fi.json
+samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
+                 HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
 ```
 
@@ -91,13 +141,15 @@ Three styles were considered.
 
 Arkki uses the third style, with the canvas available underneath (`Custom` element, page
 overlays) for fixed forms such as the giro. The deciding reason is the ERP use case: tenant
-specific invoice templates must be storable as data, which a lambda DSL cannot express. A
-lambda-style builder can be added later as a thin layer that produces the same tree.
+specific invoice templates must be storable as data, which a lambda DSL cannot express.
+`DocumentTemplate` is that storage. A lambda-style builder can be added later as a thin layer that
+produces the same tree.
 
 ## Sample: credit transfer form, specification and measured result
 
-Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensions) and
-*Pankkiviivakoodi-opas / Bank Bar Code Guide* 5.3.
+Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensions),
+*Pankkiviivakoodi-opas / Bank Bar Code Guide* 5.3 and *Guidelines for the QR code in the Credit
+Transfer Forms* (July 2015), which applies the European Payments Council's EPC069-12.
 
 | Item | Specification | Rendered (600 dpi measurement) |
 |---|---|---|
@@ -111,6 +163,7 @@ Sources: Finance Finland, *Tilisiirto-opas* section 2.16 (form model and dimensi
 | Guide texts | 7 pt; title 8 pt; legal text 6 pt | as specified |
 | Printed data | at least 9 pt | 10 pt |
 | Barcode | Code 128 set C, 54 digits, length 70–105 mm, height 10.0–12.7 mm, quiet zones 20 mm | 104.0 mm × 12.0 mm, quiet zones 20.3 / 22.3 mm |
+| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide |
 
 Open points, to be checked against a printed original:
 
@@ -121,16 +174,16 @@ Open points, to be checked against a printed original:
 - `PrintScaling /None` is set so viewers print at actual size; printing with "fit to page"
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
+- The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
+  veraPDF checks the PDF/A-3b side in CI.
 
 ## Roadmap
 
 Library:
 
-1. Table rows that split across pages.
-2. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-3. Kerning (GPOS/kern), hyphenation and CFF-based OpenType fonts.
-4. Templates as data (JSON) and a lambda-style builder on top of the element tree.
-5. Tagged PDF / PDF/UA.
+1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
+2. Hyphenation, and subsetting of CFF-based OpenType fonts (they are embedded whole today).
+3. A lambda-style builder on top of the element tree.
+4. Tagged PDF / PDF/UA.
 
-Finvoice sample: payment QR on the form, Swedish
-and English texts.
+Finvoice sample: Swedish and English texts.

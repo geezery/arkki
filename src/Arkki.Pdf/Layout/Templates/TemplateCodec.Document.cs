@@ -1,0 +1,160 @@
+using System.Text.Json;
+
+namespace Arkki.Pdf.Layout;
+
+/// <content>The template as a whole: its version, the page set-up, the styles, the header, the footer and the content.</content>
+internal static partial class TemplateCodec
+{
+    /// <summary>The version of the format this library reads and writes.</summary>
+    private const int Version = 1;
+
+    private const double MaxPageSide = 14400;
+
+    private static readonly (string, (double Width, double Height))[] PageSizes =
+    [
+        ("A0", PageSize.A0), ("A1", PageSize.A1), ("A2", PageSize.A2), ("A3", PageSize.A3), ("A4", PageSize.A4),
+        ("A5", PageSize.A5), ("A6", PageSize.A6), ("A7", PageSize.A7), ("B4", PageSize.B4), ("B5", PageSize.B5),
+        ("C4", PageSize.C4), ("C5", PageSize.C5), ("C6", PageSize.C6), ("DL", PageSize.DL), ("Letter", PageSize.Letter),
+        ("Legal", PageSize.Legal), ("Tabloid", PageSize.Tabloid), ("Executive", PageSize.Executive),
+    ];
+
+    /// <summary>
+    /// Reads a whole template into a document ready to render. With no <paramref name="data"/> the template
+    /// is only checked: every part of it is read, with every value counted as present.
+    /// </summary>
+    public static FlowDocument ReadDocument(JsonElement json, TemplateResources resources, TemplateData? data)
+    {
+        var root = new TemplateNode(json);
+        if (!root.IsObject) throw root.Error("a template is a JSON object.");
+        int version = root.Has("version") ? root.Int("version", 0, 1, int.MaxValue) : throw root.Error($"the key \"version\" is missing; this library writes {Version}.");
+        if (version > Version)
+            throw new NotSupportedException($"The template is of format version {version}; this version of Arkki reads up to {Version}.");
+
+        var styles = new Dictionary<string, TextStyle>(StringComparer.Ordinal);
+        var scope = new TemplateScope(resources, data, styles, null);
+        if (root.Child("styles") is { } defined)
+        {
+            // In the order written: a style may build on one above it, or on one the application supplies.
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (name, value) in defined.Members())
+            {
+                if (!TemplateText.IsName(name)) throw defined.Error($"'{Shorten(name)}' cannot name a style: use letters, digits, '_', '.' or '-'.");
+                if (!names.Add(name)) throw value.Error("the style is defined twice.");
+                if (value.IsString) throw value.Error("a style is defined by an object with a \"font\" or a \"base\".");
+                scope.DefineStyle(name, ReadStyle(value, scope));
+            }
+        }
+
+        Element content = ReadOne(root.Required("content"), scope);
+        var plain = new FlowDocument { Content = content };
+        var (width, height) = (plain.PageWidth, plain.PageHeight);
+        Margins margins = plain.Margins;
+        double headerGap = plain.HeaderGap, reserve = plain.LastPageReserve;
+        double? footerGap = plain.FooterGap;
+        if (root.Child("page") is { } page)
+        {
+            // "size": "A4", or "width" and "height"; "landscape" turns either on its side.
+            if (page.Has("size"))
+            {
+                if (page.Has("width") || page.Has("height")) throw page.Error("give either \"size\" or \"width\" and \"height\", not both.");
+                (width, height) = page.Choice("size", PageSize.A4, PageSizes);
+            }
+            else if (page.Has("width") || page.Has("height"))
+            {
+                (width, height) = (page.RequiredLength("width"), page.RequiredLength("height"));
+            }
+            if (page.Bool("landscape", false)) (width, height) = PageSize.Landscape((width, height));
+            // What PdfDocument.AddPage accepts; found here, a wrong size has a place in the template to point at.
+            if (width > MaxPageSide || height > MaxPageSide) throw page.Error($"a page is at most {MaxPageSide} points (200 inches) on a side.");
+
+            // "margins": "15mm" for all four, or an object naming the sides that differ from the usual ones.
+            if (page.Child("margins") is { } m)
+            {
+                if (!m.IsObject) margins = new Margins(m.AsLength(), m.AsLength(), m.AsLength(), m.AsLength());
+                else
+                {
+                    margins = new Margins(m.Length("left", margins.Left), m.Length("top", margins.Top), m.Length("right", margins.Right), m.Length("bottom", margins.Bottom));
+                    m.Done();
+                }
+            }
+            headerGap = page.Length("headerGap", headerGap);
+            footerGap = page.Length("footerGap") ?? footerGap;
+            reserve = page.Length("lastPageReserve", reserve);
+            page.Done();
+            // A page with no room would only fail later, in the middle of rendering.
+            if (width - margins.Left - margins.Right < 1 || height - margins.Top - margins.Bottom - reserve < 1)
+                throw page.Error("the size and the margins leave no room for content.");
+        }
+
+        TemplateNode? header = root.Child("header"), footer = root.Child("footer");
+        root.Done();
+        return new FlowDocument
+        {
+            PageWidth = width, PageHeight = height, Margins = margins,
+            Header = PageElement(header, resources, data, styles),
+            Footer = PageElement(footer, resources, data, styles),
+            Content = content,
+            HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
+            PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
+        };
+    }
+
+    /// <summary>
+    /// A header or footer: the element is read again for each page, since <c>{{page}}</c> and
+    /// <c>{{pages}}</c> differ from page to page. It is read once here too, so that a mistake in it stops
+    /// the binding and not the rendering.
+    /// </summary>
+    private static Func<PageContext, Element?>? PageElement(TemplateNode? node, TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles)
+    {
+        if (node is null) return null;
+        Element? Build(PageContext page) => Read(node.Again(), new TemplateScope(resources, data, styles, page));
+        Build(new PageContext(1, 1));
+        return Build;
+    }
+
+    /// <summary>Writes a document as a template. The header and footer come as elements, because the document's own are code.</summary>
+    public static void WriteDocument(FlowDocument document, Element? header, Element? footer, TemplateOutput w)
+    {
+        if (document.Header is not null || document.Footer is not null)
+            throw new NotSupportedException(
+                "FlowDocument.Header and FlowDocument.Footer are code, which a template cannot store. Leave them unset and pass the header and footer as elements; {{page}} and {{pages}} in their texts stand for the page number and the page count.");
+        if (document.PageBackground is not null || document.PageOverlay is not null || document.LastPageOverlay is not null)
+            throw new NotSupportedException(
+                "FlowDocument.PageBackground, FlowDocument.PageOverlay and FlowDocument.LastPageOverlay are code, which a template cannot store. Leave them unset and set them on the TemplateResources the template is bound with.");
+
+        var plain = new FlowDocument { Content = document.Content };
+        w.Json.WriteStartObject();
+        w.Json.WriteNumber("version", Version);
+
+        w.Json.WriteStartObject("page");
+        w.Number("width", document.PageWidth);
+        w.Number("height", document.PageHeight);
+        w.Json.WriteStartObject("margins");
+        w.Number("left", document.Margins.Left);
+        w.Number("top", document.Margins.Top);
+        w.Number("right", document.Margins.Right);
+        w.Number("bottom", document.Margins.Bottom);
+        w.End();
+        w.Number("headerGap", document.HeaderGap, plain.HeaderGap);
+        w.Number("footerGap", document.FooterGap);
+        w.Number("lastPageReserve", document.LastPageReserve, plain.LastPageReserve);
+        w.End();
+
+        // The styles come first in the file but are only known once everything that uses one has been
+        // written, so DocumentTemplate writes the template twice and keeps the second.
+        if (w.Styles.Count > 0)
+        {
+            w.Json.WriteStartObject("styles");
+            for (int i = 0; i < w.Styles.Count; i++)
+            {
+                w.Json.WritePropertyName(w.Styles[i].Name);
+                WriteStyle(w.Styles[i].Style, w);
+            }
+            w.End();
+        }
+        if (header is not null) w.Element("header", header);
+        if (footer is not null) w.Element("footer", footer);
+        w.Element("content", document.Content ?? throw new ArgumentException("The document has no content."));
+        w.End();
+    }
+}

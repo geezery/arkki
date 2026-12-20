@@ -79,7 +79,7 @@ internal static class FileSizeTests
             CreationDate = new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero),
         };
         byte[] invoice = FinvoiceRenderer.RenderToArray(TestData.LoadInvoice(), theme);
-        Check("three-page invoice with logo is under 70 kB", invoice.Length < 70_000, invoice.Length + " bytes");
+        Check("three-page invoice with logo and payment QR is under 75 kB", invoice.Length < 75_000, invoice.Length + " bytes");
 
         // A batch of one hundred invoices with the same logo stores the logo once.
         byte[] batch = PdfDocument.Merge(Enumerable.Repeat(invoice, 100)).ToArray();

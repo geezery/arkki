@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Arkki.Samples.Finvoice\Arkki.Samples.Finvoice.csproj" />
+    <ProjectReference Include="..\Arkki.Samples.FacturX\Arkki.Samples.FacturX.csproj" />
   </ItemGroup>
 </Project>

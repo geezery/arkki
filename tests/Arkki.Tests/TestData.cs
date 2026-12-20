@@ -12,6 +12,12 @@ internal static class TestData
     public static readonly TrueTypeFont Regular = LoadFont("LiberationSans-Regular.ttf");
     public static readonly TrueTypeFont Bold = LoadFont("LiberationSans-Bold.ttf");
 
+    /// <summary>
+    /// A creation date for documents whose bytes are compared. A document saved without one takes the clock's,
+    /// so two saves that fall either side of a second would differ in nothing but the date.
+    /// </summary>
+    public static readonly DateTimeOffset Date = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
     /// <summary>A file from <c>Data/Pdf</c>; see the README there for how each was made.</summary>
     public static byte[] Pdf(string name) => File.ReadAllBytes(Path.Combine(Root, "tests", "Arkki.Tests", "Data", "Pdf", name + ".pdf"));
 

@@ -9,7 +9,7 @@ namespace Arkki.Pdf.Reading;
 /// password. A reader is immutable after <see cref="Open(byte[], string?)"/> apart from an internal object cache,
 /// so one reader is used by one thread at a time.
 /// </summary>
-public sealed class PdfReader
+public sealed partial class PdfReader
 {
     private readonly ReadOnlyMemory<byte> _data;
     private readonly Dictionary<int, XrefEntry> _xref = [];
@@ -458,10 +458,17 @@ public sealed class PdfReader
         return value is PdfRef ? null : value;
     }
 
+    /// <summary>The generation number an object is stored under; 0 for one in an object stream or not in the file.</summary>
+    internal int GenerationOf(int number) => _xref.TryGetValue(number, out XrefEntry e) && e.Type == 1 ? e.Index : 0;
+
     internal PdfValue? GetObject(int number)
     {
         if (_cache.TryGetValue(number, out PdfValue? cached)) return cached;
         if (!_xref.TryGetValue(number, out XrefEntry e) || e.Type == 0) return null;
+        // A stream whose /Length is another stream, whose /Length is another, and so on for tens of thousands, is
+        // read depth first: refused as damage while there is still stack left to throw on.
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidDataException("Objects reference each other too deeply.");
         if (!_resolving.Add(number)) return null; // a /Length that refers back to its own stream
         try
         {

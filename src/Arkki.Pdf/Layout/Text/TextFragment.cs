@@ -1,0 +1,142 @@
+namespace Arkki.Pdf.Layout;
+
+/// <summary>The lines of a paragraph that landed on one page.</summary>
+internal sealed class TextFragment : Fragment
+{
+    private readonly List<WrappedLine> _lines;
+    private readonly int _start, _count;
+    private readonly TextStyle _style;
+    private readonly HAlign _align;
+
+    public TextFragment(List<WrappedLine> lines, int start, int count, TextStyle style, HAlign align, double width)
+    {
+        _lines = lines; _start = start; _count = count; _style = style; _align = align;
+        Width = width;
+        Height = count * style.LineAdvance;
+    }
+
+    public override void Draw(PdfCanvas canvas, double x, double y)
+    {
+        PdfFont font = _style.Font;
+        double advance = _style.LineAdvance;
+        // Centre the font's ascent+descent box inside the line box.
+        double baseline = (advance - (font.Ascent - font.Descent) * _style.Size) / 2 + font.Ascent * _style.Size;
+        for (int i = 0; i < _count; i++)
+        {
+            WrappedLine wrapped = _lines[_start + i];
+            List<TextPiece> line = wrapped.Pieces;
+            if (line.Count == 0) continue;
+            double lineY = y + i * advance + baseline;
+            double lineWidth = 0;
+            if (_align != HAlign.Left)
+                foreach (TextPiece piece in line) lineWidth += piece.Width;
+            // A tab sets positions from the left edge, so a line with one is neither stretched nor moved.
+            int gaps = _align == HAlign.Justify && !wrapped.EndsParagraph && !wrapped.HasTab ? line.Sum(p => p.Text.Count(c => c == ' ')) : 0;
+            double extra = gaps > 0 ? (Width - lineWidth) / gaps : 0;
+            double dx = gaps > 0 || wrapped.HasTab ? 0 : _align switch
+            {
+                HAlign.Right => Width - lineWidth,
+                HAlign.Center => (Width - lineWidth) / 2,
+                _ => 0,
+            };
+
+            Uri? link = null;
+            double linkStart = 0, linkEnd = 0;
+            foreach (TextPiece piece in line)
+            {
+                double start = dx;
+                if (piece.IsTab)
+                {
+                    DrawLeader(canvas, piece, x, dx, lineY);
+                    dx += piece.Gap;
+                }
+                else if (gaps > 0) dx = DrawWords(canvas, piece, x, dx, lineY, extra);
+                else
+                {
+                    canvas.SetFillColor(piece.Style.InkColor);
+                    TextRuns.Draw(canvas, piece.Font, piece.Style, x + dx, lineY, piece.Text);
+                    if (line.Count > 1 || piece.IsDecorated) dx += piece.Width;
+                }
+                if (piece.IsDecorated) Decorate(canvas, piece, x + start, x + dx, lineY);
+
+                // Neighbouring pieces of one link (a bold word in it, a letter from a fallback font) make one clickable area.
+                if (!Equals(piece.Link, link))
+                {
+                    AddLink(canvas, link, linkStart, linkEnd, lineY);
+                    link = piece.Link;
+                    linkStart = x + start;
+                }
+                linkEnd = x + dx;
+            }
+            AddLink(canvas, link, linkStart, linkEnd, lineY);
+        }
+    }
+
+    /// <summary>
+    /// Draws a piece of a justified line word by word, each space widened by <paramref name="extra"/>, and returns
+    /// where it ends. Word spacing (Tw) is not used: it does not apply to the two-byte codes of embedded fonts.
+    /// </summary>
+    private static double DrawWords(PdfCanvas canvas, TextPiece piece, double x, double dx, double y, double extra)
+    {
+        canvas.SetFillColor(piece.Style.InkColor);
+        string[] words = piece.Text.Split(' ');
+        for (int w = 0; w < words.Length; w++)
+        {
+            if (w > 0) dx += piece.Measure(" ") + extra;
+            if (words[w].Length == 0) continue;
+            TextRuns.Draw(canvas, piece.Font, piece.Style, x + dx, y, words[w]);
+            dx += piece.Measure(words[w]);
+        }
+        return dx;
+    }
+
+    /// <summary>
+    /// Fills a tab's gap with its leader. The repeats sit on a grid measured from the paragraph's left edge, so the
+    /// dots of one line stand under the dots of the line above.
+    /// </summary>
+    private static void DrawLeader(PdfCanvas canvas, TextPiece tab, double x, double dx, double y)
+    {
+        if (tab.Leader is null || tab.Gap <= 0) return;
+        double size = tab.Style.InkSize;
+        double step = tab.Font.Width(tab.Leader, size);
+        if (step <= 0) return;
+        long first = (long)Math.Ceiling(dx / step - 1e-6), end = (long)Math.Floor((dx + tab.Gap) / step + 1e-6);
+        // A leader too narrow to see would otherwise write an endless row of it.
+        int count = (int)Math.Clamp(end - first, 0, 2000);
+        if (count == 0) return;
+        canvas.SetFillColor(tab.Style.InkColor);
+        // Drawn unkerned, so that each repeat is exactly one step wide.
+        canvas.Text(tab.Font, size, x + first * step, y - tab.Style.Rise, string.Concat(Enumerable.Repeat(tab.Leader, count)));
+    }
+
+    /// <summary>
+    /// Underlines or strikes out a piece from <paramref name="x0"/> to <paramref name="x1"/>. The lines take their
+    /// place and weight from the style's own font, so they run on evenly under letters from a fallback font. The
+    /// underline stays under the line's baseline for a superscript too; the strikethrough follows the letters.
+    /// </summary>
+    private static void Decorate(PdfCanvas canvas, TextPiece piece, double x0, double x1, double baseline)
+    {
+        TextStyle style = piece.Style;
+        if (x1 <= x0 || !(style.Underline || style.Strikethrough)) return;
+        Fonts.TrueTypeFont face = style.Font.Face;
+        canvas.SetFillColor(style.InkColor);
+        if (style.Underline)
+        {
+            double k = style.Size / face.UnitsPerEm;
+            canvas.FillRect(x0, baseline - face.UnderlinePosition * k, x1 - x0, face.UnderlineThickness * k);
+        }
+        if (style.Strikethrough)
+        {
+            double k = style.InkSize / face.UnitsPerEm;
+            canvas.FillRect(x0, baseline - style.Rise - face.StrikeoutPosition * k, x1 - x0, face.StrikeoutThickness * k);
+        }
+    }
+
+    /// <summary>Makes the stretch of the line a link, as tall as the paragraph's font from ascent to descent.</summary>
+    private void AddLink(PdfCanvas canvas, Uri? link, double x0, double x1, double baseline)
+    {
+        if (link is null || x1 <= x0) return;
+        PdfFont font = _style.Font;
+        canvas.Link(x0, baseline - font.Ascent * _style.Size, x1 - x0, (font.Ascent - font.Descent) * _style.Size, link);
+    }
+}

@@ -3,7 +3,8 @@ using System.Diagnostics;
 namespace Arkki.Tests;
 
 /// <summary>
-/// Other programs' opinion of a file Arkki wrote: qpdf (structure), pdfinfo and pdftotext (poppler), and Python's pypdf.
+/// Other programs' opinion of a file Arkki wrote: qpdf (structure), pdfinfo and pdftotext (poppler), Python's pypdf, and
+/// zxing-cpp for barcodes.
 /// Each check runs when its tool is installed and is reported as skipped when it is not, so the suite runs anywhere and
 /// checks more where it can.
 /// </summary>
@@ -145,5 +146,44 @@ internal static class External
         Token();
         pos++;
         return (w, h, d[pos..]);
+    }
+
+    /// <summary>A barcode another program read from a page: its symbology, its symbology identifier, its bytes and its text.</summary>
+    internal readonly record struct DecodedBarcode(string Format, string Identifier, byte[] Bytes, string Text);
+
+    /// <summary>
+    /// The barcodes zxing-cpp reads from the first page as poppler renders it; null when poppler, Python or the
+    /// zxingcpp module is missing. The text of a GS1 symbol comes back as an element string with parentheses.
+    /// </summary>
+    public static List<DecodedBarcode>? DecodeBarcodes(byte[] pdf, int dpi = 200)
+    {
+        if (!HasPythonModule(pdf, "zxingcpp")) return null;
+        if (Render(pdf, dpi) is not { } image) return null;
+        byte[] header = System.Text.Encoding.ASCII.GetBytes($"P6\n{image.Width} {image.Height}\n255\n");
+        // The pixels are handed over as a height × width × 3 buffer, so the script needs no imaging module.
+        const string script = """
+            import sys, zxingcpp
+            d = open(sys.argv[1], 'rb').read()
+            p = 0; t = []
+            while len(t) < 4:
+                while d[p:p+1].isspace(): p += 1
+                s = p
+                while not d[p:p+1].isspace(): p += 1
+                t.append(d[s:p])
+            w, h = int(t[1]), int(t[2])
+            image = memoryview(d[p+1:p+1+w*h*3]).cast('B', shape=[h, w, 3])
+            for b in zxingcpp.read_barcodes(image):
+                print(str(b.format).replace(' ', ''), b.symbology_identifier, b.bytes.hex(), b.text.encode('utf-8').hex(), sep='|')
+            """;
+        var r = Run("python3", [.. header, .. image.Rgb], "-c", script, "{file}");
+        if (r is not { } result) return null;
+        if (result.Exit != 0) { Assert.Check("zxing-cpp reads the rendered page", false, result.Output); return null; }
+        var found = new List<DecodedBarcode>();
+        foreach (string line in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] f = line.Split('|');
+            found.Add(new(f[0], f[1], Convert.FromHexString(f[2]), System.Text.Encoding.UTF8.GetString(Convert.FromHexString(f[3]))));
+        }
+        return found;
     }
 }

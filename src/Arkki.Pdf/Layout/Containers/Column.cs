@@ -1,74 +1,182 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>Stacks children vertically. Splits between (and inside) children at page breaks.</summary>
+/// <summary>
+/// Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it
+/// leaves the largest of <see cref="Spacing"/>, the space below the upper child and the space above the lower one
+/// (<see cref="TextBlock.SpaceAfter"/>, <see cref="TextBlock.SpaceBefore"/>), not their sum.
+/// In a <see cref="FlowDocument"/>, children kept with the next one that cannot share even an empty page with it
+/// stay where they are and the next child starts the following page.
+/// </summary>
 public sealed class Column : Element
 {
+    // A column made by a page break reads its children from the column it continues: one child of its own
+    // first (the rest of the child the break fell in), then the parent's list from an index on. Copying the
+    // list for every page made a long column cost its length times its pages.
+    private List<Element>? _own;
+    private readonly List<Element>? _shared;
+    private readonly int _from;
+    private readonly Element? _head;
+
     /// <summary>A column of the given children, top to bottom.</summary>
-    public Column(params Element[] children) => Children = [.. children];
+    public Column(params Element[] children) => _own = [.. children];
     /// <summary>A column of the given children, top to bottom.</summary>
-    public Column(IEnumerable<Element> children) => Children = [.. children];
+    public Column(IEnumerable<Element> children) => _own = [.. children];
+
+    private Column(List<Element> shared, int from, Element? head) { _shared = shared; _from = from; _head = head; }
 
     /// <summary>The children, top to bottom.</summary>
-    public List<Element> Children { get; }
+    public List<Element> Children => _own ??= [.. Enumerable.Range(0, Count).Select(At)];
+
+    private int Count => _own?.Count ?? (_head is null ? 0 : 1) + _shared!.Count - _from;
+
+    private Element At(int index) =>
+        _own is not null ? _own[index]
+        : _head is null ? _shared![_from + index]
+        : index == 0 ? _head : _shared![_from + index - 1];
+
+    /// <summary>What goes on the next page: <paramref name="head"/>, if any, and then this column's children from <paramref name="after"/> on; null when that is nothing.</summary>
+    private Column? Rest(Element? head, int after)
+    {
+        if (head is null && after >= Count) return null;
+        // The child of its own is not in the shared list, so a rest that starts with it is copied.
+        if (_own is null && _head is not null && after == 0)
+        {
+            List<Element> copy = head is null ? [] : [head];
+            copy.AddRange(Children);
+            return new Column(copy) { Spacing = Spacing };
+        }
+        return _own is not null
+            ? new Column(_own, after, head) { Spacing = Spacing }
+            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing };
+    }
     /// <summary>Vertical space between children, in points.</summary>
     public double Spacing { get; init; }
 
     /// <summary>Adds a child at the bottom.</summary>
     public Column Add(Element child) { Children.Add(child); return this; }
 
-    /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
-    {
-        var placed = new List<(Fragment Fragment, double Y)>();
-        double y = 0;
-        for (int i = 0; i < Children.Count; i++)
-        {
-            double gap = placed.Count > 0 ? Spacing : 0;
-            LayoutResult r = Children[i].Layout(width, height - y - gap);
-            if (r.Status != LayoutStatus.None && r.Fragment is not null)
-            {
-                placed.Add((r.Fragment, y + gap));
-                y += gap + r.Fragment.Height;
-            }
-            if (r.Status == LayoutStatus.Full) continue;
+    // The first child's space above and the last child's space below pass to the column, so they meet
+    // the column's own neighbours instead of adding to them.
+    internal override double SpaceAbove => Count > 0 ? At(0).SpaceAbove : 0;
+    internal override double SpaceBelow => Count > 0 ? At(Count - 1).SpaceBelow : 0;
 
-            // Nothing of this child fitted: children that keep with it move to the next page too.
-            int moved = 0;
-            if (r.Fragment is null || r.Status == LayoutStatus.None)
+    private readonly record struct Placed(Fragment Fragment, double Y, int Index);
+
+    /// <inheritdoc />
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
+    {
+        // At the top of an empty page there is no better page to wait for.
+        bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
+        var placed = new List<Placed>();
+        double y = 0;
+        int count = Count;
+        for (int i = 0; i < count; i++)
+        {
+            Element child = At(i);
+            double gap = placed.Count > 0 ? Gap(At(placed[^1].Index), child) : 0;
+            LayoutResult r = child.Layout(width, height - y - gap, page);
+            if (r.Status == LayoutStatus.Full)
             {
-                while (i - moved - 1 >= 0 && Children[i - moved - 1] is KeepWithNext && placed.Count > moved) moved++;
-                if (moved > 0)
-                {
-                    placed.RemoveRange(placed.Count - moved, moved);
-                    y = placed.Count > 0 ? placed[^1].Y + placed[^1].Fragment.Height : 0;
-                    i -= moved;
-                    r = LayoutResult.None(Children[i]);
-                }
+                if (r.Fragment is not null) { placed.Add(new(r.Fragment, y + gap, i)); y += gap + r.Fragment.Height; }
+                continue;
             }
+
+            // Child i ends this page. What of it is left, and the children after it, go on the next one.
+            Element? head = r.Remainder;
+            int after = i + 1;
+            bool started = r.Status == LayoutStatus.Partial && r.Fragment is { IsBlank: false };
+            Element? keptHead = null;
+            int keptAfter = 0;
+            bool pulled = false;
+            if (!started)
+            {
+                List<Placed> left = emptyPage ? [.. placed] : placed;
+                pulled = PullKept(left, width, page, out keptHead, out keptAfter);
+                // On an empty page, pulling everything along would leave the page empty and change nothing on
+                // the next one: the kept children stay and only keeping them with the next one is given up.
+                if (pulled && emptyPage && left.TrueForAll(p => p.Fragment.IsBlank)) pulled = false;
+                else placed = left;
+            }
+            if (pulled)
+            {
+                // Nothing of child i with content fitted, so the children kept with it leave this page too;
+                // white space it placed is dropped and the child starts whole on the next page.
+                head = keptHead;
+                after = keptAfter;
+            }
+            else if (r.Status == LayoutStatus.Partial && r.Fragment is not null)
+            {
+                placed.Add(new(r.Fragment, y + gap, i));
+            }
+            y = placed.Count > 0 ? placed[^1].Y + placed[^1].Fragment.Height : 0;
 
             if (placed.Count == 0) return LayoutResult.None(this);
-            var rest = new List<Element>(Children.Count - i);
-            if (r.Remainder is not null) rest.Add(r.Remainder);
-            rest.AddRange(Children.Skip(i + 1));
             // After a page break as the last child nothing of this column is left for the next page.
-            Element? remainder = rest.Count == 0 ? null : new Column(rest) { Spacing = Spacing };
-            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), remainder);
+            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), Rest(head, after));
         }
         return LayoutResult.Full(new StackFragment(placed, width, y));
     }
 
+    private double Gap(Element above, Element below) => Math.Max(Spacing, Math.Max(above.SpaceBelow, below.SpaceAbove));
+
+    /// <summary>
+    /// Takes the children kept with the next one off the bottom of <paramref name="placed"/>, with the white space
+    /// between and after them. The nearest one that can split keeps its start on this page and sends at least its
+    /// last line on; then the children above it stay. One that cannot split moves whole, taking the one kept with it.
+    /// </summary>
+    /// <param name="placed">What fitted on this page; shortened in place.</param>
+    /// <param name="width">The column's width.</param>
+    /// <param name="page">The height an empty page offers the column.</param>
+    /// <param name="head">The rest of a kept child that split, to start the next page; null when none split.</param>
+    /// <param name="after">The index of the first child that follows <paramref name="head"/> on the next page.</param>
+    /// <returns>False when no kept child ends the page.</returns>
+    private bool PullKept(List<Placed> placed, double width, double page, out Element? head, out int after)
+    {
+        head = null;
+        after = 0;
+        int first = -1;
+        for (int k = placed.Count - 1; k >= 0; k--)
+        {
+            if (At(placed[k].Index) is KeepWithNext) first = k;
+            else if (!placed[k].Fragment.IsBlank) break;
+        }
+        if (first < 0) return false;
+
+        for (int k = placed.Count - 1; k >= first; k--)
+        {
+            if (At(placed[k].Index) is not KeepWithNext keep) continue;
+            // A hair less than it took leaves out its last line, or the last part of whatever it holds.
+            LayoutResult s = keep.Layout(width, placed[k].Fragment.Height - 0.01, page);
+            if (s.Status == LayoutStatus.Partial && s.Fragment is { IsBlank: false } && s.Remainder is not null)
+            {
+                head = s.Remainder;
+                after = placed[k].Index + 1;
+                placed[k] = placed[k] with { Fragment = s.Fragment };
+                placed.RemoveRange(k + 1, placed.Count - k - 1);
+                return true;
+            }
+        }
+        after = placed[first].Index;
+        placed.RemoveRange(first, placed.Count - first);
+        return true;
+    }
+
     private sealed class StackFragment : Fragment
     {
-        private readonly List<(Fragment Fragment, double Y)> _items;
+        private readonly List<Placed> _items;
 
-        public StackFragment(List<(Fragment, double)> items, double width, double height)
+        public StackFragment(List<Placed> items, double width, double height)
         {
             _items = items; Width = width; Height = height;
         }
 
+        internal override bool IsBlank => _items.TrueForAll(p => p.Fragment.IsBlank);
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            foreach (var (fragment, dy) in _items) fragment.Draw(canvas, x, y + dy);
+            foreach (Placed p in _items) p.Fragment.Draw(canvas, x, y + p.Y);
         }
     }
 }

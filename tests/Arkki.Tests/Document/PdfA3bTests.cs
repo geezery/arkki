@@ -23,12 +23,21 @@ internal static class PdfA3bTests
         var reader = PdfReader.Open(pdf);
         Check("PDF/A invoice stays readable", reader.PageCount == invoice.Pages.Count && reader.Info.Title == invoice.Info.Title);
         Check("PDF/A invoice is deterministic with a fixed date", pdf.AsSpan().SequenceEqual(invoice.ToArray()));
+        Check("PDF/A metadata has the same line endings on every platform", !XmpTests.RawPacket(pdf).Contains((byte)'\r'));
         PdfDict? spec = reader.Resolve((reader.Resolve(reader.Catalog?.Get("AF")) as PdfArray)?.Items.SingleOrDefault()) as PdfDict;
         Equal("PDF/A associates the XML as data", "Data", (reader.Resolve(spec?.Get("AFRelationship")) as PdfName)?.Encoded);
         var ef = reader.Resolve(spec?.Get("EF")) as PdfDict;
         Check("PDF/A preserves the exact invoice XML", reader.Resolve(ef?.Get("F")) is PdfStream embedded
             && StreamDecoder.Decode(embedded, reader.Resolve).AsSpan().SequenceEqual(xml));
         if (validate) Validate("Finvoice with XML attachment", pdf);
+
+        // The relationship of an attachment can be chosen; the catalog still associates every attachment.
+        invoice.Attachments[0].Relationship = PdfAttachmentRelationship.Alternative;
+        var alternative = PdfReader.Open(invoice.ToArray());
+        Equal("PDF/A writes a chosen relationship", PdfAttachmentRelationship.Alternative, alternative.GetAttachments().Single().Relationship);
+        Equal("PDF/A still associates the attachment", 1, (alternative.Resolve(alternative.Catalog?.Get("AF")) as PdfArray)?.Items.Count);
+        invoice.Attachments[0].Relationship = null;
+        Check("PDF/A default relationship is unchanged", pdf.AsSpan().SequenceEqual(invoice.ToArray()));
 
         var report = new PdfDocument { PdfA3b = true };
         report.Info.Title = "A & B <C>";
@@ -56,7 +65,7 @@ internal static class PdfA3bTests
         Throws<InvalidOperationException>("PDF/A refuses missing glyphs", () => missingGlyph.ToArray());
     }
 
-    private static void Validate(string name, byte[] pdf)
+    internal static void Validate(string name, byte[] pdf)
     {
         var result = External.Run("verapdf", pdf, "--flavour", "3b", "--format", "xml", "{file}");
         Check($"{name}: veraPDF reports PDF/A-3b compliance",

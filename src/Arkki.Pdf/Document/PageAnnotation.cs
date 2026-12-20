@@ -4,7 +4,7 @@ using Arkki.Pdf.Internal;
 namespace Arkki.Pdf;
 
 /// <summary>What annotations need while a document is saved: the writer, page numbers, and the form's shared fonts.</summary>
-internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId)
+internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) : IAppearanceTarget
 {
     private int _helvetica, _zapf;
 
@@ -92,6 +92,13 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId)
         _fieldNodes.Clear();
     }
 
+    public int AddStream(string dictEntries, ReadOnlySpan<byte> data)
+    {
+        int id = Writer.Reserve();
+        Writer.WriteStream(id, dictEntries, data, compress: false);
+        return id;
+    }
+
     private int WriteFont(string baseFont, string extra)
     {
         int id = Writer.Reserve();
@@ -107,6 +114,18 @@ internal abstract class PageAnnotation(PdfPage page, double x, double y, double 
 
     /// <summary>Writes the annotation and returns its object number, or 0 when it has nothing to write.</summary>
     public abstract int Write(SaveContext ctx, int pageId);
+
+    /// <summary>True for a field that was flattened: it is drawn into the page and not written as an annotation.</summary>
+    public virtual bool IsFlattened => Flattened;
+
+    /// <summary>Set when the form flattens the field this annotation belongs to.</summary>
+    public bool Flattened { get; set; }
+
+    /// <summary>Writes what a flattened field shows, as a form the size of its box; 0 when it shows nothing.</summary>
+    public virtual int WriteFlattened(SaveContext ctx) => 0;
+
+    /// <summary>The annotation's box in PDF space.</summary>
+    public (double X1, double Y1, double X2, double Y2) PdfRect => Page.ToPdfRect(x, y, width, height);
 
     protected ByteBuf Rect(ByteBuf b)
     {

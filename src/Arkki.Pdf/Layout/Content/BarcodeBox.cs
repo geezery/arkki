@@ -10,7 +10,22 @@ public sealed class BarcodeBox(BarcodeMatrix matrix, double width, double height
 {
     /// <summary>A box that encodes <paramref name="text"/> with <paramref name="symbology"/> and fits it, quiet zone included, into width × height points.</summary>
     public BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height, HAlign align = HAlign.Left)
-        : this(symbology.Encode(text), width, height, align) { }
+        : this(symbology.Encode(text), width, height, align)
+    {
+        Symbology = symbology;
+        Text = text;
+    }
+
+    /// <summary>The symbology the box was made with; null when it was given a finished matrix.</summary>
+    internal IBarcodeSymbology? Symbology { get; }
+    /// <summary>The text the box encodes; null when it was given a finished matrix.</summary>
+    internal string? Text { get; }
+    /// <summary>The box's width in points, quiet zone included.</summary>
+    internal double BoxWidth => width;
+    /// <summary>The box's height in points.</summary>
+    internal double BoxHeight => height;
+    /// <summary>Where the barcode sits in the width offered.</summary>
+    internal HAlign Align => align;
 
     /// <inheritdoc />
     public override LayoutResult Layout(double available, double availableHeight) =>

@@ -187,6 +187,18 @@ It must be the document's first signature; on a document that is already signed
 `PdfSigner` throws `InvalidOperationException`. Approval signatures can follow
 it.
 
+To fill the form of a certified file without breaking the certification, append
+the values with `PdfForm.Fill`; opening the file with `PdfDocument.Open` and
+saving it writes a new file, in which no earlier signature is valid.
+
+```csharp
+byte[] filled = PdfForm.Fill(certified, form => form.SetValue("buyer.name", "Maija Meikäläinen"));
+byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions { FieldName = "buyer.signature" });
+```
+
+`Fill` refuses a file certified with `NoChanges`, and fields that a signature
+has locked; see [[Forms]].
+
 ## Keys held elsewhere
 
 When the private key is on a smart card or in a hardware security module, a
@@ -371,6 +383,6 @@ yourself gives a valid but untrusted signature.
 - Signature policies (PAdES-EPES) and checks of certificate policies
 - Judging how fresh revocation information is
 - VRI dictionaries in the document security store
-- Locking fields with a signature (FieldMDP)
+- Locking fields with a signature (FieldMDP); `PdfForm.Fill` obeys the locks a file has
 - Signing encrypted PDFs
 - Checking that changes made after a certification stay within what it allows

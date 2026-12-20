@@ -3,27 +3,46 @@ namespace Arkki.Pdf.Layout;
 /// <summary>
 /// A table that breaks between rows and repeats its header on every page it continues on.
 /// Cells are ordinary elements, so a cell can hold wrapped text, an image or a nested layout.
-/// A cell made with <see cref="ElementExtensions.SpanColumns"/> covers several columns, and a
-/// <see cref="RowStyle"/> gives one row its own background, rules and padding.
+/// A cell made with <see cref="ElementExtensions.SpanColumns"/> covers several columns, one made with
+/// <see cref="ElementExtensions.SpanRows"/> several rows, and a <see cref="RowStyle"/> gives one row its own
+/// background, rules and padding. <see cref="Footer"/> and <see cref="Opening"/> add a row to the bottom and
+/// the top of each page's part, for a total carried from page to page.
+/// <para>
+/// A row moves to the next page whole when it does not fit. In a <see cref="FlowDocument"/>, a row taller
+/// than an empty page splits between the lines of its cells and continues under the repeated header.
+/// </para>
 /// </summary>
-public sealed class Table : Element
+public sealed partial class Table : Element
 {
-    private readonly List<(Element[] Cells, RowStyle? Style)> _rows;
+    private readonly List<BodyRow> _rows;
+    // For each column, how many of the rows still to be added a cell from above covers.
+    private readonly int[] _covered;
     private readonly int _start;
+    // The cells of row _start when a split row, or a cell spanning rows, continues from the part before.
+    private readonly Cell[]? _head;
+    private readonly bool _headStarted;
+    private VAlign _verticalAlign;
 
     /// <summary>A table with the given columns; add rows with <see cref="AddRow(Element[])"/>.</summary>
     public Table(IReadOnlyList<TableColumn> columns)
     {
+        ArgumentNullException.ThrowIfNull(columns);
         Columns = columns;
         _rows = [];
+        _covered = new int[columns.Count];
     }
 
-    private Table(Table source, int start)
+    /// <summary>The rest of <paramref name="source"/> from row <paramref name="start"/> on, for the next page.</summary>
+    private Table(Table source, int start, Cell[]? head, bool headStarted)
     {
-        Columns = source.Columns; Header = source.Header; HeaderStyle = source.HeaderStyle; _rows = source._rows; _start = start;
+        Columns = source.Columns; Header = source.Header; HeaderStyle = source.HeaderStyle;
+        _rows = source._rows; _covered = source._covered; _start = start; _head = head; _headStarted = headStarted;
         CellPaddingX = source.CellPaddingX; CellPaddingY = source.CellPaddingY;
         HeaderBackground = source.HeaderBackground; HeaderRule = source.HeaderRule;
         RowRule = source.RowRule; RuleWidth = source.RuleWidth;
+        _verticalAlign = source._verticalAlign;
+        Footer = source.Footer; FooterStyle = source.FooterStyle;
+        Opening = source.Opening; OpeningStyle = source.OpeningStyle;
     }
 
     /// <summary>The columns, left to right.</summary>
@@ -51,51 +70,87 @@ public sealed class Table : Element
     public double RuleWidth { get; set; } = 0.4;
     /// <summary>Number of body rows.</summary>
     public int RowCount => _rows.Count;
+    /// <summary>The body rows not yet placed on an earlier page, each with the style it was added with.</summary>
+    internal IEnumerable<(Element[] Cells, RowStyle? Style)> Rows => _rows.Skip(_start).Select(r => (r.Cells.Select(Wrap).ToArray(), r.Style));
 
-    /// <summary>Adds a row. Its cells must cover every column exactly once, counting spans.</summary>
+    /// <summary>A cell as an element again, with the span and fill wrappers it was added with.</summary>
+    private static Element Wrap(Cell cell)
+    {
+        Element e = cell.Content;
+        if (cell.Fill is { } fill) e = new CellFill(e, fill.Background, fill.Border, fill.BorderWidth);
+        if (cell.Columns > 1) e = new ColumnSpan(e, cell.Columns);
+        return cell.Rows > 1 ? new RowSpan(e, cell.Rows) : e;
+    }
+
+    /// <summary>
+    /// Where a cell shorter than its row sits in it: at the top (the default), in the middle or at the bottom.
+    /// A row's <see cref="RowStyle.VerticalAlign"/> overrides it. The parts of a row split across pages hang
+    /// from the top.
+    /// </summary>
+    public VAlign VerticalAlign { get => _verticalAlign; set => _verticalAlign = value.Checked(nameof(VerticalAlign)); }
+
+    /// <summary>
+    /// Builds a row for the bottom of each page's part of the table, such as a total carried forward; null,
+    /// or a null result, for none. It is called more than once for a part, first before the part's rows are
+    /// known: the height of what it returns may depend on <see cref="TablePart.IsLast"/> but not on
+    /// <see cref="TablePart.RowsThrough"/>. The cells cover the columns from the left, like a header's.
+    /// </summary>
+    public Func<TablePart, Element[]?>? Footer { get; set; }
+
+    /// <summary>The style of the <see cref="Footer"/> row; null for the style of an ordinary row.</summary>
+    public RowStyle? FooterStyle { get; set; }
+
+    /// <summary>
+    /// Builds a row for the top of each page's part of the table, under the header, such as a total brought
+    /// forward; null, or a null result, for none. It is called more than once for a part, first before the
+    /// part's rows are known: the height of what it returns may depend on <see cref="TablePart.RowsBefore"/>
+    /// but not on <see cref="TablePart.RowsThrough"/> or <see cref="TablePart.IsLast"/>.
+    /// </summary>
+    public Func<TablePart, Element[]?>? Opening { get; set; }
+
+    /// <summary>The style of the <see cref="Opening"/> row; null for the style of an ordinary row.</summary>
+    public RowStyle? OpeningStyle { get; set; }
+
+    /// <summary>
+    /// Adds a row. Its cells must cover every column exactly once, counting spans; columns that a cell
+    /// spanning rows covers from above are left out.
+    /// </summary>
     public Table AddRow(params Element[] cells) => AddRow(null, cells);
 
     /// <summary>Adds a row with its own style.</summary>
     public Table AddRow(RowStyle? style, params Element[] cells)
     {
-        CheckCovers(cells);
-        _rows.Add((cells, style));
+        Cell[] placed = Place(cells, _covered, exact: true);
+        bool spans = false;
+        for (int c = 0; c < _covered.Length; c++) if (_covered[c] > 0) _covered[c]--;
+        foreach (Cell cell in placed)
+        {
+            if (cell.Rows == 1) continue;
+            spans = true;
+            for (int c = cell.Column; c < cell.Column + cell.Columns; c++) _covered[c] = cell.Rows - 1;
+        }
+        _rows.Add(new BodyRow(placed, style, spans));
         return this;
     }
-
-    private void CheckCovers(Element[] cells)
-    {
-        int covered = 0;
-        foreach (Element cell in cells) covered += Span(cell);
-        if (covered != Columns.Count) throw new ArgumentException($"Expected cells covering {Columns.Count} columns, got {covered}.");
-    }
-
-    private static CellFill? FillOf(Element cell) => cell switch
-    {
-        CellFill f => f,
-        ColumnSpan s => FillOf(s.Content),
-        _ => null,
-    };
-
-    private static int Span(Element cell) => cell switch
-    {
-        ColumnSpan s => s.Columns,
-        CellFill f => Span(f.Content),
-        _ => 1,
-    };
 
     /// <summary>Adds a row of text cells, each aligned according to its column.</summary>
     public Table AddRow(TextStyle style, params string[] cells)
     {
+        ArgumentNullException.ThrowIfNull(cells);
         var elements = new Element[cells.Length];
-        for (int i = 0; i < cells.Length; i++) elements[i] = new TextBlock(cells[i], style, Columns[i].Align);
+        int column = 0;
+        for (int i = 0; i < cells.Length; i++, column++)
+        {
+            while (column < _covered.Length && _covered[column] > 0) column++;
+            elements[i] = new TextBlock(cells[i], style, column < Columns.Count ? Columns[column].Align : HAlign.Left);
+        }
         return AddRow(elements);
     }
 
     /// <summary>Sets the header row, repeated on every page.</summary>
     public Table SetHeader(params Element[] cells)
     {
-        CheckCovers(cells);
+        Place(cells, null, exact: true);
         Header = cells;
         return this;
     }
@@ -111,6 +166,8 @@ public sealed class Table : Element
     /// <summary>Sets a header row of text cells in one style.</summary>
     public Table SetHeader(TextStyle style, params string[] cells)
     {
+        ArgumentNullException.ThrowIfNull(cells);
+        if (cells.Length > Columns.Count) throw new ArgumentException($"Expected at most {Columns.Count} header cells, got {cells.Length}.", nameof(cells));
         Header = new Element[cells.Length];
         for (int i = 0; i < cells.Length; i++) Header[i] = new TextBlock(cells[i], style, Columns[i].Align);
         return this;
@@ -123,142 +180,64 @@ public sealed class Table : Element
 
     private RowStyle EffectiveStyle(RowStyle? style) => style ?? new RowStyle(RuleBelow: RowRule, RuleWidth: RuleWidth);
 
-    /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    /// <summary>One cell of a row: what it holds, the columns and rows it covers, and its own fill.</summary>
+    private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill);
+
+    /// <summary>One body row; <paramref name="Spans"/> is true when a cell of it reaches into the rows below.</summary>
+    private sealed record BodyRow(Cell[] Cells, RowStyle? Style, bool Spans);
+
+    /// <summary>
+    /// Gives each cell its columns, left to right, passing the columns that <paramref name="covered"/> says a
+    /// cell from above still covers. A header or footer row (<paramref name="exact"/> false) may leave columns
+    /// at the right empty; a body row must cover them all.
+    /// </summary>
+    private Cell[] Place(Element[] cells, int[]? covered, bool exact)
     {
-        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
-        var rows = new List<RowLayout>();
-        double y = 0;
-
-        if (Header is not null)
-        {
-            RowLayout? header = LayoutRow(Header, EffectiveHeaderStyle, widths, height);
-            if (header is null) return LayoutResult.None(this);
-            rows.Add(header.Value with { Y = 0 });
-            y = header.Value.Height;
-        }
-        int headerRows = rows.Count;
-
-        int index = _start;
-        for (; index < _rows.Count; index++)
-        {
-            RowLayout? row = LayoutRow(_rows[index].Cells, EffectiveStyle(_rows[index].Style), widths, height - y);
-            if (row is null) break;
-            rows.Add(row.Value with { Y = y });
-            y += row.Value.Height;
-        }
-
-        if (index < _rows.Count)
-        {
-            // Rows that keep with the next ones move to the next page together with them.
-            int keep = index;
-            for (int j = index - 1; j >= _start; j--)
-                if (j + (_rows[j].Style?.KeepWithNext ?? 0) >= keep) keep = j;
-            if (keep < index)
-            {
-                rows.RemoveRange(headerRows + (keep - _start), index - keep);
-                index = keep;
-                y = rows.Count > 0 ? rows[^1].Y + rows[^1].Height : 0;
-            }
-        }
-
-        if (index == _start && _start < _rows.Count) return LayoutResult.None(this);
-        var fragment = new TableFragment(this, rows, width, y);
-        return index == _rows.Count
-            ? LayoutResult.Full(fragment)
-            : new LayoutResult(LayoutStatus.Partial, fragment, new Table(this, index));
-    }
-
-    private RowLayout? LayoutRow(Element[] cells, RowStyle style, double[] widths, double available)
-    {
-        double top = style.PaddingTop ?? CellPaddingY, bottom = style.PaddingBottom ?? CellPaddingY;
-        var fragments = new Fragment[cells.Length];
-        var offsets = new double[cells.Length];
-        var cellWidths = new double[cells.Length];
-        double rowHeight = 0, x = 0;
-        int column = 0;
+        ArgumentNullException.ThrowIfNull(cells);
+        int count = Columns.Count, free = count, asked = 0;
+        if (covered is not null)
+            foreach (int rows in covered) if (rows > 0) free--;
+        var placed = new Cell[cells.Length];
         for (int i = 0; i < cells.Length; i++)
         {
-            double cellWidth = 0;
-            for (int end = column + Span(cells[i]); column < end; column++) cellWidth += widths[column];
-            LayoutResult r = cells[i].Layout(cellWidth - 2 * CellPaddingX, available - top - bottom);
-            if (r.Status != LayoutStatus.Full) return null;
-            fragments[i] = r.Fragment!;
-            offsets[i] = x;
-            cellWidths[i] = cellWidth;
-            x += cellWidth;
-            rowHeight = Math.Max(rowHeight, r.Fragment!.Height);
+            if (cells[i] is null) throw new ArgumentException($"Cell {i} is null; pass an element, such as new Spacer(0) for an empty cell.", nameof(cells));
+            placed[i] = Unwrap(cells[i], covered is not null);
+            asked += placed[i].Columns;
         }
-        double height = Math.Max(rowHeight + top + bottom, style.MinHeight);
-        return height > available + 0.001 ? null : new RowLayout(cells, fragments, offsets, cellWidths, style, top, height, 0);
+        if (asked > free || (exact && asked != free))
+        {
+            throw new ArgumentException(free == count
+                ? $"Expected cells covering {count} columns, got {asked}."
+                : $"Expected cells covering {free} columns, got {asked}: cells spanning rows from above cover {count - free} of the {count} columns.", nameof(cells));
+        }
+
+        int column = 0;
+        for (int i = 0; i < placed.Length; i++)
+        {
+            while (covered is not null && column < count && covered[column] > 0) column++;
+            for (int c = column; c < column + placed[i].Columns; c++)
+            {
+                if (c >= count || (covered is not null && covered[c] > 0))
+                    throw new ArgumentException($"Cell {i} spans columns across one that a cell spanning rows covers from above; span the free columns on one side of it.", nameof(cells));
+            }
+            placed[i] = placed[i] with { Column = column };
+            column += placed[i].Columns;
+        }
+        return placed;
     }
 
-    private readonly record struct RowLayout(
-        Element[] Source, Fragment[] Cells, double[] Offsets, double[] Widths, RowStyle Style, double PaddingTop, double Height, double Y);
-
-    private sealed class TableFragment : Fragment
+    /// <summary>Takes the span and fill wrappers off a cell, in whatever order they were put on; the outermost of a kind counts.</summary>
+    private static Cell Unwrap(Element cell, bool rowSpans)
     {
-        private readonly Table _t;
-        private readonly List<RowLayout> _rows;
-
-        public TableFragment(Table table, List<RowLayout> rows, double width, double height)
+        int columns = 0, rows = 0;
+        CellFill? fill = null;
+        while (true)
         {
-            _t = table; _rows = rows; Width = width; Height = height;
+            if (cell is ColumnSpan c) { if (columns == 0) columns = c.Columns; cell = c.Content; }
+            else if (cell is RowSpan r) { if (rows == 0) rows = r.Rows; cell = r.Content; }
+            else if (cell is CellFill f) { fill ??= f; cell = f.Content; }
+            else break;
         }
-
-        public override void Draw(PdfCanvas canvas, double x, double y)
-        {
-            foreach (RowLayout row in _rows)
-            {
-                double top = y + row.Y;
-                RowStyle s = row.Style;
-                if (s.Background is { } bg)
-                {
-                    canvas.SetFillColor(bg);
-                    canvas.FillRect(x, top, Width, row.Height);
-                }
-                for (int i = 0; i < row.Cells.Length; i++)
-                {
-                    if (FillOf(row.Source[i]) is not { } fill) continue;
-                    if (fill.Background is { } cellBg)
-                    {
-                        canvas.SetFillColor(cellBg);
-                        canvas.FillRect(x + row.Offsets[i], top, row.Widths[i], row.Height);
-                    }
-                    if (fill.Border is { } border)
-                    {
-                        canvas.SetStrokeColor(border);
-                        canvas.SetLineWidth(fill.BorderWidth);
-                        canvas.StrokeRect(x + row.Offsets[i], top, row.Widths[i], row.Height);
-                    }
-                }
-                for (int i = 0; i < row.Cells.Length; i++)
-                    row.Cells[i].Draw(canvas, x + row.Offsets[i] + _t.CellPaddingX, top + row.PaddingTop);
-                if (s.RuleAbove is { } above) Rule(canvas, above, s.RuleWidth, x, top);
-                if (s.RuleBelow is { } below) Rule(canvas, below, s.RuleWidth, x, top + row.Height);
-            }
-        }
-
-        private void Rule(PdfCanvas canvas, Color color, double width, double x, double y)
-        {
-            canvas.SetStrokeColor(color);
-            canvas.SetLineWidth(width);
-            canvas.Line(x, y, x + Width, y);
-        }
+        return new Cell(cell, 0, Math.Max(columns, 1), rowSpans ? Math.Max(rows, 1) : 1, fill);
     }
 }
-
-/// <summary>
-/// How one table row looks: a background, rules above and below it, its own vertical padding
-/// (the table's <see cref="Table.CellPaddingY"/> otherwise) and a minimum height.
-/// <paramref name="KeepWithNext"/> keeps the row on the same page as that many following rows.
-/// </summary>
-public sealed record RowStyle(
-    Color? Background = null,
-    Color? RuleAbove = null,
-    Color? RuleBelow = null,
-    double RuleWidth = 0.5,
-    double? PaddingTop = null,
-    double? PaddingBottom = null,
-    double MinHeight = 0,
-    int KeepWithNext = 0);

@@ -1,0 +1,81 @@
+namespace Arkki.Pdf.Layout;
+
+public sealed partial class FlowDocument
+{
+    /// <summary>One page's content, where it starts below the header, and the room the page had for it.</summary>
+    private sealed record PagePlan(Fragment? Content, double ContentTop, double Available);
+
+    /// <summary>Where a page's content starts and how much height it has, between the header and the footer.</summary>
+    private readonly record struct Room(double Top, double Available);
+
+    private Room RoomOf(int pageNumber, double contentWidth)
+    {
+        var probe = new PageContext(pageNumber, 0);
+        double headerHeight = HeightOf(Header?.Invoke(probe), contentWidth);
+        double footerHeight = HeightOf(Footer?.Invoke(probe), contentWidth);
+        double top = Margins.Top + headerHeight + (headerHeight > 0 ? HeaderGap : 0);
+        double available = PageHeight - Margins.Bottom - footerHeight - (footerHeight > 0 ? FooterGap ?? HeaderGap : 0) - top;
+        return new Room(top, available);
+    }
+
+    /// <summary>Lays the content out page by page; the first page has the number <paramref name="firstNumber"/>.</summary>
+    private List<PagePlan> Paginate(int firstNumber)
+    {
+        double contentWidth = PageWidth - Margins.Left - Margins.Right;
+        var plans = new List<PagePlan>();
+        Element? pending = Content;
+        Room? current = null, next = null;
+        bool waited = false;
+
+        while (pending is not null)
+        {
+            Room room = current ??= RoomOf(firstNumber + plans.Count, contentWidth);
+            double available = room.Available, page = available;
+
+            // Elements learn how much an empty page offers, so that what is taller than that gives up
+            // staying whole instead of waiting for a page that never comes.
+            LayoutResult r = pending.Layout(contentWidth, available, page);
+            if (r.Status != LayoutStatus.Full)
+            {
+                next ??= RoomOf(firstNumber + plans.Count + 1, contentWidth);
+                if (next.Value.Available > available + 0.001)
+                {
+                    // The next page has more room, after a tall first-page header say: what fits whole there
+                    // waits for it, and this page stays empty once when nothing else can start on it.
+                    LayoutResult patient = pending.Layout(contentWidth, available, next.Value.Available);
+                    if (patient.Status != LayoutStatus.None) (r, page) = (patient, next.Value.Available);
+                    else if (!waited) r = new LayoutResult(LayoutStatus.Partial, null, pending);
+                }
+            }
+
+            if (r.Status == LayoutStatus.Full && LastPageReserve > 0 && r.Fragment!.Height > available - LastPageReserve)
+            {
+                // Everything fits on this page, but not together with the reserved area:
+                // lay out again in the reduced space and let the rest flow to one more page.
+                Fragment whole = r.Fragment;
+                r = pending.Layout(contentWidth, available - LastPageReserve, page);
+                // When nothing can be left for that page, the content keeps this one and the reserved
+                // area gets a page to itself.
+                if (r.Status == LayoutStatus.None) r = new LayoutResult(LayoutStatus.Partial, whole, new Spacer(0));
+            }
+            else if (r.Status == LayoutStatus.None)
+            {
+                throw new InvalidOperationException("Content does not fit on an empty page; an unbreakable element is taller than the page.");
+            }
+
+            if (r is { Status: LayoutStatus.Partial, Fragment.IsBlank: true, Remainder: not null })
+            {
+                // Only white space fitted above something that needs a page of its own: the space is dropped,
+                // as at the bottom of a page, instead of leaving an empty page behind.
+                pending = r.Remainder;
+                continue;
+            }
+
+            plans.Add(new PagePlan(r.Fragment, room.Top, available));
+            waited = r.Fragment is null;
+            pending = r.Status == LayoutStatus.Full ? null : r.Remainder;
+            (current, next) = (next, null);
+        }
+        return plans;
+    }
+}

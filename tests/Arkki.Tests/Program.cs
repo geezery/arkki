@@ -3,6 +3,8 @@ using Arkki.Tests;
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
+    XmpTests.Run(validate: true);
+    FacturXTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -10,36 +12,63 @@ if (args is ["--pdfa"])
 // Library
 Code128Tests.Run();
 BarcodeTests.Run();
+Itf14Tests.Run();
+DataMatrixTests.Run();
+Pdf417Tests.Run();
+BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
+ShapingTests.Run();
 LayoutTests.Run();
+CanvasPathTests.Run();
 SpanAndBreakTests.Run();
 RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
+KeepAndSpaceTests.Run();
+ColumnTests.Run();
+TextFeatureTests.Run();
+FallbackFontTests.Run();
+LastResortTests.Run();
+TableFlowTests.Run();
+SectionTests.Run();
+TemplateTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();
+SignedFormFillTests.Run();
 FuzzTests.Run();
+TemplateFuzzTests.Run();
 ProductionTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
 PdfDocumentTests.Run();
 PdfA3bTests.Run();
+XmpTests.Run();
 PdfReaderTests.Run();
+AttachmentAndBookmarkTests.Run();
 MergeTests.Run();
+PageGraphicTests.Run();
+StampNameTests.Run();
 TextExtractionTests.Run();
+TextPositionTests.Run();
 FileSizeTests.Run();
+ImageTests.Run();
 EditingTests.Run();
 FormTests.Run();
 FormChoiceTests.Run();
+FormFlattenTests.Run();
 EncryptionTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();
+PaymentQrTests.Run();
 PaymentFormatTests.Run();
 FinvoiceReaderTests.Run();
 InvoiceTextsTests.Run();
 InvoiceRenderTests.Run();
+
+// The Factur-X sample
+FacturXTests.Run();
 
 if (Environment.GetEnvironmentVariable("ARKKI_REQUIRE_EXTERNAL") == "1" && External.Skipped > 0)
     Assert.Check("required external checks were not skipped", false, $"{External.Skipped} skipped; see the tool diagnostics above.");

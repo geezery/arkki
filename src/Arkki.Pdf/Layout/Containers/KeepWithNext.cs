@@ -1,8 +1,10 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>
-/// Keeps its child on the same page as the start of the element that follows it in a
-/// <see cref="Column"/>, so a heading never ends a page alone. Elsewhere it lays out as its child.
+/// Keeps its child on the same page as the start of the next element with content in a
+/// <see cref="Column"/>, so a heading never ends a page alone. White space between them, such as a
+/// <see cref="Spacer"/>, moves along. When the child can split, at least its last line stays with
+/// the next element and the rest may remain on the page before. Elsewhere it lays out as its child.
 /// </summary>
 public sealed class KeepWithNext(Element child) : Element
 {
@@ -10,5 +12,16 @@ public sealed class KeepWithNext(Element child) : Element
     public Element Child { get; } = child;
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height) => Child.Layout(width, height);
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
+    {
+        LayoutResult r = Child.Layout(width, height, page);
+        // What continues on the next page still keeps with the next element.
+        if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
+        return r.Remainder is null ? r : r with { Remainder = new KeepWithNext(r.Remainder) };
+    }
+
+    internal override double SpaceAbove => Child.SpaceAbove;
+    internal override double SpaceBelow => Child.SpaceBelow;
 }

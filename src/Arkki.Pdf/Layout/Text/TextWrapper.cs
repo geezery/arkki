@@ -3,37 +3,58 @@ using System.Text;
 namespace Arkki.Pdf.Layout;
 
 /// <summary>One wrapped line: its pieces, and whether it ends a paragraph (a '\n' or the end of the text).</summary>
-internal sealed record WrappedLine(List<TextSpan> Pieces, bool EndsParagraph);
+internal sealed record WrappedLine(List<TextPiece> Pieces, bool EndsParagraph)
+{
+    /// <summary>True when a tab positioned part of the line; such a line is set from the left edge and never stretched.</summary>
+    public bool HasTab { get; init; }
+}
 
 internal static class TextWrapper
 {
-    internal const char SoftHyphen = '­';
+    internal const char SoftHyphen = '\u00AD';
     private const double Epsilon = 0.001;
 
     /// <summary>
     /// Greedy line breaking at spaces. A word that does not fit is hyphenated at a soft hyphen or a point the
     /// <paramref name="hyphenator"/> gives; a word longer than the line with no such point is broken by character.
-    /// A line is a list of pieces, each in one style; adjacent text in the same style is one piece.
-    /// Runs of spaces collapse to one, and '\n' starts a new line.
+    /// A line is a list of pieces, each in one style and font; adjacent text set the same way is one piece.
+    /// Runs of spaces collapse to one, and '\n' starts a new line. With <paramref name="tabs"/> a tab character
+    /// moves to the next stop; without them it is a character like any other, as it always was.
     /// </summary>
-    public static List<WrappedLine> Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null)
+    public static List<WrappedLine> Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null, IReadOnlyList<TabStop>? tabs = null)
     {
         var lines = new List<WrappedLine>();
-        var line = new List<TextSpan>();
+        var line = new List<TextPiece>();
         double lineWidth = 0;
-        var word = new List<TextSpan>();
+        var word = new List<TextPiece>();
         double wordWidth = 0;
         int wordLength = 0;
         var softBreaks = new List<int>(); // positions in the word (soft hyphens removed) where it may break
-        TextStyle? space = null; // style of the space waiting before the next word
+        TextSpan? space = null; // the span of the space waiting before the next word
         var chars = new StringBuilder();
-        TextStyle? charsStyle = null;
+        TextSpan? charsSpan = null;
+        var runs = new List<(string Text, PdfFont Font)>();
+        bool hasTab = false;
+        int openTab = -1;      // index in the line of a right-aligned tab whose gap is not known yet
+        double openStop = 0;
+
+        void CloseTab()
+        {
+            if (openTab < 0) return;
+            // What follows a right-aligned tab ends at the stop; text too long for that starts where the tab was.
+            double gap = Math.Max(0, openStop - lineWidth);
+            line[openTab] = line[openTab] with { Gap = gap };
+            lineWidth += gap;
+            openTab = -1;
+        }
 
         void NewLine(bool endsParagraph)
         {
-            lines.Add(new WrappedLine(line, endsParagraph));
+            CloseTab();
+            lines.Add(new WrappedLine(line, endsParagraph) { HasTab = hasTab });
             line = [];
             lineWidth = 0;
+            hasTab = false;
         }
 
         void EndChars()
@@ -41,30 +62,39 @@ internal static class TextWrapper
             if (chars.Length == 0) return;
             string text = chars.ToString();
             chars.Clear();
-            Append(word, text, charsStyle!);
-            wordWidth += charsStyle!.Font.Width(text, charsStyle.Size);
+            TextStyle style = charsSpan!.Style;
+            runs.Clear();
+            TextRuns.Split(style, text, runs);
+            foreach (var (part, font) in runs)
+            {
+                Append(word, part, style, font, charsSpan.Link);
+                wordWidth += TextRuns.Width(font, style, part);
+            }
         }
 
         void EndWord()
         {
             EndChars();
             if (word.Count == 0) { softBreaks.Clear(); return; }
+            // Kerning and ligatures reach across the parts a word was collected in, so the whole is measured again.
+            if (word.Exists(p => p.Style.Shaped)) wordWidth = Measure(word);
             List<int>? breaks = null;
             while (true)
             {
-                double spaceWidth = space is not null && line.Count > 0 ? space.Font.Width(" ", space.Size) : 0;
+                PdfFont? spaceFont = space is not null && line.Count > 0 ? TextRuns.FontFor(space.Style, ' ') : null;
+                double spaceWidth = spaceFont is not null ? TextRuns.Width(spaceFont, space!.Style, " ") : 0;
                 if (lineWidth + spaceWidth + wordWidth <= width + Epsilon)
                 {
-                    if (spaceWidth > 0) Append(line, " ", space!);
-                    foreach (TextSpan piece in word) Append(line, piece.Text, piece.Style);
+                    if (spaceWidth > 0) Append(line, " ", space!.Style, spaceFont!, space.Link);
+                    foreach (TextPiece piece in word) Append(line, piece.Text, piece.Style, piece.Font, piece.Link);
                     lineWidth += spaceWidth + wordWidth;
                     break;
                 }
                 breaks ??= BreakPoints(word, softBreaks, hyphenator);
                 if (TrySplit(word, breaks, width - lineWidth - spaceWidth, out var head, out var tail, out int at))
                 {
-                    if (spaceWidth > 0) Append(line, " ", space!);
-                    foreach (TextSpan piece in head) Append(line, piece.Text, piece.Style);
+                    if (spaceWidth > 0) Append(line, " ", space!.Style, spaceFont!, space.Link);
+                    foreach (TextPiece piece in head) Append(line, piece.Text, piece.Style, piece.Font, piece.Link);
                     NewLine(endsParagraph: false);
                     word = tail;
                     wordWidth = Measure(tail);
@@ -86,18 +116,44 @@ internal static class TextWrapper
         void BreakLongWord()
         {
             // Hard-break an over-long word, character by character, across its pieces.
-            foreach (TextSpan piece in word)
+            foreach (TextPiece piece in word)
             {
                 foreach (char c in piece.Text)
                 {
-                    double w = piece.Style.Font.Width(c.ToString(), piece.Style.Size);
-                    if (line.Count > 0 && lineWidth + w > width + Epsilon) NewLine(endsParagraph: false);
-                    Append(line, c.ToString(), piece.Style);
+                    string s = c.ToString();
+                    double alone = piece.Measure(s), w = alone;
+                    // In a shaped style a character's width depends on its neighbour: measure what it adds.
+                    if (piece.Style.Shaped && line.Count > 0 && line[^1].Continues(piece.Style, piece.Font, piece.Link))
+                        w = piece.Measure(line[^1].Text + s) - line[^1].Width;
+                    if (line.Count > 0 && lineWidth + w > width + Epsilon) { NewLine(endsParagraph: false); w = alone; }
+                    Append(line, s, piece.Style, piece.Font, piece.Link);
                     lineWidth += w;
                 }
             }
         }
 
+        // Moves to the next tab stop; false when no stop lies to the right, and the tab is a space.
+        bool Tab(TextSpan span)
+        {
+            CloseTab();
+            TabStop? stop = null;
+            double position = 0;
+            foreach (TabStop candidate in tabs!)
+            {
+                position = Math.Min(candidate.Position, width);
+                if (position > lineWidth + Epsilon) { stop = candidate; break; }
+            }
+            if (stop is null) return false;
+            PdfFont font = TextRuns.FontFor(span.Style, stop.Leader is null ? ' ' : stop.Leader[0]);
+            bool right = stop.Align == TabAlign.Right;
+            line.Add(new TextPiece("", span.Style, font, span.Link) { Gap = right ? 0 : position - lineWidth, Leader = stop.Leader });
+            hasTab = true;
+            if (right) { openTab = line.Count - 1; openStop = position; }
+            else lineWidth = position;
+            return true;
+        }
+
+        bool tabbed = tabs is { Count: > 0 };
         foreach (TextSpan span in spans)
         {
             foreach (char c in span.Text)
@@ -111,7 +167,13 @@ internal static class TextWrapper
                 else if (c == ' ')
                 {
                     EndWord();
-                    if (line.Count > 0) space ??= span.Style;
+                    if (line.Count > 0) space ??= span;
+                }
+                else if (c == '\t' && tabbed)
+                {
+                    EndWord();
+                    if (Tab(span)) space = null;
+                    else if (line.Count > 0) space ??= span;
                 }
                 else if (c == SoftHyphen)
                 {
@@ -119,7 +181,7 @@ internal static class TextWrapper
                 }
                 else
                 {
-                    if (charsStyle != span.Style) { EndChars(); charsStyle = span.Style; }
+                    if (charsSpan is null || charsSpan.Style != span.Style || !Equals(charsSpan.Link, span.Link)) { EndChars(); charsSpan = span; }
                     chars.Append(c);
                     wordLength++;
                 }
@@ -131,7 +193,7 @@ internal static class TextWrapper
         return lines;
     }
 
-    private static List<int> BreakPoints(List<TextSpan> word, List<int> softBreaks, IHyphenator? hyphenator)
+    private static List<int> BreakPoints(List<TextPiece> word, List<int> softBreaks, IHyphenator? hyphenator)
     {
         string text = string.Concat(word.Select(p => p.Text));
         IEnumerable<int> points = softBreaks.Count > 0 || hyphenator is null
@@ -143,14 +205,16 @@ internal static class TextWrapper
     }
 
     /// <summary>Splits the word at the last break point whose head plus a hyphen fits in <paramref name="room"/>.</summary>
-    private static bool TrySplit(List<TextSpan> word, List<int> breaks, double room,
-        out List<TextSpan> head, out List<TextSpan> tail, out int at)
+    private static bool TrySplit(List<TextPiece> word, List<int> breaks, double room,
+        out List<TextPiece> head, out List<TextPiece> tail, out int at)
     {
         for (int i = breaks.Count - 1; i >= 0; i--)
         {
             (head, tail) = SplitAt(word, breaks[i]);
-            TextStyle last = head[^1].Style;
-            if (!head[^1].Text.EndsWith('-')) Append(head, "-", last); // after the word's own hyphen, no second one
+            TextPiece last = head[^1];
+            // After the word's own hyphen, no second one. The hyphen is set as the letter before it, in a font that has one.
+            if (!last.Text.EndsWith('-'))
+                Append(head, "-", last.Style, last.Font.Face.HasGlyph('-') ? last.Font : TextRuns.FontFor(last.Style, '-'), last.Link);
             if (Measure(head) <= room + Epsilon) { at = breaks[i]; return true; }
         }
         head = tail = [];
@@ -158,12 +222,12 @@ internal static class TextWrapper
         return false;
     }
 
-    private static (List<TextSpan> Head, List<TextSpan> Tail) SplitAt(List<TextSpan> word, int index)
+    private static (List<TextPiece> Head, List<TextPiece> Tail) SplitAt(List<TextPiece> word, int index)
     {
-        var head = new List<TextSpan>();
-        var tail = new List<TextSpan>();
+        var head = new List<TextPiece>();
+        var tail = new List<TextPiece>();
         int seen = 0;
-        foreach (TextSpan piece in word)
+        foreach (TextPiece piece in word)
         {
             int cut = Math.Clamp(index - seen, 0, piece.Text.Length);
             if (cut > 0) head.Add(piece with { Text = piece.Text[..cut] });
@@ -173,11 +237,11 @@ internal static class TextWrapper
         return (head, tail);
     }
 
-    private static double Measure(List<TextSpan> pieces) => pieces.Sum(p => p.Style.Font.Width(p.Text, p.Style.Size));
+    private static double Measure(List<TextPiece> pieces) => pieces.Sum(p => p.Width);
 
-    private static void Append(List<TextSpan> pieces, string text, TextStyle style)
+    private static void Append(List<TextPiece> pieces, string text, TextStyle style, PdfFont font, Uri? link)
     {
-        if (pieces.Count > 0 && pieces[^1].Style == style) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
-        else pieces.Add(new TextSpan(text, style));
+        if (pieces.Count > 0 && pieces[^1].Continues(style, font, link)) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
+        else pieces.Add(new TextPiece(text, style, font, link));
     }
 }

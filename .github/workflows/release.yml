@@ -36,13 +36,22 @@ jobs:
           if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no section for $VERSION. Write it before tagging."; exit 1
           fi
+          # Packing compares the public API with the baseline release. A baseline equal to this version
+          # would compare the package with itself (or, on a first run, fail to find it on nuget.org).
+          BASELINE="$(sed -n 's:.*<PackageValidationBaselineVersion>\(.*\)</PackageValidationBaselineVersion>.*:\1:p' Directory.Build.props)"
+          if [ -z "$BASELINE" ]; then
+            echo "::error::Directory.Build.props has no PackageValidationBaselineVersion: the API would not be checked."; exit 1
+          fi
+          if [ "$BASELINE" = "$VERSION" ]; then
+            echo "::error::PackageValidationBaselineVersion is $BASELINE, this release's own version. It must name the previous release; see RELEASING.md."; exit 1
+          fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
-      # The same validators as CI: a release is checked by qpdf, poppler, pypdf and pyHanko too.
+      # The same validators as CI: a release is checked by qpdf, poppler, pypdf, pyHanko and zxing-cpp too.
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -51,8 +60,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qpdf poppler-utils fonts-urw-base35
-          python -m pip install pypdf pyhanko
-          python3 -c 'import pypdf, pyhanko.sign.validation'
+          python -m pip install pypdf pyhanko zxing-cpp
+          python3 -c 'import pypdf, pyhanko.sign.validation, zxingcpp'
 
       - name: Build
         run: dotnet build Arkki.slnx -c Release -warnaserror -p:ContinuousIntegrationBuild=true -p:Version="$VERSION"
@@ -62,7 +71,8 @@ jobs:
           ARKKI_REQUIRE_EXTERNAL: '1'
         run: dotnet run -c Release --no-build --project tests/Arkki.Tests
 
-      - name: Pack
+      # Fails when the public API lost or changed a member since the baseline release.
+      - name: Pack and check the API against the last release
         run: |
           dotnet pack src/Arkki.Pdf -c Release --no-build -p:ContinuousIntegrationBuild=true -p:Version="$VERSION" -o artifacts
           dotnet pack src/Arkki.Pdf.Signing -c Release --no-build -p:ContinuousIntegrationBuild=true -p:Version="$VERSION" -o artifacts

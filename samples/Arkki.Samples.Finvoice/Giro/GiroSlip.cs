@@ -33,6 +33,7 @@ public static class GiroSlip
 
     private const double ThinMm = 0.13, ThickMm = 0.50;
     private const double LabelSize = 7, LegalSize = 6, TitleSize = 8, DataSize = 10;
+    private const double QrGapMm = 2;
 
 
     /// <summary>Draws the form at the bottom of a page of the given height (points).</summary>
@@ -123,6 +124,19 @@ public static class GiroSlip
             byte[] modules = Code128.ToModules(Code128.EncodeSetC(digits));
             double moduleWidth = Unit.Mm(style.BarcodeWidthMm) / Code128.TotalModules(modules);
             c.Bars(modules, X(XLabel), Y(YFormEnd + 2.2), moduleWidth, Unit.Mm(style.BarcodeHeightMm));
+        }
+
+        // ---- Payment QR code -----------------------------------------------------------------
+        // Finance Finland's QR guideline: the code's top right corner goes to the form's top right
+        // corner, clear of the ruling and at least 2 mm from other marks, and the code grows to
+        // the left and downwards with its data. The EPC's definition sets error correction level M;
+        // four modules of 0.5 mm make the 2 mm, which is also the light margin a QR code needs.
+        if (!string.IsNullOrEmpty(data.PaymentQr))
+        {
+            BarcodeMatrix qr = new QrCode(QrErrorCorrection.M).Encode(data.PaymentQr);
+            double side = Unit.Mm(qr.Columns * style.QrModuleMm);
+            double margin = Unit.Mm(Math.Max(QrGapMm, qr.QuietZone * style.QrModuleMm));
+            c.Barcode(qr, X(XRight) - margin - side, Y(0) + margin, side, side);
         }
     }
 

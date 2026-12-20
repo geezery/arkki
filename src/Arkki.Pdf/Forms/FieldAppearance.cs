@@ -56,6 +56,21 @@ internal sealed record FieldFrame(string? Border, string? Background, double Wid
 }
 
 /// <summary>
+/// Where appearance streams are written: a document being saved, or an incremental update of an existing file.
+/// </summary>
+internal interface IAppearanceTarget
+{
+    /// <summary>Helvetica in WinAnsiEncoding, the font of generated field appearances.</summary>
+    int Helvetica { get; }
+
+    /// <summary>ZapfDingbats, for the tick of a check box.</summary>
+    int ZapfDingbats { get; }
+
+    /// <summary>Writes an uncompressed stream with these dictionary entries and returns its object number.</summary>
+    int AddStream(string dictEntries, ReadOnlySpan<byte> data);
+}
+
+/// <summary>
 /// Appearance streams for form fields, shared by new fields and filled imported ones. A field created in this document
 /// gets a thin grey border; a filled imported one is redrawn with the border and background its widget asks for.
 /// </summary>
@@ -65,7 +80,7 @@ internal static class FieldAppearance
     public const string BorderColor = "0.6 0.6 0.6";
 
     /// <summary>Writes the appearance of a text field or combo box showing <paramref name="value"/> and returns its object number.</summary>
-    public static int Text(SaveContext ctx, double width, double height, string value, double fontSize, bool multiline, FieldFrame? frame = null)
+    public static int Text(IAppearanceTarget ctx, double width, double height, string value, double fontSize, bool multiline, FieldFrame? frame = null)
     {
         double size = fontSize > 0 ? fontSize : Math.Clamp(height * 0.6, 4, 12);
         var c = new ByteBuf(128);
@@ -89,7 +104,7 @@ internal static class FieldAppearance
     /// Writes the appearance of a list box: its options from the first one down, the chosen ones on a highlight.
     /// Options that do not fit are clipped; a viewer scrolls them when the reader uses the field.
     /// </summary>
-    public static int List(SaveContext ctx, double width, double height, IReadOnlyList<string> options, IReadOnlyCollection<int> selected,
+    public static int List(IAppearanceTarget ctx, double width, double height, IReadOnlyList<string> options, IReadOnlyCollection<int> selected,
         double fontSize, FieldFrame? frame = null)
     {
         double size = fontSize > 0 ? fontSize : 10;
@@ -117,7 +132,7 @@ internal static class FieldAppearance
     }
 
     /// <summary>Writes an appearance that is the frame alone, for a field with nothing in it yet.</summary>
-    public static int Empty(SaveContext ctx, double width, double height, FieldFrame frame)
+    public static int Empty(IAppearanceTarget ctx, double width, double height, FieldFrame frame)
     {
         var c = new ByteBuf(64);
         frame.Write(c, width, height);
@@ -125,7 +140,7 @@ internal static class FieldAppearance
     }
 
     /// <summary>Writes the "on" (a tick) or "off" (empty) appearance of a check box.</summary>
-    public static int Check(SaveContext ctx, double width, double height, bool on, FieldFrame? frame = null)
+    public static int Check(IAppearanceTarget ctx, double width, double height, bool on, FieldFrame? frame = null)
     {
         var c = new ByteBuf(96);
         frame?.Write(c, width, height);
@@ -138,7 +153,7 @@ internal static class FieldAppearance
     }
 
     /// <summary>Writes the appearance of a radio button: a ring, with a dot in it when the button is chosen.</summary>
-    public static int Radio(SaveContext ctx, double width, double height, bool on)
+    public static int Radio(IAppearanceTarget ctx, double width, double height, bool on)
     {
         var c = new ByteBuf(256);
         double cx = width / 2, cy = height / 2, r = Math.Max(0, Math.Min(width, height) / 2 - 0.5);
@@ -168,11 +183,9 @@ internal static class FieldAppearance
             c.Num(x1).Sp().Num(y1).Sp().Num(x2).Sp().Num(y2).Sp().Num(x3).Sp().Num(y3).Ascii(" c ");
     }
 
-    private static int Form(SaveContext ctx, double width, double height, ByteBuf content, string resources)
+    private static int Form(IAppearanceTarget ctx, double width, double height, ByteBuf content, string resources)
     {
-        int id = ctx.Writer.Reserve();
         string bbox = string.Create(CultureInfo.InvariantCulture, $"[0 0 {width:0.###} {height:0.###}]");
-        ctx.Writer.WriteStream(id, $"/Type /XObject /Subtype /Form /BBox {bbox} /Resources << {resources} >>", content.Span, compress: false);
-        return id;
+        return ctx.AddStream($"/Type /XObject /Subtype /Form /BBox {bbox} /Resources << {resources} >>", content.Span);
     }
 }

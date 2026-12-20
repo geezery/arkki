@@ -6,7 +6,7 @@ input is not changed.
 ## Open a file for changes
 
 `PdfDocument.Open` imports every page along with the document information, the
-language and the form fields:
+language, the form fields, the bookmarks and the attachments:
 
 ```csharp
 var doc = PdfDocument.Open(File.ReadAllBytes("contract.pdf"));
@@ -16,6 +16,10 @@ File.WriteAllBytes("copy.pdf", doc.ToArray());
 
 An encrypted file takes its password as the second argument; see
 [[Encryption and Signing]].
+
+Saving writes a new file, so signatures the opened file had are no longer valid
+in it. To fill the form of a signed file and keep its signatures, use
+`PdfForm.Fill`; see [[Forms]].
 
 ## Stamp: draw over a page
 
@@ -96,9 +100,42 @@ doc.Pages[0].AddLink(50, 720, 100, 14, doc.Pages[1], top: 300);
 doc.Attach("order.xml", File.ReadAllBytes("order.xml"), "application/xml");
 ```
 
+A file opened with `PdfDocument.Open` keeps the bookmarks and attachments it
+had: they are listed in `doc.Outline` and `doc.Attachments` next to the ones you
+add, and saved with the pages. A bookmark to a page you removed is dropped.
+`Merge`, `ExtractPages` and `ImportPages` take pages only.
+
+An attachment can say what it is to the document:
+
+```csharp
+doc.Attach("invoice.xml", xml, "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
+```
+
+The values are `Source`, `Data`, `Alternative`, `Supplement` and `Unspecified`.
+Left unset, a file is written as data in a PDF/A-3b document and as unspecified
+in any other.
+
+## Custom XMP metadata
+
+Standards that mark a PDF as one of theirs, such as Factur-X and ZUGFeRD for
+hybrid invoices, ask for properties of their own in the XMP metadata:
+
+```csharp
+doc.AddXmpSchema("http://example.com/ns/orders/1.0/", "ord", "Order data")
+    .Set("Number", "1187", "The order number")
+    .Set("Status", "open");
+```
+
+The properties are text. In a PDF/A-3b document Arkki also writes the schema
+description PDF/A requires for properties it does not know; the descriptions
+you give go there. The
+[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
+puts the two together with an XML attachment.
+
 ## Read without changing
 
-`PdfReader` reads a file's pages, text, metadata and form fields:
+`PdfReader` reads a file's pages, text, metadata, form fields, attachments and
+bookmarks:
 
 ```csharp
 PdfReader reader = PdfReader.Open(pdf);
@@ -111,6 +148,45 @@ string everything = reader.ExtractText();
 
 Extracted text comes in drawing order, with a line break where the baseline
 moves. It is meant for search and tests, not for rebuilding a layout.
+
+### Attachments and bookmarks
+
+```csharp
+foreach (PdfAttachment a in reader.GetAttachments())
+    if (a.Name == "factur-x.xml") File.WriteAllBytes("invoice.xml", a.Data);
+
+foreach (PdfBookmarkInfo b in reader.GetBookmarks())
+    Console.WriteLine($"{b.Title}: page {b.PageIndex + 1}, {b.Top} pt from its top");
+```
+
+An attachment has its name, description, MIME type and relationship; its bytes
+are decoded when `Data` is first read, and one that decodes past 256 MB is
+refused. A bookmark has its title, the zero-based page it opens (null for a
+heading, or for a bookmark that opens a web address), whether it shows open,
+and the bookmarks under it.
+
+### Text with its place on the page
+
+```csharp
+foreach (PdfTextRun run in reader.ExtractTextRuns(0))
+    Console.WriteLine($"{run.Text} at {run.X}, {run.Y}: {run.Width} x {run.Height}");
+
+// Put a signature field next to the words "Signature:".
+PdfTextRun label = reader.FindText(0, "Signature:")[0];
+var doc = PdfDocument.Open(pdf);
+doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+```
+
+A run is text written in one go on one line: a word or a line of a paragraph,
+a table cell. Its box is in the coordinates the page's canvas draws in: the
+origin at the top-left corner of the visible page (the crop box), y down, in
+points, before the page's rotation. So a box can be handed to the canvas or to
+`AddSignatureField` of the same page as it is, also on a rotated page. Text
+that is itself turned gets the upright box that encloses it.
+
+`FindText` looks inside each run, so it finds text that lies on one line;
+pass `ignoreCase: true` to ignore case. Text in Type 3 fonts and vertical
+writing is not placed.
 
 ## What the reader handles
 

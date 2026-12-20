@@ -23,16 +23,30 @@ public sealed class Box : Element
     /// <summary>Border width in points.</summary>
     public double BorderWidth { get; init; } = 0.5;
 
-    /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    /// <summary>
+    /// Radius of the rounded corners of the background and the border, in points; 0 (the default) gives square
+    /// corners. It is at most half the box's shorter side. The child is not clipped to the corners.
+    /// </summary>
+    public double CornerRadius
     {
-        LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom);
+        get => _cornerRadius;
+        init => _cornerRadius = double.IsFinite(value) && value >= 0 ? value
+            : throw new ArgumentOutOfRangeException(nameof(CornerRadius), value, "The corner radius must be zero or a positive number of points.");
+    }
+    private readonly double _cornerRadius;
+
+    /// <inheritdoc />
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
+    {
+        LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom, page - Top - Bottom);
         if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
         var fragment = new BoxFragment(this, r.Fragment!, width);
         Element? rest = r.Remainder is null ? null : new Box(r.Remainder)
         {
             Left = Left, Top = Top, Right = Right, Bottom = Bottom,
-            Background = Background, BorderColor = BorderColor, BorderWidth = BorderWidth,
+            Background = Background, BorderColor = BorderColor, BorderWidth = BorderWidth, CornerRadius = CornerRadius,
         };
         return new LayoutResult(r.Status, fragment, rest);
     }
@@ -48,18 +62,22 @@ public sealed class Box : Element
             Height = child.Height + box.Top + box.Bottom;
         }
 
+        internal override bool IsBlank => _box.Background is null && _box.BorderColor is null && _child.IsBlank;
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
             if (_box.Background is { } bg)
             {
                 canvas.SetFillColor(bg);
-                canvas.FillRect(x, y, Width, Height);
+                if (_box.CornerRadius > 0) canvas.FillRoundedRect(x, y, Width, Height, _box.CornerRadius);
+                else canvas.FillRect(x, y, Width, Height);
             }
             if (_box.BorderColor is { } border)
             {
                 canvas.SetStrokeColor(border);
                 canvas.SetLineWidth(_box.BorderWidth);
-                canvas.StrokeRect(x, y, Width, Height);
+                if (_box.CornerRadius > 0) canvas.StrokeRoundedRect(x, y, Width, Height, _box.CornerRadius);
+                else canvas.StrokeRect(x, y, Width, Height);
             }
             _child.Draw(canvas, x + _box.Left, y + _box.Top);
         }

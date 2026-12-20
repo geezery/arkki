@@ -1,27 +1,47 @@
-using System.Globalization;
 using System.Text;
 
 namespace Arkki.Pdf.Reading;
 
 /// <summary>
-/// Pulls the visible text out of a page, in content order, for tests and search. Characters are
-/// mapped through each font's /ToUnicode CMap (or Latin-1 for simple fonts without one). A new
-/// line starts when the baseline moves; a space is inserted when text jumps right on the same
-/// line, using the font widths to know where the previous text ended. Text inside form XObjects,
-/// Type 3 fonts and rotated layouts are not handled.
+/// Pulls the visible text out of a page, in content order: as plain text for tests and search, and as runs with
+/// their boxes on the page. Characters are mapped through each font's /ToUnicode CMap (or Latin-1 for simple fonts
+/// without one). In the plain text a new line starts when the baseline moves, and a space is inserted when text
+/// jumps right on the same line, using the font widths to know where the previous text ended. Text inside form
+/// XObjects is read too. Type 3 fonts and vertical writing are not handled.
 /// </summary>
 internal sealed class TextExtractor(PdfReader reader)
 {
-    private readonly Dictionary<PdfDict, FontInfo> _fonts = new(ReferenceEqualityComparer.Instance);
+    // A form may draw forms, and a file may nest or repeat them without end: both are limited.
+    private const int MaxFormDepth = 12;
+    private const int MaxFormPaintings = 100_000;
+    private const int MaxSavedStates = 256;
+
+    private readonly TextFonts _fonts = new(reader);
+    private readonly HashSet<PdfStream> _activeForms = new(ReferenceEqualityComparer.Instance);
+    private long _formBudget = StreamDecoder.MaxDecodedLength;
+    private int _formPaintings;
+    private TextRunBuilder? _runs;
 
     public string Extract(ReaderPage page)
     {
         var output = new StringBuilder();
-        PdfDict? fontResources = reader.Resolve(reader.Resolve(page.Resources) is PdfDict res ? res.Get("Font") : null) as PdfDict;
-
-        foreach (byte[] content in ContentStreams(page.Dict.Get("Contents")))
-            Run(content, fontResources, output);
+        Interpret(page, output);
         return output.ToString().TrimEnd('\n', ' ');
+    }
+
+    /// <summary>The page's text as runs with boxes in canvas coordinates: from the top-left corner of the crop box, y down.</summary>
+    public List<PdfTextRun> ExtractRuns(ReaderPage page)
+    {
+        _runs = new TextRunBuilder(Math.Min(page.Box[0], page.Box[2]), Math.Max(page.Box[1], page.Box[3]));
+        Interpret(page, new StringBuilder());
+        return _runs.Finish();
+    }
+
+    private void Interpret(ReaderPage page, StringBuilder output)
+    {
+        SetResources(reader.Resolve(page.Resources) as PdfDict);
+        foreach (byte[] content in ContentStreams(page.Dict.Get("Contents")))
+            Run(content, output);
     }
 
     private IEnumerable<byte[]> ContentStreams(PdfValue? contents)
@@ -30,23 +50,35 @@ internal sealed class TextExtractor(PdfReader reader)
         IEnumerable<PdfValue> parts = value is PdfArray a ? a.Items : value is null ? [] : [value];
         foreach (PdfValue part in parts)
         {
-            if (reader.Resolve(part) is not PdfStream s) continue;
-            byte[]? data;
-            try { data = StreamDecoder.Decode(s, reader.Resolve); }
-            catch (Exception e) when (e is NotSupportedException or InvalidDataException) { data = null; }
-            if (data is not null) yield return data;
+            if (reader.Resolve(part) is PdfStream s && Decode(s) is { } data) yield return data;
         }
     }
 
-    // Text state of the interpreter.
-    private double _a = 1, _b, _c, _d = 1, _e, _f;          // text matrix
-    private double _la = 1, _lb, _lc, _ld = 1, _le, _lf;    // line matrix
-    private double _leading, _size = 1;
-    private FontInfo? _font;
-    private bool _anyText;
-    private double _lastY, _lastEndX;
+    private byte[]? Decode(PdfStream stream)
+    {
+        try { return StreamDecoder.Decode(stream, reader.Resolve); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException) { return null; }
+    }
 
-    private void Run(byte[] content, PdfDict? fontResources, StringBuilder output)
+    // The interpreter's state. The text matrix and the line matrix belong to a text object; the rest is graphics
+    // state, which q and Q save and restore.
+    private Affine _ctm = Affine.Identity, _tm = Affine.Identity, _lm = Affine.Identity;
+    private readonly List<(Affine Ctm, double CharSpace, double WordSpace, double Scale, double Rise)> _saved = [];
+    private int _savedFloor, _unsaved;
+    private double _leading, _size = 1, _charSpace, _wordSpace, _scale = 1, _rise;
+    private PdfDict? _resources, _fontResources;
+    private TextFonts.FontInfo? _font;
+    private bool _anyText;
+    private double _lastEndX, _lastEndY;
+    private int _formDepth;
+
+    private void SetResources(PdfDict? resources)
+    {
+        _resources = resources;
+        _fontResources = reader.Resolve(resources?.Get("Font")) as PdfDict;
+    }
+
+    private void Run(byte[] content, StringBuilder output)
     {
         var p = new PdfParser(content);
         var operands = new List<PdfValue>();
@@ -63,30 +95,42 @@ internal sealed class TextExtractor(PdfReader reader)
             string op = p.ReadToken();
             if (op.Length == 0) { p.Position++; operands.Clear(); continue; }
             if (op == "BI") { SkipInlineImage(p, content); operands.Clear(); continue; }
-            Operator(op, operands, fontResources, output);
+            Operator(op, operands, output);
             operands.Clear();
         }
     }
 
-    private void Operator(string op, List<PdfValue> o, PdfDict? fontResources, StringBuilder output)
+    private void Operator(string op, List<PdfValue> o, StringBuilder output)
     {
         double N(int i) => i < o.Count && o[i] is PdfNumber n ? n.Value : 0;
         switch (op)
         {
-            case "BT":
-                (_a, _b, _c, _d, _e, _f) = (1, 0, 0, 1, 0, 0);
-                (_la, _lb, _lc, _ld, _le, _lf) = (1, 0, 0, 1, 0, 0);
+            case "q":
+                // Deeper than any real page nests: the state is not kept, and the matching Q restores nothing.
+                if (_saved.Count - _savedFloor >= MaxSavedStates) _unsaved++;
+                else _saved.Add((_ctm, _charSpace, _wordSpace, _scale, _rise));
                 break;
+            case "Q":
+                if (_unsaved > 0) _unsaved--;
+                else if (_saved.Count > _savedFloor)
+                {
+                    (_ctm, _charSpace, _wordSpace, _scale, _rise) = _saved[^1];
+                    _saved.RemoveAt(_saved.Count - 1);
+                }
+                break;
+            case "cm": _ctm = new Affine(N(0), N(1), N(2), N(3), N(4), N(5)).Then(_ctm); break;
+            case "BT": _tm = _lm = Affine.Identity; break;
             case "Tf":
                 _size = N(1);
-                _font = o.Count > 0 && o[0] is PdfName name && fontResources?.Get(name.Encoded) is { } f && reader.Resolve(f) is PdfDict fd
-                    ? Font(fd) : null;
+                _font = o.Count > 0 && o[0] is PdfName name && _fontResources?.Get(name.Encoded) is { } f && reader.Resolve(f) is PdfDict fd
+                    ? _fonts.Get(fd) : null;
                 break;
             case "TL": _leading = N(0); break;
-            case "Tm":
-                (_a, _b, _c, _d, _e, _f) = (N(0), N(1), N(2), N(3), N(4), N(5));
-                (_la, _lb, _lc, _ld, _le, _lf) = (_a, _b, _c, _d, _e, _f);
-                break;
+            case "Tc": _charSpace = N(0); break;
+            case "Tw": _wordSpace = N(0); break;
+            case "Tz": _scale = N(0) / 100; break;
+            case "Ts": _rise = N(0); break;
+            case "Tm": _tm = _lm = new Affine(N(0), N(1), N(2), N(3), N(4), N(5)); break;
             case "Td": MoveLine(N(0), N(1)); break;
             case "TD": _leading = -N(1); MoveLine(N(0), N(1)); break;
             case "T*": MoveLine(0, -_leading); break;
@@ -101,54 +145,93 @@ internal sealed class TextExtractor(PdfReader reader)
                         if (item is PdfNumber kern)
                         {
                             // A large negative adjustment is how many producers write a word space.
-                            double move = -kern.Value / 1000 * _size * _a;
-                            _e += move;
+                            _tm = _tm.Advance(-kern.Value / 1000 * _size * _scale);
                             if (kern.Value < -250 && output.Length > 0 && output[^1] != ' ' && output[^1] != '\n') output.Append(' ');
                         }
                         else Show(item, output);
                     }
                 }
                 break;
+            case "Do": if (o.Count > 0 && o[0] is PdfName form) Form(form.Encoded, output); break;
         }
     }
 
     private void MoveLine(double tx, double ty)
     {
-        _le += tx * _la + ty * _lc;
-        _lf += tx * _lb + ty * _ld;
-        (_a, _b, _c, _d, _e, _f) = (_la, _lb, _lc, _ld, _le, _lf);
+        _lm = _lm with { E = _lm.E + tx * _lm.A + ty * _lm.C, F = _lm.F + tx * _lm.B + ty * _lm.D };
+        _tm = _lm;
     }
 
     private void Show(PdfValue value, StringBuilder output)
     {
         if (value is not PdfString s) return;
-        FontInfo font = _font ?? FontInfo.Fallback;
-        double lineHeight = Math.Max(1, Math.Abs(_size * _d));
+        TextFonts.FontInfo font = _font ?? TextFonts.FontInfo.Fallback;
         if (_anyText)
         {
-            if (Math.Abs(_f - _lastY) > lineHeight * 0.5)
+            // How far this text starts from where the last ended, along the direction of writing and across it.
+            double length = Math.Sqrt(_tm.A * _tm.A + _tm.B * _tm.B);
+            double dirX = length > 0 ? _tm.A / length : 1, dirY = length > 0 ? _tm.B / length : 0;
+            double gapX = _tm.E - _lastEndX, gapY = _tm.F - _lastEndY;
+            double lineHeight = Math.Max(1, Math.Abs(_size) * Math.Sqrt(_tm.C * _tm.C + _tm.D * _tm.D));
+            if (Math.Abs(gapX * dirY - gapY * dirX) > lineHeight * 0.5)
             {
                 if (output.Length > 0 && output[^1] != '\n') output.Append('\n');
             }
-            else if (_e - _lastEndX > _size * 0.15 && output.Length > 0 && output[^1] is not (' ' or '\n'))
+            else if (gapX * dirX + gapY * dirY > _size * 0.15 && output.Length > 0 && output[^1] is not (' ' or '\n'))
             {
                 output.Append(' ');
             }
         }
 
-        double width = 0;
         int step = font.CodeBytes;
         for (int i = 0; i + step <= s.Bytes.Length; i += step)
         {
             int code = 0;
             for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
-            output.Append(font.ToText(code));
-            width += font.Width(code) / 1000 * _size;
+            string text = font.ToText(code);
+            output.Append(text);
+            double width = font.Width(code) / 1000 * _size * _scale;
+            // Word spacing applies to the single-byte code 32 only (ISO 32000-1, 9.3.3).
+            double advance = width + (_charSpace + (step == 1 && code == 32 ? _wordSpace : 0)) * _scale;
+            _runs?.Glyph(text, _tm.Then(_ctm), width, advance, _rise, _size, font.Ascent, font.Descent);
+            _tm = _tm.Advance(advance);
         }
-        _e += width * _a;
         _anyText = true;
-        _lastY = _f;
-        _lastEndX = _e;
+        (_lastEndX, _lastEndY) = (_tm.E, _tm.F);
+    }
+
+    /// <summary>
+    /// Runs a form XObject's content in place, as painting it does: with its matrix on top of the current one and its
+    /// own resources, and with the state as it was put back afterwards.
+    /// </summary>
+    private void Form(string name, StringBuilder output)
+    {
+        if (_formDepth >= MaxFormDepth || _formBudget <= 0 || _formPaintings >= MaxFormPaintings) return;
+        if (reader.Resolve((reader.Resolve(_resources?.Get("XObject")) as PdfDict)?.Get(name)) is not PdfStream form) return;
+        if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" }) return;
+        if (!_activeForms.Add(form)) return; // a form that draws itself
+        try
+        {
+            // Every painting counts, by number and by size, so forms that paint each other over and over end in time.
+            _formPaintings++;
+            if (Decode(form) is not { } content || (_formBudget -= content.Length) < 0) return;
+            var state = (_ctm, _tm, _lm, _leading, _size, _charSpace, _wordSpace, _scale, _rise, _resources, _font, _savedFloor, _unsaved);
+            if (reader.Resolve(form.Get("Matrix")) is PdfArray { Items.Count: 6 } m)
+            {
+                double M(int i) => reader.Resolve(m.Items[i]) is PdfNumber n ? n.Value : 0;
+                _ctm = new Affine(M(0), M(1), M(2), M(3), M(4), M(5)).Then(_ctm);
+            }
+            if (reader.Resolve(form.Get("Resources")) is PdfDict own) SetResources(own);
+            (_savedFloor, _unsaved) = (_saved.Count, 0);
+            _formDepth++;
+            Run(content, output);
+            _formDepth--;
+            if (_saved.Count > _savedFloor) _saved.RemoveRange(_savedFloor, _saved.Count - _savedFloor);
+            PdfDict? resources;
+            (_ctm, _tm, _lm, _leading, _size, _charSpace, _wordSpace, _scale, _rise, resources, _font, _savedFloor, _unsaved) = state;
+            SetResources(resources);
+        }
+        finally { _activeForms.Remove(form); }
     }
 
     private static void SkipInlineImage(PdfParser p, byte[] content)
@@ -167,153 +250,5 @@ internal sealed class TextExtractor(PdfReader reader)
             i++;
         }
         p.Position = content.Length;
-    }
-
-    // ---- Fonts -------------------------------------------------------------------------------
-
-    private FontInfo Font(PdfDict dict)
-    {
-        if (_fonts.TryGetValue(dict, out FontInfo? cached)) return cached;
-        bool composite = dict.Get("Subtype") is PdfName { Encoded: "Type0" };
-        Dictionary<int, string>? map = null;
-        int codeBytes = composite ? 2 : 1;
-        if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
-        {
-            try { (map, int bytes) = ParseCMap(StreamDecoder.Decode(cmap, reader.Resolve)); if (bytes > 0) codeBytes = bytes; }
-            catch (Exception e) when (e is NotSupportedException or InvalidDataException) { }
-        }
-
-        var widths = new Dictionary<int, double>();
-        double defaultWidth = 500;
-        if (composite)
-        {
-            if (reader.Resolve(dict.Get("DescendantFonts")) is PdfArray df && df.Items.Count > 0 && reader.Resolve(df.Items[0]) is PdfDict cid)
-            {
-                defaultWidth = reader.Resolve(cid.Get("DW")) is PdfNumber dw ? dw.Value : 1000;
-                if (reader.Resolve(cid.Get("W")) is PdfArray w) ReadCidWidths(w, widths);
-            }
-        }
-        else if (reader.Resolve(dict.Get("Widths")) is PdfArray ws)
-        {
-            int first = reader.Resolve(dict.Get("FirstChar")) is PdfNumber fc ? fc.IntValue : 0;
-            for (int i = 0; i < ws.Items.Count; i++)
-                if (reader.Resolve(ws.Items[i]) is PdfNumber n) widths[first + i] = n.Value;
-        }
-
-        var font = new FontInfo(codeBytes, map, widths, defaultWidth);
-        _fonts[dict] = font;
-        return font;
-    }
-
-    private void ReadCidWidths(PdfArray w, Dictionary<int, double> widths)
-    {
-        var items = w.Items.Select(reader.Resolve).ToList();
-        for (int i = 0; i < items.Count;)
-        {
-            if (items[i] is not PdfNumber start) { i++; continue; }
-            if (i + 1 < items.Count && items[i + 1] is PdfArray list)
-            {
-                for (int k = 0; k < list.Items.Count; k++)
-                    if (reader.Resolve(list.Items[k]) is PdfNumber n) widths[start.IntValue + k] = n.Value;
-                i += 2;
-            }
-            else if (i + 2 < items.Count && items[i + 1] is PdfNumber end && items[i + 2] is PdfNumber value)
-            {
-                for (int c = start.IntValue; c <= end.IntValue && c - start.IntValue < 65536; c++) widths[c] = value.Value;
-                i += 3;
-            }
-            else i++;
-        }
-    }
-
-    /// <summary>Reads bfchar and bfrange mappings, and the code length from the codespace range.</summary>
-    private static (Dictionary<int, string> Map, int CodeBytes) ParseCMap(byte[] data)
-    {
-        var map = new Dictionary<int, string>();
-        var p = new PdfParser(data);
-        int codeBytes = 0;
-        var operands = new List<PdfValue>();
-        string? section = null;
-        while (true)
-        {
-            p.SkipWhiteAndComments();
-            if (p.Position >= data.Length) break;
-            byte b = data[p.Position];
-            if (b is (byte)'<' or (byte)'[' or (byte)'/' or (byte)'(' || (b >= '0' && b <= '9'))
-            {
-                if (b == '<' && p.Position + 1 < data.Length && data[p.Position + 1] == '<') { p.ReadObject(); continue; }
-                operands.Add(p.ReadObject());
-                continue;
-            }
-            string token = p.ReadToken();
-            if (token.Length == 0) { p.Position++; continue; }
-            switch (token)
-            {
-                case "begincodespacerange" or "beginbfchar" or "beginbfrange": section = token; operands.Clear(); break;
-                case "endcodespacerange":
-                    if (operands.Count > 0 && operands[0] is PdfString cs) codeBytes = cs.Bytes.Length;
-                    section = null; break;
-                case "endbfchar":
-                    for (int i = 0; i + 1 < operands.Count; i += 2)
-                        if (operands[i] is PdfString src && operands[i + 1] is PdfString dst) map[Code(src.Bytes)] = Utf16(dst.Bytes);
-                    section = null; break;
-                case "endbfrange":
-                    for (int i = 0; i + 2 < operands.Count; i += 3)
-                    {
-                        if (operands[i] is not PdfString lo || operands[i + 1] is not PdfString hi) continue;
-                        int from = Code(lo.Bytes), to = Code(hi.Bytes);
-                        if (to - from > 65535) continue;
-                        if (operands[i + 2] is PdfString first)
-                        {
-                            byte[] dst = (byte[])first.Bytes.Clone();
-                            for (int c = from; c <= to; c++)
-                            {
-                                map[c] = Utf16(dst);
-                                if (dst.Length > 0) dst[^1]++; // the last byte counts up through the range
-                            }
-                        }
-                        else if (operands[i + 2] is PdfArray list)
-                        {
-                            for (int c = from; c <= to && c - from < list.Items.Count; c++)
-                                if (list.Items[c - from] is PdfString d) map[c] = Utf16(d.Bytes);
-                        }
-                    }
-                    section = null; break;
-                default:
-                    if (section is null) operands.Clear();
-                    break;
-            }
-        }
-        return (map, codeBytes);
-    }
-
-    private static int Code(byte[] bytes)
-    {
-        int c = 0;
-        foreach (byte x in bytes) c = c << 8 | x;
-        return c;
-    }
-
-    private static string Utf16(byte[] bytes) => Encoding.BigEndianUnicode.GetString(bytes);
-
-    private sealed class FontInfo(int codeBytes, Dictionary<int, string>? map, Dictionary<int, double> widths, double defaultWidth)
-    {
-        public static readonly FontInfo Fallback = new(1, null, [], 500);
-
-        public int CodeBytes { get; } = codeBytes;
-
-        public double Width(int code) => widths.TryGetValue(code, out double w) ? w : defaultWidth;
-
-        public string ToText(int code)
-        {
-            if (map is not null) return map.TryGetValue(code, out string? s) ? s : "";
-            if (CodeBytes != 1) return "";
-            // No /ToUnicode: a simple font in WinAnsi encoding. Latin-1 matches it except in 0x80–0x9F.
-            return code switch
-            {
-                0x80 => "€", 0x85 => "…", 0x91 => "‘", 0x92 => "’", 0x93 => "“", 0x94 => "”", 0x96 => "–", 0x97 => "—",
-                _ => ((char)code).ToString(CultureInfo.InvariantCulture),
-            };
-        }
     }
 }

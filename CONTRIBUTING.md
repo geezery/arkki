@@ -40,9 +40,14 @@ dotnet build Arkki.slnx -c Release -warnaserror
 dotnet run -c Release --project tests/Arkki.Tests
 ```
 
+Within a major version the public API only grows. `dotnet pack src/Arkki.Pdf -c Release` compares it
+with the last release and fails when a public member has gone or changed; CI runs it on every pull
+request. Add an overload or an init-only property instead of changing a signature.
+
 The tests are a plain console program: it prints what failed and exits with a non-zero code. They run
 anywhere. Where `qpdf`, poppler (`pdftotext`, `pdfinfo`, `pdftoppm`, `pdfsig`, `pdffonts`) and Python
-with `pypdf` and `pyHanko` are installed, every generated file is also checked by them; CI installs
+with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated file is also checked by them and
+every barcode is read back from the rendered page; CI installs
 them on Linux, so a pull request gets their opinion even if your machine has none of them.
 
 ## Code style

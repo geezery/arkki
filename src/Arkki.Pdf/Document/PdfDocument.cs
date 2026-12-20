@@ -14,7 +14,7 @@ namespace Arkki.Pdf;
 /// thread-safe, but any number of documents can be built in parallel and they can share <see cref="TrueTypeFont"/> and
 /// <see cref="PdfImage"/> instances.
 /// </summary>
-public sealed class PdfDocument
+public sealed partial class PdfDocument
 {
     /// <summary>The /Producer written into every document's metadata.</summary>
     public const string Producer = "Arkki 1.0";
@@ -56,7 +56,7 @@ public sealed class PdfDocument
 
     /// <summary>
     /// Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts,
-    /// RGB and grayscale images, and XML attachments. Imported pages, encryption and annotations are not supported in this mode.
+    /// RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
     /// </summary>
     public bool PdfA3b { get; set; }
 
@@ -64,7 +64,7 @@ public sealed class PdfDocument
     public PdfFont AddFont(TrueTypeFont face)
     {
         ArgumentNullException.ThrowIfNull(face);
-        var font = new PdfFont(face, "AkF" + (_fonts.Count + 1));
+        var font = new PdfFont(face, "AkF" + (_fonts.Count + 1), this);
         _fonts.Add(font);
         return font;
     }
@@ -72,7 +72,10 @@ public sealed class PdfDocument
     /// <summary>Parses a .ttf or .otf file and adds it. Parse once with <see cref="Fonts.TrueTypeFont.Load"/> to share a font between documents.</summary>
     public PdfFont AddFont(byte[] trueTypeData) => AddFont(TrueTypeFont.Load(trueTypeData));
 
-    /// <summary>Embeds a file in the document. Viewers list it among the document's attachments.</summary>
+    /// <summary>
+    /// Embeds a file in the document. Viewers list it among the document's attachments. What the file is to the
+    /// document can be set on the returned attachment's <see cref="PdfAttachment.Relationship"/>.
+    /// </summary>
     public PdfAttachment Attach(string name, byte[] data, string? mimeType = null, string? description = null)
     {
         var a = new PdfAttachment(name, data, mimeType, description);
@@ -171,7 +174,8 @@ public sealed class PdfDocument
 
     /// <summary>
     /// Opens an existing PDF for changes: every page is imported (and can be drawn on), along with the document
-    /// information, the language and the form fields. Save writes a new file; the input is not changed.
+    /// information, the language, the form fields, the bookmarks and the attachments. Save writes a new file; the
+    /// input is not changed.
     /// </summary>
     /// <param name="pdf">The file's bytes.</param>
     /// <param name="password">The user or owner password of an encrypted file.</param>
@@ -183,6 +187,7 @@ public sealed class PdfDocument
         doc.Info.Title = info.Title; doc.Info.Author = info.Author; doc.Info.Subject = info.Subject;
         doc.Info.Keywords = info.Keywords; doc.Info.Creator = info.Creator; doc.Info.CreationDate = info.CreationDate;
         doc.ImportPages(reader);
+        doc.CarryOver(reader);
         return doc;
     }
 
@@ -237,12 +242,8 @@ public sealed class PdfDocument
         if (_pages.Count == 0) throw new InvalidOperationException("A PDF document needs at least one page.");
 
         DateTimeOffset created = Info.CreationDate ?? DateTimeOffset.Now;
-        byte[]? archivalMetadata = null;
-        if (PdfA3b)
-        {
-            ValidatePdfA3b();
-            archivalMetadata = PdfA3bWriter.Metadata(Info, created);
-        }
+        if (PdfA3b) ValidatePdfA3b();
+        byte[]? metadata = PdfA3bWriter.Metadata(Info, created, PdfA3b, _xmpSchemas);
         string date = FormatDate(created);
         byte[] id16 = SHA256.HashData(Encoding.UTF8.GetBytes($"{Info.Title}|{date}|{_pages.Count}|{ContentFingerprint()}"))[..16];
 
@@ -269,14 +270,21 @@ public sealed class PdfDocument
             importer.RegisterPage(_pages[i].Source!, _pages[i].SourcePage!, pageIds[i]);
         }
         if (importer is not null) importer.Overrides = Form.BuildOverrides(ctx);
+        FormFlattening? flattening = FormFlattening.Build(ctx, _pages, Form, importer);
 
-        // Page content streams: a new page's drawing, an imported page's stamp.
+        // Page content streams: a new page's drawing, an imported page's stamp, and after either the flattened fields.
         var contentIds = new int[_pages.Count];
+        var renames = new Dictionary<string, string>?[_pages.Count];
         for (int i = 0; i < _pages.Count; i++)
         {
-            if (_pages[i].IsImported && _pages[i].Canvas.IsEmpty) continue;
+            ReadOnlySpan<byte> flattened = flattening is null ? default : flattening.Content(i);
+            if (_pages[i].IsImported && _pages[i].Canvas.IsEmpty && flattened.IsEmpty) continue;
             contentIds[i] = w.Reserve();
-            w.WriteStream(contentIds[i], "", _pages[i].Canvas.Content, compress: Compression != CompressionLevel.NoCompression);
+            ReadOnlySpan<byte> content = _pages[i].Canvas.Content;
+            // A stamp on a page that already uses this document's resource names is written with names free there.
+            if (_pages[i].IsImported && (renames[i] = StampRenames(_pages[i])) is { } map) content = StampNames.Apply(content, map);
+            if (!flattened.IsEmpty) content = WithFlattenedFields(content, flattened);
+            w.WriteStream(contentIds[i], "", content, compress: Compression != CompressionLevel.NoCompression);
         }
 
         // Shared resources: only fonts that were actually used get embedded.
@@ -295,6 +303,8 @@ public sealed class PdfDocument
             _images[i].Write(w, id);
             xobjects.Ascii(" /AkI").Int(i + 1).Sp().Int(id).Ascii(" 0 R");
         }
+        WriteGraphics(w, xobjects);
+        if (flattening is not null) xobjects.Ascii(flattening.XObjects);
         var states = new ByteBuf(64);
         for (int i = 0; i < _opacities.Count; i++)
             states.Ascii(" /AkG").Int(i + 1).Ascii(" << /ca ").Num(_opacities[i]).Ascii(" /CA ").Num(_opacities[i]).Ascii(" >>");
@@ -313,6 +323,7 @@ public sealed class PdfDocument
             var annots = new List<int>();
             foreach (PageAnnotation a in page.Annotations)
             {
+                if (a.IsFlattened) continue; // drawn into the page instead
                 int id = a.Write(ctx, pageIds[i]);
                 if (id > 0) annots.Add(id);
             }
@@ -320,7 +331,7 @@ public sealed class PdfDocument
             if (page.IsImported)
             {
                 importer!.WritePage(page.Source!, page.SourcePage!, pageIds[i], pagesId,
-                    new PageExtras(page.Rotation, contentIds[i], own, annots));
+                    new PageExtras(page.Rotation, contentIds[i], renames[i] is { } map ? StampNames.Apply(own, map) : own, annots));
                 continue;
             }
             b.Reset();
@@ -345,8 +356,10 @@ public sealed class PdfDocument
         b.Ascii("] >>");
         w.WriteObject(pagesId, b);
 
-        int outlineId = WriteOutline(w, ctx);
-        int namesId = WriteAttachments(w, created, out var associated);
+        // Bookmarks and attachments that came with an opened file are copied from it, like its pages.
+        PageImporter Importer() => importer ??= new PageImporter(w, Compression);
+        int outlineId = WriteOutline(w, ctx, Importer);
+        int namesId = WriteAttachments(w, created, Importer, out var associated);
 
         b.Reset();
         b.Ascii("<< /Type /Catalog /Pages ").Int(pagesId).Ascii(" 0 R");
@@ -356,19 +369,16 @@ public sealed class PdfDocument
             PdfSerializer.WriteString(b, PdfSerializer.TextBytes(Language), hex: false);
         }
         if (PrintAtActualSize) b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
-        if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(" 0 R /PageMode /UseOutlines");
+        if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
-        if (archivalMetadata is not null)
+        if (metadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, metadata, outputIntent: PdfA3b);
+        if (associated.Count > 0)
         {
-            PdfA3bWriter.WriteCatalogEntries(w, b, archivalMetadata);
-            if (associated.Count > 0)
-            {
-                b.Ascii(" /AF [");
-                foreach (int id in associated) b.Int(id).Ascii(" 0 R ");
-                b.Ascii("]");
-            }
+            b.Ascii(" /AF [");
+            foreach (int id in associated) b.Int(id).Ascii(" 0 R ");
+            b.Ascii("]");
         }
-        WriteAcroForm(b, ctx, importer);
+        WriteAcroForm(b, ctx, importer, flattening);
         b.Ascii(" >>");
         w.WriteObject(catalogId, b);
 
@@ -387,106 +397,26 @@ public sealed class PdfDocument
         w.Finish(catalogId, infoId, id16, encryptId);
     }
 
-    private int WriteOutline(PdfWriter w, SaveContext ctx)
-    {
-        var items = Outline.Items.Where(i => i.Page is null || ctx.PageId(i.Page) is not null).ToList();
-        if (items.Count == 0) return 0;
-        int rootId = w.Reserve();
-        var (first, last, count) = WriteBookmarks(w, ctx, items, rootId);
-        var b = new ByteBuf(64);
-        b.Ascii("<< /Type /Outlines /First ").Int(first).Ascii(" 0 R /Last ").Int(last).Ascii(" 0 R /Count ").Int(count).Ascii(" >>");
-        w.WriteObject(rootId, b);
-        return rootId;
-    }
-
-    /// <summary>Writes sibling bookmarks and returns the first and last numbers and how many show when open.</summary>
-    private static (int First, int Last, int Visible) WriteBookmarks(PdfWriter w, SaveContext ctx, List<PdfBookmark> items, int parentId)
-    {
-        var ids = items.Select(_ => w.Reserve()).ToArray();
-        int visible = items.Count;
-        for (int i = 0; i < items.Count; i++)
-        {
-            PdfBookmark item = items[i];
-            var kids = item.Children.Where(k => k.Page is null || ctx.PageId(k.Page) is not null).ToList();
-            var b = new ByteBuf(128);
-            b.Ascii("<< /Title ");
-            PdfSerializer.WriteString(b, PdfSerializer.TextBytes(item.Title), hex: true);
-            b.Ascii(" /Parent ").Int(parentId).Ascii(" 0 R");
-            if (i > 0) b.Ascii(" /Prev ").Int(ids[i - 1]).Ascii(" 0 R");
-            if (i + 1 < items.Count) b.Ascii(" /Next ").Int(ids[i + 1]).Ascii(" 0 R");
-            if (item.Page is not null && ctx.PageId(item.Page) is int pid)
-                b.Ascii(" /Dest [").Int(pid).Ascii(" 0 R /XYZ null ").Num(item.Page.OriginY + item.Page.Height - item.Top).Ascii(" null]");
-            if (kids.Count > 0)
-            {
-                var (f, l, c) = WriteBookmarks(w, ctx, kids, ids[i]);
-                b.Ascii(" /First ").Int(f).Ascii(" 0 R /Last ").Int(l).Ascii(" 0 R /Count ").Int(item.Open ? c : -c);
-                if (item.Open) visible += c;
-            }
-            b.Ascii(" >>");
-            w.WriteObject(ids[i], b);
-        }
-        return (ids[0], ids[^1], visible);
-    }
-
     private void ValidatePdfA3b()
     {
         if (Encryption is not null) throw new InvalidOperationException("PDF/A-3b does not allow encryption.");
         if (_pages.Any(p => p.IsImported || p.Annotations.Count != 0))
             throw new InvalidOperationException("PDF/A-3b mode supports only new pages without annotations or form fields.");
+        if (_graphics.Count != 0)
+            throw new InvalidOperationException("PDF/A-3b mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
         if (_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400))
             throw new InvalidOperationException("PDF/A-3b page dimensions must be between 3 and 14400 points.");
         if (_fonts.Any(f => f.IsUsed && f.Face.IsCff) || _images.Any(i => i.IsCmyk))
             throw new InvalidOperationException("PDF/A-3b mode supports TrueType fonts and RGB or grayscale images.");
         if (_fonts.Any(f => f.HasMissingGlyph))
             throw new InvalidOperationException("PDF/A-3b requires the selected fonts to contain every drawn glyph.");
+        if (_attachments.Any(a => a.Source is not null))
+            throw new InvalidOperationException("PDF/A-3b mode supports only attachments added to this document, not ones that came with an opened file.");
         if (_attachments.Any(a => a.MimeType is not ("application/xml" or "text/xml")))
             throw new InvalidOperationException("PDF/A-3b mode supports XML attachments with MIME type application/xml or text/xml.");
     }
 
-    private int WriteAttachments(PdfWriter w, DateTimeOffset date, out List<int> associated)
-    {
-        associated = [];
-        if (_attachments.Count == 0) return 0;
-        var specs = new List<(string Name, int Id)>();
-        foreach (PdfAttachment a in _attachments)
-        {
-            int fileId = w.Reserve(), specId = w.Reserve();
-            string subtype = a.MimeType is null ? "" : " /Subtype /" + EncodeName(a.MimeType);
-            w.WriteStream(fileId, $"/Type /EmbeddedFile{subtype} /Params << /Size {a.Data.Length} /ModDate ({FormatDate(date)}) >>", a.Data,
-                compress: Compression != CompressionLevel.NoCompression);
-            var b = new ByteBuf(128);
-            b.Ascii("<< /Type /Filespec /F ");
-            PdfSerializer.WriteString(b, Encoding.ASCII.GetBytes(AsciiFileName(a.Name)), hex: false);
-            b.Ascii(" /UF ");
-            PdfSerializer.WriteString(b, PdfSerializer.TextBytes(a.Name), hex: true);
-            if (a.Description is not null)
-            {
-                b.Ascii(" /Desc ");
-                PdfSerializer.WriteString(b, PdfSerializer.TextBytes(a.Description), hex: true);
-            }
-            b.Ascii(" /EF << /F ").Int(fileId).Ascii(" 0 R /UF ").Int(fileId).Ascii(" 0 R >> /AFRelationship ")
-                .Ascii(PdfA3b ? "/Data >>" : "/Unspecified >>");
-            w.WriteObject(specId, b);
-            if (PdfA3b) associated.Add(specId);
-            specs.Add((a.Name, specId));
-        }
-        // The name tree's keys must be in byte order; a repeated name gets a numbered key so none is lost.
-        var keyed = specs.Select((s, i) => (Key: specs.Take(i).Any(o => o.Name == s.Name) ? $"{s.Name} ({i + 1})" : s.Name, s.Id))
-            .OrderBy(s => PdfSerializer.TextBytes(s.Key), ByteOrder.Instance).ToList();
-        var n = new ByteBuf(128);
-        n.Ascii("<< /EmbeddedFiles << /Names [");
-        foreach (var (key, id) in keyed)
-        {
-            PdfSerializer.WriteString(n, PdfSerializer.TextBytes(key), hex: true);
-            n.Sp().Int(id).Ascii(" 0 R ");
-        }
-        n.Ascii("] >> >>");
-        int namesId = w.Reserve();
-        w.WriteObject(namesId, n);
-        return namesId;
-    }
-
-    private void WriteAcroForm(ByteBuf b, SaveContext ctx, PageImporter? importer)
+    private void WriteAcroForm(ByteBuf b, SaveContext ctx, PageImporter? importer, FormFlattening? flattening)
     {
         ctx.WriteFieldTree();
         var imported = new List<string>();
@@ -497,7 +427,8 @@ public sealed class PdfDocument
             {
                 if (r.AcroForm is not { } form || !_pages.Any(p => p.Source == r)) continue;
                 if (r.Resolve(form.Get("Fields")) is PdfArray fields)
-                    foreach (PdfValue f in fields.Items) imported.Add(importer.MapValue(r, f));
+                    foreach (PdfValue f in fields.Items)
+                        if (flattening?.IsGone(r, f) != true) imported.Add(importer.MapValue(r, f));
                 if (sourceFonts.Length == 0 && r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
                 {
                     var fb = new ByteBuf(64);
@@ -513,19 +444,6 @@ public sealed class PdfDocument
         foreach (string f in imported) b.Ascii(f).Sp();
         b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R").Ascii(sourceFonts)
             .Ascii(" >> >> /DA (/Helv 0 Tf 0 g)").Ascii(ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
-    }
-
-    private sealed class ByteOrder : IComparer<byte[]>
-    {
-        public static readonly ByteOrder Instance = new();
-        public int Compare(byte[]? x, byte[]? y) => x.AsSpan().SequenceCompareTo(y);
-    }
-
-    private static string AsciiFileName(string name)
-    {
-        var sb = new StringBuilder(name.Length);
-        foreach (char c in name) sb.Append(c is >= ' ' and <= '~' ? c : '_');
-        return sb.ToString();
     }
 
     internal static string EncodeName(string name)

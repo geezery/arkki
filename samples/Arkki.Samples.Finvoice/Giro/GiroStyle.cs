@@ -18,4 +18,10 @@ public sealed class GiroStyle
 
     /// <summary>Barcode height in mm. The guide allows 10.0–12.7 mm.</summary>
     public double BarcodeHeightMm { get; init; } = 12;
+
+    /// <summary>
+    /// The side of one module of the payment QR code in mm. Finance Finland's guideline advises against less than
+    /// 0.5 mm, and with it the largest code allowed is 34.5 mm wide.
+    /// </summary>
+    public double QrModuleMm { get; init; } = 0.5;
 }

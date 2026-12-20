@@ -38,8 +38,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qpdf poppler-utils fonts-urw-base35
-          python -m pip install pypdf pyhanko
-          python3 -c 'import pypdf, pyhanko.sign.validation'
+          python -m pip install pypdf pyhanko zxing-cpp
+          python3 -c 'import pypdf, pyhanko.sign.validation, zxingcpp'
 
       - name: Build
         run: dotnet build Arkki.slnx -c Release -warnaserror -p:ContinuousIntegrationBuild=true
@@ -49,7 +49,9 @@ jobs:
           ARKKI_REQUIRE_EXTERNAL: ${{ runner.os == 'Linux' && '1' || '0' }}
         run: dotnet run -c Release --no-build --project tests/Arkki.Tests
 
-      - name: Pack
+      # Packing also compares the public API with the last release on nuget.org (package validation,
+      # PackageValidationBaselineVersion in Directory.Build.props): a member that went away or changed fails here.
+      - name: Pack and check the API against the last release
         if: runner.os == 'Linux'
         run: |
           dotnet pack src/Arkki.Pdf -c Release --no-build -p:ContinuousIntegrationBuild=true -o artifacts

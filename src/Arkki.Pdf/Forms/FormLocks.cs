@@ -1,0 +1,108 @@
+using Arkki.Pdf.Internal;
+using Arkki.Pdf.Reading;
+
+namespace Arkki.Pdf;
+
+/// <summary>
+/// What the signatures of a file say about changing its form: a certification that allows no changes (DocMDP), and
+/// the fields a signature locked (FieldMDP, and the signature field's own /Lock).
+/// </summary>
+internal sealed class FormLocks
+{
+    // Lock every field, the named ones, or all but the named ones.
+    private enum Scope { All, Include, Exclude }
+
+    private readonly List<(Scope Scope, List<string> Names, string Why)> _rules = [];
+
+    /// <summary>More names than any real lock lists; a hostile file cannot make a lock cost more than this.</summary>
+    private const int MaxNames = 100_000;
+
+    /// <summary>Why this field cannot be filled, or null when nothing in the file forbids it.</summary>
+    public string? For(string fieldName)
+    {
+        foreach (var (scope, names, why) in _rules)
+        {
+            // A lock that names a parent covers the fields under it.
+            bool named = names.Any(n => fieldName == n || fieldName.StartsWith(n + ".", StringComparison.Ordinal));
+            if (scope == Scope.All || (scope == Scope.Include) == named) return why;
+        }
+        return null;
+    }
+
+    public static FormLocks Read(PdfReader reader)
+    {
+        var locks = new FormLocks();
+        var seen = new HashSet<PdfDict>(ReferenceEqualityComparer.Instance);
+        if (reader.Resolve(reader.AcroForm?.Get("Fields")) is PdfArray fields)
+            locks.Collect(reader, fields, "", null, new HashSet<int>(), 0, seen);
+        // The certification is the signature the catalog's /Perms names; it counts even if no field was found for it.
+        if (reader.Resolve(reader.Catalog?.Get("Perms")) is PdfDict perms && reader.Resolve(perms.Get("DocMDP")) is PdfDict certification && seen.Add(certification))
+            locks.AddSignature(reader, certification, null, "the certification signature");
+        return locks;
+    }
+
+    private void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> visited, int depth, HashSet<PdfDict> seen)
+    {
+        if (depth > 32) return;
+        foreach (PdfValue item in kids.Items)
+        {
+            if (item is PdfRef r && !visited.Add(r.Number)) continue;
+            if (reader.Resolve(item) is not PdfDict field) continue;
+            string? partial = reader.Resolve(field.Get("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+            string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
+            string? type = reader.Resolve(field.Get("FT")) is PdfName ft ? ft.Encoded : inheritedType;
+            // Only a signature that was made locks anything: an empty signature field's /Lock is a plan, not a lock.
+            if (type == "Sig" && reader.Resolve(field.Get("V")) is PdfDict signature && seen.Add(signature))
+                AddSignature(reader, signature, reader.Resolve(field.Get("Lock")) as PdfDict, $"the signature '{name}'");
+            if (reader.Resolve(field.Get("Kids")) is PdfArray children) Collect(reader, children, name, type, visited, depth + 1, seen);
+        }
+    }
+
+    private void AddSignature(PdfReader reader, PdfDict signature, PdfDict? fieldLock, string who)
+    {
+        if (reader.Resolve(signature.Get("Reference")) is PdfArray references)
+        {
+            foreach (PdfValue item in references.Items.Take(8))
+            {
+                if (reader.Resolve(item) is not PdfDict reference) continue;
+                PdfDict? parameters = reader.Resolve(reference.Get("TransformParams")) as PdfDict;
+                switch ((reader.Resolve(reference.Get("TransformMethod")) as PdfName)?.Encoded)
+                {
+                    case "DocMDP":
+                        // /P 1 allows no changes; 2 (the default) and 3 allow filling the form.
+                        if (parameters is not null && reader.Resolve(parameters.Get("P")) is PdfNumber { IntValue: 1 })
+                            _rules.Add((Scope.All, [], $"{who} certifies the document and allows no changes"));
+                        break;
+                    case "FieldMDP":
+                        if (parameters is not null) AddFieldLock(reader, parameters, who);
+                        break;
+                }
+            }
+        }
+        if (fieldLock is not null)
+        {
+            AddFieldLock(reader, fieldLock, who);
+            // PDF 2.0: the lock can also set the document's permission, with the same numbers as a certification.
+            if (reader.Resolve(fieldLock.Get("P")) is PdfNumber { IntValue: 1 })
+                _rules.Add((Scope.All, [], $"{who} allows no changes to the document"));
+        }
+    }
+
+    /// <summary>Reads /Action and /Fields, which a FieldMDP transform and a signature field's /Lock share.</summary>
+    private void AddFieldLock(PdfReader reader, PdfDict parameters, string who)
+    {
+        Scope? scope = (reader.Resolve(parameters.Get("Action")) as PdfName)?.Encoded switch
+        {
+            "All" => Scope.All,
+            "Include" => Scope.Include,
+            "Exclude" => Scope.Exclude,
+            _ => null,
+        };
+        if (scope is null) return;
+        var names = new List<string>();
+        if (reader.Resolve(parameters.Get("Fields")) is PdfArray fields)
+            foreach (PdfValue v in fields.Items.Take(MaxNames))
+                if (reader.Resolve(v) is PdfString s) names.Add(PdfSerializer.DecodeText(s.Bytes));
+        _rules.Add((scope.Value, names, $"{who} locked it"));
+    }
+}

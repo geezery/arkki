@@ -4,8 +4,14 @@ namespace Arkki.Pdf.Layout;
 /// Paginates an element tree. Layout runs first and produces positioned fragments for every
 /// page; drawing happens afterwards, when the total page count is known, so headers and footers
 /// can say "page 2 of 5" without a second layout pass.
+/// <para>
+/// Content that was asked to stay whole but is taller than an empty page breaks as a last resort instead of
+/// failing: first what is kept with the next element lets go, then a <see cref="KeepTogether"/>, a
+/// <see cref="Row"/> or a table row breaks where it can. Only what cannot break at all, such as an image or
+/// one line of text taller than the page, ends in <see cref="InvalidOperationException"/>.
+/// </para>
 /// </summary>
-public sealed class FlowDocument
+public sealed partial class FlowDocument
 {
     /// <summary>Page width in points (A4 by default).</summary>
     public double PageWidth { get; init; } = PageSize.A4.Width;
@@ -23,8 +29,17 @@ public sealed class FlowDocument
     /// <summary>What flows over the pages.</summary>
     public required Element Content { get; init; }
 
-    /// <summary>Gap between header and content, and between content and footer.</summary>
+    /// <summary>Gap between header and content, and between content and footer unless <see cref="FooterGap"/> is set.</summary>
     public double HeaderGap { get; init; } = Unit.Mm(4);
+
+    /// <summary>Gap between content and footer, in points; null (the default) uses <see cref="HeaderGap"/>.</summary>
+    public double? FooterGap
+    {
+        get => _footerGap;
+        init => _footerGap = value is null || (double.IsFinite(value.Value) && value.Value >= 0) ? value
+            : throw new ArgumentOutOfRangeException(nameof(FooterGap), value, "The footer gap must be zero or a positive number of points.");
+    }
+    private readonly double? _footerGap;
 
     /// <summary>
     /// Extra space kept free at the bottom of the last page (below the footer), for a form such
@@ -32,53 +47,74 @@ public sealed class FlowDocument
     /// </summary>
     public double LastPageReserve { get; init; }
 
+    /// <summary>
+    /// Draws directly on every page before its header, content and footer, so those lie on top: a letterhead
+    /// (see <see cref="PdfCanvas.Graphic"/>), a tinted page, a frame.
+    /// </summary>
+    public Action<PdfCanvas, PageContext>? PageBackground { get; init; }
+
     /// <summary>Draws directly on every page after its content, header and footer, e.g. a watermark.</summary>
     public Action<PdfCanvas, PageContext>? PageOverlay { get; init; }
 
     /// <summary>Draws directly on the last page after its content, e.g. a pre-printed style form.</summary>
     public Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 
-    private sealed record PagePlan(Fragment? Content, double ContentTop);
-
     /// <summary>Lays out the content and adds as many pages to <paramref name="document"/> as it needs.</summary>
+    /// <exception cref="InvalidOperationException">Something that cannot break is taller than an empty page.</exception>
     public void RenderTo(PdfDocument document)
     {
-        double contentWidth = PageWidth - Margins.Left - Margins.Right;
-        var plans = new List<PagePlan>();
-        Element? pending = Content;
+        ArgumentNullException.ThrowIfNull(document);
+        List<PagePlan> plans = Paginate(1);
+        Draw(document, plans, 1, plans.Count);
+    }
 
-        while (pending is not null)
+    /// <summary>
+    /// Renders several flows into <paramref name="document"/> as the sections of one document: each keeps its
+    /// own page size, margins, header and footer, while <see cref="PageContext.PageNumber"/> and
+    /// <see cref="PageContext.PageCount"/> run over all of them. A portrait report followed by a landscape
+    /// appendix is two sections. Each section starts on a new page, and its <see cref="LastPageReserve"/> and
+    /// <see cref="LastPageOverlay"/> apply to its own last page.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Something that cannot break is taller than an empty page.</exception>
+    public static void RenderAll(PdfDocument document, params IReadOnlyList<FlowDocument> sections)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(sections);
+        if (sections.Count == 0) throw new ArgumentException("Pass at least one flow to render.", nameof(sections));
+        var plans = new List<PagePlan>[sections.Count];
+        int total = 0;
+        for (int i = 0; i < sections.Count; i++)
         {
-            int pageNumber = plans.Count + 1;
-            var probe = new PageContext(pageNumber, 0);
-            double headerHeight = Measure(Header?.Invoke(probe), contentWidth);
-            double footerHeight = Measure(Footer?.Invoke(probe), contentWidth);
-            double top = Margins.Top + headerHeight + (headerHeight > 0 ? HeaderGap : 0);
-            double available = PageHeight - Margins.Bottom - footerHeight - (footerHeight > 0 ? HeaderGap : 0) - top;
-
-            LayoutResult r = pending.Layout(contentWidth, available);
-            if (r.Status == LayoutStatus.Full && LastPageReserve > 0 && r.Fragment!.Height > available - LastPageReserve)
-            {
-                // Everything fits on this page, but not together with the reserved area:
-                // lay out again in the reduced space and let the rest flow to one more page.
-                r = pending.Layout(contentWidth, available - LastPageReserve);
-                if (r.Status == LayoutStatus.None) r = new LayoutResult(LayoutStatus.Partial, null, pending);
-            }
-            else if (r.Status == LayoutStatus.None)
-            {
-                if (plans.Count > 0 && plans[^1].Content is null)
-                    throw new InvalidOperationException("Content does not fit on an empty page; an unbreakable element is taller than the page.");
-                r = new LayoutResult(LayoutStatus.Partial, null, pending);
-            }
-
-            plans.Add(new PagePlan(r.Fragment, top));
-            pending = r.Status == LayoutStatus.Full ? null : r.Remainder;
+            if (sections[i] is null) throw new ArgumentException($"Section {i} is null.", nameof(sections));
+            plans[i] = sections[i].Paginate(total + 1);
+            total += plans[i].Count;
         }
+        for (int i = 0, first = 1; i < sections.Count; first += plans[i].Count, i++)
+            sections[i].Draw(document, plans[i], first, total);
+    }
 
+    /// <summary>
+    /// Paginates the content without drawing it or adding pages anywhere, and tells how many pages it takes and
+    /// how full the last one is: the answer to "does this fit on one page, and how much room is left?".
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Something that cannot break is taller than an empty page.</exception>
+    public FlowMeasure Measure()
+    {
+        List<PagePlan> plans = Paginate(1);
+        PagePlan last = plans[^1];
+        double used = last.Content?.Height ?? 0;
+        return new FlowMeasure(plans.Count, used, Math.Max(0, last.Available - LastPageReserve - used));
+    }
+
+    private void Draw(PdfDocument document, List<PagePlan> plans, int firstNumber, int pageCount)
+    {
+        double contentWidth = PageWidth - Margins.Left - Margins.Right;
         for (int i = 0; i < plans.Count; i++)
         {
-            var context = new PageContext(i + 1, plans.Count);
+            var context = new PageContext(firstNumber + i, pageCount);
+            bool last = i == plans.Count - 1;
             PdfCanvas canvas = document.AddPage(PageWidth, PageHeight).Canvas;
+            PageBackground?.Invoke(canvas, context);
 
             if (Header?.Invoke(context) is { } header && header.Layout(contentWidth, PageHeight).Fragment is { } hf)
                 hf.Draw(canvas, Margins.Left, Margins.Top);
@@ -87,15 +123,15 @@ public sealed class FlowDocument
 
             if (Footer?.Invoke(context) is { } footer && footer.Layout(contentWidth, PageHeight).Fragment is { } ff)
             {
-                double bottom = PageHeight - Margins.Bottom - (context.IsLast ? LastPageReserve : 0);
+                double bottom = PageHeight - Margins.Bottom - (last ? LastPageReserve : 0);
                 ff.Draw(canvas, Margins.Left, bottom - ff.Height);
             }
 
-            if (context.IsLast) LastPageOverlay?.Invoke(canvas, context);
+            if (last) LastPageOverlay?.Invoke(canvas, context);
             PageOverlay?.Invoke(canvas, context);
         }
     }
 
-    private double Measure(Element? element, double width) =>
+    private double HeightOf(Element? element, double width) =>
         element?.Layout(width, PageHeight).Fragment?.Height ?? 0;
 }

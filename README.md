@@ -90,9 +90,29 @@ Text and layout:
 - Paragraphs mix styles: `new TextBlock([new("Due ", body), new("7.12.2026", body with { Bold = true })])`.
 - Left, right, centred and justified text. Soft hyphens (U+00AD) and a compound's own hyphen are break points;
   plug in language rules with `IHyphenator` (no dictionaries ship with Arkki).
+- Underline, strikethrough, superscript and subscript are part of the style:
+  `body with { Underline = true }`, `new TextSpan("2", body with { Position = TextPosition.Superscript })`.
+- A span can be a link: `new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") }` is clickable
+  over exactly its text, on every line it wraps to.
+- Tab stops with leaders, for a table of contents line and the like:
+  `new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")] }`.
+- `MinLinesAtBreak = 2` keeps a paragraph from leaving one line alone at the bottom or the top of a page.
+- Pair kerning and standard ligatures are in the style and off by default, because they change where lines
+  break: `body with { Kerning = true, Ligatures = true }`. Ligated text still searches and copies as its letters.
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
-- Tables with headers repeated on each page, column spans, cell fills and borders, row styles.
-- `Row`, `Column`, `Box`, padding, `KeepTogether`, `KeepWithNext`, `PageBreak`, images and barcodes in the flow.
+- Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
+  cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
+  (`VerticalAlign`). A row taller than a page splits between its lines.
+- A table's `Footer` and `Opening` add a row to the bottom and the top of each page's part, for a total
+  carried forward: `table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)]`.
+- Sections: `FlowDocument.RenderAll(doc, report, appendix)` renders several flows, each with its own page size,
+  margins, header and footer, as one document with one page numbering.
+- `flow.Measure()` paginates without drawing: `PageCount`, and `LastPageFree`, the room left on the last page.
+- What is asked to stay whole but is taller than a page breaks as a last resort instead of failing.
+- `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
+  `PageBreak`, images and barcodes in the flow.
+- `PageBackground` and `PageOverlay` draw under and over every page: a letterhead, a watermark.
+- Space before and after paragraphs, where the larger of two neighbours' spaces wins.
 - Italic needs its own font file: `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
 Paper sizes: `PageSize.A0`–`A7`, `B4`, `B5`, `C4`–`C6`, `DL`, `Letter`, `Legal`, `Tabloid`, `Executive`,
@@ -105,15 +125,101 @@ PdfPage page = doc.AddPage(PageSize.A4);
 page.Canvas.Text(font, 12, Unit.Mm(20), Unit.Mm(30), "Exactly here");
 page.Canvas.Barcode(new Code128().Encode("A-1187"), x, y, width, height);
 page.AddLink(x, y, 100, 14, new Uri("https://example.com"));
+
+PdfCanvas c = page.Canvas;
+c.SetDash(3, 2);                                        // a dashed "cut here" line
+c.Line(0, Unit.Mm(200), PageSize.A4.Width, Unit.Mm(200));
+c.SetDash();                                            // solid again
+c.StrokeRoundedRect(x, y, 120, 40, radius: 6);          // a rounded box around a total
+c.FillEllipse(x, y, 8, 8);                              // a dot
+c.MoveTo(x, y + 5); c.LineTo(x + 4, y + 9); c.LineTo(x + 10, y);   // a tick, as a path
+c.Stroke();
 ```
+
+Paths are built with `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` and painted with `Fill`, `Stroke` or
+`FillAndStroke`; ellipses, rounded rectangles and polygons come ready-made, and `SetDash`, `SetLineCap` and
+`SetLineJoin` style the strokes.
+
+## Templates as data
+
+A layout can live in a database instead of in code: an invoice that each tenant of a system adjusts is a
+JSON template, filled with that tenant's data when it is rendered. Binding gives the same `FlowDocument` and
+elements as the code above.
+
+```json
+{
+  "version": 1,
+  "styles": { "body": { "font": "sans", "size": 10 }, "bold": { "base": "body", "bold": true } },
+  "footer": { "type": "text", "text": "Page {{page}} ({{pages}})", "style": "body", "align": "right" },
+  "content": { "type": "column", "spacing": 8, "children": [
+    { "type": "text", "text": "Order {{number}}", "style": "bold" },
+    { "type": "text", "when": "reference", "text": "Your reference: {{reference}}", "style": "body" },
+    { "type": "table", "textStyle": "body",
+      "columns": [ { "width": "*" }, { "width": "30mm", "align": "right" } ],
+      "header": { "textStyle": "bold", "cells": [ "Item", "Amount" ] },
+      "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{amount}}" ] } } ] }
+  ] }
+}
+```
+
+```csharp
+DocumentTemplate template = DocumentTemplate.Parse(json);     // once; safe to share between threads
+
+var resources = new TemplateResources().AddFont("sans", fonts);
+var data = new TemplateData()
+    .Set("number", "1187")
+    .Set("reference", "")                                     // empty or null: the "when" element is left out
+    .Set("lines", [new TemplateData().Set("name", "Machining").Set("amount", "258,00")]);
+template.Bind(resources, data).RenderTo(doc);
+```
+
+- A template names its fonts, images, page graphics and styles; the application supplies the objects. It
+  never names a file.
+- Data enters in three ways: a placeholder `{{name}}`, an entry repeated for each item of a list, and an
+  element present only `"when"` a value is. There are no expressions and no formats: pass finished texts.
+  A table's `"carriedForward"` and `"broughtForward"` rows show the running total the application set on
+  the last row before a page break.
+- A template is untrusted input. A mistake ends in `InvalidDataException` with its place as a JSON path
+  (`$.content.children[2].rows[0]`), and size, nesting and repeats are bounded. `Validate` checks a template
+  when a tenant saves it.
+- `DocumentTemplate.From` writes a tree built in code as a template to start from. What is code, such as a
+  `Custom` element, is refused with `NotSupportedException`.
+
+The format is described in the wiki: [Templates](https://github.com/geezery/arkki/wiki/Templates).
 
 ## Fonts and images
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
   embedded whole. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
-- PNG (with transparency as a soft mask) and JPEG. PNGs are stored in the cheapest lossless form;
-  `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints.
-- Barcodes: Code 128, EAN-13 and QR code as vector rectangles; others plug in through `IBarcodeSymbology`.
+- A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
+  check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
+  no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
+  character and the font instead.
+- PNG (with transparency as a soft mask, interlaced or not) and JPEG. PNGs are stored in the cheapest lossless
+  form; `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints. A JPEG photo is
+  drawn upright, the way its EXIF orientation says.
+- A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
+  exists only as vector art. It is stored once per document and stays sharp at any size.
+- Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
+  (plain or GS1) and PDF417; others plug in through `IBarcodeSymbology`.
+
+```csharp
+var labels = new Column(
+    new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),             // carton: GTIN-14, check digit added
+    new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", 60, 60),
+    new BarcodeBox(new Pdf417 { Columns = 6 }, "Arkki Oy, Satamakatu 1, 00160 Helsinki", 230, 60));
+```
+
+```csharp
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));   // load once, share everywhere
+PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("logo.pdf"), pageIndex: 0);
+
+new FlowDocument
+{
+    PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    Content = new Column(new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)), new TextBlock("Dear customer", body)),
+}.RenderTo(doc);
+```
 
 ## Open, edit and merge existing PDFs
 
@@ -139,9 +245,32 @@ byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
 ```
 
+`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks and attachments
+come along and are saved with the pages.
+
 The reader (`PdfReader`) handles cross-reference tables and streams, object streams, incremental updates,
 damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256 with a
-user or owner password). It extracts text (`ExtractText`) and reads metadata (`Info`).
+user or owner password). It extracts text (`ExtractText`) and reads metadata (`Info`), attachments, bookmarks
+and text with its place on the page:
+
+```csharp
+PdfReader reader = PdfReader.Open(pdf);
+
+// A received invoice with its XML inside.
+foreach (PdfAttachment a in reader.GetAttachments())
+    Console.WriteLine($"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes");
+
+// The outline as a tree.
+foreach (PdfBookmarkInfo b in reader.GetBookmarks())
+    Console.WriteLine($"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it");
+
+// Text with its box, in the canvas's coordinates: put a signature field next to the words "Signature:".
+PdfTextRun label = reader.FindText(0, "Signature:")[0];
+doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+```
+
+An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
+its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 
 ## Archive new documents as PDF/A-3b
 
@@ -156,8 +285,23 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
 validate the XML against an invoice schema. Use TrueType fonts that cover the drawn text and RGB or
-grayscale images. This mode rejects imported pages, encryption, forms and other annotations. Signing
+grayscale images. This mode rejects imported pages, page graphics (`PdfGraphic`), encryption, forms and other annotations. Signing
 and converting an existing PDF to PDF/A are outside this mode's scope.
+
+Two hooks cover the standards that build on this, such as
+hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of
+your own, for which Arkki writes the schema description PDF/A requires.
+
+```csharp
+doc.Attach("factur-x.xml", xml, "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
+doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx", "Factur-X PDFA Extension Schema")
+    .Set("DocumentType", "INVOICE", "The type of the hybrid document")
+    .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
+```
+
+Both hooks work outside PDF/A too. The library itself knows nothing about invoices:
+`samples/Arkki.Samples.FacturX` is the complete hybrid invoice, written by
+`dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --facturx`.
 
 Run `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --pdfa` for the complete sample.
 To check the output independently, run `verapdf --flavour 3b samples/output/invoice-pdfa.pdf`.
@@ -186,13 +330,33 @@ page.AddListBox("days", x: 50, y: 240, width: 120, height: 40, ["Mon", "Tue", "W
 
 // Read the fields of any file.
 foreach (PdfFormField f in PdfReader.Open(pdf).GetFormFields()) Console.WriteLine($"{f.Name} = {f.Value}");
+
+// Flatten: the fields become page content and leave the form, so the saved file has nothing to edit.
+doc.Form.Flatten();                                 // or only some: doc.Form.Flatten("customer.name", "agree")
+
+// Fill a signed file by appending to it, so its signatures stay valid.
+byte[] filled = PdfForm.Fill(certifiedContract, form =>
+{
+    form.SetValue("buyer.name", "Maija Meikäläinen");
+    form.SetChecked("agree", true);
+});
 ```
 
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read, filled and created; empty
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
 with the same group name form one field, on one page or several. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
-Western European characters. Not included: push buttons, JavaScript actions and calculated fields.
+Western European characters. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
+
+- **Flattening.** `Form.Flatten()` paints what every field shows into its page and removes the field. Signature
+  fields stay, so the flattened file can still be signed in its box; name one in `Flatten(names)` to flatten it
+  too, which leaves its empty box, or the picture of its signature, as page content. Hidden fields are removed
+  without being drawn.
+- **Signed files.** `PdfDocument.Open` followed by a save writes a new file, which ends the validity of the
+  signatures it had. `PdfForm.Fill` appends the values as an incremental update instead: the next party fills a
+  contract certified with `PdfCertificationLevel.FormFilling` and signs it in turn, and both signatures verify.
+  A field the file does not let change (a certification that allows no changes, or a field a signature has
+  locked) refuses with `InvalidOperationException`; an encrypted file with `NotSupportedException`.
 
 ## Encryption
 
@@ -265,7 +429,7 @@ and signing encrypted files.
 
 - Windows, Linux and macOS: everything is managed code on .NET's own APIs. Fonts are loaded
   from bytes you pass in; Arkki never looks for system fonts.
-- Fonts (`TrueTypeFont`) and images (`PdfImage`) are immutable and safe to share across threads. A
+- Fonts (`TrueTypeFont`), images (`PdfImage`) and page graphics (`PdfGraphic`) are immutable and safe to share across threads. A
   `PdfDocument` or a `PdfReader` is used by one thread at a time; build documents in parallel freely.
 - Output is deterministic: the same input gives the same bytes.
 
@@ -281,12 +445,12 @@ Bad arguments fail at once with `ArgumentException` and its kin. A file that can
 `InvalidDataException` (damaged), `PdfPasswordException` (wrong password) or `NotSupportedException`
 (a feature Arkki does not read), never with another exception or a hang. The test suite mutates every sample
 file thousands of times and tries hand-made traps: deep nesting, reference cycles, huge counts and lengths,
-and a decompression bomb (streams decoding past 256 MB are refused).
+and a decompression bomb (streams decoding past 256 MB are refused). A JSON template is read the same way.
 
 ## Not included
 
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
-images, SVG, and CFF font subsetting.
+images, SVG (vector art goes in as a PDF page, with `PdfGraphic`), and CFF font subsetting.
 
 ## Build and test
 
@@ -296,12 +460,13 @@ dotnet run -c Release --project tests/Arkki.Tests
 ```
 
 The tests run anywhere; where `qpdf`, poppler (`pdftotext`, `pdfinfo`, `pdftoppm`, `pdfsig`, `pdffonts`),
-Python with `pypdf` and `pyHanko` are installed, every generated file is also checked by them (CI installs
-them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
+Python with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated file is also checked by them and
+every barcode is read back (CI installs them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
 widen the fuzz run.
 
-The `samples` folder shows a complete Finnish Finvoice invoice with the bank barcode and the credit transfer
-form; it is an example to copy, not part of the library.
+The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
+and its payment QR code, and the same invoice as a Factur-X hybrid with its XML inside; they are examples to
+copy, not part of the library.
 
 ## License
 

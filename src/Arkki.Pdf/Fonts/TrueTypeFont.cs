@@ -9,7 +9,7 @@ namespace Arkki.Pdf.Fonts;
 /// outlines are embedded whole, since Arkki does not subset CFF. Instances are immutable
 /// and safe to share between threads and documents.
 /// </summary>
-public sealed class TrueTypeFont
+public sealed partial class TrueTypeFont
 {
     private readonly byte[] _d;
     private readonly Dictionary<string, (int Offset, int Length)> _tables = new(StringComparer.Ordinal);
@@ -116,6 +116,7 @@ public sealed class TrueTypeFont
         }
 
         ParseCmap(Table("cmap"));
+        ReadLineMetrics();
         PostScriptName = ReadPostScriptName() ?? "ArkkiFont";
     }
 

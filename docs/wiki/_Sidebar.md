@@ -5,6 +5,7 @@
 
 **Creating documents**
 - [[Layout]]
+- [[Templates]]
 - [[Fonts Images Barcodes]]
 - [[Forms]]
 

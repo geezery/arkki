@@ -87,20 +87,24 @@ public sealed class ListBlock : Element
     }
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
         // A nested list is indented under the item before it, with no marker or number of its own.
         int number = 0;
         var column = new Column(_items.Select(item => (Element)new Item(item, item is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing };
-        return column.Layout(width, height);
+        return column.Layout(width, height, page);
     }
 
     private sealed class Item(Element body, string marker, TextStyle style, double indent) : Element
     {
-        public override LayoutResult Layout(double width, double height)
+        public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+        internal override LayoutResult Layout(double width, double height, double page)
         {
             double bodyWidth = Math.Max(1, width - indent);
-            LayoutResult result = body.Layout(bodyWidth, height);
+            LayoutResult result = body.Layout(bodyWidth, height, page);
             if (result.Fragment is null) return LayoutResult.None(this);
             var fragment = new ItemFragment(result.Fragment, marker, style, indent, width);
             Element? rest = result.Remainder is null ? null : new Item(result.Remainder, "", style, indent);
@@ -131,9 +135,9 @@ public sealed class ListBlock : Element
                 double baseline = (advance - (font.Ascent - font.Descent) * _style.Size) / 2 + font.Ascent * _style.Size;
                 // Right-aligned in the indent, a third of a line short of the text.
                 double gap = _style.Size / 3;
-                double markerX = x + Math.Max(0, _indent - gap - font.Width(_marker, _style.Size));
-                canvas.SetFillColor(_style.InkColor);
-                canvas.Text(font, _style.Size, markerX, y + baseline, _marker);
+                // Through the family's fallbacks: a bullet or a dash is just what a text font may lack.
+                double markerX = x + Math.Max(0, _indent - gap - TextRuns.Width(_style, _marker));
+                TextRuns.Draw(canvas, _style, markerX, y + baseline, _marker);
             }
             _body.Draw(canvas, x + _indent, y);
         }

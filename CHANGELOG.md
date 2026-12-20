@@ -5,6 +5,158 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+Tables that split and carry totals, text and font features, canvas paths, a PDF page as a graphic, form
+flattening and fills of signed files, more of the reader, templates as data and more barcodes; and the fixes
+found on the way and by moving a production application's documents to Arkki 1.0.0.
+
+### Added
+
+- Templates as data: `DocumentTemplate` reads a document layout from JSON (the page set-up, styles, header,
+  footer and the element tree) and `Bind` fills it with `TemplateData` into the same `FlowDocument` code
+  builds. Texts take `{{name}}` placeholders, a `"repeat"` entry is read for each item of a list (table rows,
+  column children, list items), an element with `"when"` is present only when its value is, and `{{page}}`
+  and `{{pages}}` work in the header and footer. A table's `"carriedForward"` and `"broughtForward"` rows
+  show, between two pages, the values of the last repeated row before the break. Fonts, images, page graphics,
+  styles and hyphenators are named in the template and supplied through `TemplateResources`, which also takes
+  the page background and the overlays; a template never names a file. A link in a text is limited to
+  `https`, `http`, `mailto` and `tel`. A template
+  is untrusted input: mistakes fail with `InvalidDataException` and a JSON path, and size, nesting and
+  repeats are bounded. `Validate` checks a template without data, and `DocumentTemplate.From` writes a tree
+  built in code as a template.
+- A table row taller than an empty page splits between the lines of its cells and continues on the next page
+  under the repeated header. A row that fits on an empty page still moves there whole, as before.
+- `Table.Footer` and `Table.Opening`: a row at the bottom and at the top of each page's part of a table, built
+  from a `TablePart` that tells how many rows have started so far, for a total carried forward and brought
+  forward. `FooterStyle` and `OpeningStyle` style them.
+- `SpanRows`: a table cell that covers several rows (`RowSpan`), the mirror of `SpanColumns`. Rows joined by
+  such a cell stay on one page, and a rule between them stops at the cell.
+- Vertical alignment (`VAlign`: top, middle, bottom) of cells shorter than their row: `Table.VerticalAlign`,
+  `RowStyle.VerticalAlign` for one row, and `Row.VerticalAlign`. The top stays the default.
+- `FlowDocument.RenderAll` renders several flows as the sections of one document, each with its own page
+  size, margins, header and footer, while `PageNumber` and `PageCount` run over all of them.
+- `FlowDocument.Measure` paginates a flow without drawing it and returns a `FlowMeasure`: the page count, the
+  height used on the last page and the room left on it.
+- `TextBlock.SpaceBefore` and `SpaceAfter`: space between paragraphs in a `Column`, where the larger of two
+  neighbours' spaces is used, not their sum.
+- `FlowDocument.FooterGap` sets the space above the footer apart from `HeaderGap`; unset, it is `HeaderGap` as before.
+- `PdfCanvas.Text`, `TextRight` and `TextCentered` take a `TextAnchor`, to place text by its top edge
+  instead of its baseline.
+- Paths on the canvas: `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` build a path that `Fill`, `Stroke` or
+  `FillAndStroke` paints. Shapes: `FillEllipse`, `StrokeEllipse`, `FillRoundedRect`, `StrokeRoundedRect`,
+  `FillPolygon` and `StrokePolygon`. Stroke style: `SetDash`, `SetLineCap` (`LineCap`) and `SetLineJoin`
+  (`LineJoin`).
+- `Box.CornerRadius` rounds a box's background and border; the `Background` and `Border` modifiers take a radius.
+- `PdfGraphic`: a page of an existing PDF as a vector graphic, for a letterhead or a logo kept as a PDF.
+  `PdfGraphic.Load(pdf, pageIndex, password)` makes an immutable object that documents and threads share;
+  `PdfCanvas.Graphic` draws it into a rectangle and `ImageBox` places it in the flow. It is shown as a viewer
+  shows the page (rotation, crop box), and a document stores it once however many pages draw it. PDF/A-3b mode
+  refuses it, as it refuses imported pages.
+- `FlowDocument.PageBackground` draws on every page before its content, the mirror of `PageOverlay`.
+- Interlaced PNG images are decoded; before, `PdfImage.Load` refused them with `NotSupportedException`.
+- `TextStyle.Underline` and `Strikethrough`, placed and sized by the font's `post` and `OS/2` tables
+  (`TrueTypeFont.UnderlinePosition`, `UnderlineThickness`, `StrikeoutPosition`, `StrikeoutThickness`), with
+  sound values for a font that gives none.
+- `TextStyle.Position`: superscript and subscript (`TextPosition`), smaller and moved off the baseline without
+  changing the line's height.
+- `TextSpan.Link`: a span of a paragraph that opens a URI, clickable over exactly its text on every line it
+  wraps to.
+- `TextBlock.TabStops`: a tab character moves to the next `TabStop`, left- or right-aligned (`TabAlign`), with
+  an optional leader such as a row of dots. Without stops a tab is handled as before.
+- `TextBlock.MinLinesAtBreak`: the fewest lines of a paragraph left at the bottom of a page and carried to the
+  top of the next (widow and orphan control). The default, 1, is the behaviour so far.
+- `TextStyle.Kerning` and `TextStyle.Ligatures`: pair kerning from the font's GPOS `kern` feature (both pair
+  formats, extension lookups) or its `kern` table, and standard ligatures from the GSUB `liga` feature. A
+  ligature keeps its letters in the ToUnicode map, so the text still searches and copies. Both are off by
+  default, because they change where lines break; `PdfCanvas.Text` and `PdfFont.Width` never kern.
+- `FontFamily.Fallbacks`: families to try, in order, for a character the family's own face lacks, in the same
+  weight and slant. List markers use them too.
+- `PdfDocument.ThrowOnMissingGlyph`: drawing a character no font has a glyph for throws an `ArgumentException`
+  that names the character and the font, instead of drawing the font's empty box.
+- **Barcodes**: `DataMatrix` (ECC 200 in the smallest square size that holds the text, and GS1 DataMatrix from
+  an element string such as `(01)09506000134352(10)A1B2` with `Gs1 = true`), `Pdf417` (text, byte and numeric
+  compaction; `ErrorCorrectionLevel` and `Columns` are chosen from the data unless set) and `Itf14` (a GTIN-14
+  with its check digit and bearer bars). They draw and lay out like the other symbologies. CI reads every
+  symbology back from a rendered page with zxing-cpp.
+- The Finvoice sample prints a payment QR code on the credit transfer form: the EPC code for a SEPA credit
+  transfer, placed and filled as Finance Finland's guideline says. The sample's output changes with it.
+- `PdfForm.Flatten()` turns the fields of a form into ordinary page content and removes them, so a filled
+  application goes on as a finished paper; `Flatten(names)` does it for the named fields. Signature fields
+  stay unless named. A text or choice field without an appearance gets one first, and hidden fields are
+  removed without being drawn.
+- `PdfForm.Fill(pdf, fill)` fills the form of an existing file by appending an incremental update, so the
+  signatures in the file stay valid: a contract certified with form filling allowed can be filled and
+  signed by the next party. A certification that allows no changes and fields a signature has locked
+  refuse with `InvalidOperationException`; encrypted files and XFA forms end in `NotSupportedException`.
+- **Reading attachments**: `PdfReader.GetAttachments` lists a file's embedded files with their name, description,
+  MIME type and relationship; `PdfAttachment.Data` decodes the bytes when first read.
+- **Reading bookmarks**: `PdfReader.GetBookmarks` gives the outline as a tree of `PdfBookmarkInfo`: title, target
+  page, position on it, and the bookmarks underneath. Named destinations and go-to actions are followed.
+- **Text with positions**: `PdfReader.ExtractTextRuns` gives a page's text as runs (`PdfTextRun`) with their boxes
+  in the canvas's coordinates, and `PdfReader.FindText` finds a string and returns its boxes, to place a
+  signature field next to the words "Signature:", for example.
+- `PdfAttachment.Relationship` (`PdfAttachmentRelationship`: source, data, alternative, supplement, unspecified)
+  sets what an attached file is to the document. Unset, a file is written as before: data in PDF/A-3b, unspecified
+  otherwise.
+- **Custom XMP properties**: `PdfDocument.AddXmpSchema` adds a namespace and prefix, `PdfXmpSchema.Set` its text
+  properties. In PDF/A-3b mode Arkki also writes the extension schema description PDF/A requires for them.
+- A Factur-X / ZUGFeRD sample (`samples/Arkki.Samples.FacturX`): the sample invoice as a hybrid PDF/A-3 with
+  Cross Industry Invoice XML inside, built on the two hooks above. veraPDF checks it in CI.
+
+### Changed
+
+- A JPEG is drawn the way its EXIF orientation says, as viewers show it, and `PdfImage.Width` and `Height`
+  report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
+  the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
+- Packing checks the public API of both packages against the last release with the .NET SDK's package
+  validation, in CI and in the release workflow: a public member that went away or changed fails the build.
+- Signing a file that has no identifier (`/ID`) gives it one made of the file's own bytes instead of random
+  bytes, so signing such a file with a fixed time and key is repeatable.
+- `PdfReader.ExtractText` also reads text inside form XObjects, and follows character spacing, word spacing and
+  horizontal scaling when it works out where text ended.
+
+### Fixed
+
+- A PDF/A-3b document's XMP metadata was written with the platform's line ending, so the same document came out
+  as different bytes on Windows than on Linux and macOS. It is now written with line feeds everywhere: files made
+  on Linux and macOS are unchanged, files made on Windows change by those bytes.
+- `PdfDocument.Open` dropped a file's attachments and bookmarks when it was saved. They are now carried over:
+  listed in `Attachments` and `Outline`, and written with the pages. A bookmark keeps the way its destination fits
+  the page, its colour, style and action; an attachment's stream is copied as stored. A bookmark whose page was
+  removed is dropped, as a new one is.
+- Content that was asked to stay whole but cannot fit on an empty page no longer ends in
+  `InvalidOperationException`; the keeps are given up as a last resort, only as far as needed. A heading kept
+  with a block that cannot share a page with it stays where it is and the block starts the next page. A
+  `KeepTogether`, a `Row` or a table row taller than a page breaks where it can, starting where it is. Table
+  rows kept with the next ones stay when together they are taller than a page. A paragraph whose
+  `MinLinesAtBreak` no page can satisfy breaks anyway. Only what cannot break at all, such as an image, a
+  `Custom` or one line of text taller than the page, still throws.
+- `FlowDocument` leaves no empty page behind: a page that only white space fitted on, above something that
+  needs a page of its own, is no longer made, and the space is dropped as at the bottom of a page.
+- Content that filled a page and could leave nothing for `LastPageReserve` made `RenderTo` add pages without
+  end. The content now keeps its page and the reserved area gets the next one.
+- `Table.AddRow` and `SetHeader` with more texts than columns fail with `ArgumentException` instead of
+  `IndexOutOfRangeException`, and a null cell fails when it is added.
+- `KeepWithNext` looks past white space, such as a `Spacer`, to the next element with content, and the space
+  moves to the next page with the kept element. Before, a heading followed by a spacer could still end a page.
+- A kept element that can split now leaves only its last line to go on with the next element, instead of
+  moving whole. What continues on the next page, after a split or when nothing fitted, still keeps with the
+  next element; before, the wrapper was lost.
+- Stamping a file that Arkki itself wrote: an image, a font, an opacity or a page graphic drawn on such a page
+  got a resource name the page already used (`/AkI1` twice in one dictionary), so the page's own image or
+  font, or the stamp's, was lost. The stamp's resource now takes a name that is free on that page. Stamps on
+  pages without such a clash are written byte for byte as before.
+- A file made of tens of thousands of objects that each reference the next ended the process with a stack
+  overflow when it was read or its pages were imported; it now fails with `InvalidDataException`.
+- A PNG whose header claims more pixels than its data can hold is refused before memory is allocated for it.
+- Attachments whose names mix plain ASCII with other letters, such as `invoice.xml` and `liite ä.txt`, were
+  listed in an order that is right by the keys' bytes but wrong as text, because the two kinds of name were
+  written in different encodings; qpdf reported the name tree as unsorted and repaired it. When one name needs
+  UTF-16, every key of the tree is now written in it. Files whose attachment names are all ASCII are unchanged.
+- A long `Column` over many pages cost its length times its page count, because each page copied the children
+  that were left: a hundred thousand page breaks took over twenty seconds and now take a tenth of one.
+
 ## [1.0.0] - 2026-12-08
 
 The first stable release: PDF/A-3b for new documents, and fixes found by porting a production invoice
@@ -103,6 +255,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
 [1.0.0-rc.2]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.1

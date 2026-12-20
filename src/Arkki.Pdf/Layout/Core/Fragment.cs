@@ -9,4 +9,7 @@ public abstract class Fragment
     public double Height { get; protected init; }
     /// <summary>Draws the fragment with its top-left corner at (x, y).</summary>
     public abstract void Draw(PdfCanvas canvas, double x, double y);
+
+    /// <summary>True when the fragment draws nothing, only takes up space: an element that placed only this has not really started on the page.</summary>
+    internal virtual bool IsBlank => false;
 }

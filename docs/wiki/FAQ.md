@@ -46,19 +46,38 @@ roughly 100 kB including the logo and two subset fonts.
 
 **Can it convert HTML to PDF?**
 No. There is no browser engine in Arkki. You build the document from layout
-elements; see [[Layout]].
+elements; see [[Layout]]. A layout that has to live in a database and not in
+code is a JSON template; see [[Templates]].
 
 **What is not included?**
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic,
 Indic), rendering pages to images, SVG, and CFF font subsetting. In forms: push
-buttons, JavaScript actions and calculated fields. In signing: RSA-PSS with an
+buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS with an
 external signer, signature policies, locking fields with a signature, and
 signing encrypted PDFs; the full list is on [[Encryption and Signing]].
+
+**Can I use a vector logo, or an SVG?**
+As a PDF. Export the logo to PDF from the drawing program and load the page
+with `PdfGraphic.Load`; it is drawn like an image and stays vector. A
+letterhead goes under every page the same way. SVG files themselves are not
+read. See [[Fonts Images Barcodes]].
 
 **Can I archive invoices with their XML?**
 Yes, for new documents. Set `PdfDocument.PdfA3b` before saving and attach the
 XML as `application/xml`. See the [PDF/A-3b example](https://github.com/geezery/arkki#archive-new-documents-as-pdfa-3b)
 for the supported content and how to run veraPDF.
+
+**Can it make a Factur-X or ZUGFeRD invoice?**
+The library has the hooks and a sample puts them together: a PDF/A-3b document,
+the XML attached with the relationship `Alternative`, and the standard's
+properties in the XMP metadata with their schema description. See the
+[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX).
+Arkki does not write or validate the invoice XML itself; that comes from your
+invoicing system.
+
+**Can it read the XML out of an invoice I received?**
+Yes. `PdfReader.GetAttachments()` lists the embedded files, and each one's
+`Data` gives its bytes. See [[Editing and Merging]].
 
 **Can a signature be visible, long-term, or made with a key on a device?**
 Yes to all three. A signature can be drawn on its page with text, a picture
@@ -69,6 +88,14 @@ in an HSM or with a signing service. See [[Encryption and Signing]].
 **Which form fields can it handle?**
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read,
 filled and created; see [[Forms]].
+
+**Can I make a filled form uneditable?**
+Yes: `doc.Form.Flatten()` paints the values into the pages and removes the
+fields. See [[Forms]].
+
+**Can I fill a form that is already signed?**
+Yes, with `PdfForm.Fill`, which appends the values to the file so its
+signatures stay valid, as long as they allow form filling. See [[Forms]].
 
 **Which encryption does it write and read?**
 It writes AES-256 (PDF 2.0, revision 6) and reads every standard security
@@ -94,8 +121,9 @@ plug in language rules with `IHyphenator`.
 
 **Is there a complete example?**
 The [samples folder](https://github.com/geezery/arkki/tree/main/samples) shows
-a complete Finnish Finvoice invoice with the bank barcode and the credit
-transfer form. It is an example to copy, not part of the library.
+a complete Finnish Finvoice invoice with the credit transfer form, its bank
+barcode and its payment QR code, and the same invoice as a Factur-X hybrid.
+They are examples to copy, not part of the library.
 
 **How do I build and test it myself?**
 

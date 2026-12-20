@@ -7,7 +7,7 @@ namespace Arkki.Pdf;
 /// y grows downwards; units are points. Every call appends PDF operators directly to the page's
 /// content stream, so there is no intermediate object model to allocate.
 /// </summary>
-public sealed class PdfCanvas
+public sealed partial class PdfCanvas
 {
     private readonly ByteBuf _b = new(4096);
     private Color _fill = Color.Black, _stroke = Color.Black;
@@ -106,6 +106,7 @@ public sealed class PdfCanvas
         ArgumentNullException.ThrowIfNull(font);
         FontSize(size); F(x); F(y);
         if (text.IsEmpty) return;
+        font.Require(text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
         font.Encode(text, _b);
@@ -120,12 +121,37 @@ public sealed class PdfCanvas
     public void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text) =>
         Text(font, size, xCenter - font.Width(text, size) / 2, y, text);
 
+    /// <summary>Draws text starting at <paramref name="x"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        Text(font, size, x, Baseline(font, size, y, anchor), text);
+
+    /// <summary>Draws text ending at <paramref name="xRight"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        TextRight(font, size, xRight, Baseline(font, size, y, anchor), text);
+
+    /// <summary>Draws text centred on <paramref name="xCenter"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        TextCentered(font, size, xCenter, Baseline(font, size, y, anchor), text);
+
+    private static double Baseline(PdfFont font, double size, double y, TextAnchor anchor)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        return anchor switch
+        {
+            TextAnchor.Baseline => y,
+            // y grows downwards, so the baseline is the ascent below the top.
+            TextAnchor.Top => y + font.Ascent * size,
+            _ => throw new ArgumentOutOfRangeException(nameof(anchor), anchor, "Not a text anchor."),
+        };
+    }
+
     /// <summary>Draws text rotated counter-clockwise by <paramref name="degrees"/> around its baseline origin.</summary>
     public void TextRotated(PdfFont font, double size, double x, double y, double degrees, ReadOnlySpan<char> text)
     {
         ArgumentNullException.ThrowIfNull(font);
         FontSize(size); F(x); F(y); F(degrees);
         if (text.IsEmpty) return;
+        font.Require(text);
         double rad = degrees * Math.PI / 180, cos = Math.Cos(rad), sin = Math.Sin(rad);
         BeginText(font, size);
         _b.Num(cos).Sp().Num(-sin).Sp().Num(-sin).Sp().Num(-cos).Sp().Num(x).Sp().Num(y).Ascii(" Tm ");
@@ -148,8 +174,40 @@ public sealed class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(image);
         F(x); F(y); F(width); F(height);
-        _b.Ascii("q ").Num(width).Ascii(" 0 0 ").Num(-height).Sp().Num(x).Sp().Num(y + height)
+        if (image.Orientation == 1)
+        {
+            _b.Ascii("q ").Num(width).Ascii(" 0 0 ").Num(-height).Sp().Num(x).Sp().Num(y + height)
+                .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
+            return;
+        }
+        // A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it
+        // upright. Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
+        (int a, int b, int c, int d, int e, int f) = image.Orientation switch
+        {
+            2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
+            3 => (-1, 0, 0, 1, 1, 0),   // upside down
+            4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
+            5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
+            6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
+            7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
+            _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
+        };
+        _b.Ascii("q ").Num(a * width).Sp().Num(b * height).Sp().Num(c * width).Sp().Num(d * height).Sp()
+            .Num(x + e * width).Sp().Num(y + f * height)
             .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
+    }
+
+    /// <summary>
+    /// Draws a page of another PDF into the given rectangle, as a viewer shows that page. The rectangle is filled
+    /// exactly: give it the proportions of <see cref="PdfGraphic.Width"/> and <see cref="PdfGraphic.Height"/> to keep the shape.
+    /// </summary>
+    public void Graphic(PdfGraphic graphic, double x, double y, double width, double height)
+    {
+        ArgumentNullException.ThrowIfNull(graphic);
+        F(x); F(y); F(width); F(height);
+        var (a, b, c, d, e, f) = graphic.Placement(x, y, width, height);
+        _b.Ascii("q ").Num(a).Sp().Num(b).Sp().Num(c).Sp().Num(d).Sp().Num(e).Sp().Num(f)
+            .Ascii(" cm /").Ascii(_document.GraphicName(graphic)).Ascii(" Do Q\n");
     }
 
     /// <summary>

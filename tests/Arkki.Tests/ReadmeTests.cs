@@ -32,15 +32,93 @@ internal static class ReadmeTests
                 table) { Spacing = 8 },
         }.RenderTo(doc);
         _ = new TextBlock([new("Due ", body), new("7.12.2026", body with { Bold = true })]);
+        _ = body with { Underline = true };
+        _ = new TextSpan("2", body with { Position = TextPosition.Superscript });
+        _ = new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") };
+        _ = new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")], MinLinesAtBreak = 2 };
+        _ = body with { Kerning = true, Ligatures = true };
+        {
+            static string Sum(int rows) => rows.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)];
+            _ = new TextBlock("Total", body).SpanRows(2).SpanColumns(1);
+            _ = new Table([new TableColumn(Len.Star())]) { VerticalAlign = VAlign.Middle };
+            var report = new FlowDocument { Content = table };
+            var appendix = new FlowDocument { PageWidth = PageSize.A4.Height, PageHeight = PageSize.A4.Width, Content = new TextBlock("Appendix", body) };
+            FlowDocument.RenderAll(doc, report, appendix);
+            FlowMeasure measure = report.Measure();
+            Check("README: a measured flow reports its pages and the room left", measure.PageCount == 1 && measure.LastPageFree > 0);
+        }
+        PdfFont symbols = doc.AddFont(TestData.Regular);
+        _ = new FontFamily(fonts.Regular, fonts.Bold) { Fallbacks = [new FontFamily(symbols, symbols)] };
+        doc.ThrowOnMissingGlyph = true;
         _ = PageSize.Landscape(PageSize.A4);
         _ = PageSize.Mm(100, 200);
+
+        // Templates as data
+        const string json = """
+            {
+              "version": 1,
+              "styles": { "body": { "font": "sans", "size": 10 }, "bold": { "base": "body", "bold": true } },
+              "footer": { "type": "text", "text": "Page {{page}} ({{pages}})", "style": "body", "align": "right" },
+              "content": { "type": "column", "spacing": 8, "children": [
+                { "type": "text", "text": "Order {{number}}", "style": "bold" },
+                { "type": "text", "when": "reference", "text": "Your reference: {{reference}}", "style": "body" },
+                { "type": "table", "textStyle": "body",
+                  "columns": [ { "width": "*" }, { "width": "30mm", "align": "right" } ],
+                  "header": { "textStyle": "bold", "cells": [ "Item", "Amount" ] },
+                  "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{amount}}" ] } } ] }
+              ] }
+            }
+            """;
+        DocumentTemplate template = DocumentTemplate.Parse(json);
+        var resources = new TemplateResources().AddFont("sans", fonts);
+        var data = new TemplateData()
+            .Set("number", "1187")
+            .Set("reference", "")
+            .Set("lines", [new TemplateData().Set("name", "Machining").Set("amount", "258,00")]);
+        template.Bind(resources, data).RenderTo(doc);
+        template.Validate(resources);
+        string templateText = PdfReader.Open(doc.ToArray()).ExtractText(doc.Pages.Count - 1);
+        Check("README template: placeholders, a repeated row and a page number", templateText.Contains("Order 1187") && templateText.Contains("Machining") && templateText.Contains("Page 1 (1)"), templateText);
+        Check("README template: the element without its value is left out", !templateText.Contains("Your reference"));
+        _ = DocumentTemplate.From(new FlowDocument { Content = new TextBlock("Order {{number}}", body) }, resources).ToJson();
 
         PdfFont font = fonts.Select(false, false);
         PdfPage page = doc.AddPage(PageSize.A4);
         page.Canvas.Text(font, 12, Unit.Mm(20), Unit.Mm(30), "Exactly here");
         page.Canvas.Barcode(new Code128().Encode("A-1187"), 20, 60, 120, 30);
         page.AddLink(20, 60, 100, 14, new Uri("https://example.com"));
+        {
+            double x = 20, y = 120;
+            PdfCanvas shapes = page.Canvas;   // the README calls it c
+            shapes.SetDash(3, 2);
+            shapes.Line(0, Unit.Mm(200), PageSize.A4.Width, Unit.Mm(200));
+            shapes.SetDash();
+            shapes.StrokeRoundedRect(x, y, 120, 40, radius: 6);
+            shapes.FillEllipse(x, y, 8, 8);
+            shapes.MoveTo(x, y + 5); shapes.LineTo(x + 4, y + 9); shapes.LineTo(x + 10, y);
+            shapes.Stroke();
+        }
+
+        // Fonts and images: a page of another PDF as a graphic
+        byte[] letterheadPdf = TestData.Pdf("arkki-2pages");
+        PdfGraphic letterhead = PdfGraphic.Load(letterheadPdf);
+        PdfGraphic logo = PdfGraphic.Load(letterheadPdf, pageIndex: 0);
+        new FlowDocument
+        {
+            PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+            Content = new Column(new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)), new TextBlock("Dear customer", body)),
+        }.RenderTo(doc);
         byte[] pdf = doc.ToArray();
+
+        // Fonts and images: barcodes
+        var labelDoc = new PdfDocument();
+        var labels = new Column(
+            new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),
+            new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", 60, 60),
+            new BarcodeBox(new Pdf417 { Columns = 6 }, "Arkki Oy, Satamakatu 1, 00160 Helsinki", 230, 60));
+        new FlowDocument { Content = labels }.RenderTo(labelDoc);
+        External.QpdfClean("readme barcodes", labelDoc.ToArray());
 
         // Open, edit and merge
         var edit = PdfDocument.Open(pdf);
@@ -57,6 +135,27 @@ internal static class ReadmeTests
         _ = PdfDocument.Merge([pdf, stamped]).ToArray();
         _ = PdfDocument.ExtractPages(stamped, 0, 1);
 
+        // Read attachments, bookmarks and text with its place
+        PdfReader read = PdfReader.Open(stamped);
+        foreach (PdfAttachment a in read.GetAttachments()) _ = $"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes";
+        foreach (PdfBookmarkInfo b in read.GetBookmarks()) _ = $"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it";
+        var contract = new PdfDocument();
+        contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
+        byte[] contractPdf = contract.ToArray();
+        PdfTextRun label = PdfReader.Open(contractPdf).FindText(0, "Signature:")[0];
+        var toSign = PdfDocument.Open(contractPdf);
+        toSign.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+        Check("README reading examples run", read.GetAttachments().Count == 1 && read.GetBookmarks().Count == 1 && toSign.ToArray().Length > contractPdf.Length);
+
+        // PDF/A-3b with the hooks for hybrid invoices
+        var hybrid = new PdfDocument { PdfA3b = true };
+        hybrid.AddPage().Canvas.Text(hybrid.AddFont(TestData.Regular), 11, 60, 100, "Invoice");
+        hybrid.Attach("factur-x.xml", "<invoice/>"u8.ToArray(), "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
+        hybrid.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx", "Factur-X PDFA Extension Schema")
+            .Set("DocumentType", "INVOICE", "The type of the hybrid document")
+            .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
+        Check("README hybrid example runs", PdfReader.Open(hybrid.ToArray()).GetAttachments()[0].Relationship == PdfAttachmentRelationship.Alternative);
+
         // Forms
         var formDoc = PdfDocument.Open(TestData.Pdf("form-pypdf"));
         formDoc.Form.SetValue("customer.email", "maija@example.com");
@@ -72,6 +171,10 @@ internal static class ReadmeTests
         formDoc.Form.SetValue("language", "Svenska");
         formDoc.Form.SetValues("days", ["Mon", "Wed"]);
         foreach (PdfFormField f in PdfReader.Open(formDoc.ToArray()).GetFormFields()) _ = $"{f.Name} = {f.Value}";
+        var flatDoc = PdfDocument.Open(formDoc.ToArray());
+        flatDoc.Form.Flatten("customer.email", "agree");
+        flatDoc.Form.Flatten();
+        Check("README: a flattened form has no fields left", PdfReader.Open(flatDoc.ToArray()).GetFormFields().Count == 0);
 
         // Encryption
         doc.Encryption = new PdfEncryption(userPassword: "open", ownerPassword: "owner", permissions: PdfPermissions.Print | PdfPermissions.Copy);
@@ -97,6 +200,12 @@ internal static class ReadmeTests
             _ = $"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}, trusted {s.ChainTrusted}, revocation {s.Revocation}";
         formPage.AddSignatureField("approval", 50, 300, 200, 60);
         byte[] inField = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", Certification = PdfCertificationLevel.FormFilling });
+        byte[] filledSigned = PdfForm.Fill(inField, form =>
+        {
+            form.SetValue("email", "maija@example.com");
+            form.SetChecked("newsletter", true);
+        });
+        Check("README: a certified file filled by appending keeps its signature", PdfSignatureVerifier.Verify(filledSigned)[0].IsIntact);
         byte[] external = PdfSigner.SignAsync(pdf, pki.External(pki.Signer), new PdfSignatureOptions()).GetAwaiter().GetResult();
 
         Check("README examples run", reader.PageCount > 1 && signed.Length > pdf.Length && visible.Length > signed.Length

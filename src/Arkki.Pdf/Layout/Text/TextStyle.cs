@@ -20,7 +20,42 @@ public sealed record TextStyle(FontFamily Family, double Size = 9, bool Bold = f
     private static double CheckLineHeight(double v) =>
         double.IsFinite(v) && v > 0 && v <= 100 ? v : throw new ArgumentOutOfRangeException(nameof(LineHeight), v, "The line height must be a positive multiple of the size.");
 
-    /// <summary>The face this style draws with.</summary>
+    /// <summary>Draws a line under the text, placed and sized as the font says.</summary>
+    public bool Underline { get; init; }
+    /// <summary>Draws a line through the text, placed and sized as the font says.</summary>
+    public bool Strikethrough { get; init; }
+
+    /// <summary>
+    /// Sets the text as a superscript ("m²", a footnote mark) or a subscript: smaller and moved off the baseline.
+    /// The line keeps its height.
+    /// </summary>
+    public TextPosition Position
+    {
+        get => _position;
+        init => _position = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(Position), value, "Not a text position.");
+    }
+    private readonly TextPosition _position;
+
+    /// <summary>
+    /// Applies the font's pair kerning (its GPOS <c>kern</c> feature, or its <c>kern</c> table), so that pairs such
+    /// as "AV" and "To" sit closer. Off by default: kerning changes the width of text, and with it where lines break.
+    /// </summary>
+    public bool Kerning { get; init; }
+
+    /// <summary>
+    /// Replaces letter groups such as "fi" and "fl" with the font's standard ligatures (its GSUB <c>liga</c>
+    /// feature). The text still searches and copies as its letters. Off by default, like <see cref="Kerning"/>.
+    /// </summary>
+    public bool Ligatures { get; init; }
+
+    /// <summary>True when text in this style is shaped (kerned or ligated) instead of drawn glyph by glyph.</summary>
+    internal bool Shaped => Kerning || Ligatures;
+    /// <summary>The size the glyphs are drawn at: smaller than <see cref="Size"/> for a superscript or subscript.</summary>
+    internal double InkSize => _position == TextPosition.Normal ? _size : _size * 0.6;
+    /// <summary>How far the baseline is raised, in points; negative for a subscript.</summary>
+    internal double Rise => _position switch { TextPosition.Superscript => _size * 0.35, TextPosition.Subscript => _size * -0.15, _ => 0 };
+
+    /// <summary>The face this style draws with. A character it lacks is drawn with a face of the family's <see cref="FontFamily.Fallbacks"/>.</summary>
     public PdfFont Font => Family.Select(Bold, Italic);
     /// <summary>The text colour (black when <see cref="Ink"/> is null).</summary>
     public Color InkColor => Ink ?? Color.Black;

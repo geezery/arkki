@@ -48,6 +48,10 @@ stay within what it allows. A certificate revoked after a time that a valid time
 as good, because the signature was made while it was; without a timestamp the claimed time proves nothing,
 so a later revocation counts.
 
+`PdfForm.Fill` appends to a signed file and leaves the signed bytes alone. It refuses what the file's signature
+dictionaries forbid (a certification with no changes allowed, locked fields), but it does not verify those
+signatures: run the verifier when you need to know that they hold.
+
 A visible signature's picture is only a picture: anyone can draw one. Trust what the verifier (or a
 viewer's signature panel) says, never the box on the page.
 

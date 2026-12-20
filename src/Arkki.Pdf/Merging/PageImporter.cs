@@ -26,6 +26,12 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
     /// <summary>Objects to write in place of the source's: a filled form field with its new value and appearance.</summary>
     public Dictionary<(PdfReader, int), PdfValue> Overrides { get; set; } = [];
 
+    /// <summary>Annotations of the source pages to leave out: the widgets of flattened form fields.</summary>
+    public HashSet<(PdfReader, int)> DroppedAnnotations { get; set; } = [];
+
+    /// <summary>Copies an indirect object of a read document, unless it is copied already, and returns its number in the output.</summary>
+    public int ImportObject(PdfReader reader, int number) => Import(reader, number);
+
     /// <summary>Number of objects that were not written because an identical one already was.</summary>
     public int DeduplicatedObjects { get; private set; }
 
@@ -54,7 +60,8 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
 
         var annots = new List<string>();
         if (reader.Resolve(page.Dict.Get("Annots")) is PdfArray source)
-            foreach (PdfValue a in source.Items) annots.Add(MapValue(reader, a));
+            foreach (PdfValue a in source.Items)
+                if (a is not PdfRef ar || !DroppedAnnotations.Contains((reader, ar.Number))) annots.Add(MapValue(reader, a));
         foreach (int id in extras.Annotations) annots.Add($"{id} 0 R");
         if (annots.Count > 0) b.Ascii(" /Annots [").Ascii(string.Join(" ", annots)).Ascii("]");
 
@@ -146,6 +153,11 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
             if (!_placeholders.TryGetValue(key, out int ph)) _placeholders[key] = ph = writer.Reserve();
             return ph;
         }
+
+        // Objects are copied depth first, so a file made to chain tens of thousands of objects one after another
+        // would use up the stack: that is refused as damage while there is still room to throw.
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidDataException("Objects reference each other too deeply to copy.");
 
         PdfValue value = Source(reader, number) ?? PdfNull.Instance;
         _inProgress.Add(key);

@@ -157,6 +157,13 @@ public static class FinvoiceRenderer
         if (theme.IncludeGiro)
         {
             var giro = new GiroData { Reference = reference, DueDate = inv.PaymentDueDate, Amount = inv.PaymentAmount, Barcode = barcode };
+            // The QR code carries the same account as the bank barcode, and the invoice number when there is no reference to pay with.
+            if (inv.PaymentIban is { } payTo && inv.Currency == "EUR")
+            {
+                string? bic = inv.SellerAccounts.FirstOrDefault(a => Iban.Normalize(a.Iban) == Iban.Normalize(payTo))?.Bic ?? inv.EpiBic;
+                giro.PaymentQr = PaymentQr.TryBuild(payTo, bic, inv.EpiBeneficiaryName ?? inv.Seller.Name, inv.PaymentAmount, reference,
+                    InvoiceTexts.Format(t.GiroInvoiceNumber, inv.InvoiceNumber), inv.PaymentDueDate);
+            }
             if (inv.SellerAccounts.Count > 0) giro.Accounts.AddRange(inv.SellerAccounts);
             else if (inv.EpiAccountIban is { } epiIban) giro.Accounts.Add(new FinvoiceAccount(epiIban, inv.EpiBic));
             giro.PayeeLines.Add(inv.EpiBeneficiaryName ?? inv.Seller.Name);
