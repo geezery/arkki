@@ -37,6 +37,17 @@ internal static class ReadmeTests
         _ = new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") };
         _ = new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")], MinLinesAtBreak = 2 };
         _ = body with { Kerning = true, Ligatures = true };
+        {
+            static string Sum(int rows) => rows.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)];
+            _ = new TextBlock("Total", body).SpanRows(2).SpanColumns(1);
+            _ = new Table([new TableColumn(Len.Star())]) { VerticalAlign = VAlign.Middle };
+            var report = new FlowDocument { Content = table };
+            var appendix = new FlowDocument { PageWidth = PageSize.A4.Height, PageHeight = PageSize.A4.Width, Content = new TextBlock("Appendix", body) };
+            FlowDocument.RenderAll(doc, report, appendix);
+            FlowMeasure measure = report.Measure();
+            Check("README: a measured flow reports its pages and the room left", measure.PageCount == 1 && measure.LastPageFree > 0);
+        }
         PdfFont symbols = doc.AddFont(TestData.Regular);
         _ = new FontFamily(fonts.Regular, fonts.Bold) { Fallbacks = [new FontFamily(symbols, symbols)] };
         doc.ThrowOnMissingGlyph = true;

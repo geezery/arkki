@@ -69,6 +69,44 @@ var onLetterhead = new FlowDocument
 };
 ```
 
+### Sections: several flows as one document
+
+A report in portrait with a landscape appendix is two flows. `RenderAll`
+renders them into one document: each keeps its own page size, margins, header
+and footer, and the page number and the page count run over all of them.
+
+```csharp
+Element Numbered(PageContext page) => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body, HAlign.Right);
+var report = new FlowDocument { Footer = Numbered, Content = new TextBlock("Report", body) };
+var appendix = new FlowDocument
+{
+    PageWidth = PageSize.A4.Height, PageHeight = PageSize.A4.Width,   // landscape
+    Footer = Numbered,
+    Content = new TextBlock("Appendix", body),
+};
+FlowDocument.RenderAll(doc, report, appendix);
+```
+
+Each section starts on a new page. `LastPageReserve` and `LastPageOverlay`
+belong to a section's own last page; `page.IsFirst` and `page.IsLast` are the
+first and last page of the whole document.
+
+### Measuring: does it fit, and how much room is left?
+
+`Measure` paginates a flow without drawing it and without adding pages
+anywhere:
+
+```csharp
+var letter = new FlowDocument { Content = new TextBlock("Dear customer", body) };
+FlowMeasure size = letter.Measure();
+bool onePage = size.PageCount == 1;
+double roomLeft = size.LastPageFree;    // points left for content on the last page
+double used = size.LastPageUsed;        // height of the content on the last page
+```
+
+`LastPageFree` is what is left between the content and the footer, after
+`LastPageReserve`. Use it to choose a layout before rendering, or in a test.
+
 ## Paper sizes
 
 `PageSize.A0` to `A7`, `B4`, `B5`, `C4` to `C6`, `DL`, `Letter`, `Legal`,
@@ -270,6 +308,66 @@ var roomy = new Table([new TableColumn(Len.Star())]) { HeaderBackground = Color.
 roomy.SetHeader(new RowStyle(PaddingTop: 4, PaddingBottom: 4), new TextBlock("Item", bold));
 ```
 
+### Rows that span, and where short cells sit
+
+`SpanRows` makes a cell cover its own row and the ones below it; those rows
+leave the cell's columns out. Rows joined this way stay on one page, and a
+rule between them stops at the cell:
+
+```csharp
+var grid = new Table([new TableColumn(Len.Mm(30)), new TableColumn(Len.Star()), new TableColumn(Len.Mm(30))])
+{
+    RowRule = Color.Gray(0.7),
+    VerticalAlign = VAlign.Middle,       // Top is the default; Bottom is the third
+};
+grid.AddRow(new TextBlock("Payee", body).SpanRows(2), new TextBlock("Konepaja Oy", body), new TextBlock("1187", body));
+grid.AddRow(new TextBlock("Teollisuustie 1", body), new TextBlock("", body));      // two cells: the first column is covered
+grid.AddRow(new RowStyle { VerticalAlign = VAlign.Bottom },
+    new TextBlock("Note", body), new TextBlock("One\nTwo", body).SpanColumns(2));
+```
+
+`VerticalAlign` on the table places every cell that is shorter than its row;
+a `RowStyle` overrides it for one row. `SpanRows` and `SpanColumns` combine on
+one cell, in either order.
+
+### Rows taller than a page
+
+A row that does not fit in what is left of a page moves to the next page
+whole. A row taller than an empty page, such as a work order line with a
+long description, splits between the lines of its cells where it stands and
+continues on the next page under the repeated header. Each cell goes on where
+it stopped, and a cell that is done stays empty.
+
+### A footer row, and a total carried forward
+
+`Footer` builds a row for the bottom of each page's part of the table, and
+`Opening` one for the top, under the header. Both get a `TablePart` and
+return the cells, or `null` for no row:
+
+```csharp
+decimal[] amounts = [120.00m, 80.50m, 57.50m];
+var statement = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)])
+    .SetHeader(bold, "Entry", "Amount");
+foreach (decimal amount in amounts)
+    statement.AddRow(body, "Payment", amount.ToString("0.00", CultureInfo.InvariantCulture));
+
+string Sum(int rows) => amounts.Take(rows).Sum().ToString("0.00", CultureInfo.InvariantCulture);
+statement.Footer = part => part.IsLast
+    ? [new TextBlock("Total", bold), new TextBlock(Sum(part.RowsThrough), bold, HAlign.Right)]
+    : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body, HAlign.Right)];
+statement.Opening = part => part.IsFirst
+    ? null
+    : [new TextBlock("Brought forward", body), new TextBlock(Sum(part.RowsBefore), body, HAlign.Right)];
+statement.FooterStyle = new RowStyle(RuleAbove: Color.Black);
+```
+
+`RowsThrough` is the number of rows that have started by the end of the part
+and `RowsBefore` the number that started on earlier parts, so the total
+carried forward on one page is the total brought forward on the next. The
+functions are called more than once for a part, the first time before its
+rows are known: a footer's height may depend on `IsLast` but not on
+`RowsThrough`, and an opening row's height may depend on `RowsBefore` only.
+
 Canvas text is placed by its baseline. To place it by its top edge, pass
 `TextAnchor.Top` to `Text`, `TextRight` or `TextCentered`:
 `canvas.Text(font, 10, x, y, "Payee", TextAnchor.Top)`.
@@ -308,8 +406,10 @@ var framed = new Box(new TextBlock("Total 258,00", body))
 };
 ```
 
-A row never splits across pages. A column splits between and inside its
-children.
+A row does not split across pages: when it does not fit, it moves to the next
+page whole. A column splits between and inside its children. Cells shorter
+than the row sit at its top; `new Row { VerticalAlign = VAlign.Middle }` or
+`VAlign.Bottom` moves them.
 
 ## Keeping things together, and breaking pages
 
@@ -323,6 +423,20 @@ var content = new Column(heading, block, new PageBreak(), new TextBlock("Appendi
 with content, and the space moves to the next page with the heading. A kept
 element that can split, such as a paragraph of several lines, stays on the page
 except for its last line, which goes on with the next element.
+
+Keeping is a wish, and a page is a fact. When what you asked to keep cannot
+fit on an empty page, `FlowDocument` gives the keep up instead of failing, as
+little as it has to:
+
+- A heading kept with a block that cannot share a page with it stays where it
+  is, and the block starts the next page.
+- A `KeepTogether`, a `Row` or a table row taller than a page breaks where it
+  can, starting where it stands. Keeps inside it still hold.
+- A paragraph whose `MinLinesAtBreak` no page can satisfy breaks anyway.
+
+Only what cannot break at all still throws `InvalidOperationException`: an
+image, a `Custom` element or one line of text taller than the page. No empty
+page is left behind either way, and white space alone never takes a page.
 
 ## Images and barcodes in the flow
 

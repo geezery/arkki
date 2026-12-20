@@ -9,6 +9,19 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 ### Added
 
+- A table row taller than an empty page splits between the lines of its cells and continues on the next page
+  under the repeated header. A row that fits on an empty page still moves there whole, as before.
+- `Table.Footer` and `Table.Opening`: a row at the bottom and at the top of each page's part of a table, built
+  from a `TablePart` that tells how many rows have started so far, for a total carried forward and brought
+  forward. `FooterStyle` and `OpeningStyle` style them.
+- `SpanRows`: a table cell that covers several rows (`RowSpan`), the mirror of `SpanColumns`. Rows joined by
+  such a cell stay on one page, and a rule between them stops at the cell.
+- Vertical alignment (`VAlign`: top, middle, bottom) of cells shorter than their row: `Table.VerticalAlign`,
+  `RowStyle.VerticalAlign` for one row, and `Row.VerticalAlign`. The top stays the default.
+- `FlowDocument.RenderAll` renders several flows as the sections of one document, each with its own page
+  size, margins, header and footer, while `PageNumber` and `PageCount` run over all of them.
+- `FlowDocument.Measure` paginates a flow without drawing it and returns a `FlowMeasure`: the page count, the
+  height used on the last page and the room left on it.
 - `TextBlock.SpaceBefore` and `SpaceAfter`: space between paragraphs in a `Column`, where the larger of two
   neighbours' spaces is used, not their sum.
 - `FlowDocument.FooterGap` sets the space above the footer apart from `HeaderGap`; unset, it is `HeaderGap` as before.
@@ -63,6 +76,19 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 ### Fixed
 
+- Content that was asked to stay whole but cannot fit on an empty page no longer ends in
+  `InvalidOperationException`; the keeps are given up as a last resort, only as far as needed. A heading kept
+  with a block that cannot share a page with it stays where it is and the block starts the next page. A
+  `KeepTogether`, a `Row` or a table row taller than a page breaks where it can, starting where it is. Table
+  rows kept with the next ones stay when together they are taller than a page. A paragraph whose
+  `MinLinesAtBreak` no page can satisfy breaks anyway. Only what cannot break at all, such as an image, a
+  `Custom` or one line of text taller than the page, still throws.
+- `FlowDocument` leaves no empty page behind: a page that only white space fitted on, above something that
+  needs a page of its own, is no longer made, and the space is dropped as at the bottom of a page.
+- Content that filled a page and could leave nothing for `LastPageReserve` made `RenderTo` add pages without
+  end. The content now keeps its page and the reserved area gets the next one.
+- `Table.AddRow` and `SetHeader` with more texts than columns fail with `ArgumentException` instead of
+  `IndexOutOfRangeException`, and a null cell fails when it is added.
 - `KeepWithNext` looks past white space, such as a `Spacer`, to the next element with content, and the space
   moves to the next page with the kept element. Before, a heading followed by a spacer could still end a page.
 - A kept element that can split now leaves only its last line to go on with the next element, instead of

@@ -54,6 +54,11 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
 - **Layout.** Every element answers one question: "given this width and height, what fits?"
   The answer is `Full`, `Partial` (with a remainder for the next page) or `None`. Layout
   produces fragments; drawing happens after pagination, so "page 2 (5)" needs no second pass.
+  `FlowDocument` also tells each element how much height an empty page would give it (an internal
+  overload of `Layout`; the public one is unchanged). What is taller than that can never be kept
+  whole, so `KeepTogether`, `Row`, `Table` and `Column` give up a keep exactly there, as a last
+  resort, instead of waiting for a page that never comes. Elements written outside the library
+  do not see the page height and behave as they always did.
 
 ## Source layout
 
@@ -73,8 +78,8 @@ src/Arkki.Pdf/
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
-    Tables/      Table, TableColumn, ColumnSpan
-    Pagination/  FlowDocument, Margins, PageContext
+    Tables/      Table, TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
@@ -141,10 +146,9 @@ Open points, to be checked against a printed original:
 
 Library:
 
-1. Table rows that split across pages.
-2. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-3. Hyphenation and CFF-based OpenType fonts.
-4. Templates as data (JSON) and a lambda-style builder on top of the element tree.
-5. Tagged PDF / PDF/UA.
+1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
+2. Hyphenation and CFF-based OpenType fonts.
+3. Templates as data (JSON) and a lambda-style builder on top of the element tree.
+4. Tagged PDF / PDF/UA.
 
 Finvoice sample: Swedish and English texts.

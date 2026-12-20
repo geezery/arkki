@@ -100,7 +100,15 @@ Text and layout:
 - Pair kerning and standard ligatures are in the style and off by default, because they change where lines
   break: `body with { Kerning = true, Ligatures = true }`. Ligated text still searches and copies as its letters.
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
-- Tables with headers repeated on each page, column spans, cell fills and borders, row styles.
+- Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
+  cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
+  (`VerticalAlign`). A row taller than a page splits between its lines.
+- A table's `Footer` and `Opening` add a row to the bottom and the top of each page's part, for a total
+  carried forward: `table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)]`.
+- Sections: `FlowDocument.RenderAll(doc, report, appendix)` renders several flows, each with its own page size,
+  margins, header and footer, as one document with one page numbering.
+- `flow.Measure()` paginates without drawing: `PageCount`, and `LastPageFree`, the room left on the last page.
+- What is asked to stay whole but is taller than a page breaks as a last resort instead of failing.
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
   `PageBreak`, images and barcodes in the flow.
 - `PageBackground` and `PageOverlay` draw under and over every page: a letterhead, a watermark.
