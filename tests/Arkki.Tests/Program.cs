@@ -13,6 +13,7 @@ BarcodeTests.Run();
 Itf14Tests.Run();
 DataMatrixTests.Run();
 Pdf417Tests.Run();
+BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
 ShapingTests.Run();
 LayoutTests.Run();

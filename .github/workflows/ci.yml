@@ -38,8 +38,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qpdf poppler-utils fonts-urw-base35
-          python -m pip install pypdf pyhanko
-          python3 -c 'import pypdf, pyhanko.sign.validation'
+          python -m pip install pypdf pyhanko zxing-cpp
+          python3 -c 'import pypdf, pyhanko.sign.validation, zxingcpp'
 
       - name: Build
         run: dotnet build Arkki.slnx -c Release -warnaserror -p:ContinuousIntegrationBuild=true

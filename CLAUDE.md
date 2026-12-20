@@ -14,7 +14,7 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 | `Arkki.slnx`, `Directory.Build.props` | Solution; shared build settings, the version and NuGet package metadata. |
 | `src/Arkki.Pdf/` | The core package, by feature: `Document/`, `Drawing/`, `Fonts/`, `Images/`, `Barcodes/`, `Layout/`, `Forms/`, `Reading/`, `Merging/`, `Security/`, `Internal/` (writer, serializer). |
 | `src/Arkki.Pdf.Signing/` | PAdES signing and verification; depends on `System.Security.Cryptography.Pkcs` only. |
-| `tests/Arkki.Tests/` | A console test program (no test framework): `Program.cs` calls each suite's `Run()`; `Assert.cs` has `Check`, `Equal`, `Throws`; `External.cs` asks qpdf, poppler, pypdf and pyHanko when they are installed. Suites mirror the source folders. |
+| `tests/Arkki.Tests/` | A console test program (no test framework): `Program.cs` calls each suite's `Run()`; `Assert.cs` has `Check`, `Equal`, `Throws`; `External.cs` asks qpdf, poppler, pypdf, pyHanko and zxing-cpp (which reads the barcodes back) when they are installed. Suites mirror the source folders. |
 | `tests/Arkki.Tests/Data/Pdf/` | Files from other producers, described in that folder's README. |
 | `samples/` | A Finnish Finvoice invoice with a bank barcode and credit transfer form: an example, not part of the library. |
 | `site/`, `docs/assets/` | Homepage (one static HTML file, self-hosted fonts) and the logo, icon and banner; deployed by `.github/workflows/pages.yml`. |
