@@ -40,6 +40,27 @@ internal static class ReadmeTests
         page.Canvas.Text(font, 12, Unit.Mm(20), Unit.Mm(30), "Exactly here");
         page.Canvas.Barcode(new Code128().Encode("A-1187"), 20, 60, 120, 30);
         page.AddLink(20, 60, 100, 14, new Uri("https://example.com"));
+        {
+            double x = 20, y = 120;
+            PdfCanvas shapes = page.Canvas;   // the README calls it c
+            shapes.SetDash(3, 2);
+            shapes.Line(0, Unit.Mm(200), PageSize.A4.Width, Unit.Mm(200));
+            shapes.SetDash();
+            shapes.StrokeRoundedRect(x, y, 120, 40, radius: 6);
+            shapes.FillEllipse(x, y, 8, 8);
+            shapes.MoveTo(x, y + 5); shapes.LineTo(x + 4, y + 9); shapes.LineTo(x + 10, y);
+            shapes.Stroke();
+        }
+
+        // Fonts and images: a page of another PDF as a graphic
+        byte[] letterheadPdf = TestData.Pdf("arkki-2pages");
+        PdfGraphic letterhead = PdfGraphic.Load(letterheadPdf);
+        PdfGraphic logo = PdfGraphic.Load(letterheadPdf, pageIndex: 0);
+        new FlowDocument
+        {
+            PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+            Content = new Column(new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)), new TextBlock("Dear customer", body)),
+        }.RenderTo(doc);
         byte[] pdf = doc.ToArray();
 
         // Open, edit and merge

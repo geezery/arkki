@@ -55,6 +55,20 @@ var flow = new FlowDocument
 };
 ```
 
+`PageBackground` is its mirror: it draws before the header, content and
+footer, so they lie on top. A letterhead kept as a PDF goes under every page
+this way (`PdfGraphic` is described in [[Fonts Images Barcodes]]):
+
+```csharp
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));
+var onLetterhead = new FlowDocument
+{
+    Margins = Margins.Mm(45, 20, 25, 20),
+    PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    Content = new TextBlock("Dear customer", body),
+};
+```
+
 ## Paper sizes
 
 `PageSize.A0` to `A7`, `B4`, `B5`, `C4` to `C6`, `DL`, `Letter`, `Legal`,
@@ -191,6 +205,19 @@ var note = new TextBlock("Payment within 14 days.", body)
 var content = new Column(top, new Spacer(12), new Rule(Color.Black), note) { Spacing = 6 };
 ```
 
+A box's background and border can have rounded corners: give the modifiers a
+radius in points, or set `CornerRadius` on a `Box` that has both:
+
+```csharp
+var rounded = new TextBlock("Total 258,00", body).Padding(6).Background(Color.Gray(0.95), cornerRadius: 4);
+
+var framed = new Box(new TextBlock("Total 258,00", body))
+{
+    Left = 6, Top = 6, Right = 6, Bottom = 6,
+    Background = Color.Gray(0.95), BorderColor = Color.Gray(0.6), CornerRadius = 4,
+};
+```
+
 A row never splits across pages. A column splits between and inside its
 children.
 
@@ -235,6 +262,46 @@ page.Canvas.SetStrokeColor(Color.Gray(0.5));
 page.Canvas.Line(Unit.Mm(20), Unit.Mm(34), Unit.Mm(190), Unit.Mm(34));
 page.Canvas.Barcode(new Code128().Encode("A-1187"), Unit.Mm(20), Unit.Mm(40), 150, 36);
 page.AddLink(Unit.Mm(20), Unit.Mm(60), 100, 14, new Uri("https://example.com"));
+```
+
+### Shapes, paths and dashed lines
+
+Rectangles, rounded rectangles, ellipses and polygons are filled in the fill
+colour or outlined in the stroke colour:
+
+```csharp
+PdfCanvas c = page.Canvas;
+c.SetFillColor(Color.Gray(0.95));
+c.FillRoundedRect(Unit.Mm(120), Unit.Mm(50), Unit.Mm(70), Unit.Mm(14), radius: 4);   // behind a total
+c.StrokeEllipse(100, 300, 40, 40);                         // a circle: an ellipse in a square
+c.FillPolygon((200, 300), (240, 300), (220, 270));         // a triangle
+```
+
+Anything else is a path: start with `MoveTo`, add `LineTo` and `CurveTo` (a
+cubic Bezier curve), close a shape with `ClosePath`, then paint it with `Fill`,
+`Stroke` or `FillAndStroke`. The path is used up when it is painted. A line
+chart is one path:
+
+```csharp
+double[] sales = [12, 18, 15, 24, 30];
+c.SetStrokeColor(Color.FromHex("#1f5eff"));
+c.SetLineWidth(1.5);
+c.SetLineJoin(LineJoin.Round);
+c.MoveTo(100, 500 - sales[0] * 3);
+for (int i = 1; i < sales.Length; i++) c.LineTo(100 + i * 40, 500 - sales[i] * 3);
+c.Stroke();
+```
+
+`SetDash` makes lines dashed: the lengths of a dash and of the gap after it,
+in points. `SetLineCap` shapes the ends of lines and dashes, `SetLineJoin` the
+corners. Call `SetDash()` with no lengths for a solid line again, or keep the
+change between `Save` and `Restore`:
+
+```csharp
+c.Save();
+c.SetDash(3, 2);                                           // "cut here"
+c.Line(0, Unit.Mm(195), PageSize.A4.Width, Unit.Mm(195));
+c.Restore();
 ```
 
 Inside a flow, `Custom` reserves a fixed height and hands you the canvas and the

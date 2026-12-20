@@ -92,7 +92,9 @@ Text and layout:
   plug in language rules with `IHyphenator` (no dictionaries ship with Arkki).
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
 - Tables with headers repeated on each page, column spans, cell fills and borders, row styles.
-- `Row`, `Column`, `Box`, padding, `KeepTogether`, `KeepWithNext`, `PageBreak`, images and barcodes in the flow.
+- `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
+  `PageBreak`, images and barcodes in the flow.
+- `PageBackground` and `PageOverlay` draw under and over every page: a letterhead, a watermark.
 - Space before and after paragraphs, where the larger of two neighbours' spaces wins.
 - Italic needs its own font file: `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
@@ -106,15 +108,42 @@ PdfPage page = doc.AddPage(PageSize.A4);
 page.Canvas.Text(font, 12, Unit.Mm(20), Unit.Mm(30), "Exactly here");
 page.Canvas.Barcode(new Code128().Encode("A-1187"), x, y, width, height);
 page.AddLink(x, y, 100, 14, new Uri("https://example.com"));
+
+PdfCanvas c = page.Canvas;
+c.SetDash(3, 2);                                        // a dashed "cut here" line
+c.Line(0, Unit.Mm(200), PageSize.A4.Width, Unit.Mm(200));
+c.SetDash();                                            // solid again
+c.StrokeRoundedRect(x, y, 120, 40, radius: 6);          // a rounded box around a total
+c.FillEllipse(x, y, 8, 8);                              // a dot
+c.MoveTo(x, y + 5); c.LineTo(x + 4, y + 9); c.LineTo(x + 10, y);   // a tick, as a path
+c.Stroke();
 ```
+
+Paths are built with `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` and painted with `Fill`, `Stroke` or
+`FillAndStroke`; ellipses, rounded rectangles and polygons come ready-made, and `SetDash`, `SetLineCap` and
+`SetLineJoin` style the strokes.
 
 ## Fonts and images
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
   embedded whole. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
-- PNG (with transparency as a soft mask) and JPEG. PNGs are stored in the cheapest lossless form;
-  `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints.
+- PNG (with transparency as a soft mask, interlaced or not) and JPEG. PNGs are stored in the cheapest lossless
+  form; `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints. A JPEG photo is
+  drawn upright, the way its EXIF orientation says.
+- A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
+  exists only as vector art. It is stored once per document and stays sharp at any size.
 - Barcodes: Code 128, EAN-13 and QR code as vector rectangles; others plug in through `IBarcodeSymbology`.
+
+```csharp
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));   // load once, share everywhere
+PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("logo.pdf"), pageIndex: 0);
+
+new FlowDocument
+{
+    PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    Content = new Column(new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)), new TextBlock("Dear customer", body)),
+}.RenderTo(doc);
+```
 
 ## Open, edit and merge existing PDFs
 
@@ -157,7 +186,7 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
 validate the XML against an invoice schema. Use TrueType fonts that cover the drawn text and RGB or
-grayscale images. This mode rejects imported pages, encryption, forms and other annotations. Signing
+grayscale images. This mode rejects imported pages, page graphics (`PdfGraphic`), encryption, forms and other annotations. Signing
 and converting an existing PDF to PDF/A are outside this mode's scope.
 
 Run `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --pdfa` for the complete sample.
@@ -266,7 +295,7 @@ and signing encrypted files.
 
 - Windows, Linux and macOS: everything is managed code on .NET's own APIs. Fonts are loaded
   from bytes you pass in; Arkki never looks for system fonts.
-- Fonts (`TrueTypeFont`) and images (`PdfImage`) are immutable and safe to share across threads. A
+- Fonts (`TrueTypeFont`), images (`PdfImage`) and page graphics (`PdfGraphic`) are immutable and safe to share across threads. A
   `PdfDocument` or a `PdfReader` is used by one thread at a time; build documents in parallel freely.
 - Output is deterministic: the same input gives the same bytes.
 
@@ -287,7 +316,7 @@ and a decompression bomb (streams decoding past 256 MB are refused).
 ## Not included
 
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
-images, SVG, and CFF font subsetting.
+images, SVG (vector art goes in as a PDF page, with `PdfGraphic`), and CFF font subsetting.
 
 ## Build and test
 

@@ -17,7 +17,7 @@
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode
 Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocument)
                  Canvas:   immediate-mode drawing, top-left origin     (PdfCanvas)
-                 Objects:  fonts, images, barcodes                     (PdfFont, PdfImage, barcodes)
+                 Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
                  Writer:   objects, streams, xref                      (PdfWriter, internal)
                  Reader:   xref, objects, page tree of existing files  (PdfReader)
                  Merging:  copy pages and what they reference          (PageImporter, internal)
@@ -29,7 +29,14 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
 - **Images.** `PdfImage` is decoded and compressed once, then reused by every document. A PNG
   is stored in the smallest lossless form found: grey for grey RGB, an indexed palette for up to
-  256 colours, and Flate with per-row PNG prediction only when that beats plain Flate.
+  256 colours, and Flate with per-row PNG prediction only when that beats plain Flate. A JPEG's
+  data is never decoded; its EXIF orientation is read and applied in the matrix that places it.
+- **Page graphics.** `PdfGraphic` copies one page of a PDF, with everything it references, into
+  serialized objects whose references are left open, and forgets the reader: that makes it
+  immutable and shareable like a `PdfImage`. A document that draws it numbers the objects and
+  writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
+  applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
+  parser.
 - **Reader.** `PdfReader` parses the cross-reference (tables, streams, `/Prev` chains, hybrid
   files) and falls back to scanning for `n g obj` when it is missing or wrong. Objects are parsed
   on demand; stream data is never decoded except for cross-reference and object streams.
@@ -51,7 +58,7 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 ```
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
-  Drawing/       PdfCanvas, Color, Unit, PageSize                   (Arkki.Pdf)
+  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize   (Arkki.Pdf)
   Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
   Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, QrCode (Arkki.Pdf.Barcodes)
@@ -63,7 +70,7 @@ src/Arkki.Pdf/
     Tables/      Table, TableColumn, ColumnSpan
     Pagination/  FlowDocument, Margins, PageContext
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
-  Merging/       PageImporter                                       (Arkki.Pdf.Merging, internal)
+  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode

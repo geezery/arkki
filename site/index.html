@@ -322,12 +322,12 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-13h1l5 13M6 14h7M17 10h2a2 2 0 0 1 2 2v7h-3a2 2 0 0 1 0-4h3"/></svg>
         <h3>Fonts and images</h3>
-        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are embedded whole. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document.</p>
+        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are embedded whole. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page, a logo that stays sharp.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M10 9v11"/></svg>
         <h3>An exact canvas</h3>
-        <p>When a form needs every mark in its place, draw directly: text, rotated text, opacity, barcodes and links at coordinates you give, in points or millimetres.</p>
+        <p>When a form needs every mark in its place, draw directly: text, rotated text, opacity, barcodes, links, paths, rounded boxes, ellipses and dashed lines at coordinates you give, in points or millimetres.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4-3.2 7.4-8 9-4.8-1.6-8-5-8-9V7zM12 8v5M12 16.5v.010"/></svg>
@@ -516,7 +516,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
       <li>PDF/A for imported pages, forms, links, encrypted or signed files, and profiles other than 3b</li>
       <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
       <li>Rendering pages to images</li>
-      <li>SVG</li>
+      <li>SVG files (vector art goes in as a PDF page)</li>
       <li>CFF font subsetting (CFF fonts are embedded whole)</li>
       <li>Signature policies (PAdES-EPES) and checks of certificate policies</li>
       <li>RSA-PSS signatures from an external signer</li>

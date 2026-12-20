@@ -44,7 +44,8 @@ tells you before you print.
 ## Images
 
 PNG and JPEG. A PNG's transparency becomes a soft mask, and PNGs are stored in
-the cheapest lossless form. An image used many times is embedded once.
+the cheapest lossless form; interlaced PNGs are read too. An image used many
+times is embedded once.
 
 ```csharp
 PdfImage logo = PdfImage.Load(File.ReadAllBytes("logo.png"));
@@ -68,6 +69,51 @@ PdfImage small = PdfImage.Load(File.ReadAllBytes("photo.png"), maxPixelWidth: 71
 ```
 
 JPEG data is never re-encoded, so a JPEG keeps its size.
+
+A photo from a phone or a camera is often stored on its side, with a note in
+its EXIF data on how to turn it. Arkki draws such a JPEG upright, the way
+viewers show it, and `Width` and `Height` report the picture as shown.
+
+## A PDF page as a graphic
+
+A letterhead kept as a PDF, or a logo that exists only as vector art, goes in
+as a `PdfGraphic`: one page of a PDF file, drawn like an image but still
+vector, so it stays sharp at any size. This is how vector art gets into a
+document; export an SVG to PDF with the drawing program first.
+
+```csharp
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));            // the first page
+PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("brand.pdf"), pageIndex: 2);         // another page
+PdfGraphic secret = PdfGraphic.Load(File.ReadAllBytes("locked.pdf"), 0, password: "open");
+Console.WriteLine($"{logo.Width} × {logo.Height} points");
+
+// On the canvas, into a rectangle:
+var doc = new PdfDocument();
+PdfPage page = doc.AddPage();
+page.Canvas.Graphic(logo, Unit.Mm(20), Unit.Mm(20), Unit.Mm(40), Unit.Mm(40) * logo.Height / logo.Width);
+
+// In the flow, scaled to fit a box, like an image:
+var inFlow = new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20));
+
+// Under every page of a flow document:
+var flow = new FlowDocument
+{
+    PageBackground = (canvas, context) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    Content = inFlow,
+};
+```
+
+- The page is shown the way a viewer shows it: turned by its rotation and cut
+  to its crop box. `Width` and `Height` are that shown size in points.
+- Like a `PdfImage`, a `PdfGraphic` is immutable: load it once at start-up and
+  share it between documents and threads. A document stores the page's content,
+  fonts and images once, however many pages draw it.
+- The page's links, form fields and other annotations are not part of the
+  picture.
+- PDF/A-3b mode refuses a page graphic, as it refuses imported pages: Arkki
+  cannot vouch for what another file's page holds.
+- `Canvas.Graphic` fills the rectangle you give; keep the proportions of
+  `Width` and `Height` unless you mean to stretch it.
 
 ## Barcodes
 

@@ -14,6 +14,24 @@ Fixes and additions found by moving a production application's documents to Arkk
 - `FlowDocument.FooterGap` sets the space above the footer apart from `HeaderGap`; unset, it is `HeaderGap` as before.
 - `PdfCanvas.Text`, `TextRight` and `TextCentered` take a `TextAnchor`, to place text by its top edge
   instead of its baseline.
+- Paths on the canvas: `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` build a path that `Fill`, `Stroke` or
+  `FillAndStroke` paints. Shapes: `FillEllipse`, `StrokeEllipse`, `FillRoundedRect`, `StrokeRoundedRect`,
+  `FillPolygon` and `StrokePolygon`. Stroke style: `SetDash`, `SetLineCap` (`LineCap`) and `SetLineJoin`
+  (`LineJoin`).
+- `Box.CornerRadius` rounds a box's background and border; the `Background` and `Border` modifiers take a radius.
+- `PdfGraphic`: a page of an existing PDF as a vector graphic, for a letterhead or a logo kept as a PDF.
+  `PdfGraphic.Load(pdf, pageIndex, password)` makes an immutable object that documents and threads share;
+  `PdfCanvas.Graphic` draws it into a rectangle and `ImageBox` places it in the flow. It is shown as a viewer
+  shows the page (rotation, crop box), and a document stores it once however many pages draw it. PDF/A-3b mode
+  refuses it, as it refuses imported pages.
+- `FlowDocument.PageBackground` draws on every page before its content, the mirror of `PageOverlay`.
+- Interlaced PNG images are decoded; before, `PdfImage.Load` refused them with `NotSupportedException`.
+
+### Changed
+
+- A JPEG is drawn the way its EXIF orientation says, as viewers show it, and `PdfImage.Width` and `Height`
+  report the size as shown. Before, a photo taken with a phone held upright came out on its side. This changes
+  the output for JPEG files whose orientation is not 1; the image data is still passed through untouched.
 
 ### Fixed
 
@@ -22,6 +40,9 @@ Fixes and additions found by moving a production application's documents to Arkk
 - A kept element that can split now leaves only its last line to go on with the next element, instead of
   moving whole. What continues on the next page, after a split or when nothing fitted, still keeps with the
   next element; before, the wrapper was lost.
+- A file made of tens of thousands of objects that each reference the next ended the process with a stack
+  overflow when it was read or its pages were imported; it now fails with `InvalidDataException`.
+- A PNG whose header claims more pixels than its data can hold is refused before memory is allocated for it.
 
 ## [1.0.0] - 2026-12-08
 

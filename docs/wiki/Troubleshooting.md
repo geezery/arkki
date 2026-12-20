@@ -32,7 +32,6 @@ catch (NotSupportedException e) { Console.WriteLine($"Not supported: {e.Message}
 
 - **A font collection (.ttc).** Extract one font from the collection and load
   that.
-- **An interlaced PNG.** Save it without interlacing.
 - **An image that is neither PNG nor JPEG.** Convert it first.
 - **A PDF encrypted with something other than the standard security handler**,
   such as a certificate.
