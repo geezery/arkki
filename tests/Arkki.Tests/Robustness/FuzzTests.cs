@@ -55,10 +55,29 @@ internal static class FuzzTests
         }
     }
 
-    /// <summary>Runs every reading path on the file; null when it ended acceptably.</summary>
-    private static string? Exercise(byte[] data)
+    /// <summary>
+    /// Mutates each seed and runs <paramref name="exercise"/> on every mutation, for features with seeds of their own:
+    /// each run must end, in time, with a result or one of the documented exceptions.
+    /// </summary>
+    internal static void RunOn(string name, IReadOnlyList<byte[]> seeds, Action<byte[]> exercise)
     {
-        var task = Task.Run(() =>
+        int iterations = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_ITERATIONS"), out int n) ? n : 150;
+        var rng = new Random(int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261124);
+        var failures = new List<string>();
+        int cases = 0;
+        foreach (byte[] seed in seeds)
+        {
+            for (int i = 0; i < iterations; i++, cases++)
+                if (Exercise(Mutate(seed, rng), exercise) is { } problem && failures.Count < 10) failures.Add(problem);
+        }
+        Check($"{name}: {cases} mutated files end in a result or a documented exception", failures.Count == 0, string.Join("\n", failures));
+    }
+
+    /// <summary>Runs every reading path on the file; null when it ended acceptably.</summary>
+    private static string? Exercise(byte[] data) => Exercise(data, ReadEverything);
+
+    private static void ReadEverything(byte[] data)
+    {
         {
             var reader = PdfReader.Open(data);
             for (int p = 0; p < Math.Min(reader.PageCount, 5); p++)
@@ -86,7 +105,13 @@ internal static class FuzzTests
                 var doc = PdfDocument.Open(data);
                 doc.ToArray();
             }
-        });
+        }
+    }
+
+    /// <summary>Runs <paramref name="exercise"/> on the file; null when it ended acceptably.</summary>
+    private static string? Exercise(byte[] data, Action<byte[]> exercise)
+    {
+        var task = Task.Run(() => exercise(data));
         try
         {
             if (!task.Wait(TimeSpan.FromSeconds(10))) return $"hang: no result in 10 s ({Describe(data)})";

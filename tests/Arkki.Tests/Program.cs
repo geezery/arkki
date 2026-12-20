@@ -46,6 +46,7 @@ ImageTests.Run();
 EditingTests.Run();
 FormTests.Run();
 FormChoiceTests.Run();
+FormFlattenTests.Run();
 EncryptionTests.Run();
 
 // The Finvoice sample

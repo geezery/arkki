@@ -269,14 +269,17 @@ public sealed partial class PdfDocument
             importer.RegisterPage(_pages[i].Source!, _pages[i].SourcePage!, pageIds[i]);
         }
         if (importer is not null) importer.Overrides = Form.BuildOverrides(ctx);
+        FormFlattening? flattening = FormFlattening.Build(ctx, _pages, Form, importer);
 
-        // Page content streams: a new page's drawing, an imported page's stamp.
+        // Page content streams: a new page's drawing, an imported page's stamp, and after either the flattened fields.
         var contentIds = new int[_pages.Count];
         for (int i = 0; i < _pages.Count; i++)
         {
-            if (_pages[i].IsImported && _pages[i].Canvas.IsEmpty) continue;
+            ReadOnlySpan<byte> flattened = flattening is null ? default : flattening.Content(i);
+            if (_pages[i].IsImported && _pages[i].Canvas.IsEmpty && flattened.IsEmpty) continue;
             contentIds[i] = w.Reserve();
-            w.WriteStream(contentIds[i], "", _pages[i].Canvas.Content, compress: Compression != CompressionLevel.NoCompression);
+            ReadOnlySpan<byte> content = flattened.IsEmpty ? _pages[i].Canvas.Content : WithFlattenedFields(_pages[i].Canvas.Content, flattened);
+            w.WriteStream(contentIds[i], "", content, compress: Compression != CompressionLevel.NoCompression);
         }
 
         // Shared resources: only fonts that were actually used get embedded.
@@ -296,6 +299,7 @@ public sealed partial class PdfDocument
             xobjects.Ascii(" /AkI").Int(i + 1).Sp().Int(id).Ascii(" 0 R");
         }
         WriteGraphics(w, xobjects);
+        if (flattening is not null) xobjects.Ascii(flattening.XObjects);
         var states = new ByteBuf(64);
         for (int i = 0; i < _opacities.Count; i++)
             states.Ascii(" /AkG").Int(i + 1).Ascii(" << /ca ").Num(_opacities[i]).Ascii(" /CA ").Num(_opacities[i]).Ascii(" >>");
@@ -314,6 +318,7 @@ public sealed partial class PdfDocument
             var annots = new List<int>();
             foreach (PageAnnotation a in page.Annotations)
             {
+                if (a.IsFlattened) continue; // drawn into the page instead
                 int id = a.Write(ctx, pageIds[i]);
                 if (id > 0) annots.Add(id);
             }
@@ -369,7 +374,7 @@ public sealed partial class PdfDocument
                 b.Ascii("]");
             }
         }
-        WriteAcroForm(b, ctx, importer);
+        WriteAcroForm(b, ctx, importer, flattening);
         b.Ascii(" >>");
         w.WriteObject(catalogId, b);
 
@@ -489,7 +494,7 @@ public sealed partial class PdfDocument
         return namesId;
     }
 
-    private void WriteAcroForm(ByteBuf b, SaveContext ctx, PageImporter? importer)
+    private void WriteAcroForm(ByteBuf b, SaveContext ctx, PageImporter? importer, FormFlattening? flattening)
     {
         ctx.WriteFieldTree();
         var imported = new List<string>();
@@ -500,7 +505,8 @@ public sealed partial class PdfDocument
             {
                 if (r.AcroForm is not { } form || !_pages.Any(p => p.Source == r)) continue;
                 if (r.Resolve(form.Get("Fields")) is PdfArray fields)
-                    foreach (PdfValue f in fields.Items) imported.Add(importer.MapValue(r, f));
+                    foreach (PdfValue f in fields.Items)
+                        if (flattening?.IsGone(r, f) != true) imported.Add(importer.MapValue(r, f));
                 if (sourceFonts.Length == 0 && r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
                 {
                     var fb = new ByteBuf(64);

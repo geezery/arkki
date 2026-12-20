@@ -28,6 +28,9 @@ internal sealed class TextFieldAnnotation(PdfPage page, string name, double x, d
         ctx.AddField(id, parent);
         return id;
     }
+
+    public override int WriteFlattened(SaveContext ctx) =>
+        FieldAppearance.Text(ctx, Width, Height, Value, fontSize, multiline, FieldFrame.Created);
 }
 
 internal sealed class CheckBoxAnnotation(PdfPage page, string name, double x, double y, double size, bool isChecked, bool readOnly)
@@ -53,6 +56,8 @@ internal sealed class CheckBoxAnnotation(PdfPage page, string name, double x, do
         ctx.AddField(id, parent);
         return id;
     }
+
+    public override int WriteFlattened(SaveContext ctx) => FieldAppearance.Check(ctx, Width, Height, Checked, FieldFrame.Created);
 }
 
 /// <summary>An empty signature field: a framed box waiting for a signature.</summary>
@@ -75,6 +80,8 @@ internal sealed class SignatureFieldAnnotation(PdfPage page, string name, double
         ctx.HasSignatureFields = true;
         return id;
     }
+
+    public override int WriteFlattened(SaveContext ctx) => FieldAppearance.Empty(ctx, Width, Height, FieldFrame.Created);
 }
 
 /// <summary>
@@ -87,6 +94,8 @@ internal sealed class RadioGroup(string name)
     /// <summary>The export value of the chosen button, or "Off".</summary>
     public string Value { get; set; } = "Off";
     public bool ReadOnly { get; set; }
+    /// <summary>Set when the form flattens the group: its buttons are then drawn into their pages.</summary>
+    public bool Flattened { get; set; }
     public List<string> Options { get; } = [];
 }
 
@@ -106,6 +115,10 @@ internal sealed class RadioButtonAnnotation(PdfPage page, RadioGroup group, stri
         ctx.RadioKids(group).Add((id, value));
         return id;
     }
+
+    public override bool IsFlattened => group.Flattened;
+
+    public override int WriteFlattened(SaveContext ctx) => FieldAppearance.Radio(ctx, Width, Height, group.Value == value);
 
     /// <summary>Writes the group's field once its buttons are written.</summary>
     public static void WriteGroup(SaveContext ctx, RadioGroup group, int id, List<(int Id, string Value)> kids)
@@ -133,12 +146,18 @@ internal sealed class ChoiceFieldAnnotation(PdfPage page, string name, double x,
     /// <summary>The chosen values: options, or for an editable combo box any text.</summary>
     public IReadOnlyList<string> Selected { get; set; } = [];
 
+    public override int WriteFlattened(SaveContext ctx) => Appearance(ctx, Indices());
+
+    private List<int> Indices() => Selected.Select(s => IndexOf(options, s)).Where(i => i >= 0).Order().ToList();
+
+    private int Appearance(SaveContext ctx, List<int> indices) => combo
+        ? FieldAppearance.Text(ctx, Width, Height, Selected.FirstOrDefault() ?? "", fontSize, multiline: false, FieldFrame.Created)
+        : FieldAppearance.List(ctx, Width, Height, options, indices, fontSize, FieldFrame.Created);
+
     public override int Write(SaveContext ctx, int pageId)
     {
-        var indices = Selected.Select(s => IndexOf(options, s)).Where(i => i >= 0).Order().ToList();
-        int ap = combo
-            ? FieldAppearance.Text(ctx, Width, Height, Selected.FirstOrDefault() ?? "", fontSize, multiline: false, FieldFrame.Created)
-            : FieldAppearance.List(ctx, Width, Height, options, indices, fontSize, FieldFrame.Created);
+        List<int> indices = Indices();
+        int ap = Appearance(ctx, indices);
         // Combo is bit 18, Edit bit 19, MultiSelect bit 22.
         int flags = (readOnly ? 1 : 0) | (combo ? 1 << 17 : 0) | (combo && editable ? 1 << 18 : 0) | (multiSelect ? 1 << 21 : 0);
         var b = new ByteBuf(256 + options.Count * 24);

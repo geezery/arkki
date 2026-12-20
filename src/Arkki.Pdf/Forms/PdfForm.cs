@@ -77,6 +77,8 @@ public sealed class PdfFormField
     internal double FontSize { get; init; }
     internal bool Multiline { get; init; }
     internal bool Edited { get; set; }
+    // Why the file does not let the field change (a signature locked it), when it is filled as an update of that file.
+    internal string? Locked { get; set; }
     internal PageAnnotation? Created { get; init; }
 
     /// <summary>The field's name, kind and value, for debugging.</summary>
@@ -89,8 +91,9 @@ public sealed class PdfFormField
 /// <see cref="PdfPage.AddRadioButton"/>, <see cref="PdfPage.AddComboBox"/>, <see cref="PdfPage.AddListBox"/> and
 /// <see cref="PdfPage.AddSignatureField"/>. Filling a
 /// field gives it a new appearance, so it shows the value in every viewer.
+/// <para><see cref="Flatten()"/> turns filled fields into ordinary page content.</para>
 /// </summary>
-public sealed class PdfForm
+public sealed partial class PdfForm
 {
     private readonly List<PdfFormField> _fields = [];
 
@@ -158,6 +161,7 @@ public sealed class PdfForm
 
     private static void SetChoice(PdfFormField f, string[] values)
     {
+        RefuseLocked(f);
         // A value is given as the option the reader sees or as the value the form stores for it; the stored one is kept.
         var stored = new List<string>(values.Length);
         foreach (string v in values)
@@ -183,8 +187,14 @@ public sealed class PdfForm
         return -1;
     }
 
+    private static void RefuseLocked(PdfFormField f)
+    {
+        if (f.Locked is { } why) throw new InvalidOperationException($"Field '{f.Name}' cannot be filled: {why}.");
+    }
+
     private static void Set(PdfFormField f, string value)
     {
+        RefuseLocked(f);
         f.Value = value;
         f.Edited = true;
         if (f.Group is { } group) group.Value = value;
@@ -209,13 +219,14 @@ public sealed class PdfForm
 
     internal void AddRange(IEnumerable<PdfFormField> fields)
     {
-        foreach (var f in fields) if (Find(f.Name) is null) _fields.Add(f);
+        // A name another file's field already has cannot be filled by name, but the field is still in its file.
+        foreach (var f in fields) (Find(f.Name) is null ? _fields : _shadowed).Add(f);
     }
 
-    internal IEnumerable<PdfFormField> EditedImports => _fields.Where(f => f.Edited && f.Reader is not null);
+    internal IEnumerable<PdfFormField> EditedImports => _fields.Concat(_flattened).Where(f => f.Edited && f.Reader is not null);
 
     /// <summary>The overrides that give edited imported fields their new value and appearance.</summary>
-    internal Dictionary<(PdfReader, int), PdfValue> BuildOverrides(SaveContext ctx)
+    internal Dictionary<(PdfReader, int), PdfValue> BuildOverrides(IAppearanceTarget ctx)
     {
         var overrides = new Dictionary<(PdfReader, int), PdfValue>();
         foreach (PdfFormField f in EditedImports)
@@ -226,7 +237,7 @@ public sealed class PdfForm
 
             bool button = f.Kind is PdfFieldKind.CheckBox or PdfFieldKind.RadioButton;
             bool choice = f.Kind == PdfFieldKind.Choice;
-            List<int> chosen = choice ? [.. f.Values.Select(s => OptionIndex(f, s)).Where(i => i >= 0).Order()] : [];
+            List<int> chosen = ChosenRows(f);
             if (choice)
             {
                 // /V is one string or an array of them; /I, the chosen rows of a list box, must agree with it or go.
@@ -258,10 +269,7 @@ public sealed class PdfForm
                 {
                     double[] rect = r.ReadRect(widget.Get("Rect")) ?? [0, 0, 0, 0];
                     double width = Math.Abs(rect[2] - rect[0]), height = Math.Abs(rect[3] - rect[1]);
-                    FieldFrame? frame = Frame(r, widget);
-                    int ap = choice && !f.IsComboBox
-                        ? FieldAppearance.List(ctx, width, height, f.Options, chosen, f.FontSize, frame)
-                        : FieldAppearance.Text(ctx, width, height, Shown(f), f.FontSize, f.Multiline, frame);
+                    int ap = WriteAppearance(ctx, r, f, widget, width, height);
                     overrides[(r, w)] = With(widget, ("AP", new PdfDict([new("N", new PdfOutputRef(ap))])));
                 }
             }
@@ -269,11 +277,24 @@ public sealed class PdfForm
         return overrides;
     }
 
+    /// <summary>The rows of a choice field's options that are chosen, in order; none for other kinds.</summary>
+    private static List<int> ChosenRows(PdfFormField f) =>
+        f.Kind == PdfFieldKind.Choice ? [.. f.Values.Select(s => OptionIndex(f, s)).Where(i => i >= 0).Order()] : [];
+
+    /// <summary>Writes the appearance of a text or choice field's widget showing the field's value, with the widget's own box.</summary>
+    internal static int WriteAppearance(IAppearanceTarget ctx, PdfReader r, PdfFormField f, PdfDict widget, double width, double height)
+    {
+        FieldFrame? frame = Frame(r, widget);
+        return f.Kind == PdfFieldKind.Choice && !f.IsComboBox
+            ? FieldAppearance.List(ctx, width, height, f.Options, ChosenRows(f), f.FontSize, frame)
+            : FieldAppearance.Text(ctx, width, height, Shown(f), f.FontSize, f.Multiline, frame);
+    }
+
     /// <summary>
     /// The border and background a widget asks for in its /MK (appearance characteristics) and /BS (border style), so a
     /// refilled field keeps its box; null when it asks for neither.
     /// </summary>
-    private static FieldFrame? Frame(PdfReader r, PdfDict widget)
+    internal static FieldFrame? Frame(PdfReader r, PdfDict widget)
     {
         if (r.Resolve(widget.Get("MK")) is not PdfDict mk) return null;
         string? border = Color(r, mk.Get("BC")), background = Color(r, mk.Get("BG"));
@@ -312,7 +333,7 @@ public sealed class PdfForm
     }
 
     /// <summary>A copy of the dictionary with these entries set; a null value takes the entry away.</summary>
-    private static PdfDict With(PdfDict d, params (string Key, PdfValue? Value)[] set)
+    internal static PdfDict With(PdfDict d, params (string Key, PdfValue? Value)[] set)
     {
         var entries = d.Entries.Where(e => !set.Any(s => s.Key == e.Key)).ToList();
         foreach (var (k, v) in set) if (v is not null) entries.Add(new(k, v));
