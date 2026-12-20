@@ -27,6 +27,12 @@ Arkki.Pdf        Layout:   Element tree -> Fragments -> pages          (FlowDocu
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
+- **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
+  `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
+  script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
+  applied against a space, so a word measures the same alone and in a line, and a justified line
+  can be drawn word by word. A fallback family is chosen character by character. The canvas never
+  shapes: forms are measured with `PdfFont.Width`.
 - **Images.** `PdfImage` is decoded and compressed once, then reused by every document. A PNG
   is stored in the smallest lossless form found: grey for grey RGB, an indexed palette for up to
   256 colours, and Flate with per-row PNG prediction only when that beats plain Flate. A JPEG's
@@ -135,7 +141,7 @@ Library:
 
 1. Table rows that split across pages.
 2. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-3. Kerning (GPOS/kern), hyphenation and CFF-based OpenType fonts.
+3. Hyphenation and CFF-based OpenType fonts.
 4. Templates as data (JSON) and a lambda-style builder on top of the element tree.
 5. Tagged PDF / PDF/UA.
 

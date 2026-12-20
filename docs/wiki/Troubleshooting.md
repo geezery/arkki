@@ -70,9 +70,12 @@ Italic needs its own font file. Give the family one:
 `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
 **A letter is missing or shows as an empty box.**
-The font has no glyph for it. Arkki uses only the font you gave and never falls
-back to a system font. Check with `TrueTypeFont.HasGlyph`, and pick a font that
-covers your text:
+The font has no glyph for it. Arkki uses only the fonts you gave and never falls
+back to a system font. Give the family a fallback family that has the character
+(`FontFamily.Fallbacks`, see [[Fonts Images Barcodes]]),
+or set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
+character and the font instead of an empty box. Check with
+`TrueTypeFont.HasGlyph`, and pick fonts that cover your text:
 
 ```csharp
 TrueTypeFont face = TrueTypeFont.Load(File.ReadAllBytes("Inter-Regular.ttf"));
@@ -83,6 +86,14 @@ foreach (char c in text)
 
 **Arabic, Hebrew or Indic text comes out wrong.**
 Right-to-left and complex-script shaping are not included.
+
+**A tab in the text shows as an empty box.**
+A paragraph handles tabs only when it has tab stops: set `TextBlock.TabStops`;
+see [[Layout]].
+
+**Lines break in other places after turning kerning on.**
+Kerning and ligatures change the width of text. That is why they are off by
+default; a document that must fit its pages as before leaves them off.
 
 **Long words stick out or lines break badly.**
 Put soft hyphens (U+00AD) in the text, or plug in your language's rules with

@@ -35,11 +35,55 @@ var body = new TextStyle(fonts, 10);
 var emphasis = body with { Italic = true };
 ```
 
+### Fallback families
+
+A text font rarely has every character a document meets: a customer's name in
+Cyrillic or Greek, a check mark, an arrow. A family can name other families to
+try, in order, for a character its own font lacks:
+
+```csharp
+var doc = new PdfDocument();
+PdfFont regular = doc.AddFont(File.ReadAllBytes("Inter-Regular.ttf"));
+PdfFont bold = doc.AddFont(File.ReadAllBytes("Inter-Bold.ttf"));
+PdfFont symbols = doc.AddFont(File.ReadAllBytes("NotoSansSymbols2-Regular.ttf"));
+
+var fonts = new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] };
+var body = new TextStyle(fonts, 10);
+var done = new TextBlock("Delivered ✓", body);   // the check mark comes from the symbol font
+```
+
+- The choice is made character by character, in the layout engine: `TextBlock`,
+  tables and list markers. The canvas draws with the one font you pass it.
+- The fallback face has the style's weight and slant, so a bold name is bold.
+- Only the families listed are tried, not their own fallbacks.
+- Only the fonts that end up drawing something are embedded.
+
+### A character no font has
+
+By default a character without a glyph is drawn as the font's empty box. To
+find out instead, at the call that draws it:
+
+```csharp
+var doc = new PdfDocument { ThrowOnMissingGlyph = true };
+PdfFont font = doc.AddFont(File.ReadAllBytes("Inter-Regular.ttf"));
+try { doc.AddPage().Canvas.Text(font, 12, 50, 50, "Delivered ✓"); }
+catch (ArgumentException e) { Console.WriteLine(e.Message); }   // names the character and the font
+```
+
+In the layout engine the exception comes only for a character that neither the
+style's font nor any fallback family has. `TrueTypeFont.HasGlyph` tells you
+before you draw.
+
+### Kerning and ligatures
+
+Pair kerning and standard ligatures are options of a `TextStyle`, off by
+default; see [[Layout]]. `PdfFont.Width` and `PdfCanvas.Text` never apply them.
+
 ### Scripts
 
-Right-to-left and complex-script shaping (Arabic, Indic) are not included.
-A font draws only the characters it has a glyph for; `TrueTypeFont.HasGlyph`
-tells you before you print.
+Text is set left to right, one character at a time: Latin, Greek and Cyrillic.
+Right-to-left and complex-script shaping (Arabic, Indic) are not included, and
+fallback families do not change that.
 
 ## Images
 

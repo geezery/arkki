@@ -90,6 +90,15 @@ Text and layout:
 - Paragraphs mix styles: `new TextBlock([new("Due ", body), new("7.12.2026", body with { Bold = true })])`.
 - Left, right, centred and justified text. Soft hyphens (U+00AD) and a compound's own hyphen are break points;
   plug in language rules with `IHyphenator` (no dictionaries ship with Arkki).
+- Underline, strikethrough, superscript and subscript are part of the style:
+  `body with { Underline = true }`, `new TextSpan("2", body with { Position = TextPosition.Superscript })`.
+- A span can be a link: `new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") }` is clickable
+  over exactly its text, on every line it wraps to.
+- Tab stops with leaders, for a table of contents line and the like:
+  `new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")] }`.
+- `MinLinesAtBreak = 2` keeps a paragraph from leaving one line alone at the bottom or the top of a page.
+- Pair kerning and standard ligatures are in the style and off by default, because they change where lines
+  break: `body with { Kerning = true, Ligatures = true }`. Ligated text still searches and copies as its letters.
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
 - Tables with headers repeated on each page, column spans, cell fills and borders, row styles.
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
@@ -127,6 +136,10 @@ Paths are built with `MoveTo`, `LineTo`, `CurveTo` and `ClosePath` and painted w
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
   embedded whole. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
+- A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
+  check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
+  no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
+  character and the font instead.
 - PNG (with transparency as a soft mask, interlaced or not) and JPEG. PNGs are stored in the cheapest lossless
   form; `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints. A JPEG photo is
   drawn upright, the way its EXIF orientation says.

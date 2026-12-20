@@ -26,6 +26,25 @@ Fixes and additions found by moving a production application's documents to Arkk
   refuses it, as it refuses imported pages.
 - `FlowDocument.PageBackground` draws on every page before its content, the mirror of `PageOverlay`.
 - Interlaced PNG images are decoded; before, `PdfImage.Load` refused them with `NotSupportedException`.
+- `TextStyle.Underline` and `Strikethrough`, placed and sized by the font's `post` and `OS/2` tables
+  (`TrueTypeFont.UnderlinePosition`, `UnderlineThickness`, `StrikeoutPosition`, `StrikeoutThickness`), with
+  sound values for a font that gives none.
+- `TextStyle.Position`: superscript and subscript (`TextPosition`), smaller and moved off the baseline without
+  changing the line's height.
+- `TextSpan.Link`: a span of a paragraph that opens a URI, clickable over exactly its text on every line it
+  wraps to.
+- `TextBlock.TabStops`: a tab character moves to the next `TabStop`, left- or right-aligned (`TabAlign`), with
+  an optional leader such as a row of dots. Without stops a tab is handled as before.
+- `TextBlock.MinLinesAtBreak`: the fewest lines of a paragraph left at the bottom of a page and carried to the
+  top of the next (widow and orphan control). The default, 1, is the behaviour so far.
+- `TextStyle.Kerning` and `TextStyle.Ligatures`: pair kerning from the font's GPOS `kern` feature (both pair
+  formats, extension lookups) or its `kern` table, and standard ligatures from the GSUB `liga` feature. A
+  ligature keeps its letters in the ToUnicode map, so the text still searches and copies. Both are off by
+  default, because they change where lines break; `PdfCanvas.Text` and `PdfFont.Width` never kern.
+- `FontFamily.Fallbacks`: families to try, in order, for a character the family's own face lacks, in the same
+  weight and slant. List markers use them too.
+- `PdfDocument.ThrowOnMissingGlyph`: drawing a character no font has a glyph for throws an `ArgumentException`
+  that names the character and the font, instead of drawing the font's empty box.
 
 ### Changed
 

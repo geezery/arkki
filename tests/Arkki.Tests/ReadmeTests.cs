@@ -32,6 +32,14 @@ internal static class ReadmeTests
                 table) { Spacing = 8 },
         }.RenderTo(doc);
         _ = new TextBlock([new("Due ", body), new("7.12.2026", body with { Bold = true })]);
+        _ = body with { Underline = true };
+        _ = new TextSpan("2", body with { Position = TextPosition.Superscript });
+        _ = new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") };
+        _ = new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")], MinLinesAtBreak = 2 };
+        _ = body with { Kerning = true, Ligatures = true };
+        PdfFont symbols = doc.AddFont(TestData.Regular);
+        _ = new FontFamily(fonts.Regular, fonts.Bold) { Fallbacks = [new FontFamily(symbols, symbols)] };
+        doc.ThrowOnMissingGlyph = true;
         _ = PageSize.Landscape(PageSize.A4);
         _ = PageSize.Mm(100, 200);
 
