@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Arkki.Pdf.Internal;
 using Arkki.Pdf.Reading;
 using Arkki.Pdf.Signing.Internal;
 

@@ -1,10 +1,9 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Arkki.Pdf.Internal;
 using Arkki.Pdf.Reading;
 
-namespace Arkki.Pdf.Signing.Internal;
+namespace Arkki.Pdf.Internal;
 
 /// <summary>
 /// An incremental update of a PDF: new and replaced objects appended after the original bytes with their own
@@ -183,11 +182,12 @@ internal sealed class IncrementalUpdate
         if (run.Count > 0) yield return run;
     }
 
-    private static string IdEntry(PdfDict trailer)
+    private string IdEntry(PdfDict trailer)
     {
         if (trailer.Get("ID") is PdfArray { Items: [PdfString first, PdfString second] })
             return $" /ID [<{Convert.ToHexString(first.Bytes)}> <{Convert.ToHexString(second.Bytes)}>]";
-        string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        // A file without an identifier gets one made of its own bytes, so the same input gives the same output.
+        string id = Convert.ToHexString(SHA256.HashData(_original)[..16]);
         return $" /ID [<{id}> <{id}>]";
     }
 
