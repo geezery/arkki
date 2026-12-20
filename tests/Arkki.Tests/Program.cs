@@ -31,6 +31,7 @@ SectionTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();
+SignedFormFillTests.Run();
 FuzzTests.Run();
 ProductionTests.Run();
 ValidationTests.Run();

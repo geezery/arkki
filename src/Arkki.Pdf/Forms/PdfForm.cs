@@ -91,7 +91,8 @@ public sealed class PdfFormField
 /// <see cref="PdfPage.AddRadioButton"/>, <see cref="PdfPage.AddComboBox"/>, <see cref="PdfPage.AddListBox"/> and
 /// <see cref="PdfPage.AddSignatureField"/>. Filling a
 /// field gives it a new appearance, so it shows the value in every viewer.
-/// <para><see cref="Flatten()"/> turns filled fields into ordinary page content.</para>
+/// <para><see cref="Flatten()"/> turns filled fields into ordinary page content. <see cref="Fill"/> fills a file
+/// that is signed without breaking its signatures.</para>
 /// </summary>
 public sealed partial class PdfForm
 {

@@ -458,6 +458,9 @@ public sealed class PdfReader
         return value is PdfRef ? null : value;
     }
 
+    /// <summary>The generation number an object is stored under; 0 for one in an object stream or not in the file.</summary>
+    internal int GenerationOf(int number) => _xref.TryGetValue(number, out XrefEntry e) && e.Type == 1 ? e.Index : 0;
+
     internal PdfValue? GetObject(int number)
     {
         if (_cache.TryGetValue(number, out PdfValue? cached)) return cached;
