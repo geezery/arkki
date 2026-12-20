@@ -21,4 +21,6 @@ public sealed class ColumnSpan : Element
 
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height) => Content.Layout(width, height);
+
+    internal override LayoutResult Layout(double width, double height, double page) => Content.Layout(width, height, page);
 }

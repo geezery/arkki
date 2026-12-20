@@ -10,6 +10,14 @@ public abstract class Element
     /// <summary>Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.</summary>
     public abstract LayoutResult Layout(double width, double height);
 
+    /// <summary>
+    /// Lays the element out knowing <paramref name="page"/>, the height it would get at the top of an empty
+    /// page. What is taller than that can never stay whole, so a container that knows it gives up, as a last
+    /// resort, what it was asked to keep together. Positive infinity means the page is not known, and then
+    /// nothing is given up. An element written outside the library lays out as it always did.
+    /// </summary>
+    internal virtual LayoutResult Layout(double width, double height, double page) => Layout(width, height);
+
     /// <summary>Space wanted above the element when a <see cref="Column"/> stacks it below another; the larger of two neighbours' spaces wins.</summary>
     internal virtual double SpaceAbove => 0;
 

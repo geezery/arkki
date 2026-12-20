@@ -36,9 +36,11 @@ public sealed class Box : Element
     private readonly double _cornerRadius;
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
-        LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom);
+        LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom, page - Top - Bottom);
         if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
         var fragment = new BoxFragment(this, r.Fragment!, width);
         Element? rest = r.Remainder is null ? null : new Box(r.Remainder)

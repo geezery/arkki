@@ -1,0 +1,93 @@
+namespace Arkki.Pdf.Layout;
+
+public sealed partial class Table
+{
+    private sealed class TableFragment : Fragment
+    {
+        private readonly Table _t;
+        private readonly List<RowLayout> _rows;
+
+        public TableFragment(Table table, List<RowLayout> rows, double width, double height)
+        {
+            _t = table; _rows = rows; Width = width; Height = height;
+        }
+
+        public override void Draw(PdfCanvas canvas, double x, double y)
+        {
+            // Rows joined by a cell spanning rows are drawn in layers, so that a lower row's background does
+            // not cover the cell. A row on its own is a group of one: background, cells, rules.
+            for (int first = 0, end; first < _rows.Count; first = end)
+            {
+                end = first + 1;
+                while (end < _rows.Count && _rows[end].Group == _rows[first].Group) end++;
+
+                for (int r = first; r < end; r++)
+                {
+                    if (_rows[r].Style.Background is not { } bg) continue;
+                    canvas.SetFillColor(bg);
+                    canvas.FillRect(x, y + _rows[r].Y, Width, _rows[r].Height);
+                }
+                for (int r = first; r < end; r++)
+                {
+                    double top = y + _rows[r].Y;
+                    foreach (PlacedCell cell in _rows[r].Cells)
+                    {
+                        if (cell.Fill is not { } fill) continue;
+                        if (fill.Background is { } cellBg)
+                        {
+                            canvas.SetFillColor(cellBg);
+                            canvas.FillRect(x + cell.X, top, cell.Width, cell.Height);
+                        }
+                        if (fill.Border is { } border)
+                        {
+                            canvas.SetStrokeColor(border);
+                            canvas.SetLineWidth(fill.BorderWidth);
+                            canvas.StrokeRect(x + cell.X, top, cell.Width, cell.Height);
+                        }
+                    }
+                }
+                for (int r = first; r < end; r++)
+                {
+                    double top = y + _rows[r].Y;
+                    foreach (PlacedCell cell in _rows[r].Cells)
+                        cell.Fragment?.Draw(canvas, x + cell.X + _t.CellPaddingX, top + cell.Dy);
+                }
+                for (int r = first; r < end; r++)
+                {
+                    double top = y + _rows[r].Y;
+                    RowStyle s = _rows[r].Style;
+                    if (s.RuleAbove is { } above) Rule(canvas, above, s.RuleWidth, x, top, first, end, _rows[r].Y);
+                    if (s.RuleBelow is { } below) Rule(canvas, below, s.RuleWidth, x, top + _rows[r].Height, first, end, _rows[r].Y + _rows[r].Height);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Draws a row's rule across the table, leaving out the cells of rows <paramref name="first"/> to
+        /// <paramref name="end"/> that span across it: <paramref name="at"/> is the rule's place in the fragment.
+        /// </summary>
+        private void Rule(PdfCanvas canvas, Color color, double width, double x, double y, int first, int end, double at)
+        {
+            canvas.SetStrokeColor(color);
+            canvas.SetLineWidth(width);
+            if (end - first == 1)
+            {
+                canvas.Line(x, y, x + Width, y);
+                return;
+            }
+
+            var crossing = new List<(double From, double To)>();
+            for (int r = first; r < end; r++)
+                foreach (PlacedCell cell in _rows[r].Cells)
+                    if (_rows[r].Y < at - 0.001 && _rows[r].Y + cell.Height > at + 0.001) crossing.Add((cell.X, cell.X + cell.Width));
+            crossing.Sort((a, b) => a.From.CompareTo(b.From));
+            double from = 0;
+            foreach ((double gapFrom, double gapTo) in crossing)
+            {
+                if (gapFrom > from + 0.001) canvas.Line(x + from, y, x + gapFrom, y);
+                from = Math.Max(from, gapTo);
+            }
+            if (from < Width - 0.001) canvas.Line(x + from, y, x + Width, y);
+        }
+    }
+}

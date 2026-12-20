@@ -10,4 +10,7 @@ public readonly record struct LayoutResult(LayoutStatus Status, Fragment? Fragme
     public static LayoutResult None(Element self) => new(LayoutStatus.None, null, self);
     /// <summary>Everything fits in this fragment.</summary>
     public static LayoutResult Full(Fragment fragment) => new(LayoutStatus.Full, fragment, null);
+
+    /// <summary>True when something that can be seen was placed: white space alone does not start an element on a page.</summary>
+    internal bool Started => Status != LayoutStatus.None && Fragment is { IsBlank: false };
 }

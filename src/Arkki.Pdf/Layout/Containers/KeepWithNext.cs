@@ -12,9 +12,11 @@ public sealed class KeepWithNext(Element child) : Element
     public Element Child { get; } = child;
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
-        LayoutResult r = Child.Layout(width, height);
+        LayoutResult r = Child.Layout(width, height, page);
         // What continues on the next page still keeps with the next element.
         if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
         return r.Remainder is null ? r : r with { Remainder = new KeepWithNext(r.Remainder) };

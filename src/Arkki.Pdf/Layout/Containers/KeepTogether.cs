@@ -1,13 +1,23 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>Keeps its child on one page: it either fits completely or moves to the next page.</summary>
+/// <summary>
+/// Keeps its child on one page: it either fits completely or moves to the next page. A child taller than an
+/// empty page cannot be kept whole, so in a <see cref="FlowDocument"/> it breaks where it can instead.
+/// </summary>
 public sealed class KeepTogether(Element child) : Element
 {
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
-        LayoutResult r = child.Layout(width, height);
-        return r.Status == LayoutStatus.Full ? r : LayoutResult.None(this);
+        LayoutResult r = child.Layout(width, height, page);
+        if (r.Status == LayoutStatus.Full) return r;
+        if (double.IsPositiveInfinity(page)) return LayoutResult.None(this);
+        // With less room than an empty page has, the child waits for the next page when it fits there whole.
+        if (height < page - 0.001 && child.Layout(width, page, page).Status == LayoutStatus.Full) return LayoutResult.None(this);
+        // It is taller than a page: the last resort is to let it break. What is left flows on freely.
+        return r.Started ? r : LayoutResult.None(this);
     }
 
     internal override double SpaceAbove => child.SpaceAbove;

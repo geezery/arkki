@@ -4,6 +4,8 @@ namespace Arkki.Pdf.Layout;
 /// Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it
 /// leaves the largest of <see cref="Spacing"/>, the space below the upper child and the space above the lower one
 /// (<see cref="TextBlock.SpaceAfter"/>, <see cref="TextBlock.SpaceBefore"/>), not their sum.
+/// In a <see cref="FlowDocument"/>, children kept with the next one that cannot share even an empty page with it
+/// stay where they are and the next child starts the following page.
 /// </summary>
 public sealed class Column : Element
 {
@@ -28,14 +30,18 @@ public sealed class Column : Element
     private readonly record struct Placed(Fragment Fragment, double Y, int Index);
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
+        // At the top of an empty page there is no better page to wait for.
+        bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
         var placed = new List<Placed>();
         double y = 0;
         for (int i = 0; i < Children.Count; i++)
         {
             double gap = placed.Count > 0 ? Gap(Children[placed[^1].Index], Children[i]) : 0;
-            LayoutResult r = Children[i].Layout(width, height - y - gap);
+            LayoutResult r = Children[i].Layout(width, height - y - gap, page);
             if (r.Status == LayoutStatus.Full)
             {
                 if (r.Fragment is not null) { placed.Add(new(r.Fragment, y + gap, i)); y += gap + r.Fragment.Height; }
@@ -46,7 +52,19 @@ public sealed class Column : Element
             Element? head = r.Remainder;
             int after = i + 1;
             bool started = r.Status == LayoutStatus.Partial && r.Fragment is { IsBlank: false };
-            if (!started && PullKept(placed, width, out Element? keptHead, out int keptAfter))
+            Element? keptHead = null;
+            int keptAfter = 0;
+            bool pulled = false;
+            if (!started)
+            {
+                List<Placed> left = emptyPage ? [.. placed] : placed;
+                pulled = PullKept(left, width, page, out keptHead, out keptAfter);
+                // On an empty page, pulling everything along would leave the page empty and change nothing on
+                // the next one: the kept children stay and only keeping them with the next one is given up.
+                if (pulled && emptyPage && left.TrueForAll(p => p.Fragment.IsBlank)) pulled = false;
+                else placed = left;
+            }
+            if (pulled)
             {
                 // Nothing of child i with content fitted, so the children kept with it leave this page too;
                 // white space it placed is dropped and the child starts whole on the next page.
@@ -79,10 +97,11 @@ public sealed class Column : Element
     /// </summary>
     /// <param name="placed">What fitted on this page; shortened in place.</param>
     /// <param name="width">The column's width.</param>
+    /// <param name="page">The height an empty page offers the column.</param>
     /// <param name="head">The rest of a kept child that split, to start the next page; null when none split.</param>
     /// <param name="after">The index of the first child that follows <paramref name="head"/> on the next page.</param>
     /// <returns>False when no kept child ends the page.</returns>
-    private bool PullKept(List<Placed> placed, double width, out Element? head, out int after)
+    private bool PullKept(List<Placed> placed, double width, double page, out Element? head, out int after)
     {
         head = null;
         after = 0;
@@ -98,7 +117,7 @@ public sealed class Column : Element
         {
             if (Children[placed[k].Index] is not KeepWithNext keep) continue;
             // A hair less than it took leaves out its last line, or the last part of whatever it holds.
-            LayoutResult s = keep.Layout(width, placed[k].Fragment.Height - 0.01);
+            LayoutResult s = keep.Layout(width, placed[k].Fragment.Height - 0.01, page);
             if (s.Status == LayoutStatus.Partial && s.Fragment is { IsBlank: false } && s.Remainder is not null)
             {
                 head = s.Remainder;
