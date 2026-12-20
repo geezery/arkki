@@ -6,6 +6,9 @@ namespace Arkki.Pdf.Layout;
 /// </summary>
 public sealed class KeepTogether(Element child) : Element
 {
+    /// <summary>The element kept on one page.</summary>
+    internal Element Child => child;
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 

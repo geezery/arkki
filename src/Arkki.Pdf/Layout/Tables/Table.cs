@@ -70,6 +70,8 @@ public sealed partial class Table : Element
     public double RuleWidth { get; set; } = 0.4;
     /// <summary>Number of body rows.</summary>
     public int RowCount => _rows.Count;
+    /// <summary>The body rows not yet placed on an earlier page, each with the style it was added with.</summary>
+    internal IEnumerable<(Element[] Cells, RowStyle? Style)> Rows => _rows.Skip(_start);
 
     /// <summary>
     /// Where a cell shorter than its row sits in it: at the top (the default), in the middle or at the bottom.

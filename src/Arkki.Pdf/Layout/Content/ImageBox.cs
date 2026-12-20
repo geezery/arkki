@@ -24,6 +24,17 @@ public sealed class ImageBox : Element
         (_maxWidth, _maxHeight, _naturalWidth, _naturalHeight, _align) = (maxWidth, maxHeight, graphic.Width, graphic.Height, align);
     }
 
+    /// <summary>The image drawn; null when the box holds a page graphic.</summary>
+    internal PdfImage? Image => _image;
+    /// <summary>The page graphic drawn; null when the box holds an image.</summary>
+    internal PdfGraphic? Graphic => _graphic;
+    /// <summary>The largest width the content may take, in points.</summary>
+    internal double MaxWidth => _maxWidth;
+    /// <summary>The largest height the content may take, in points.</summary>
+    internal double MaxHeight => _maxHeight;
+    /// <summary>Where the content sits in the width offered.</summary>
+    internal HAlign Align => _align;
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height)
     {
