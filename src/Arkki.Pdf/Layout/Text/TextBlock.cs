@@ -85,7 +85,9 @@ public sealed class TextBlock : Element
         double.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(name, value, "The space must be zero or a positive number of points.");
 
     /// <inheritdoc />
-    public override LayoutResult Layout(double width, double height)
+    public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
+
+    internal override LayoutResult Layout(double width, double height, double page)
     {
         if (_lines is null || _wrappedWidth != width)
         {
@@ -100,8 +102,12 @@ public sealed class TextBlock : Element
         if (take < remaining && _minLines > 1)
         {
             // Leave enough lines for the next page; when that leaves too few here, the paragraph waits for it whole.
-            take = Math.Min(take, remaining - _minLines);
-            if (take < _minLines) return LayoutResult.None(this);
+            int kept = Math.Min(take, remaining - _minLines);
+            if (kept >= _minLines) take = kept;
+            // On an empty page there is no better page to wait for: the paragraph breaks anyway, and still
+            // carries its lines on when it can.
+            else if (double.IsPositiveInfinity(page) || height < page - 0.001) return LayoutResult.None(this);
+            else if (kept >= 1) take = kept;
         }
         var fragment = new TextFragment(_lines, _start, take, Style, Align, width);
         if (take == remaining) return LayoutResult.Full(fragment);

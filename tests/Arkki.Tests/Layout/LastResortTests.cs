@@ -71,6 +71,12 @@ internal static class LastResortTests
         pages = Pages(s => new Column(Lines(s, 10, "A"), new Row().Add(Len.Star(), Lines(s, 20, "B")).Add(Len.Star(), Lines(s, 18, "C"))));
         Equal("a row taller than a page starts where it is", "A01..C06 | B07..C18", Shape(pages));
 
+        // A paragraph that asks for more lines at a break than a page can give breaks anyway.
+        pages = Pages(s => new TextBlock(Lines(s, 40).Text, s) { MinLinesAtBreak = 20 });
+        Equal("lines kept at a break are given up on an empty page", "L01..L16 | L17..L20 | L21..L36 | L37..L40", Shape(pages));
+        pages = Pages(s => new Column(Lines(s, 10, "A"), new TextBlock(Lines(s, 20).Text, s) { MinLinesAtBreak = 12 }));
+        Equal("a paragraph that cannot keep its lines still starts on a page of its own", "A01..A10 | L01..L08 | L09..L20", Shape(pages));
+
         // A list item is a container like the others.
         pages = Pages(s => new ListBlock(s).Add(Lines(s, 20).KeepTogether()).Add("after"));
         Equal("a list item taller than a page breaks", 2, pages.Length);
@@ -120,6 +126,8 @@ internal static class LastResortTests
         Equal("a row laid out directly still refuses to split", LayoutStatus.None, new Row().Add(Len.Star(), Lines(style, 40)).Layout(260, Room).Status);
         Equal("a table row laid out directly still refuses to split", LayoutStatus.None,
             new Table([new TableColumn(Len.Star())]).AddRow(Lines(style, 40)).Layout(260, Room).Status);
+        Equal("a paragraph laid out directly still keeps its lines at a break or waits", LayoutStatus.None,
+            new TextBlock("a\nb\nc\nd", style) { MinLinesAtBreak = 3 }.Layout(260, 2.5 * style.LineAdvance).Status);
         Equal("a kept heading laid out directly still moves with the next element", LayoutStatus.None,
             new Column(Lines(style, 1).KeepWithNext(), Lines(style, 16).KeepTogether()).Layout(260, Room).Status);
     }
