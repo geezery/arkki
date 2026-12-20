@@ -55,7 +55,10 @@ internal static class PdfA3bWriter
                 schema.Properties.Select(p => new XElement(ns + p.Name, p.Value))));
         }
         var packet = new XElement(adobe + "xmpmeta", new XAttribute(XNamespace.Xmlns + "x", adobe), rdf);
-        return Encoding.UTF8.GetBytes($"<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n{packet}\n<?xpacket end=\"w\"?>");
+        // The XML is laid out with the platform's line ending, which on Windows is CR LF. The packet is written with
+        // line feeds alone, so the same document is the same bytes on Windows, Linux and macOS.
+        string xml = packet.ToString().Replace("\r\n", "\n");
+        return Encoding.UTF8.GetBytes($"<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n{xml}\n<?xpacket end=\"w\"?>");
     }
 
     /// <summary>

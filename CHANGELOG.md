@@ -106,6 +106,9 @@ Fixes and additions found by moving a production application's documents to Arkk
 
 ### Fixed
 
+- A PDF/A-3b document's XMP metadata was written with the platform's line ending, so the same document came out
+  as different bytes on Windows than on Linux and macOS. It is now written with line feeds everywhere: files made
+  on Linux and macOS are unchanged, files made on Windows change by those bytes.
 - `PdfDocument.Open` dropped a file's attachments and bookmarks when it was saved. They are now carried over:
   listed in `Attachments` and `Outline`, and written with the pages. A bookmark keeps the way its destination fits
   the page, its colour, style and action; an attachment's stream is copied as stored. A bookmark whose page was

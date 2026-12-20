@@ -23,6 +23,7 @@ internal static class PdfA3bTests
         var reader = PdfReader.Open(pdf);
         Check("PDF/A invoice stays readable", reader.PageCount == invoice.Pages.Count && reader.Info.Title == invoice.Info.Title);
         Check("PDF/A invoice is deterministic with a fixed date", pdf.AsSpan().SequenceEqual(invoice.ToArray()));
+        Check("PDF/A metadata has the same line endings on every platform", !XmpTests.RawPacket(pdf).Contains((byte)'\r'));
         PdfDict? spec = reader.Resolve((reader.Resolve(reader.Catalog?.Get("AF")) as PdfArray)?.Items.SingleOrDefault()) as PdfDict;
         Equal("PDF/A associates the XML as data", "Data", (reader.Resolve(spec?.Get("AFRelationship")) as PdfName)?.Encoded);
         var ef = reader.Resolve(spec?.Get("EF")) as PdfDict;

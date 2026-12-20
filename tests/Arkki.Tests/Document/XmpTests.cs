@@ -35,6 +35,8 @@ internal static class XmpTests
             string.Join("|", described.Select(p => string.Join(":", p.Elements().Select(e => e.Value)))));
         Check("PDF/A: schema and property entries are resources", schema.Attribute(Rdf + "parseType")?.Value == "Resource" && described.All(p => p.Attribute(Rdf + "parseType")?.Value == "Resource"));
         Check("XMP: deterministic", pdf.AsSpan().SequenceEqual(Document(pdfA: true).ToArray()));
+        Check("XMP: line feeds alone, on every platform", !RawPacket(pdf).Contains((byte)'\r'));
+        Check("XMP: line feeds alone in a plain PDF/A packet", !RawPacket(PlainArchive("One\r\nTwo")).Contains((byte)'\r'));
 
         // Outside PDF/A the packet has the properties and the document's information, and no PDF/A claims.
         byte[] plainPdf = Document(pdfA: false).ToArray();
@@ -86,6 +88,21 @@ internal static class XmpTests
             .Set("Status", "draft")
             .Set("Status", "open");
         return doc;
+    }
+
+    /// <summary>A PDF/A document with no custom properties and a title that itself has a Windows line ending.</summary>
+    private static byte[] PlainArchive(string title)
+    {
+        var doc = new PdfDocument { PdfA3b = true, Info = { Title = title, CreationDate = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero) } };
+        doc.AddPage().Canvas.Text(doc.AddFont(TestData.Regular), 12, 72, 72, "Archive");
+        return doc.ToArray();
+    }
+
+    /// <summary>The bytes of a file's XMP packet as they are stored.</summary>
+    internal static byte[] RawPacket(byte[] pdf)
+    {
+        PdfReader reader = PdfReader.Open(pdf);
+        return StreamDecoder.Decode((PdfStream)reader.Resolve(reader.Catalog!.Get("Metadata"))!, reader.Resolve);
     }
 
     /// <summary>The XMP packet of a file, parsed; null when the catalog has no metadata.</summary>
