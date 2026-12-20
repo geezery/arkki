@@ -9,13 +9,46 @@ namespace Arkki.Pdf.Layout;
 /// </summary>
 public sealed class Column : Element
 {
+    // A column made by a page break reads its children from the column it continues: one child of its own
+    // first (the rest of the child the break fell in), then the parent's list from an index on. Copying the
+    // list for every page made a long column cost its length times its pages.
+    private List<Element>? _own;
+    private readonly List<Element>? _shared;
+    private readonly int _from;
+    private readonly Element? _head;
+
     /// <summary>A column of the given children, top to bottom.</summary>
-    public Column(params Element[] children) => Children = [.. children];
+    public Column(params Element[] children) => _own = [.. children];
     /// <summary>A column of the given children, top to bottom.</summary>
-    public Column(IEnumerable<Element> children) => Children = [.. children];
+    public Column(IEnumerable<Element> children) => _own = [.. children];
+
+    private Column(List<Element> shared, int from, Element? head) { _shared = shared; _from = from; _head = head; }
 
     /// <summary>The children, top to bottom.</summary>
-    public List<Element> Children { get; }
+    public List<Element> Children => _own ??= [.. Enumerable.Range(0, Count).Select(At)];
+
+    private int Count => _own?.Count ?? (_head is null ? 0 : 1) + _shared!.Count - _from;
+
+    private Element At(int index) =>
+        _own is not null ? _own[index]
+        : _head is null ? _shared![_from + index]
+        : index == 0 ? _head : _shared![_from + index - 1];
+
+    /// <summary>What goes on the next page: <paramref name="head"/>, if any, and then this column's children from <paramref name="after"/> on; null when that is nothing.</summary>
+    private Column? Rest(Element? head, int after)
+    {
+        if (head is null && after >= Count) return null;
+        // The child of its own is not in the shared list, so a rest that starts with it is copied.
+        if (_own is null && _head is not null && after == 0)
+        {
+            List<Element> copy = head is null ? [] : [head];
+            copy.AddRange(Children);
+            return new Column(copy) { Spacing = Spacing };
+        }
+        return _own is not null
+            ? new Column(_own, after, head) { Spacing = Spacing }
+            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing };
+    }
     /// <summary>Vertical space between children, in points.</summary>
     public double Spacing { get; init; }
 
@@ -24,8 +57,8 @@ public sealed class Column : Element
 
     // The first child's space above and the last child's space below pass to the column, so they meet
     // the column's own neighbours instead of adding to them.
-    internal override double SpaceAbove => Children.Count > 0 ? Children[0].SpaceAbove : 0;
-    internal override double SpaceBelow => Children.Count > 0 ? Children[^1].SpaceBelow : 0;
+    internal override double SpaceAbove => Count > 0 ? At(0).SpaceAbove : 0;
+    internal override double SpaceBelow => Count > 0 ? At(Count - 1).SpaceBelow : 0;
 
     private readonly record struct Placed(Fragment Fragment, double Y, int Index);
 
@@ -38,10 +71,12 @@ public sealed class Column : Element
         bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
         var placed = new List<Placed>();
         double y = 0;
-        for (int i = 0; i < Children.Count; i++)
+        int count = Count;
+        for (int i = 0; i < count; i++)
         {
-            double gap = placed.Count > 0 ? Gap(Children[placed[^1].Index], Children[i]) : 0;
-            LayoutResult r = Children[i].Layout(width, height - y - gap, page);
+            Element child = At(i);
+            double gap = placed.Count > 0 ? Gap(At(placed[^1].Index), child) : 0;
+            LayoutResult r = child.Layout(width, height - y - gap, page);
             if (r.Status == LayoutStatus.Full)
             {
                 if (r.Fragment is not null) { placed.Add(new(r.Fragment, y + gap, i)); y += gap + r.Fragment.Height; }
@@ -78,12 +113,8 @@ public sealed class Column : Element
             y = placed.Count > 0 ? placed[^1].Y + placed[^1].Fragment.Height : 0;
 
             if (placed.Count == 0) return LayoutResult.None(this);
-            var rest = new List<Element>(Children.Count - after + 1);
-            if (head is not null) rest.Add(head);
-            rest.AddRange(Children.Skip(after));
             // After a page break as the last child nothing of this column is left for the next page.
-            Element? remainder = rest.Count == 0 ? null : new Column(rest) { Spacing = Spacing };
-            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), remainder);
+            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), Rest(head, after));
         }
         return LayoutResult.Full(new StackFragment(placed, width, y));
     }
@@ -108,14 +139,14 @@ public sealed class Column : Element
         int first = -1;
         for (int k = placed.Count - 1; k >= 0; k--)
         {
-            if (Children[placed[k].Index] is KeepWithNext) first = k;
+            if (At(placed[k].Index) is KeepWithNext) first = k;
             else if (!placed[k].Fragment.IsBlank) break;
         }
         if (first < 0) return false;
 
         for (int k = placed.Count - 1; k >= first; k--)
         {
-            if (Children[placed[k].Index] is not KeepWithNext keep) continue;
+            if (At(placed[k].Index) is not KeepWithNext keep) continue;
             // A hair less than it took leaves out its last line, or the last part of whatever it holds.
             LayoutResult s = keep.Layout(width, placed[k].Fragment.Height - 0.01, page);
             if (s.Status == LayoutStatus.Partial && s.Fragment is { IsBlank: false } && s.Remainder is not null)

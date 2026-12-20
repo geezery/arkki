@@ -25,6 +25,7 @@ RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
 KeepAndSpaceTests.Run();
+ColumnTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();
