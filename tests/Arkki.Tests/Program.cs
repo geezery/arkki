@@ -31,6 +31,7 @@ PdfReaderTests.Run();
 MergeTests.Run();
 TextExtractionTests.Run();
 FileSizeTests.Run();
+ImageTests.Run();
 EditingTests.Run();
 FormTests.Run();
 FormChoiceTests.Run();

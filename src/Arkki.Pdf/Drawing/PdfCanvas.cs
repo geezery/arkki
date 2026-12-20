@@ -172,7 +172,26 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(image);
         F(x); F(y); F(width); F(height);
-        _b.Ascii("q ").Num(width).Ascii(" 0 0 ").Num(-height).Sp().Num(x).Sp().Num(y + height)
+        if (image.Orientation == 1)
+        {
+            _b.Ascii("q ").Num(width).Ascii(" 0 0 ").Num(-height).Sp().Num(x).Sp().Num(y + height)
+                .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
+            return;
+        }
+        // A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it
+        // upright. Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
+        (int a, int b, int c, int d, int e, int f) = image.Orientation switch
+        {
+            2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
+            3 => (-1, 0, 0, 1, 1, 0),   // upside down
+            4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
+            5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
+            6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
+            7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
+            _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
+        };
+        _b.Ascii("q ").Num(a * width).Sp().Num(b * height).Sp().Num(c * width).Sp().Num(d * height).Sp()
+            .Num(x + e * width).Sp().Num(y + f * height)
             .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
     }
 
