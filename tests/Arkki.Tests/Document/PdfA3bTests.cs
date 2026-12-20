@@ -30,6 +30,14 @@ internal static class PdfA3bTests
             && StreamDecoder.Decode(embedded, reader.Resolve).AsSpan().SequenceEqual(xml));
         if (validate) Validate("Finvoice with XML attachment", pdf);
 
+        // The relationship of an attachment can be chosen; the catalog still associates every attachment.
+        invoice.Attachments[0].Relationship = PdfAttachmentRelationship.Alternative;
+        var alternative = PdfReader.Open(invoice.ToArray());
+        Equal("PDF/A writes a chosen relationship", PdfAttachmentRelationship.Alternative, alternative.GetAttachments().Single().Relationship);
+        Equal("PDF/A still associates the attachment", 1, (alternative.Resolve(alternative.Catalog?.Get("AF")) as PdfArray)?.Items.Count);
+        invoice.Attachments[0].Relationship = null;
+        Check("PDF/A default relationship is unchanged", pdf.AsSpan().SequenceEqual(invoice.ToArray()));
+
         var report = new PdfDocument { PdfA3b = true };
         report.Info.Title = "A & B <C>";
         var canvas = report.AddPage().Canvas;
@@ -56,7 +64,7 @@ internal static class PdfA3bTests
         Throws<InvalidOperationException>("PDF/A refuses missing glyphs", () => missingGlyph.ToArray());
     }
 
-    private static void Validate(string name, byte[] pdf)
+    internal static void Validate(string name, byte[] pdf)
     {
         var result = External.Run("verapdf", pdf, "--flavour", "3b", "--format", "xml", "{file}");
         Check($"{name}: veraPDF reports PDF/A-3b compliance",

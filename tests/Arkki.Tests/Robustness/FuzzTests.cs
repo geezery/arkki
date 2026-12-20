@@ -30,6 +30,12 @@ internal static class FuzzTests
         var seeds = Directory.GetFiles(Path.Combine(TestData.Root, "tests", "Arkki.Tests", "Data", "Pdf"), "*.pdf")
             .Where(p => !Path.GetFileName(p).StartsWith("encrypted-rc4", StringComparison.Ordinal))
             .Select(File.ReadAllBytes).ToList();
+        // Attachments, bookmarks, named destinations and form XObjects: what the sample files do not have.
+        seeds.Add(AttachmentAndBookmarkTests.Manual().ToArray());
+        seeds.Add(AttachmentAndBookmarkTests.Foreign());
+        seeds.Add(TextPositionTests.OnePage("/MediaBox [0 0 600 800] /CropBox [10 10 500 700] /Rotate 90",
+            "q 2 0 0 2 5 5 cm BT /F1 10 Tf 2 Tc 50 Tz 10 20 Td [(Sig) -20 (nature)] TJ ET /Fm Do Q",
+            HandMadePdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Matrix [1 0 0 1 30 40] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 10 Tf (In) Tj ET")));
         var failures = new List<string>();
         int fuzzSeed = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261124;
         var rng = new Random(fuzzSeed);
@@ -85,7 +91,15 @@ internal static class FuzzTests
                 reader.GetPageSize(p);
                 reader.GetPageRotation(p);
                 reader.ExtractText(p);
+                reader.ExtractTextRuns(p);
+                reader.FindText(p, "a", ignoreCase: true);
             }
+            foreach (PdfAttachment a in reader.GetAttachments().Take(8))
+            {
+                try { _ = a.Data.Length; }
+                catch (NotSupportedException) { }
+            }
+            reader.GetBookmarks();
             _ = reader.Info.Title;
             _ = reader.Language;
             reader.GetFormFields();
@@ -122,6 +136,57 @@ internal static class FuzzTests
             Exception inner = e.InnerException!;
             if (Allowed.Any(t => t.IsInstanceOfType(inner))) return null;
             return $"{inner.GetType().Name}: {inner.Message} ({Describe(data)})\n{inner.StackTrace?.Split('\n').Where(l => l.Contains("Arkki.Pdf")).Take(3).Aggregate("", (a, l) => a + l.Trim() + "\n")}";
+        }
+    }
+
+    /// <summary>Traps for what the reader follows to list attachments and bookmarks and to place text.</summary>
+    private static IEnumerable<(string, byte[])> NewReaderTraps()
+    {
+        const string page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /XObject << /A 5 0 R /B 6 0 R >> >> /Contents 4 0 R >>";
+        static string Pages() => HandMadePdf.Pages(3);
+        static byte[] WithCatalog(string entries, params string[] more) =>
+            HandMadePdf.Build([$"<< /Type /Catalog /Pages 2 0 R {entries} >>", Pages(), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>", .. more]);
+
+        yield return ("outline item that is its own child and sibling", WithCatalog("/Outlines 4 0 R",
+            "<< /First 5 0 R /Last 5 0 R /Count 1 >>", "<< /Title (x) /First 5 0 R /Next 5 0 R /Parent 5 0 R /Dest [3 0 R /Fit] >>"));
+        yield return ("outline that is its own root", WithCatalog("/Outlines 4 0 R", "<< /Title (x) /First 4 0 R /Next 4 0 R >>"));
+        // 5000 bookmarks, each the only child of the one before: deeper than the reader follows.
+        yield return ("outline nested thousands deep", WithCatalog("/Outlines 4 0 R",
+            [.. Enumerable.Range(4, 5000).Select(n => $"<< /Title (level) /First {n + 1} 0 R /Count 1 >>")]));
+        yield return ("outline with a hundred thousand siblings in one object's worth of links", WithCatalog("/Outlines 4 0 R",
+            [.. Enumerable.Range(4, 20_000).Select(n => $"<< /Title (item) /First {n + 1} 0 R /Next {n + 1} 0 R >>")]));
+        yield return ("named destination that names itself", WithCatalog("/Outlines 4 0 R /Names << /Dests << /Names [(a) (a)] >> >> /Dests << /b /b /c << /D /c >> >>",
+            "<< /First 5 0 R >>", "<< /Title (a) /Dest (a) /Next 6 0 R >>", "<< /Title (b) /Dest /b /Next 7 0 R >>", "<< /Title (c) /A << /S /GoTo /D /c >> >>"));
+        yield return ("name tree that contains itself", WithCatalog("/Names << /EmbeddedFiles 4 0 R /Dests 4 0 R >>",
+            "<< /Kids [4 0 R 5 0 R 4 0 R] >>", "<< /Kids [4 0 R 5 0 R] /Names [(a) 5 0 R (b)] >>"));
+        yield return ("name tree nested thousands deep", WithCatalog("/Names << /EmbeddedFiles 4 0 R >>",
+            [.. Enumerable.Range(4, 5000).Select(n => $"<< /Kids [{n + 1} 0 R] /Names [(k) << /EF << /F {n} 0 R >> >>] >>")]));
+        yield return ("name tree of direct kids nested deep", WithCatalog("/Names << /EmbeddedFiles " + string.Concat(Enumerable.Repeat("<< /Kids [", 200)) + string.Concat(Enumerable.Repeat("] >>", 200)) + " >>"));
+        yield return ("attachment whose file specification is its own stream", WithCatalog("/Names << /EmbeddedFiles << /Names [(a) 4 0 R (b) 5 0 R] >> >> /AF [4 0 R 4 0 R]",
+            "<< /EF << /F 4 0 R /UF 4 0 R >> /F 4 0 R /Desc 4 0 R /AFRelationship 4 0 R >>", HandMadePdf.Stream("/EF << /F 5 0 R >> /Subtype /a#zz#2", "x")));
+        yield return ("attachment that is a decompression bomb", WithCatalog("/Names << /EmbeddedFiles << /Names [(a) << /EF << /F 4 0 R >> >>] >> >>",
+            "<< /Length 1 /Filter /FlateDecode >>\nstream\n" + Encoding.Latin1.GetString(SmallBomb()) + "\nendstream"));
+        yield return ("form that draws itself and its sibling", HandMadePdf.Build(HandMadePdf.Catalog, Pages(), page, HandMadePdf.Stream("", "/A Do /B Do"),
+            HandMadePdf.Stream("/Subtype /Form /Resources << /XObject << /A 5 0 R /B 6 0 R >> >>", "/A Do /B Do BT (a) Tj ET"),
+            HandMadePdf.Stream("/Subtype /Form /Resources << /XObject << /A 5 0 R /B 6 0 R >> >>", "/B Do /A Do BT (b) Tj ET")));
+        // Forms that fan out: each of twelve levels paints the next one fifty times.
+        yield return ("forms nested to paint each other without end", HandMadePdf.Build([HandMadePdf.Catalog, Pages(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /XObject << /F 5 0 R >> >> /Contents 4 0 R >>", HandMadePdf.Stream("", "/F Do"),
+            .. Enumerable.Range(5, 14).Select(n => HandMadePdf.Stream($"/Subtype /Form /Resources << /XObject << /F {n + 1} 0 R >> >>", string.Concat(Enumerable.Repeat("/F Do BT (x) Tj ET ", 50))))]));
+        yield return ("graphics states saved without end", HandMadePdf.Build(HandMadePdf.Catalog, Pages(), page,
+            HandMadePdf.Stream("", string.Concat(Enumerable.Repeat("q 2 0 0 2 0 0 cm ", 100_000)) + "BT (x) Tj ET " + string.Concat(Enumerable.Repeat("Q ", 200_000)) + "BT (y) Tj ET")));
+        yield return ("text with numbers no page has", HandMadePdf.Build(HandMadePdf.Catalog, Pages(), page,
+            HandMadePdf.Stream("", "1e308 0 0 1e308 1e308 1e308 cm BT /F 1e308 Tf 1e308 Tc 1e308 Tz 1e308 0 0 -1e308 9e307 9e307 Tm (abc) Tj [(a) 1e308 (b)] TJ ET")));
+
+        static byte[] SmallBomb()
+        {
+            using var ms = new MemoryStream();
+            using (var z = new System.IO.Compression.ZLibStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+            {
+                var zeros = new byte[1 << 20];
+                for (int i = 0; i < 300; i++) z.Write(zeros);
+            }
+            return ms.ToArray();
         }
     }
 
@@ -205,6 +270,8 @@ internal static class FuzzTests
         yield return ("unterminated string", WithXref(catalog + " (never closed"));
         yield return ("unterminated dictionary at the end", Pdf("1 0 obj\n<< /Type /Catalog /Pages << /Kids [ "));
         yield return ("binary noise after the header", Pdf(Encoding.Latin1.GetString(Enumerable.Range(0, 4000).Select(i => (byte)((i * 7919) % 251)).ToArray())));
+
+        foreach (var trap in NewReaderTraps()) yield return trap;
 
         static byte[] Bomb()
         {

@@ -1,0 +1,175 @@
+using System.Globalization;
+using System.Text;
+
+namespace Arkki.Pdf.Reading;
+
+/// <summary>
+/// What the text extractor needs to know of each font of a page: how many bytes make a character code, what text a
+/// code stands for (the font's /ToUnicode map, or Latin-1 for a simple font without one), how wide its glyph is, and
+/// how far the font's letters reach above and below the baseline.
+/// </summary>
+internal sealed class TextFonts(PdfReader reader)
+{
+    private readonly Dictionary<PdfDict, FontInfo> _fonts = new(ReferenceEqualityComparer.Instance);
+
+    public FontInfo Get(PdfDict dict)
+    {
+        if (_fonts.TryGetValue(dict, out FontInfo? cached)) return cached;
+        bool composite = dict.Get("Subtype") is PdfName { Encoded: "Type0" };
+        Dictionary<int, string>? map = null;
+        int codeBytes = composite ? 2 : 1;
+        if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
+        {
+            try { (map, int bytes) = ParseCMap(StreamDecoder.Decode(cmap, reader.Resolve)); if (bytes > 0) codeBytes = bytes; }
+            catch (Exception e) when (e is NotSupportedException or InvalidDataException) { }
+        }
+
+        var widths = new Dictionary<int, double>();
+        double defaultWidth = 500;
+        if (composite)
+        {
+            if (reader.Resolve(dict.Get("DescendantFonts")) is PdfArray df && df.Items.Count > 0 && reader.Resolve(df.Items[0]) is PdfDict cid)
+            {
+                defaultWidth = reader.Resolve(cid.Get("DW")) is PdfNumber dw ? dw.Value : 1000;
+                if (reader.Resolve(cid.Get("W")) is PdfArray w) ReadCidWidths(w, widths);
+            }
+        }
+        else if (reader.Resolve(dict.Get("Widths")) is PdfArray ws)
+        {
+            int first = reader.Resolve(dict.Get("FirstChar")) is PdfNumber fc ? fc.IntValue : 0;
+            for (int i = 0; i < ws.Items.Count; i++)
+                if (reader.Resolve(ws.Items[i]) is PdfNumber n) widths[first + i] = n.Value;
+        }
+
+        // The letters' reach comes from the font descriptor, in thousandths of the font size; a font that does not
+        // say, or says something no font has, gets the reach of a common text face.
+        PdfDict? descriptorOwner = composite && reader.Resolve(dict.Get("DescendantFonts")) is PdfArray { Items.Count: > 0 } descendants
+            ? reader.Resolve(descendants.Items[0]) as PdfDict : dict;
+        var descriptor = reader.Resolve(descriptorOwner?.Get("FontDescriptor")) as PdfDict;
+        double ascent = reader.Resolve(descriptor?.Get("Ascent")) is PdfNumber up ? up.Value : 0;
+        double descent = reader.Resolve(descriptor?.Get("Descent")) is PdfNumber down ? -Math.Abs(down.Value) : 0;
+        if (!(ascent > 0 && ascent <= 2000)) ascent = 800;
+        if (!(descent < 0 && descent >= -2000)) descent = -200;
+
+        var font = new FontInfo(codeBytes, map, widths, defaultWidth, ascent / 1000, descent / 1000);
+        _fonts[dict] = font;
+        return font;
+    }
+
+    private void ReadCidWidths(PdfArray w, Dictionary<int, double> widths)
+    {
+        var items = w.Items.Select(reader.Resolve).ToList();
+        for (int i = 0; i < items.Count;)
+        {
+            if (items[i] is not PdfNumber start) { i++; continue; }
+            if (i + 1 < items.Count && items[i + 1] is PdfArray list)
+            {
+                for (int k = 0; k < list.Items.Count; k++)
+                    if (reader.Resolve(list.Items[k]) is PdfNumber n) widths[start.IntValue + k] = n.Value;
+                i += 2;
+            }
+            else if (i + 2 < items.Count && items[i + 1] is PdfNumber end && items[i + 2] is PdfNumber value)
+            {
+                for (int c = start.IntValue; c <= end.IntValue && c - start.IntValue < 65536; c++) widths[c] = value.Value;
+                i += 3;
+            }
+            else i++;
+        }
+    }
+
+    /// <summary>Reads bfchar and bfrange mappings, and the code length from the codespace range.</summary>
+    private static (Dictionary<int, string> Map, int CodeBytes) ParseCMap(byte[] data)
+    {
+        var map = new Dictionary<int, string>();
+        var p = new PdfParser(data);
+        int codeBytes = 0;
+        var operands = new List<PdfValue>();
+        string? section = null;
+        while (true)
+        {
+            p.SkipWhiteAndComments();
+            if (p.Position >= data.Length) break;
+            byte b = data[p.Position];
+            if (b is (byte)'<' or (byte)'[' or (byte)'/' or (byte)'(' || (b >= '0' && b <= '9'))
+            {
+                if (b == '<' && p.Position + 1 < data.Length && data[p.Position + 1] == '<') { p.ReadObject(); continue; }
+                operands.Add(p.ReadObject());
+                continue;
+            }
+            string token = p.ReadToken();
+            if (token.Length == 0) { p.Position++; continue; }
+            switch (token)
+            {
+                case "begincodespacerange" or "beginbfchar" or "beginbfrange": section = token; operands.Clear(); break;
+                case "endcodespacerange":
+                    if (operands.Count > 0 && operands[0] is PdfString cs) codeBytes = cs.Bytes.Length;
+                    section = null; break;
+                case "endbfchar":
+                    for (int i = 0; i + 1 < operands.Count; i += 2)
+                        if (operands[i] is PdfString src && operands[i + 1] is PdfString dst) map[Code(src.Bytes)] = Utf16(dst.Bytes);
+                    section = null; break;
+                case "endbfrange":
+                    for (int i = 0; i + 2 < operands.Count; i += 3)
+                    {
+                        if (operands[i] is not PdfString lo || operands[i + 1] is not PdfString hi) continue;
+                        int from = Code(lo.Bytes), to = Code(hi.Bytes);
+                        if (to - from > 65535) continue;
+                        if (operands[i + 2] is PdfString first)
+                        {
+                            byte[] dst = (byte[])first.Bytes.Clone();
+                            for (int c = from; c <= to; c++)
+                            {
+                                map[c] = Utf16(dst);
+                                if (dst.Length > 0) dst[^1]++; // the last byte counts up through the range
+                            }
+                        }
+                        else if (operands[i + 2] is PdfArray list)
+                        {
+                            for (int c = from; c <= to && c - from < list.Items.Count; c++)
+                                if (list.Items[c - from] is PdfString d) map[c] = Utf16(d.Bytes);
+                        }
+                    }
+                    section = null; break;
+                default:
+                    if (section is null) operands.Clear();
+                    break;
+            }
+        }
+        return (map, codeBytes);
+    }
+
+    private static int Code(byte[] bytes)
+    {
+        int c = 0;
+        foreach (byte x in bytes) c = c << 8 | x;
+        return c;
+    }
+
+    private static string Utf16(byte[] bytes) => Encoding.BigEndianUnicode.GetString(bytes);
+
+    internal sealed class FontInfo(int codeBytes, Dictionary<int, string>? map, Dictionary<int, double> widths, double defaultWidth, double ascent, double descent)
+    {
+        public static readonly FontInfo Fallback = new(1, null, [], 500, 0.8, -0.2);
+
+        /// <summary>How far the letters reach above the baseline, as a part of the font size.</summary>
+        public double Ascent { get; } = ascent;
+        /// <summary>How far they reach below it: a negative part of the font size.</summary>
+        public double Descent { get; } = descent;
+
+        public int CodeBytes { get; } = codeBytes;
+
+        public double Width(int code) => widths.TryGetValue(code, out double w) ? w : defaultWidth;
+
+        public string ToText(int code)
+        {
+            if (map is not null) return map.TryGetValue(code, out string? s) ? s : "";
+            if (CodeBytes != 1) return "";
+            // No /ToUnicode: a simple font in WinAnsi encoding. Latin-1 matches it except in 0x80–0x9F.
+            return code switch
+            {
+                0x80 => "€", 0x85 => "…", 0x91 => "‘", 0x92 => "’", 0x93 => "“", 0x94 => "”", 0x96 => "–", 0x97 => "—",
+                _ => ((char)code).ToString(CultureInfo.InvariantCulture),
+            };
+        }
+    }
+}

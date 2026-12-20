@@ -9,7 +9,7 @@ namespace Arkki.Pdf.Reading;
 /// password. A reader is immutable after <see cref="Open(byte[], string?)"/> apart from an internal object cache,
 /// so one reader is used by one thread at a time.
 /// </summary>
-public sealed class PdfReader
+public sealed partial class PdfReader
 {
     private readonly ReadOnlyMemory<byte> _data;
     private readonly Dictionary<int, XrefEntry> _xref = [];
