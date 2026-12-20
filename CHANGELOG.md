@@ -148,6 +148,10 @@ found on the way and by moving a production application's documents to Arkki 1.0
 - A file made of tens of thousands of objects that each reference the next ended the process with a stack
   overflow when it was read or its pages were imported; it now fails with `InvalidDataException`.
 - A PNG whose header claims more pixels than its data can hold is refused before memory is allocated for it.
+- Attachments whose names mix plain ASCII with other letters, such as `invoice.xml` and `liite ä.txt`, were
+  listed in an order that is right by the keys' bytes but wrong as text, because the two kinds of name were
+  written in different encodings; qpdf reported the name tree as unsorted and repaired it. When one name needs
+  UTF-16, every key of the tree is now written in it. Files whose attachment names are all ASCII are unchanged.
 - A long `Column` over many pages cost its length times its page count, because each page copied the children
   that were left: a hundred thousand page breaks took over twenty seconds and now take a tenth of one.
 

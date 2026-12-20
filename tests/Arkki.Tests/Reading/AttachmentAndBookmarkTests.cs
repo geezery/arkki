@@ -114,8 +114,13 @@ internal static class AttachmentAndBookmarkTests
         PdfReader after = PdfReader.Open(edited);
         Equal("edit: a bookmark to a removed page is dropped, the others follow their pages", "Luku 2@0|Uusi@1",
             string.Join("|", after.GetBookmarks().Select(m => $"{m.Title}@{m.PageIndex}")));
-        // The name tree is sorted by its keys' bytes, and a name with a letter outside ASCII is written as UTF-16.
-        Equal("edit: old and new attachments", "lasku.xml|uusi.txt|liite ä.txt", string.Join("|", after.GetAttachments().Select(f => f.Name)));
+        // A name with a letter outside ASCII is written as UTF-16, and then so are the other keys of the name tree:
+        // sorted by their bytes they are also in the order of their text, which is how qpdf checks them.
+        Equal("edit: old and new attachments", "lasku.xml|liite ä.txt|uusi.txt", string.Join("|", after.GetAttachments().Select(f => f.Name)));
+        var tree = after.Resolve((after.Resolve(after.Catalog!.Get("Names")) as PdfDict)?.Get("EmbeddedFiles")) as PdfDict;
+        var treeKeys = (after.Resolve(tree?.Get("Names")) as PdfArray)?.Items.Where((_, i) => i % 2 == 0).ToList() ?? [];
+        Check("edit: every key of the name tree is UTF-16 when one must be",
+            treeKeys.Count == 3 && treeKeys.All(k => k is PdfString { Bytes: [0xFE, 0xFF, ..] }), treeKeys.Count.ToString());
         Equal("edit: a carried attachment's relationship can be changed", PdfAttachmentRelationship.Source, after.GetAttachments()[0].Relationship);
         External.QpdfClean("edited with attachments and bookmarks", edited);
 

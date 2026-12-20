@@ -63,14 +63,19 @@ public sealed partial class PdfDocument
             specs.Add((a.Name, specId));
         }
         if (specs.Count == 0) return 0;
-        // The name tree's keys must be in byte order; a repeated name gets a numbered key so none is lost.
-        var keyed = specs.Select((s, i) => (Key: specs.Take(i).Any(o => o.Name == s.Name) ? $"{s.Name} ({i + 1})" : s.Name, s.Id))
-            .OrderBy(s => PdfSerializer.TextBytes(s.Key), ByteOrder.Instance).ToList();
+        // A repeated name gets a numbered key so none is lost.
+        var keys = specs.Select((s, i) => (Bytes: PdfSerializer.TextBytes(specs.Take(i).Any(o => o.Name == s.Name) ? $"{s.Name} ({i + 1})" : s.Name), s.Id)).ToList();
+        // The name tree's keys must be in order. The specification orders them by their bytes; readers such as
+        // qpdf order them as text. An ASCII key and a UTF-16 key sort one way as bytes and another as text, so
+        // when any key needs UTF-16 they are all written in it, and the two orders agree.
+        if (keys.Exists(k => IsUtf16(k.Bytes)))
+            keys = keys.ConvertAll(k => (IsUtf16(k.Bytes) ? k.Bytes : [0xFE, 0xFF, .. Encoding.BigEndianUnicode.GetBytes(Encoding.ASCII.GetString(k.Bytes))], k.Id));
+        var keyed = keys.OrderBy(k => k.Bytes, ByteOrder.Instance).ToList();
         var n = new ByteBuf(128);
         n.Ascii("<< /EmbeddedFiles << /Names [");
         foreach (var (key, id) in keyed)
         {
-            PdfSerializer.WriteString(n, PdfSerializer.TextBytes(key), hex: true);
+            PdfSerializer.WriteString(n, key, hex: true);
             n.Sp().Int(id).Ascii(" 0 R ");
         }
         n.Ascii("] >> >>");
@@ -78,6 +83,8 @@ public sealed partial class PdfDocument
         w.WriteObject(namesId, n);
         return namesId;
     }
+
+    private static bool IsUtf16(byte[] text) => text is [0xFE, 0xFF, ..];
 
     /// <summary>
     /// Writes an attachment of an opened file: its file specification as the file has it, with the embedded stream
