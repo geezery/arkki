@@ -166,8 +166,9 @@ var roomy = new Table([new TableColumn(Len.Star())]) { HeaderBackground = Color.
 roomy.SetHeader(new RowStyle(PaddingTop: 4, PaddingBottom: 4), new TextBlock("Item", bold));
 ```
 
-Canvas text is placed by its baseline. For text placed by its top edge, add the
-font's ascent: `y + font.Ascent * size`.
+Canvas text is placed by its baseline. To place it by its top edge, pass
+`TextAnchor.Top` to `Text`, `TextRight` or `TextCentered`:
+`canvas.Text(font, 10, x, y, "Payee", TextAnchor.Top)`.
 
 ## Rows, columns and boxes
 

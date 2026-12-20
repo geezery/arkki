@@ -120,6 +120,30 @@ public sealed class PdfCanvas
     public void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text) =>
         Text(font, size, xCenter - font.Width(text, size) / 2, y, text);
 
+    /// <summary>Draws text starting at <paramref name="x"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        Text(font, size, x, Baseline(font, size, y, anchor), text);
+
+    /// <summary>Draws text ending at <paramref name="xRight"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        TextRight(font, size, xRight, Baseline(font, size, y, anchor), text);
+
+    /// <summary>Draws text centred on <paramref name="xCenter"/>, with the line <paramref name="anchor"/> names at <paramref name="y"/>.</summary>
+    public void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text, TextAnchor anchor) =>
+        TextCentered(font, size, xCenter, Baseline(font, size, y, anchor), text);
+
+    private static double Baseline(PdfFont font, double size, double y, TextAnchor anchor)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        return anchor switch
+        {
+            TextAnchor.Baseline => y,
+            // y grows downwards, so the baseline is the ascent below the top.
+            TextAnchor.Top => y + font.Ascent * size,
+            _ => throw new ArgumentOutOfRangeException(nameof(anchor), anchor, "Not a text anchor."),
+        };
+    }
+
     /// <summary>Draws text rotated counter-clockwise by <paramref name="degrees"/> around its baseline origin.</summary>
     public void TextRotated(PdfFont font, double size, double x, double y, double degrees, ReadOnlySpan<char> text)
     {

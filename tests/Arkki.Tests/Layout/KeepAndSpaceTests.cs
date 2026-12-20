@@ -5,7 +5,7 @@ using static Arkki.Tests.Assert;
 
 namespace Arkki.Tests;
 
-/// <summary>Keep-with-next across white space and split elements, paragraph spacing and the footer gap.</summary>
+/// <summary>Keep-with-next across white space and split elements, paragraph spacing, the footer gap and top-anchored canvas text.</summary>
 internal static class KeepAndSpaceTests
 {
     public static void Run()
@@ -20,6 +20,7 @@ internal static class KeepAndSpaceTests
         KeepWithNext(style, line, Lines, Heading, Height);
         Spacing(style, line, Lines, Height);
         FooterGap();
+        TextAnchors();
     }
 
     private static void KeepWithNext(TextStyle style, double line, Func<int, TextBlock> Lines, Func<string, TextBlock> Heading, Func<Element, double, double> Height)
@@ -118,5 +119,31 @@ internal static class KeepAndSpaceTests
         Equal("without a footer gap the header gap is used above the footer", 2, Pages(null));
         Equal("a footer gap of its own is used above the footer", 2, Pages(20));
         Throws<ArgumentOutOfRangeException>("a negative footer gap fails", () => _ = new FlowDocument { Content = new Spacer(0), FooterGap = -1 });
+    }
+
+    private static void TextAnchors()
+    {
+        static byte[] Drawn(Action<PdfCanvas, PdfFont> draw)
+        {
+            var d = new PdfDocument();
+            PdfFont font = d.AddFont(TestData.Regular);
+            draw(d.AddPage().Canvas, font);
+            return d.ToArray();
+        }
+        static bool Same(Action<PdfCanvas, PdfFont> a, Action<PdfCanvas, PdfFont> b) => Drawn(a).AsSpan().SequenceEqual(Drawn(b));
+
+        Check("top-anchored text is moved down by the ascent",
+            Same((c, f) => c.Text(f, 12, 50, 100, "Arkki", TextAnchor.Top), (c, f) => c.Text(f, 12, 50, 100 + f.Ascent * 12, "Arkki")));
+        Check("top-anchored right-aligned text",
+            Same((c, f) => c.TextRight(f, 12, 200, 100, "258,00", TextAnchor.Top), (c, f) => c.TextRight(f, 12, 200, 100 + f.Ascent * 12, "258,00")));
+        Check("top-anchored centred text",
+            Same((c, f) => c.TextCentered(f, 12, 300, 100, "Arkki", TextAnchor.Top), (c, f) => c.TextCentered(f, 12, 300, 100 + f.Ascent * 12, "Arkki")));
+        Check("a baseline anchor changes nothing",
+            Same((c, f) => c.Text(f, 12, 50, 100, "Arkki", TextAnchor.Baseline), (c, f) => c.Text(f, 12, 50, 100, "Arkki")));
+        var doc = new PdfDocument();
+        PdfFont font = doc.AddFont(TestData.Regular);
+        PdfCanvas canvas = doc.AddPage().Canvas;
+        Throws<ArgumentOutOfRangeException>("an unknown text anchor fails", () => canvas.Text(font, 12, 0, 0, "x", (TextAnchor)7));
+        Throws<ArgumentNullException>("a top-anchored text needs a font", () => canvas.Text(null!, 12, 0, 0, "x", TextAnchor.Top));
     }
 }
