@@ -23,6 +23,10 @@ internal static class TemplateTests
         Arguments();
     }
 
+    /// <summary>Binding must fail with a message that names the place.</summary>
+    private static void Bad2(string name, string json, string where, TemplateData data) =>
+        Refused<InvalidDataException>(name, where, () => Render(json, data));
+
     private static string Text(byte[] pdf) => PdfReader.Open(pdf).ExtractText();
 
     /// <summary>A template around one content element, with the styles "body" and "bold".</summary>
@@ -111,6 +115,47 @@ internal static class TemplateTests
         code = Render(sans => new FlowDocument { Content = new TextBlock("styled", new TextStyle(sans, 30)) });
         Check("a template's style takes the place of the application's", house.AsSpan().SequenceEqual(code));
 
+        // Texts in the columns a cell spanning rows leaves free take those columns' alignment.
+        string spanned = Doc("""
+            {"type": "table", "textStyle": "body", "verticalAlign": "bottom", "columns": [{"width": "*"}, {"width": "*", "align": "right"}, {"width": "*", "align": "center"}],
+             "rows": [{"cells": [{"type": "rowSpan", "rows": 2, "content": {"type": "text", "text": "tall", "style": "body"}}, "1", "a"]},
+                      {"style": {"verticalAlign": "middle"}, "cells": ["2", "b"]}]}
+            """);
+        byte[] spanInCode = Render(sans =>
+        {
+            var body = new TextStyle(sans, 10);
+            var t = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Star(), HAlign.Right), new TableColumn(Len.Star(), HAlign.Center)]) { VerticalAlign = VAlign.Bottom };
+            t.AddRow(new TextBlock("tall", body).SpanRows(2), new TextBlock("1", body, HAlign.Right), new TextBlock("a", body, HAlign.Center));
+            t.AddRow(new RowStyle { VerticalAlign = VAlign.Middle }, new TextBlock("2", body, HAlign.Right), new TextBlock("b", body, HAlign.Center));
+            return new FlowDocument { Content = t };
+        });
+        Check("a cell spanning rows, and texts beside it", Render(spanned, new TemplateData()).AsSpan().SequenceEqual(spanInCode));
+
+        // Carried forward and brought forward: the rows between two pages take the values of the last row before the break.
+        string running = Doc("""
+            {"type": "table", "textStyle": "body", "columns": [{"width": "*"}, {"width": "40mm", "align": "right"}],
+             "rows": [{"repeat": "lines", "item": {"cells": ["{{name}}", "{{amount}}"]}}, {"cells": ["Total", "{{total}}"]}],
+             "carriedForward": {"textStyle": "bold", "style": {"ruleAbove": "#000000"}, "cells": ["Carried forward to {{next}}", "sum {{running}}"]},
+             "broughtForward": {"cells": ["Brought forward", "sum {{running}}"]}}
+            """);
+        var sums = new TemplateData().Set("total", "all").Set("next", "the next page").Set("running", "R0.")
+            .Set("lines", Enumerable.Range(1, 100).Select(i => new TemplateData().Set("name", "Line " + i).Set("amount", "1,00").Set("running", "R" + i + ".")));
+        var pages = PdfReader.Open(Render(running, sums));
+        string first = pages.ExtractText(0), second = pages.ExtractText(1), final = pages.ExtractText(pages.PageCount - 1);
+        int lastOnFirst = Enumerable.Range(1, 100).Last(i => first.Contains("Line " + i + "\n") || first.Contains("Line " + i + " ") || first.EndsWith("Line " + i));
+        Check("the table runs over pages", pages.PageCount >= 2 && lastOnFirst < 100, pages.PageCount + " pages");
+        Check("carried forward shows the last row's value", first.Contains("Carried forward to the next page") && first.Contains($"sum R{lastOnFirst}."), first);
+        Check("brought forward shows the same value", second.Contains("Brought forward") && second.Contains($"sum R{lastOnFirst}."), second);
+        Check("the first part has nothing brought forward and the last nothing carried", !first.Contains("Brought forward") && !final.Contains("Carried forward"));
+        // The rows after the repeated ones have no value of their own: the last repeated row's is shown.
+        var few = new TemplateData().Set("total", "all").Set("next", "p").Set("running", "R0.").Set("lines", [new TemplateData().Set("name", "only").Set("amount", "1").Set("running", "R1.")]);
+        string tail = running.Replace("""{"cells": ["Total", "{{total}}"]}""", string.Join(", ", Enumerable.Repeat("""{"cells": ["Total", "{{total}}"]}""", 60)));
+        pages = PdfReader.Open(Render(tail, few));
+        Check("a break after the last repeated row carries its value", pages.PageCount == 2 && pages.ExtractText(0).Contains("sum R1.") && pages.ExtractText(1).Contains("sum R1."), pages.ExtractText());
+        Bad2("a carried forward row needs its value around the table too", running, "$.content.carriedForward.cells[1]", new TemplateData().Set("total", "t").Set("next", "n").Set("lines", []));
+        Check("a table on one page has neither", !Text(Render(running, new TemplateData().Set("total", "all").Set("next", "").Set("running", "").Set("lines", [new TemplateData().Set("name", "x").Set("amount", "1").Set("running", "R")])))
+            .Contains("forward"));
+
         // Overlays are code: they come in at binding.
         int under = 0, drawn = 0, last = 0;
         Render(sans =>
@@ -146,7 +191,10 @@ internal static class TemplateTests
         table.AddRow(body, "Machining", "258,00", "ok");
         table.AddRow(new RowStyle(Color.White, Color.Black, Color.Black, 0.8, 5, 6, 18, 1),
             new TextBlock("Spans two", body).SpanColumns(2).CellFill(Color.FromHex("#fff0f0"), Color.Black, 0.7), new TextBlock("x", body).CellFill(null));
+        table.AddRow(new RowStyle(MinHeight: 30) { VerticalAlign = VAlign.Bottom }, new TextBlock("Tall", body).SpanRows(2), new TextBlock("1", body), new TextBlock("a", body));
+        table.AddRow(new RowStyle { VerticalAlign = VAlign.Top }, new TextBlock("2", body, HAlign.Right), new TextBlock("b", body, HAlign.Center));
         table.AddRow(new TextBlock("Total", bold).SpanColumns(3));
+        table.VerticalAlign = VAlign.Middle;
         return new FlowDocument
         {
             PageWidth = PageSize.A5.Width, PageHeight = PageSize.A5.Height, Margins = new Margins(30, 40.5, 30, 36),
@@ -159,7 +207,7 @@ internal static class TemplateTests
                 new TextBlock([new TextSpan("mail us", bold) { Link = new Uri("mailto:info@example.com") }]),
                 new TextBlock("Terms of delivery\t12\tend", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, "."), new TabStop(100)] },
                 new Box(new ImageBox(Vector, 60, 40, HAlign.Center)) { Left = 3, Top = 3, Right = 3, Bottom = 3, Background = Color.Gray(0.9), BorderColor = Color.Black, CornerRadius = 4 },
-                new Row { Spacing = 10 }
+                new Row { Spacing = 10, VerticalAlign = VAlign.Middle }
                     .Add(Len.Star(), new TextBlock("left", body).Padding(4).Background(Color.Gray(0.95)))
                     .Add(Len.Mm(30), new Box(new TextBlock("right", body)) { Left = 1, Top = 2, Right = 3, Bottom = 4, BorderColor = Color.Black, BorderWidth = 1.5 })
                     .Add(Len.Star(1.5), new ImageBox(Logo, 80, 30, HAlign.Right)),
@@ -268,6 +316,8 @@ internal static class TemplateTests
             () => DocumentTemplate.From(new FlowDocument { Content = new Spacer(1), LastPageOverlay = (_, _) => { } }, resources));
         Refused<NotSupportedException>("a page background is refused", "PageBackground",
             () => DocumentTemplate.From(new FlowDocument { Content = new Spacer(1), PageBackground = (_, _) => { } }, resources));
+        Refused<NotSupportedException>("a table footer in code is refused", "Table.Footer",
+            () => DocumentTemplate.From(Flow(new Table([new TableColumn(Len.Star())]) { Footer = _ => null }), resources));
         Refused<ArgumentException>("a graphic the resources do not name", "graphic", () => DocumentTemplate.From(Flow(new ImageBox(Vector, 10, 10)), resources));
         Refused<ArgumentException>("a link of a kind a template does not hold", "$.content.link",
             () => DocumentTemplate.From(Flow(new TextBlock([new TextSpan("x", body) { Link = new Uri("ftp://example.com/") }])), resources));
@@ -416,6 +466,10 @@ internal static class TemplateTests
         Bad("a text cell without a text style", Doc("""{"type": "table", "columns": [{"width": "*"}], "rows": [{"cells": ["a"]}]}"""), "$.content.rows[0].cells[0]");
         Bad("a header that does not cover the columns", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}, {"width": "*"}], "header": {"cells": ["a"]}, "rows": []}"""), "$.content.header");
         Bad("an unknown key in a row style", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}], "rows": [{"style": {"colour": 1}, "cells": ["a"]}]}"""), "$.content.rows[0].style");
+        Bad("a span of no rows", Doc("""{"type": "rowSpan", "rows": 0, "content": {"type": "pageBreak"}}"""), "$.content.rows");
+        Bad("a vertical alignment that is none", Doc("""{"type": "row", "verticalAlign": "center", "cells": []}"""), "$.content.verticalAlign: must be one of: top, middle, bottom");
+        Bad("a mistake in a carried forward row", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}], "rows": [], "carriedForward": {"cells": ["{{nothing}}"]}}"""), "$.content.carriedForward.cells[0]", new TemplateData());
+        Bad("a brought forward row with too many cells", Doc("""{"type": "table", "textStyle": "body", "columns": [{"width": "*"}], "rows": [], "broughtForward": {"cells": ["a", "b"]}}"""), "$.content.broughtForward.cells[1]");
         Bad("a span of no columns", Doc("""{"type": "columnSpan", "columns": 0, "content": {"type": "pageBreak"}}"""), "$.content.columns");
         Bad("an unknown symbology", Doc("""{"type": "barcode", "symbology": "aztec", "text": "1", "width": 50, "height": 20}"""), "$.content.symbology");
         Bad("a text the barcode cannot hold", Doc("""{"type": "barcode", "symbology": "ean13", "text": "12", "width": 50, "height": 20}"""), "$.content.text: the ean13 barcode cannot hold this text");

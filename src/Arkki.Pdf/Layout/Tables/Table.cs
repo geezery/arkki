@@ -71,7 +71,16 @@ public sealed partial class Table : Element
     /// <summary>Number of body rows.</summary>
     public int RowCount => _rows.Count;
     /// <summary>The body rows not yet placed on an earlier page, each with the style it was added with.</summary>
-    internal IEnumerable<(Element[] Cells, RowStyle? Style)> Rows => _rows.Skip(_start);
+    internal IEnumerable<(Element[] Cells, RowStyle? Style)> Rows => _rows.Skip(_start).Select(r => (r.Cells.Select(Wrap).ToArray(), r.Style));
+
+    /// <summary>A cell as an element again, with the span and fill wrappers it was added with.</summary>
+    private static Element Wrap(Cell cell)
+    {
+        Element e = cell.Content;
+        if (cell.Fill is { } fill) e = new CellFill(e, fill.Background, fill.Border, fill.BorderWidth);
+        if (cell.Columns > 1) e = new ColumnSpan(e, cell.Columns);
+        return cell.Rows > 1 ? new RowSpan(e, cell.Rows) : e;
+    }
 
     /// <summary>
     /// Where a cell shorter than its row sits in it: at the top (the default), in the middle or at the bottom.

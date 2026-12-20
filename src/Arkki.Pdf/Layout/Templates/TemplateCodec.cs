@@ -17,13 +17,15 @@ internal static partial class TemplateCodec
 
     private static readonly (string, TabAlign)[] TabAligns = [("left", TabAlign.Left), ("right", TabAlign.Right)];
 
+    private static readonly (string, VAlign)[] VAligns = [("top", VAlign.Top), ("middle", VAlign.Middle), ("bottom", VAlign.Bottom)];
+
     private static readonly (string, ListMarker)[] Markers =
         [("bullet", ListMarker.Bullet), ("dash", ListMarker.Dash), ("number", ListMarker.Number), ("lowerLetter", ListMarker.LowerLetter), ("none", ListMarker.None)];
 
     private static readonly (string, QrErrorCorrection)[] QrLevels =
         [("L", QrErrorCorrection.L), ("M", QrErrorCorrection.M), ("Q", QrErrorCorrection.Q), ("H", QrErrorCorrection.H)];
 
-    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, cellFill, spacer, rule, pageBreak, image, barcode";
+    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode";
 
     /// <summary>
     /// Reads the element a JSON object describes. Null when the object has a <c>"when"</c> whose value is
@@ -47,6 +49,7 @@ internal static partial class TemplateCodec
                 "list" => ReadList(n, s),
                 "table" => ReadTable(n, s),
                 "columnSpan" => ReadColumnSpan(n, s),
+                "rowSpan" => new RowSpan(ReadChild(n, "content", s), n.Int("rows", 1, 1, 1000)),
                 "cellFill" => ReadCellFill(n, s),
                 "spacer" => new Spacer(n.RequiredLength("height")),
                 "rule" => ReadRule(n),
@@ -92,6 +95,7 @@ internal static partial class TemplateCodec
             case ListBlock e: WriteList(e, w); break;
             case Table e: WriteTable(e, w); break;
             case ColumnSpan e: WriteColumnSpan(e, w); break;
+            case RowSpan e: w.Begin("rowSpan"); w.Int("rows", e.Rows, 1); w.Element("content", e.Content); w.End(); break;
             case CellFill e: WriteCellFill(e, w); break;
             case Spacer e: w.Begin("spacer"); w.Number("height", e.Height); w.End(); break;
             case Rule e: WriteRule(e, w); break;

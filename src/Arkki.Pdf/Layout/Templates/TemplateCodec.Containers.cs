@@ -27,7 +27,7 @@ internal static partial class TemplateCodec
     // {"type": "row", "spacing": 12, "cells": [{"width": "*", "content": … }, {"width": "60mm", "content": … }]}
     private static Row ReadRow(TemplateNode n, TemplateScope s)
     {
-        var row = new Row { Spacing = n.Length("spacing", 0) };
+        var row = new Row { Spacing = n.Length("spacing", 0), VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns) };
         foreach (TemplateNode cell in n.Items("cells", required: true))
         {
             row.Add(cell.RequiredWidth("width"), ReadChild(cell, "content", s));
@@ -40,6 +40,7 @@ internal static partial class TemplateCodec
     {
         w.Begin("row");
         w.Number("spacing", e.Spacing, 0);
+        w.Choice("verticalAlign", e.VerticalAlign, VAlign.Top, VAligns);
         w.Json.WriteStartArray("cells");
         foreach (var (width, child) in e.Cells)
         {

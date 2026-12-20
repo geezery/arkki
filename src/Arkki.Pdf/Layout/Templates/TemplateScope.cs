@@ -36,6 +36,21 @@ internal sealed class TemplateScope
         Page = page;
     }
 
+    private TemplateScope(TemplateScope from, TemplateData[] frames)
+    {
+        Resources = from.Resources;
+        Check = from.Check;
+        _styles = from._styles;
+        Page = from.Page;
+        _data.AddRange(frames);
+    }
+
+    /// <summary>The data in view right now, outermost first: kept to read something later as if it stood here.</summary>
+    public TemplateData[] Frames() => [.. _data];
+
+    /// <summary>A scope of its own, with its own limits, that sees the data of <paramref name="frames"/>.</summary>
+    public TemplateScope Fork(TemplateData[] frames) => new(this, frames);
+
     /// <summary>The application's objects.</summary>
     public TemplateResources Resources { get; }
     /// <summary>True when the template is only checked, with no data.</summary>
