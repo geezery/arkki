@@ -28,6 +28,7 @@ internal static class SignatureTrapTests
         UntrustedAuthority(pki, roots);
         LoopingFields();
         LongFieldNames();
+        ManyWidgets(pki);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -151,6 +152,36 @@ internal static class SignatureTrapTests
             $"<< /FT /Sig /V 4 0 R /T ({new string('n', 1_000_000)}) /Kids [{string.Concat(Enumerable.Repeat("<< /T (a) >> ", 100_000))}] >>"));
         return "read";
     }));
+
+    /// <summary>A signature field with twenty thousand widgets, all of which change as it is signed.</summary>
+    private static void ManyWidgets(TestPki pki)
+    {
+        const int count = 20_000;
+        const string widget = "<< /Type /Annot /Subtype /Widget /Parent 4 0 R /Rect [0 0 0 0]";
+        byte[] file = PdfSigner.Sign(HandMadePdf.Build(["<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>", $"<< /FT /Sig /T (s) /Kids [{string.Join(' ', Enumerable.Range(5, count).Select(i => $"{i} 0 R"))}] >>",
+            .. Enumerable.Repeat(widget + " >>", count)]), pki.Signer);
+        byte[] changed = Update(file, u =>
+        {
+            int signature = u.Reserve();
+            u.Put(signature, "<< /Type /Sig /ByteRange [0 1 2 3] >>"u8);
+            u.Put(4, 0, IncrementalUpdate.With((PdfDict)u.Reader.GetObject(4)!, "V", new PdfOutputRef(signature)));
+            for (int i = 0; i < count; i++) u.Put(5 + i, Encoding.ASCII.GetBytes(widget + " /F 132 >>"));
+        });
+        Equal("a signature field with twenty thousand widgets", "Permitted", Within(() => PdfSignatureVerifier.Verify(changed).Single(s => s.IsIntact).LaterChanges.ToString()));
+    }
+
+    /// <summary>A lock that names a hundred thousand fields, asked about many.</summary>
+    private static void LongLocks()
+    {
+        string names = string.Join(' ', Enumerable.Range(0, 100_000).Select(i => $"(group{i})"));
+        FormLocks locks = FormLocks.Read(PdfReader.Open(HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",
+            $"<< /FT /Sig /T (s) /V << /Reference [<< /TransformMethod /FieldMDP /TransformParams << /Action /Include /Fields [{names}] >> >>] >> >>")));
+        Equal("a lock of a hundred thousand names", "20000", Within(() => Enumerable.Range(0, 40_000).Count(i => locks.For($"group{99_999 - i}.{(i % 2 == 0 ? "a.b" : "c")}") is not null
+            && locks.For($"other{i}") is null && i % 2 == 0).ToString()));
+        Check("a name that only begins alike is not locked", locks.For("group1x") is null && locks.For("group1") is not null && locks.For("group1.x") is not null);
+    }
 
     /// <summary>One signature named by thousands of fields: each would be hashed and checked again.</summary>
     private static void ManySignatures(byte[] signed)
