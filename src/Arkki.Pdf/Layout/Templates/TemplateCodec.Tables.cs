@@ -155,11 +155,15 @@ internal static partial class TemplateCodec
     private static Func<int, Element[]> PartRow(TemplateNode node, List<TableColumn> columns, TextStyle? textStyle, TemplateScope s,
         List<TemplateData[]> rowData, TemplateData[] around, out RowStyle? style)
     {
-        (Element[] Cells, RowStyle? Style) Build(int row) =>
-            ReadTableRow(node.Again(), columns, textStyle, s.Fork(row >= 0 && row < rowData.Count ? rowData[row] : around), null);
-        Build(-1);
-        style = Build(rowData.Count - 1).Style;
-        return row => Build(row).Cells;
+        (Element[] Cells, RowStyle? Style) Build(TemplateScope scope, int row) =>
+            ReadTableRow(node.Again(), columns, textStyle, scope.Fork(row >= 0 && row < rowData.Count ? rowData[row] : around), null);
+        // Read now under the binding's limits, so a mistake or a part that uses itself stops the binding.
+        Build(s, -1);
+        style = Build(s, rowData.Count - 1).Style;
+        // Read again for each page while rendering: one row's worth each time, under limits of its own, so a long
+        // document does not run out of the binding's budget halfway through its pages.
+        TemplateScope later = s.Detached();
+        return row => Build(later.Detached(), row).Cells;
     }
 
     // "stripes": {"first": null, "second": "#f2f2f2"}: either colour may be left out for no fill.

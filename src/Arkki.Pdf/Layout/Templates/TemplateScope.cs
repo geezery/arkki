@@ -45,9 +45,9 @@ internal sealed class TemplateScope
         _budget = new Budget();
     }
 
-    private TemplateScope(TemplateScope from, TemplateData[] frames)
+    private TemplateScope(TemplateScope from, TemplateData[] frames, Budget? budget = null)
     {
-        _budget = from._budget;
+        _budget = budget ?? from._budget;
         Resources = from.Resources;
         Check = from.Check;
         _styles = from._styles;
@@ -83,6 +83,17 @@ internal sealed class TemplateScope
 
     /// <summary>The data in view right now, outermost first: kept to read something later as if it stood here.</summary>
     public TemplateData[] Frames() => [.. _data];
+
+    /// <summary>
+    /// A scope for reading later, while rendering, under limits of its own: the parts open now stay open in it, so a
+    /// part still cannot use itself, and the depth goes on from here. Its forks share its limits.
+    /// </summary>
+    public TemplateScope Detached()
+    {
+        var budget = new Budget { Depth = _budget.Depth };
+        budget.OpenParts.AddRange(_budget.OpenParts);
+        return new TemplateScope(this, [.. _data], budget);
+    }
 
     /// <summary>A scope that sees the data of <paramref name="frames"/>, under the same limits as this one.</summary>
     public TemplateScope Fork(TemplateData[] frames) => new(this, frames);
