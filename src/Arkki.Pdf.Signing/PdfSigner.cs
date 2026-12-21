@@ -98,10 +98,7 @@ public static partial class PdfSigner
         if (options.ReservedSize < 0) throw new ArgumentException("The reserved size cannot be negative.", nameof(options));
         if (!Enum.IsDefined(options.Certification)) throw new ArgumentException("Unknown certification level.", nameof(options));
 
-        PdfReader reader;
-        try { reader = PdfReader.Open(pdf); }
-        catch (PdfPasswordException e) { throw new NotSupportedException("Signing an encrypted PDF is not supported.", e); }
-        if (reader.IsEncrypted) throw new NotSupportedException("Signing an encrypted PDF is not supported.");
+        PdfReader reader = OpenPlain(pdf);
         if ((uint)options.PageIndex >= (uint)reader.PageCount) throw new ArgumentException($"The document has no page {options.PageIndex}.", nameof(options));
 
         DateTimeOffset signingTime = options.SigningTime ?? DateTimeOffset.Now;
@@ -115,6 +112,14 @@ public static partial class PdfSigner
                 throw new InvalidOperationException($"The signature needs {container.Length} bytes but {reserved} were reserved; raise ReservedSize.");
             reserved = container.Length + 2048;
         }
+    }
+
+    /// <summary>Opens a file to add to. What is added is not encrypted, so an encrypted file cannot take it.</summary>
+    private static PdfReader OpenPlain(byte[] pdf)
+    {
+        const string refusal = "Signing an encrypted PDF is not supported.";
+        try { return PdfReader.Open(pdf) is { IsEncrypted: false } reader ? reader : throw new NotSupportedException(refusal); }
+        catch (PdfPasswordException e) { throw new NotSupportedException(refusal, e); }
     }
 
     private static int EstimateSize(X509Certificate2 certificate, PdfSignatureOptions options)
