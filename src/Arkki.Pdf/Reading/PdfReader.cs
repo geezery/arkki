@@ -24,6 +24,7 @@ public sealed partial class PdfReader
         _data = data;
         Options = options;
         _password = options.Password;
+        _parseLeft = 4L * data.Length + (16 << 20);
     }
 
     /// <summary>The version from the file header, for example "1.7".</summary>
@@ -174,6 +175,7 @@ public sealed partial class PdfReader
     /// <summary>Reads one cross-reference section (table or stream) and returns its trailer dictionary.</summary>
     private PdfDict ReadXrefSection(int offset)
     {
+        CheckOverlap();
         var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = offset };
         if (p.TryReadKeyword("xref"))
         {
@@ -205,7 +207,9 @@ public sealed partial class PdfReader
                     CheckObjectCount();
                 }
             }
-            return p.ReadObject() as PdfDict ?? throw new InvalidDataException("Malformed trailer.");
+            PdfValue trailer = p.ReadObject();
+            _parseLeft -= p.Position - offset;
+            return trailer as PdfDict ?? throw new InvalidDataException("Malformed trailer.");
         }
 
         // A cross-reference stream (PDF 1.5).
@@ -213,6 +217,7 @@ public sealed partial class PdfReader
         p.ReadObjectHeader();
         if (p.ReadObject(allowStream: true) is not PdfStream xs || !xs.IsType("XRef"))
             throw new InvalidDataException("startxref does not point to a cross-reference section.");
+        _parseLeft -= p.Position - offset;
         byte[] data = Decode(xs);
         int[] w = (xs.Get("W") as PdfArray)?.Items.Select(i => (i as PdfNumber)?.IntValue ?? 0).ToArray() ?? [];
         if (w.Length < 3) throw new InvalidDataException("Cross-reference stream has no valid /W.");
@@ -344,14 +349,18 @@ public sealed partial class PdfReader
         // read depth first: refused as damage while there is still stack left to throw on.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new InvalidDataException("Objects reference each other too deeply.");
+        CheckOverlap();
         if (!_resolving.Add(number)) return null; // a /Length that refers back to its own stream
+        PdfParser? p = null;
+        int start = 0;
         try
         {
             PdfValue value;
             if (e.Type == 1)
             {
                 if (e.Offset < 0 || e.Offset >= _data.Length) throw new InvalidDataException($"Object {number} has an offset outside the file.");
-                var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = (int)e.Offset, ResolveLength = r => Resolve(r) };
+                start = (int)e.Offset;
+                p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = start, ResolveLength = r => Resolve(r) };
                 var (num, gen) = p.ReadObjectHeader();
                 if (num != number) throw new InvalidDataException($"Object {number} is not at its cross-reference offset.");
                 value = p.ReadObject(allowStream: true);
@@ -361,8 +370,9 @@ public sealed partial class PdfReader
             {
                 var (parser, offsets, first) = OpenObjectStream((int)e.Offset);
                 if (e.Index >= offsets.Length) return null;
-                parser.Position = first + offsets[e.Index];
-                value = parser.ReadObject();
+                p = parser;
+                p.Position = start = first + offsets[e.Index];
+                value = p.ReadObject();
             }
             _cache[number] = value;
             return value;
@@ -371,7 +381,11 @@ public sealed partial class PdfReader
         {
             throw new InvalidDataException($"Object {number} is damaged: {ex.Message}", ex);
         }
-        finally { _resolving.Remove(number); }
+        finally
+        {
+            _resolving.Remove(number);
+            if (p is not null) _parseLeft -= p.Position - start;
+        }
     }
 
     private PdfValue Decrypt(PdfValue value, int num, int gen, int depth)
@@ -401,6 +415,7 @@ public sealed partial class PdfReader
         if (_objectStreams.TryGetValue(number, out var open)) return open;
         if (GetObject(number) is not PdfStream st) throw new InvalidDataException($"Object stream {number} is missing.");
         byte[] data = Decode(st);
+        _parseLeft += 4L * data.Length;
         int n = (Resolve(st.Get("N")) as PdfNumber)?.IntValue ?? 0;
         int first = (Resolve(st.Get("First")) as PdfNumber)?.IntValue ?? 0;
         var p = new PdfParser(data) { MaxDepth = Options.MaxNestingDepth };

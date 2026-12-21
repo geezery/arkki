@@ -39,9 +39,10 @@ public sealed partial class PdfReader
         var p = new PdfParser(shared.Data);
         foreach (int offset in offsets)
         {
-            if (offset < 0 || first < 0 || (long)first + offset >= shared.Data.Length) return true;
+            if (offset < 0 || first < 0 || (long)first + offset >= shared.Data.Length || _parseLeft <= 0) return true;
             p.Position = first + offset;
             p.ReadObject();
+            _parseLeft -= p.Position - first - offset;
         }
         return p.IsIrregular;
     }

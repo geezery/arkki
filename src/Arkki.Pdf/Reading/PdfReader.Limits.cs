@@ -7,6 +7,15 @@ public sealed partial class PdfReader
 {
     private long _decodedBytes;
 
+    // The bytes that may still be parsed. The objects of a real file do not overlap, so all of them together are no
+    // longer than the file; in a hostile one each can reach over every object after it.
+    private long _parseLeft;
+
+    private void CheckOverlap()
+    {
+        if (_parseLeft <= 0) throw new InvalidDataException("The objects of the file overlap: reading them takes many times its size.");
+    }
+
     /// <summary>What the file was opened with; the limits in it hold for everything read later.</summary>
     internal PdfReaderOptions Options { get; }
 
