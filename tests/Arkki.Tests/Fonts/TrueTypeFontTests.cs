@@ -33,8 +33,56 @@ internal static class TrueTypeFontTests
             catch (Exception e) { bad++; Console.WriteLine("  mutated font: " + e.GetType().Name + " " + e.Message); }
         }
         Equal("mutated font headers fail only with InvalidDataException", 0, bad);
+        DamagedAnywhere(file);
 
         CffFont();
+    }
+
+    /// <summary>
+    /// A font damaged anywhere, not only in its header, and then used: laid out with kerning and ligatures, and subset
+    /// when the document is saved. Each load either fails with a documented exception or gives a font that saves.
+    /// Glyph locations out of order once made the subset fail with ArgumentOutOfRangeException at save time.
+    /// </summary>
+    private static void DamagedAnywhere(byte[] file)
+    {
+        int iterations = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_ITERATIONS"), out int n) ? n * 2 : 300;
+        var rng = new Random(int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int s) ? s : 11);
+        const string sample = "Ääkköset ÅÉÜ fi fl ffi AVATAR Ωμέγα Жук 0123 ĄČĘĖĮŠŲŪŽ";
+        int bad = 0;
+        for (int i = 0; i < iterations; i++)
+        {
+            byte[] m = (byte[])file.Clone();
+            for (int k = rng.Next(1, 20); k > 0; k--) m[rng.Next(12, m.Length)] = (byte)rng.Next(256);
+            try
+            {
+                TrueTypeFont face = TrueTypeFont.Load(m);
+                var doc = new PdfDocument();
+                var style = new Arkki.Pdf.Layout.TextStyle(new Arkki.Pdf.Layout.FontFamily(doc.AddFont(face), doc.AddFont(face)), 10) { Kerning = true, Ligatures = true };
+                new Arkki.Pdf.Layout.FlowDocument { Content = new Arkki.Pdf.Layout.TextBlock(sample, style) }.RenderTo(doc);
+                doc.ToArray();
+            }
+            catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
+            catch (Exception e) { if (bad++ < 3) Console.WriteLine("  damaged font: " + e.GetType().Name + " " + e.Message); }
+        }
+        Equal($"{iterations} fonts damaged anywhere load and save, or fail with a documented exception", 0, bad);
+
+        // The case that failed: a glyph location before the one of the glyph before it.
+        byte[] reversed = (byte[])file.Clone();
+        int locaAt = TableOffset(file, "loca");
+        reversed[locaAt + 2] = 0xFF; reversed[locaAt + 3] = 0xFF; // glyph 1 starts far beyond glyph 2
+        Throws<InvalidDataException>("glyph locations out of order are refused when the font is loaded", () => TrueTypeFont.Load(reversed));
+    }
+
+    private static int TableOffset(byte[] font, string tag)
+    {
+        int count = (font[4] << 8) | font[5];
+        for (int i = 0; i < count; i++)
+        {
+            int rec = 12 + i * 16;
+            if (System.Text.Encoding.ASCII.GetString(font, rec, 4) == tag)
+                return (font[rec + 8] << 24) | (font[rec + 9] << 16) | (font[rec + 10] << 8) | font[rec + 11];
+        }
+        throw new InvalidOperationException(tag);
     }
 
     /// <summary>An OpenType font with CFF outlines is embedded whole and renders. Uses a system font; skipped without one.</summary>
