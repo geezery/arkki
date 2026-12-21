@@ -16,6 +16,9 @@ internal static class ReaderLimits
     /// <summary>More characters than a page holds.</summary>
     public const int CharactersPerPage = 4_000_000;
 
+    /// <summary>More characters and widths than the fonts of a page have between them: some sixty fonts of 65 536 glyphs.</summary>
+    public const int FontEntries = 8_000_000;
+
     /// <summary>More entries than any real name tree or number tree has.</summary>
     public const int TreeEntries = 1_000_000;
 
