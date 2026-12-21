@@ -164,10 +164,11 @@ internal sealed class TemplateNode
     /// <summary>A length that must be there.</summary>
     public double RequiredLength(string key) => Length(key) ?? throw Error($"the key \"{key}\" is missing.");
 
-    /// <summary>A width that must be there: a length, or a share of what is left such as "*" or "2*".</summary>
+    /// <summary>A width that must be there: a length, a share of what is left such as "*" or "2*", or "auto".</summary>
     public Len RequiredWidth(string key)
     {
         if (!Find(key, out JsonElement v)) throw Error($"the key \"{key}\" is missing.");
+        if (v.ValueKind == JsonValueKind.String && v.ValueEquals("auto")) return Len.Auto();
         if (v.ValueKind == JsonValueKind.String && v.GetString() is { } text && text.EndsWith('*'))
         {
             if (text.Length == 1) return Len.Star();

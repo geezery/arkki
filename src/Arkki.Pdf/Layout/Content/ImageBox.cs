@@ -68,6 +68,16 @@ public sealed class ImageBox : Element
     /// <summary>Where the content sits in the width offered.</summary>
     internal HAlign Align => _align;
 
+    internal override double NaturalWidth
+    {
+        get
+        {
+            if (_fit == ImageFit.Cover) return _maxWidth;
+            double visibleWidth = _naturalWidth * (1 - _crop.Left - _crop.Right), visibleHeight = _naturalHeight * (1 - _crop.Top - _crop.Bottom);
+            return visibleWidth * Math.Min(_maxWidth / visibleWidth, _maxHeight / visibleHeight);
+        }
+    }
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height)
     {

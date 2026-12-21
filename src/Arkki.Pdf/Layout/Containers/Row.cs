@@ -15,6 +15,16 @@ public sealed class Row : Element
 
     /// <summary>Where a cell shorter than the row sits in it: at the top (the default), in the middle or at the bottom.</summary>
     public VAlign VerticalAlign { get => _verticalAlign; init => _verticalAlign = value.Checked(nameof(VerticalAlign)); }
+    internal override double NaturalWidth
+    {
+        get
+        {
+            double sum = Spacing * Math.Max(0, _cells.Count - 1);
+            foreach (var (len, child) in _cells) sum += len.IsAuto || len.IsStar ? child.NaturalWidth : len.Value;
+            return sum;
+        }
+    }
+
     /// <summary>The cells and their widths, left to right.</summary>
     internal IReadOnlyList<(Len Width, Element Child)> Cells => _cells;
 
@@ -26,7 +36,7 @@ public sealed class Row : Element
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
-        double[] widths = Len.Resolve(_cells.Select(c => c.Width).ToList(), width - Spacing * Math.Max(0, _cells.Count - 1));
+        double[] widths = Len.Resolve(_cells.Select(c => c.Width).ToList(), width - Spacing * Math.Max(0, _cells.Count - 1), i => _cells[i].Child.NaturalWidth);
         var placed = new List<(Fragment, double)>(_cells.Count);
         double x = 0, rowHeight = 0;
         for (int i = 0; i < _cells.Count; i++)

@@ -18,6 +18,14 @@ public abstract class Element
     /// </summary>
     internal virtual LayoutResult Layout(double width, double height, double page) => Layout(width, height);
 
+    /// <summary>
+    /// The width the element takes when nothing makes it wrap, in points: the longest line of a paragraph, an image's
+    /// width at its largest, a container's children side by side or one above the other. An automatic column
+    /// (<see cref="Len.Auto"/>) sizes itself from it. Zero for an element that cannot say, such as one written outside
+    /// the library.
+    /// </summary>
+    internal virtual double NaturalWidth => 0;
+
     /// <summary>Space wanted above the element when a <see cref="Column"/> stacks it below another; the larger of two neighbours' spaces wins.</summary>
     internal virtual double SpaceAbove => 0;
 

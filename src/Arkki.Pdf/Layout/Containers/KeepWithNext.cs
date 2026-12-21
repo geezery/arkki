@@ -22,6 +22,8 @@ public sealed class KeepWithNext(Element child) : Element
         return r.Remainder is null ? r : r with { Remainder = new KeepWithNext(r.Remainder) };
     }
 
+    internal override double NaturalWidth => Child.NaturalWidth;
+
     internal override double SpaceAbove => Child.SpaceAbove;
     internal override double SpaceBelow => Child.SpaceBelow;
 }

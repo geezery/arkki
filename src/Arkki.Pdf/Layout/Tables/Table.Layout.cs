@@ -7,14 +7,14 @@ public sealed partial class Table
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
-        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
+        double[] widths = ColumnWidths(width);
         var rows = new List<RowLayout>();
         double y = 0;
         int group = 0;
 
         if (Header is not null)
         {
-            RowLayout? header = FixedRow(Header, EffectiveHeaderStyle, widths, height, group++);
+            RowLayout? header = FixedRow(Header, EffectiveHeaderStyle, widths, height, group++, decimals: false);
             if (header is null) return LayoutResult.None(this);
             rows.Add(header);
             y = header.Height;
@@ -33,6 +33,16 @@ public sealed partial class Table
             openingAt = rows.Count;
             rows.Add(opening);
             y += opening.Height;
+        }
+        // A group that goes on from the page before is named again at the top of this part.
+        if (ContinuedGroup(_start) is { } continuing)
+        {
+            RowLayout? named = FitRow(continuing.Continued, EffectiveStyle(continuing.Style), widths, height - y, double.PositiveInfinity, group++,
+                continuing.Style?.VerticalAlign ?? VerticalAlign);
+            if (named is null) return LayoutResult.None(this);
+            named.Y = y;
+            rows.Add(named);
+            y += named.Height;
         }
         int fixedRows = rows.Count;
         double top = y;
@@ -129,7 +139,7 @@ public sealed partial class Table
                 // Rows that keep with the next ones move to the next page together with them, whole bands at a time.
                 int keep = index;
                 for (int j = index - 1; j >= _start; j--)
-                    if (j < keep && j + (_rows[j].Style?.KeepWithNext ?? 0) >= keep) keep = rows[fixedRows + (j - _start)].BandStart;
+                    if (j < keep && j + KeepCount(j) >= keep) keep = rows[fixedRows + (j - _start)].BandStart;
                 // On an empty page that would move every row and leave the same problem for the next page:
                 // the rows stay, and keeping them with the next ones is given up.
                 bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
@@ -165,6 +175,36 @@ public sealed partial class Table
             : new LayoutResult(LayoutStatus.Partial, fragment, new Table(this, index, head, headStarted));
     }
 
+    /// <summary>
+    /// The columns' widths for a table <paramref name="width"/> wide. Automatic columns are measured once over every
+    /// row and the header, so the widths stay the same on every page the table takes.
+    /// </summary>
+    private double[] ColumnWidths(double width)
+    {
+        if (!Columns.Any(c => c.Width.IsAuto)) return Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
+        AutoWidths cache = _auto;
+        if (cache.Width == width && cache.Rows == _rows.Count && cache.Widths is { } known) return known;
+        var natural = new double[Columns.Count];
+        void Measure(Cell cell)
+        {
+            if (cell.Columns != 1 || !Columns[cell.Column].Width.IsAuto) return;
+            natural[cell.Column] = Math.Max(natural[cell.Column], cell.Content.NaturalWidth + 2 * CellPaddingX);
+        }
+        if (Header is not null) foreach (Cell cell in Place(Header, null, exact: false)) Measure(cell);
+        foreach (BodyRow row in _rows) foreach (Cell cell in row.Cells) Measure(cell);
+        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width, i => natural[i]);
+        (cache.Width, cache.Rows, cache.Widths) = (width, _rows.Count, widths);
+        return widths;
+    }
+
+    /// <summary>The automatic column widths last worked out, shared by the parts of a table on later pages.</summary>
+    private sealed class AutoWidths
+    {
+        public double Width = double.NaN;
+        public int Rows = -1;
+        public double[]? Widths;
+    }
+
     private Cell[] CellsOf(int row) => row == _start && _head is not null ? _head : _rows[row].Cells;
 
     private RowStyle StyleOf(int row) => EffectiveStyle(_rows[row].Style);
@@ -196,8 +236,12 @@ public sealed partial class Table
     }
 
     /// <summary>A header, opening or footer row: laid out whole, with no cells spanning rows.</summary>
-    private RowLayout? FixedRow(Element[] cells, RowStyle style, double[] widths, double available, int group) =>
-        FitRow(Place(cells, null, exact: false), style, widths, available, double.PositiveInfinity, group, style.VerticalAlign ?? VerticalAlign);
+    private RowLayout? FixedRow(Element[] cells, RowStyle style, double[] widths, double available, int group, bool decimals = true)
+    {
+        Cell[] placed = Place(cells, null, exact: false);
+        if (decimals) Decimals(placed, register: false);
+        return FitRow(placed, style, widths, available, double.PositiveInfinity, group, style.VerticalAlign ?? VerticalAlign);
+    }
 
     /// <summary>Lays out one row that no cell joins to another; null when it does not fit whole.</summary>
     private RowLayout? FitRow(Cell[] cells, RowStyle style, double[] widths, double available, double bodyPage, int group, VAlign align)

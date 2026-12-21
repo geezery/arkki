@@ -8,6 +8,8 @@ public sealed class Box : Element
 
     /// <summary>The boxed element.</summary>
     public Element Child { get; }
+
+    internal override double NaturalWidth => Child.NaturalWidth + Left + Right;
     /// <summary>Space left of the child, in points.</summary>
     public double Left { get; init; }
     /// <summary>Space above the child, in points.</summary>

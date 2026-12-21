@@ -31,6 +31,8 @@ TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();
 TableFlowTests.Run();
+TableColumnTests.Run();
+TableGroupTests.Run();
 SectionTests.Run();
 TemplateTests.Run();
 ImageFitTests.Run();

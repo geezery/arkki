@@ -78,6 +78,25 @@ public sealed class TextBlock : Element
         init => _minLines = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(MinLinesAtBreak), value, "At least one line stays on each side of a page break.");
     }
 
+    private double _natural = -1;
+
+    internal override double NaturalWidth
+    {
+        get
+        {
+            if (_natural >= 0) return _natural;
+            // Wrapped with no limit, the paragraph breaks only at its own line breaks: its widest line is what it wants.
+            double widest = 0;
+            foreach (WrappedLine line in TextWrapper.Wrap(Spans, double.MaxValue, null, _tabStops))
+            {
+                double w = 0;
+                foreach (TextPiece piece in line.Pieces) w += piece.Width;
+                widest = Math.Max(widest, w);
+            }
+            return _natural = widest;
+        }
+    }
+
     internal override double SpaceAbove => _spaceBefore;
     internal override double SpaceBelow => _spaceAfter;
 

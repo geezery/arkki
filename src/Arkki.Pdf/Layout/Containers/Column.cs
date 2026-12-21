@@ -55,6 +55,16 @@ public sealed class Column : Element
     /// <summary>Adds a child at the bottom.</summary>
     public Column Add(Element child) { Children.Add(child); return this; }
 
+    internal override double NaturalWidth
+    {
+        get
+        {
+            double widest = 0;
+            for (int i = 0; i < Count; i++) widest = Math.Max(widest, At(i).NaturalWidth);
+            return widest;
+        }
+    }
+
     // The first child's space above and the last child's space below pass to the column, so they meet
     // the column's own neighbours instead of adding to them.
     internal override double SpaceAbove => Count > 0 ? At(0).SpaceAbove : 0;

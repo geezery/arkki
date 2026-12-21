@@ -9,6 +9,8 @@ public sealed class KeepTogether(Element child) : Element
     /// <summary>The element kept on one page.</summary>
     internal Element Child => child;
 
+    internal override double NaturalWidth => child.NaturalWidth;
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 

@@ -22,6 +22,8 @@ public sealed class BarcodeBox(BarcodeMatrix matrix, double width, double height
     internal string? Text { get; }
     /// <summary>The box's width in points, quiet zone included.</summary>
     internal double BoxWidth => width;
+
+    internal override double NaturalWidth => width;
     /// <summary>The box's height in points.</summary>
     internal double BoxHeight => height;
     /// <summary>Where the barcode sits in the width offered.</summary>
