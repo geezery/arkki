@@ -18,6 +18,9 @@ namespace Arkki.Pdf.Signing;
 /// </summary>
 public static class PdfSignatureVerifier
 {
+    /// <summary>More signatures than a document has. Each is hashed over most of the file, so thousands of them would take hours.</summary>
+    private const int MaxSignatures = 500;
+
     /// <summary>Verifies with the file's own data only; nothing is fetched.</summary>
     /// <param name="pdf">The signed file.</param>
     /// <param name="trustedRoots">Root certificates to build chains to; null skips the chain check.</param>
@@ -43,7 +46,9 @@ public static class PdfSignatureVerifier
         var dictionaries = new List<PdfDict>();
         foreach (var (name, field, sig) in SignatureFields.Find(reader))
         {
-            checkedSignatures.Add(await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false));
+            checkedSignatures.Add(checkedSignatures.Count < MaxSignatures
+                ? await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false)
+                : (new PdfSignatureInfo { FieldName = name, Problem = $"The file has more signatures than the {MaxSignatures} that are checked." }, 0));
             dictionaries.Add(sig);
         }
         JudgeLaterChanges(reader, pdf, checkedSignatures, dictionaries);
