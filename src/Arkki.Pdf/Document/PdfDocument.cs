@@ -173,25 +173,6 @@ public sealed partial class PdfDocument
     private readonly HashSet<PdfReader> _readers = [];
 
     /// <summary>
-    /// Opens an existing PDF for changes: every page is imported (and can be drawn on), along with the document
-    /// information, the language, the form fields, the bookmarks and the attachments. Save writes a new file; the
-    /// input is not changed.
-    /// </summary>
-    /// <param name="pdf">The file's bytes.</param>
-    /// <param name="password">The user or owner password of an encrypted file.</param>
-    public static PdfDocument Open(byte[] pdf, string? password = null)
-    {
-        PdfReader reader = PdfReader.Open(pdf, password);
-        var doc = new PdfDocument { PrintAtActualSize = false, Language = reader.Language };
-        PdfInfo info = reader.Info;
-        doc.Info.Title = info.Title; doc.Info.Author = info.Author; doc.Info.Subject = info.Subject;
-        doc.Info.Keywords = info.Keywords; doc.Info.Creator = info.Creator; doc.Info.CreationDate = info.CreationDate;
-        doc.ImportPages(reader);
-        doc.CarryOver(reader);
-        return doc;
-    }
-
-    /// <summary>
     /// Combines whole PDF files into one, in order. Resources that are identical across the
     /// inputs, such as a logo or a font subset repeated in every invoice of a batch, are stored once.
     /// </summary>
@@ -359,7 +340,7 @@ public sealed partial class PdfDocument
         // Bookmarks and attachments that came with an opened file are copied from it, like its pages.
         PageImporter Importer() => importer ??= new PageImporter(w, Compression);
         int outlineId = WriteOutline(w, ctx, Importer);
-        int namesId = WriteAttachments(w, created, Importer, out var associated);
+        int namesId = WriteAttachments(w, created, Importer, NamedDestinations(Importer), out var associated);
 
         b.Reset();
         b.Ascii("<< /Type /Catalog /Pages ").Int(pagesId).Ascii(" 0 R");
@@ -371,6 +352,7 @@ public sealed partial class PdfDocument
         if (PrintAtActualSize) b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
+        WriteNavigation(b, Importer);
         if (metadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, metadata, outputIntent: PdfA3b);
         if (associated.Count > 0)
         {

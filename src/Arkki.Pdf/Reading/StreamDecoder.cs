@@ -8,7 +8,16 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal static class StreamDecoder
 {
-    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve)
+    /// <summary>Decodes with the built-in limit, outside any reader's budget.</summary>
+    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve) =>
+        Decode(stream, resolve, ReaderLimits.DecodedStreamBytes, () => new InvalidDataException("A stream decodes to more than 256 MB; it is refused as a decompression bomb."));
+
+    /// <summary>Decodes a stream's data by its filters, up to a limit.</summary>
+    /// <param name="stream">The stream; its data is not changed.</param>
+    /// <param name="resolve">Follows references of the file the stream belongs to.</param>
+    /// <param name="maxBytes">What the stream may decode to: <see cref="ReaderLimits.DecodedStreamBytes"/>, or less.</param>
+    /// <param name="exceeded">Makes the exception for a stream that decodes to more.</param>
+    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve, long maxBytes, Func<Exception> exceeded)
     {
         PdfValue? filter = resolve(stream.Get("Filter"));
         PdfValue? parms = resolve(stream.Get("DecodeParms"));
@@ -25,21 +34,18 @@ internal static class StreamDecoder
             PdfDict? p = (parms is PdfArray pa ? (i < pa.Items.Count ? resolve(pa.Items[i]) : null) : parms) as PdfDict;
             data = name switch
             {
-                "FlateDecode" or "Fl" => Predict(Inflate(data), p, resolve),
+                "FlateDecode" or "Fl" => Predict(Inflate(data, maxBytes, exceeded), p, resolve),
                 _ => throw new NotSupportedException($"Stream filter /{name} is not supported here."),
             };
         }
         return data;
     }
 
-    /// <summary>The most one stream may decode to; more is treated as a decompression bomb.</summary>
-    internal const int MaxDecodedLength = 256 * 1024 * 1024;
-
-    private static byte[] Inflate(byte[] data)
+    private static byte[] Inflate(byte[] data, long maxBytes, Func<Exception> exceeded)
     {
         using var input = new MemoryStream(data);
         using var output = new MemoryStream(Math.Min(data.Length * 4 + 64, 1 << 20));
-        bool bomb = false;
+        bool over = false;
         try
         {
             using var z = new ZLibStream(input, CompressionMode.Decompress);
@@ -47,15 +53,11 @@ internal static class StreamDecoder
             int read;
             while ((read = z.Read(buffer)) > 0)
             {
-                if (output.Length + read > MaxDecodedLength)
-                {
-                    bomb = true;
-                    throw new InvalidDataException($"A stream decodes to more than {MaxDecodedLength / (1024 * 1024)} MB; it is refused as a decompression bomb.");
-                }
+                if (output.Length + read > maxBytes) { over = true; throw exceeded(); }
                 output.Write(buffer, 0, read);
             }
         }
-        catch (IOException e) when (!bomb)
+        catch (IOException e) when (!over)
         {
             // Truncated or slightly corrupt data: keep what was decoded (readers commonly do).
             if (output.Length == 0) throw new InvalidDataException("A compressed stream is damaged.", e);
@@ -73,8 +75,14 @@ internal static class StreamDecoder
         int colors = Int(parms, "Colors", 1, resolve);
         int bits = Int(parms, "BitsPerComponent", 8, resolve);
         int columns = Int(parms, "Columns", 1, resolve);
+        // Numbers no image has would give rows of no or negative length, which the loops below never get past.
+        if (colors is < 1 or > 1024 || bits is not (1 or 2 or 4 or 8 or 16) || columns < 1)
+            throw new InvalidDataException("A compressed stream has invalid /DecodeParms.");
         int bpp = Math.Max(1, (colors * bits + 7) / 8);
-        int rowLength = (colors * bits * columns + 7) / 8;
+        long rowBytes = ((long)colors * bits * columns + 7) / 8;
+        // Not one whole row: there is nothing to undo, and nothing to allocate for.
+        if (rowBytes > data.Length || data.Length == 0) return predictor == 2 ? data : [];
+        int rowLength = (int)rowBytes;
 
         if (predictor == 2)
         {

@@ -140,7 +140,7 @@ internal static class TextPositionTests
         Check("form: plain text has it too", withForm.ExtractText(0).Contains("Inside"), withForm.ExtractText(0));
 
         // More text than a page holds is refused rather than gathered.
-        byte[] flood = OnePage("/MediaBox [0 0 600 800]", "BT /F1 10 Tf (" + new string('a', TextRunBuilder.MaxCharacters + 1) + ") Tj ET");
+        byte[] flood = OnePage("/MediaBox [0 0 600 800]", "BT /F1 10 Tf (" + new string('a', ReaderLimits.CharactersPerPage + 1) + ") Tj ET");
         Throws<InvalidDataException>("a page with millions of characters is refused", () => PdfReader.Open(flood).ExtractTextRuns(0));
 
         // Text scaled to nothing has no box and no run.

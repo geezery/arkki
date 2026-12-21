@@ -245,8 +245,8 @@ byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
 ```
 
-`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks and attachments
-come along and are saved with the pages.
+`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks, attachments, page
+labels and named destinations come along and are saved with the pages.
 
 The reader (`PdfReader`) handles cross-reference tables and streams, object streams, incremental updates,
 damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256 with a
@@ -267,6 +267,47 @@ foreach (PdfBookmarkInfo b in reader.GetBookmarks())
 // Text with its box, in the canvas's coordinates: put a signature field next to the words "Signature:".
 PdfTextRun label = reader.FindText(0, "Signature:")[0];
 doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+```
+
+`SearchText` finds text also when the page draws it in pieces or wraps it onto the next line, `GetTextLines` gives a
+page in reading order, and `ExtractText` with a box reads one part of a page:
+
+```csharp
+foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", new PdfTextSearchOptions { IgnoreCase = true }))
+    Console.WriteLine($"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}");
+foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text);
+string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
+```
+
+`GetAnnotations` lists reviewers' comments, marked text and links:
+
+```csharp
+foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
+    Console.WriteLine($"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}");
+```
+
+`GetActiveContent` tells what a file from outside could do beyond showing pages, without running any of it:
+
+```csharp
+PdfActiveContent active = reader.GetActiveContent();
+if (active.HasJavaScript || active.HasLaunchActions || !active.IsComplete)
+    foreach (PdfActiveContentItem item in active.Items) Console.WriteLine(item);   // what, where, and what sets it off
+```
+
+A page is also known by its label, a place by its name and a sheet by its boxes:
+
+```csharp
+string? label = reader.GetPageLabels()?[0];                               // "iv"; null when the file has no labels
+foreach (PdfDestination d in reader.GetNamedDestinations()) Console.WriteLine($"{d.Name}: page {d.PageIndex + 1}");
+PdfRectangle trim = reader.GetPageBoxes(0).TrimBox;                       // in the file's coordinates, y up
+```
+
+More in the wiki: [Reading](https://github.com/geezery/arkki/wiki/Reading). A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
+`InvalidDataException`:
+
+```csharp
+var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };
+PdfReader upload = PdfReader.Open(stream, strict);
 ```
 
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
@@ -407,6 +448,8 @@ SHA-256/384/512.
   the signature in its box.
 - **Certification.** `Certification = PdfCertificationLevel.FormFilling` makes the first signature the
   author's, and says which later changes keep the document valid.
+- **Locked fields.** `FieldLock = PdfFieldLock.Only("price")` (or `All`, `AllExcept`) locks what the signer agreed
+  to, while the next party fills the rest and signs in turn.
 - **Keys held elsewhere.** A smart card, an HSM, a cloud key vault or a signing service implements
   `IExternalSigner`: Arkki builds the signature and asks only for the signature of one hash.
   `PdfSigner.SignAsync(pdf, externalSigner, options)`.
@@ -418,11 +461,18 @@ SHA-256/384/512.
   timestamp, the chain to your roots, and revocation with the information in the file. `VerifyAsync`
   fetches what the file lacks. Document timestamps are reported next to the signatures.
   Unreadable issuer certificates cannot establish a revocation path.
+- **Later changes.** `LaterChanges` says whether everything added after a signature is allowed by the certification
+  and the locks in the file, and `LaterChangeProblems` says in words what is not:
+
+  ```csharp
+  foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received))
+      if (s.LaterChanges is PdfLaterChanges.NotPermitted or PdfLaterChanges.Unknown)
+          Console.WriteLine($"{s.FieldName}: {string.Join(" ", s.LaterChangeProblems)}");
+  ```
 
 A viewer shows a signature as trusted when the certificate comes from a CA it trusts (for Adobe, the AATL
 or EU trusted lists); a certificate you issued yourself gives a valid but untrusted signature. Not
 included: RSA-PSS with external signers, signature policies, judging how fresh revocation information is,
-locking fields with a signature, checking that changes after a certification stay within what it allows,
 and signing encrypted files.
 
 ## Platforms and threads

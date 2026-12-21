@@ -5,6 +5,42 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `PdfReaderOptions`: limits stricter than the reader's own, for a service that takes files from anywhere. It
+  limits the bytes one stream and all streams together may decode to, the objects, the pages, the nesting and the
+  characters of a page, and carries the password. `PdfReader.Open` and `PdfDocument.Open` take it. A file over a
+  limit is refused with `InvalidDataException` that names the limit.
+- `PdfDocument.Open(Stream)`.
+- `PdfReader.SearchText` finds text the page draws in several pieces or wraps onto the next line, on one page or in the
+  whole document, and gives each match a box for every line it touches. `PdfTextSearchOptions` ignores case and
+  character forms (ligatures, full-width digits) and asks for whole words. `FindText` stays as it was.
+- `PdfReader.GetTextLines`: a page's text as lines in reading order. `ExtractText(pageIndex, PdfBox)`: the text
+  inside a rectangle of the page.
+- `PdfReader.GetAnnotations`: a page's comments, marked text, links and form field places, with their text, author,
+  date, colour, flags, the boxes they mark, the comment they reply to, and the address or place a link opens.
+- `PdfReader.GetActiveContent`: a report of what a file could make a viewer do (scripts, programs to start, addresses,
+  form submission, media, embedded files, XFA, data kept elsewhere), with the place and the trigger of each. Every
+  object is looked at, names written with escapes are recognised, and a part that cannot be read makes the report
+  incomplete instead of clean. Nothing is run.
+- `PdfReader.GetPageLabels` ("iv", "A-1"), `GetNamedDestinations` (the places links name, with page and position) and
+  `GetPageBoxes` (media, crop, bleed, trim and art box, with the standard's defaults).
+- A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps
+  its label when pages are moved or removed; a name whose page is removed goes with it.
+
+- `PdfSignatureOptions.FieldLock`: a signature can lock all form fields, the named ones or all but the named
+  (`PdfFieldLock.All`, `Only`, `AllExcept`; FieldMDP), also together with a certification. `PdfForm.Fill` already
+  refused to change locked fields.
+- `PdfSignatureInfo.LaterChanges` tells whether what was added to a file after a signature is allowed by its
+  signatures: `None`, `Permitted`, `NotPermitted` or `Unknown`, with the reasons in `LaterChangeProblems`. Every
+  update is compared with the version before it, object by object, against a list of what is allowed.
+
+### Fixed
+
+- A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
+  with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
+  are treated as damage.
+
 ## [1.1.0] - 2026-12-20
 
 Tables that split and carry totals, text and font features, canvas paths, a PDF page as a graphic, form

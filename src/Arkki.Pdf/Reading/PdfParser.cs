@@ -8,10 +8,17 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal sealed class PdfParser(ReadOnlyMemory<byte> data)
 {
-    private const int MaxDepth = 256;
-
     public ReadOnlyMemory<byte> Data { get; } = data;
     public int Position { get; set; }
+
+    /// <summary>
+    /// True once something was read that other readers may read differently: a key given twice, a stream of another
+    /// length than it says, a word that means nothing. Reading a file goes on; judging what was changed in it does not.
+    /// </summary>
+    public bool IsIrregular { get; private set; }
+
+    /// <summary>How deep arrays and dictionaries may nest in one object.</summary>
+    public int MaxDepth { get; init; } = ReaderLimits.NestingDepth;
 
     /// <summary>Resolves an indirect /Length while a stream is parsed; null when lengths cannot be resolved.</summary>
     public Func<PdfRef, PdfValue?>? ResolveLength { get; init; }
@@ -80,7 +87,10 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
     /// <summary>Parses one object. Inside an indirect object a dictionary followed by "stream" becomes a <see cref="PdfStream"/>.</summary>
     public PdfValue ReadObject(bool allowStream = false, int depth = 0)
     {
-        if (depth > MaxDepth) throw new InvalidDataException("Objects are nested too deeply.");
+        if (depth > MaxDepth)
+            throw MaxDepth < ReaderLimits.NestingDepth
+                ? ReaderLimit.Exceeded($"Objects are nested more than {MaxDepth} deep", nameof(PdfReaderOptions.MaxNestingDepth))
+                : new InvalidDataException("Objects are nested too deeply.");
         SkipWhiteAndComments();
         ReadOnlySpan<byte> s = Span;
         if (Position >= s.Length) throw new InvalidDataException("Unexpected end of file.");
@@ -117,6 +127,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         if (token.Length == 0)
         {
             Position++; // a stray delimiter such as ')' or '>'; skip it rather than loop forever
+            IsIrregular = true;
             return PdfNull.Instance;
         }
         switch (token)
@@ -136,6 +147,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         }
         if (token[0] is '+' or '-' or '.' || char.IsAsciiDigit(token[0])) return new PdfNumber(NormalizeNumber(token));
         // An unknown keyword (for example "endobj" of a malformed object): treat as null.
+        IsIrregular = true;
         return PdfNull.Instance;
     }
 
@@ -164,6 +176,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             if (s[Position] != '/')
             {
                 // Garbage where a key should be: skip one value to resynchronise.
+                IsIrregular = true;
                 ReadObject(false, depth + 1);
                 continue;
             }
@@ -172,12 +185,13 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             if (Position < Span.Length && Span[Position] == '>' && Position + 1 < Span.Length && Span[Position + 1] == '>')
             {
                 entries.Add(new(key, PdfNull.Instance));
+                IsIrregular = true;
                 continue;
             }
             PdfValue value = ReadObject(false, depth + 1);
             // A later duplicate key wins, as in most readers.
             int existing = entries.FindIndex(e => e.Key == key);
-            if (existing >= 0) entries[existing] = new(key, value);
+            if (existing >= 0) { entries[existing] = new(key, value); IsIrregular = true; }
             else entries.Add(new(key, value));
         }
         return entries;
@@ -205,6 +219,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         else
         {
             // Missing or wrong /Length: find "endstream" and trim the end-of-line before it.
+            IsIrregular = true;
             int end = s[start..].IndexOf("endstream"u8);
             if (end < 0) throw new InvalidDataException($"Stream at byte {start} has no 'endstream'.");
             length = end;

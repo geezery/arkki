@@ -5,6 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using Arkki.Pdf.Internal;
 using Arkki.Pdf.Reading;
 using Arkki.Pdf.Signing.Internal;
+using Arkki.Pdf.Signing.Internal.Changes;
 
 namespace Arkki.Pdf.Signing;
 
@@ -32,8 +33,13 @@ public static class PdfSignatureVerifier
         var reader = PdfReader.Open(pdf);
         Dss dss = Dss.Read(reader);
         var checkedSignatures = new List<(PdfSignatureInfo Info, long End)>();
+        var dictionaries = new List<PdfDict>();
         foreach (var (name, field, sig) in SignatureFields.Find(reader))
+        {
             checkedSignatures.Add(await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false));
+            dictionaries.Add(sig);
+        }
+        JudgeLaterChanges(reader, pdf, checkedSignatures, dictionaries);
 
         // B-LTA: a valid document timestamp made after the signature protects it and its validation data.
         var result = new List<PdfSignatureInfo>(checkedSignatures.Count);
@@ -44,6 +50,20 @@ public static class PdfSignatureVerifier
             result.Add(archived ? info with { Level = PadesLevel.BaselineLTA } : info);
         }
         return result;
+    }
+
+    /// <summary>What followed each signature that holds. One that does not says nothing about any version of the file.</summary>
+    private static void JudgeLaterChanges(PdfReader reader, byte[] pdf, List<(PdfSignatureInfo Info, long End)> signatures, List<PdfDict> dictionaries)
+    {
+        long first = signatures.Where(s => s.Info.IsIntact).Select(s => s.End).DefaultIfEmpty(0).Min();
+        var changes = new LaterChanges(reader, pdf);
+        for (int i = 0; i < signatures.Count; i++)
+        {
+            var (info, end) = signatures[i];
+            var (verdict, problems) = info.IsIntact ? changes.After(info.FieldName, dictionaries[i], end, first)
+                : (PdfLaterChanges.Unknown, ["The signature is not intact, so what it was made for is not known."]);
+            signatures[i] = (info with { LaterChanges = verdict, LaterChangeProblems = problems }, end);
+        }
     }
 
     private static async Task<(PdfSignatureInfo Info, long End)> CheckAsync(PdfReader reader, byte[] pdf, string name, PdfDict field, PdfDict sig,

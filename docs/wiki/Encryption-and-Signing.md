@@ -199,6 +199,40 @@ byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions
 `Fill` refuses a file certified with `NoChanges`, and fields that a signature
 has locked; see [[Forms]].
 
+## Lock fields when signing
+
+When several people fill and sign one form in turn, each signature can lock the
+fields its signer agreed to:
+
+```csharp
+// The seller signs and locks its own part.
+byte[] sold = PdfSigner.Sign(pdf, sellerCert, new PdfSignatureOptions
+{
+    FieldName = "seller.signature",
+    Certification = PdfCertificationLevel.FormFilling,
+    FieldLock = PdfFieldLock.Only("seller.name", "price"),
+});
+
+// The buyer fills the rest, signs last and locks everything.
+byte[] answered = PdfForm.Fill(sold, form => form.SetValue("buyer.name", "Maija Meikäläinen"));
+byte[] bought = PdfSigner.Sign(answered, buyerCert, new PdfSignatureOptions
+{
+    FieldName = "buyer.signature",
+    FieldLock = PdfFieldLock.All,
+});
+```
+
+| `PdfFieldLock` | Locks |
+|---|---|
+| `All` | Every field, empty signature fields included |
+| `Only(names)` | The named fields |
+| `AllExcept(names)` | Every field but the named; name the signature fields others will sign |
+
+A name is a field's full name, or a group's ("buyer" for `buyer.name` and
+`buyer.signature`). A name the document does not have is refused. `PdfForm.Fill`
+refuses to change a locked field, and so do other programs that follow the
+standard. Anyone can still edit the bytes: the receiver checks `LaterChanges`, below.
+
 ## Keys held elsewhere
 
 When the private key is on a smart card or in a hardware security module, a
@@ -300,6 +334,7 @@ repeated.
 | `FieldName` | The signature field's name, `Signature1` by default. An empty signature field of that name is signed; otherwise a new field is added, and the name must be free, so give a second signature another name. |
 | `Appearance` | Draws the signature on the page. Without it a new field is invisible, and an existing field that has a box gets the default appearance. |
 | `Certification` | Makes this a certification signature |
+| `FieldLock` | The form fields nobody may change after this signature |
 | `Reason`, `Location`, `ContactInfo` | Shown by viewers |
 | `SignerName` | The signer's name; the certificate's common name when not set |
 | `SigningTime` | The claimed signing time; now when not set |
@@ -323,6 +358,7 @@ timestamps are listed with the signatures.
 |---|---|
 | `IsIntact` | The signed bytes have not changed and the signature value matches the embedded certificate |
 | `CoversWholeDocument` | Nothing was added to the file after this signature (later signatures and validation data are added after it) |
+| `LaterChanges`, `LaterChangeProblems` | Whether what was added after this signature is allowed, and if not, why; see below |
 | `Level` | `BaselineB`, `BaselineT`, `BaselineLT`, `BaselineLTA`, or `None` when it is not a PAdES signature, is a document timestamp, or its value is broken |
 | `HasTimestamp`, `TimestampValid`, `TimestampTime` | The signature timestamp; for a document timestamp, the time it proves the file existed at |
 | `IsDocumentTimestamp` | Not anyone's signature, but an authority's proof of when the file existed |
@@ -340,6 +376,52 @@ The levels above B-T:
   lists and OCSP responses say every certificate on them was good.
 - `BaselineLTA`: B-LT plus a valid document timestamp added after the
   signature.
+
+### Changes after a signature
+
+A PDF can be added to after it is signed: that is how the next person fills in a
+field or signs. The signature stays intact, so `IsIntact` alone does not say that
+you see what the signer saw. `LaterChanges` does:
+
+```csharp
+foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received, trustedRoots))
+{
+    bool good = s.IsIntact && s.LaterChanges is PdfLaterChanges.None or PdfLaterChanges.Permitted;
+    Console.WriteLine($"{s.FieldName}: {(good ? "good" : "look closer")}, later changes {s.LaterChanges}");
+    foreach (string problem in s.LaterChangeProblems)
+        Console.WriteLine("  " + problem);   // "The form field 'price' was filled in, but the signature 'Seller' locked it."
+}
+```
+
+| `PdfLaterChanges` | Meaning |
+|---|---|
+| `None` | Nothing was added |
+| `Permitted` | Everything added is of a kind the document's signatures allow |
+| `NotPermitted` | Something else was changed |
+| `Unknown` | It cannot be judged: the signature is not intact, or the additions are written so that programs may read them differently. Treat it as not permitted. |
+
+What is allowed depends on the strictest certification in the file when the change
+was made:
+
+| Change | `NoChanges` | `FormFilling` | `FormFillingAndAnnotations`, or not certified |
+|---|---|---|---|
+| Validation data, invisible document timestamps | yes | yes | yes |
+| Filling fields no signature has locked | no | yes | yes |
+| Signing, also in a new signature field | no | yes | yes |
+| Adding, changing and removing comments and links | no | no | yes |
+| Anything else: pages, scripts, attachments, the document information, a signed or locked field | no | no | no |
+
+- The list is of what is allowed. A change it does not know is not permitted, also
+  when it is harmless, such as another program's new modification date in the
+  document information.
+- A permitted change can still be seen. A new signature's picture or a comment may
+  lie over the text of a page, and a filled field shows what was filled in: look at
+  the page, or compare it with the version that was signed.
+- An application that needs certain signatures should check that they are there. A
+  signature whose field was taken out of the form is not listed at all.
+- Other verifiers draw the line elsewhere. pyHanko does not judge comments, takes a
+  new signature field after a certification for a breach, and lets changes to the
+  document information pass.
 
 ### Revocation
 
@@ -383,6 +465,4 @@ yourself gives a valid but untrusted signature.
 - Signature policies (PAdES-EPES) and checks of certificate policies
 - Judging how fresh revocation information is
 - VRI dictionaries in the document security store
-- Locking fields with a signature (FieldMDP); `PdfForm.Fill` obeys the locks a file has
 - Signing encrypted PDFs
-- Checking that changes made after a certification stay within what it allows

@@ -20,8 +20,8 @@ internal sealed class TextFonts(PdfReader reader)
         int codeBytes = composite ? 2 : 1;
         if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
         {
-            try { (map, int bytes) = ParseCMap(StreamDecoder.Decode(cmap, reader.Resolve)); if (bytes > 0) codeBytes = bytes; }
-            catch (Exception e) when (e is NotSupportedException or InvalidDataException) { }
+            try { (map, int bytes) = ParseCMap(reader.Decode(cmap)); if (bytes > 0) codeBytes = bytes; }
+            catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { }
         }
 
         var widths = new Dictionary<int, double>();

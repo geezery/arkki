@@ -51,10 +51,31 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count.
+- **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
+  guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
+  over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
+  both find is reported once. Unicode compatibility folding uses a 13 kB table of Arkki's own (`UnicodeFolding`),
+  since .NET's `Normalize` depends on the machine's ICU and does nothing in invariant mode.
+- **Changes after a signature.** `LaterChanges` opens the file as it was at the end of each update (`OpenRevision`: the
+  bytes up to there are that version). `RevisionChain` first requires the update to be plain: whole objects, a
+  cross-reference that lists exactly them, nothing in between, nothing two programs could read differently
+  (`PdfParser.IsIrregular`). `UpdateJudge` then compares the two versions and has each changed object explained by a
+  rule; what is left is not permitted. An object is explained by its role only if nothing used it in another role
+  before (`References`), so a file prepared before signing, with a page's picture that is also a field's, is caught.
+- **Active content.** `ActiveContentReader` visits the places the standard gives actions, to tell where each is and what
+  sets it off, then walks every object for actions and embedded files it has not seen. The second pass is what makes
+  the report trustworthy: a new or odd place is still found. Keys and names are compared decoded, damage sets
+  `IsComplete` to false, and steps and findings are limited.
+- **Limits.** The reader's built-in limits are constants in `ReaderLimits`. The ones an application may tighten are
+  `PdfReaderOptions`, which takes its defaults and maximums from there. Damage is worked around where it can be (an
+  unreadable stream is passed over, a broken cross-reference rebuilt), but a file over a limit the application set is
+  refused: `ReaderLimit` marks that exception so no recovery path swallows it. All decoding goes through
+  `PdfReader.Decode`, which keeps the total.
 - **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
   attachments. They stay objects of the source and are copied when the document is saved, like the
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
-  as stored.
+  as stored. Page labels are kept with the pages they belong to and written again as ranges; named
+  destinations keep their names byte for byte, because the copied links use them.
 - **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
   attachment and four properties in the XMP. The core has the general hooks (an attachment's
   relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the

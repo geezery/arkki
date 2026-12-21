@@ -40,6 +40,9 @@ public sealed partial class PdfReader
     /// just the found text and its box: for putting a signature field next to "Signature:", say. The text is looked
     /// for inside each run of <see cref="ExtractTextRuns"/>, so it is found when it lies on one line; letters are
     /// compared one by one, with or without regard to case.
+    /// <para>Use this for a short label that is written in one go. For text that the page may draw in several pieces or
+    /// wrap onto the next line, for a whole document, or for whole words, use
+    /// <see cref="SearchText(int, string, PdfTextSearchOptions?)"/>.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
     public IReadOnlyList<PdfTextRun> FindText(int pageIndex, string text, bool ignoreCase = false)

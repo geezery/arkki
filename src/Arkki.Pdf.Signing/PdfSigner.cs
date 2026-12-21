@@ -215,6 +215,12 @@ public static partial class PdfSigner
         if (options.Certification != PdfCertificationLevel.None && signedBefore)
             throw new InvalidOperationException("A certification signature must be the document's first signature, and this document is already signed.");
 
+        // The lock is written twice, as the standard asks: in the signature, where it is signed, and in its field. A field
+        // of a file that is already signed is left as it is but for its value: to a strict verifier a new entry in it is
+        // a change the earlier signature did not allow, and the signature's own copy is the one that counts.
+        PdfFieldLock? fieldLock = docTimestamp ? null : options.FieldLock;
+        fieldLock?.Validate(fields, options.FieldName);
+
         int Appearance(PdfSignatureAppearance look, double width, double height) =>
             AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options));
 
@@ -226,6 +232,15 @@ public static partial class PdfSigner
                 throw new ArgumentException($"The document already has a field named '{options.FieldName}'.", nameof(options));
             if (reader.Resolve(field.Get("V")) is not (null or PdfNull))
                 throw new ArgumentException($"The signature field '{options.FieldName}' is already signed.", nameof(options));
+            if (fieldLock is not null)
+            {
+                if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock)
+                {
+                    if (!signedBefore) field = IncrementalUpdate.With(field, "Lock", PutLock(update, fieldLock));
+                }
+                else if (!fieldLock.Matches(reader, ownLock))
+                    throw new ArgumentException($"The signature field '{options.FieldName}' was made with a lock of its own, which is not the one given.", nameof(options));
+            }
             int widgetId = existing.Widgets.Count > 0 ? existing.Widgets[0] : existing.ObjectNumber;
             PdfDict widget = widgetId == existing.ObjectNumber ? field : reader.GetObject(widgetId) as PdfDict ?? field;
             double[] rect = reader.ReadRect(widget.Get("Rect")) ?? [0, 0, 0, 0];
@@ -277,6 +292,7 @@ public static partial class PdfSigner
                 PdfSerializer.Write(widget, RectArray(page, look), IncrementalUpdate.MapRef);
                 widget.Ascii(" /AP << /N ").Int(Appearance(look, look.Width, look.Height)).Ascii(" 0 R >>");
             }
+            if (fieldLock is not null) widget.Ascii(" /Lock ").Int(PutLock(update, fieldLock).Id).Ascii(" 0 R");
             widget.Ascii(" /F 132 /P ").Ascii(IncrementalUpdate.MapRef(page.Ref)).Ascii(" >>");
             update.Put(widgetId, widget.Span);
 
@@ -315,9 +331,16 @@ public static partial class PdfSigner
             Text(sig, "Reason", options.Reason);
             Text(sig, "Location", options.Location);
             Text(sig, "ContactInfo", options.ContactInfo);
-            if (options.Certification != PdfCertificationLevel.None)
-                sig.Ascii(" /Reference [<< /Type /SigRef /TransformMethod /DocMDP /TransformParams << /Type /TransformParams /P ")
-                    .Int((int)options.Certification).Ascii(" /V /1.2 >> >>]");
+            bool certifies = options.Certification != PdfCertificationLevel.None;
+            if (certifies || fieldLock is not null) sig.Ascii(" /Reference [");
+            if (certifies)
+                sig.Ascii("<< /Type /SigRef /TransformMethod /DocMDP /TransformParams << /Type /TransformParams /P ")
+                    .Int((int)options.Certification).Ascii(" /V /1.2 >> >>");
+            if (fieldLock is not null)
+                sig.Ascii(certifies ? " " : "").Ascii("<< /Type /SigRef /TransformMethod /FieldMDP /DigestMethod /SHA256 /Data ")
+                    .Ascii(IncrementalUpdate.MapRef(update.RootRef)).Ascii(" /TransformParams << /Type /TransformParams ")
+                    .Bytes(Encoding.Latin1.GetBytes(fieldLock.Entries())).Ascii(" /V /1.2 >> >>");
+            if (certifies || fieldLock is not null) sig.Ascii("]");
         }
         sig.Ascii(" >>");
         update.Put(sigId, sig.Span);
@@ -326,6 +349,13 @@ public static partial class PdfSigner
         long contentsStart = bodyStart[sigId] + contentsOffset;
         long contentsEnd = contentsStart + reserved * 2 + 2;
         return new Placeholder(file, contentsStart, contentsEnd, bodyStart[sigId] + byteRangeOffset, byteRangeLength);
+    }
+
+    private static PdfOutputRef PutLock(IncrementalUpdate update, PdfFieldLock fieldLock)
+    {
+        int id = update.Reserve();
+        update.Put(id, Encoding.Latin1.GetBytes($"<< /Type /SigFieldLock {fieldLock.Entries()} >>"));
+        return new PdfOutputRef(id);
     }
 
     /// <summary>

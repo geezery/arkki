@@ -78,7 +78,7 @@ internal sealed class Dss
             refs.Add(item);
             if (reader.Resolve(item) is not PdfStream stream) continue;
             byte[]? data = null;
-            try { data = StreamDecoder.Decode(stream, reader.Resolve); }
+            try { data = reader.Decode(stream); }
             catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
             if (data is not null) yield return (item, data);
         }

@@ -147,6 +147,28 @@ internal static class ReadmeTests
         toSign.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
         Check("README reading examples run", read.GetAttachments().Count == 1 && read.GetBookmarks().Count == 1 && toSign.ToArray().Length > contractPdf.Length);
 
+        {
+            PdfReader found = PdfReader.Open(contractPdf);
+            foreach (PdfTextMatch m in found.SearchText("signature:", new PdfTextSearchOptions { IgnoreCase = true }))
+                Check("README: searched text has its page and a box", m.PageIndex == 0 && m.Boxes.Count == 1 && $"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}".Length > 0);
+            foreach (PdfTextLine line in found.GetTextLines(0)) Equal("README: a line of the page", "Signature:", line.Text);
+            foreach (PdfAnnotationInfo a in found.GetAnnotations(0))
+                Check("README: an annotation", a.Kind == PdfAnnotationKind.Widget && $"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}".Length > 0);
+            PdfActiveContent active = found.GetActiveContent();
+            Check("README: nothing active in it", !(active.HasJavaScript || active.HasLaunchActions || !active.IsComplete), string.Join("; ", active.Items));
+            string? pageLabel = found.GetPageLabels()?[0];
+            foreach (PdfDestination d in found.GetNamedDestinations()) Check("README: no names", false, $"{d.Name}: page {d.PageIndex + 1}");
+            PdfRectangle trim = found.GetPageBoxes(0).TrimBox;
+            Check("README: labels and boxes", pageLabel is null && trim.Width > 500);
+            Equal("README: the text of a part of the page", "Signature:", found.ExtractText(0, new PdfBox(50, 680, 220, 60)));
+        }
+        using (var stream = new MemoryStream(stamped))
+        {
+            var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };
+            PdfReader upload = PdfReader.Open(stream, strict);
+            Equal("README: a file within the limits opens", read.PageCount, upload.PageCount);
+        }
+
         // PDF/A-3b with the hooks for hybrid invoices
         var hybrid = new PdfDocument { PdfA3b = true };
         hybrid.AddPage().Canvas.Text(hybrid.AddFont(TestData.Regular), 11, 60, 100, "Invoice");
@@ -199,6 +221,8 @@ internal static class ReadmeTests
         foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, issuerCertificates))
             _ = $"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}, trusted {s.ChainTrusted}, revocation {s.Revocation}";
         formPage.AddSignatureField("approval", 50, 300, 200, 60);
+        byte[] locked = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", FieldLock = PdfFieldLock.AllExcept("approval") });
+        Check("README: a signature that locks fields", PdfSignatureVerifier.Verify(locked)[0].IsIntact);
         byte[] inField = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", Certification = PdfCertificationLevel.FormFilling });
         byte[] filledSigned = PdfForm.Fill(inField, form =>
         {
@@ -206,6 +230,10 @@ internal static class ReadmeTests
             form.SetChecked("newsletter", true);
         });
         Check("README: a certified file filled by appending keeps its signature", PdfSignatureVerifier.Verify(filledSigned)[0].IsIntact);
+        byte[] received = filledSigned;
+        foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received))
+            if (s.LaterChanges is PdfLaterChanges.NotPermitted or PdfLaterChanges.Unknown)
+                Check("README: filling is a permitted change", false, $"{s.FieldName}: {string.Join(" ", s.LaterChangeProblems)}");
         byte[] external = PdfSigner.SignAsync(pdf, pki.External(pki.Signer), new PdfSignatureOptions()).GetAwaiter().GetResult();
 
         Check("README examples run", reader.PageCount > 1 && signed.Length > pdf.Length && visible.Length > signed.Length
