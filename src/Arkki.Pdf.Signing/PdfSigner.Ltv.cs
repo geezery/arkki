@@ -71,7 +71,7 @@ public static partial class PdfSigner
                 if (have.Check(certificate, issuer, DateTimeOffset.UtcNow, timeProven: false).Status != CertificateStatus.Unknown) continue;
 
                 byte[]? ocsp = await revocation.GetOcspResponseAsync(certificate, issuer, cancellationToken).ConfigureAwait(false);
-                if (ocsp is not null && OcspResponse.TryParse(ocsp) is { } parsed && parsed.Find(certificate, issuer) is not null && parsed.IsFrom(issuer))
+                if (ocsp is not null && OcspResponse.TryParse(ocsp) is { } parsed && parsed.Find(certificate, issuer) is { Status: 0 or 1 } && parsed.IsFrom(issuer))
                 {
                     newOcsps[Convert.ToHexString(SHA256.HashData(ocsp))] = ocsp;
                     foreach (X509Certificate2 responder in parsed.Certificates) needed[responder.Thumbprint] = responder;

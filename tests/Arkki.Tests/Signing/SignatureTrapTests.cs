@@ -36,6 +36,7 @@ internal static class SignatureTrapTests
         RevokedInOneOfTwo(pki, roots, stamped);
         PartialLists(pki, roots, stamped);
         TimestampBeforeTheData(pki, roots, stamped);
+        UnknownToTheResponder(pki, roots, stamped);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
