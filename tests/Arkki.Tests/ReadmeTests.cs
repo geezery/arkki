@@ -147,6 +147,13 @@ internal static class ReadmeTests
         toSign.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
         Check("README reading examples run", read.GetAttachments().Count == 1 && read.GetBookmarks().Count == 1 && toSign.ToArray().Length > contractPdf.Length);
 
+        {
+            PdfReader found = PdfReader.Open(contractPdf);
+            foreach (PdfTextMatch m in found.SearchText("signature:", new PdfTextSearchOptions { IgnoreCase = true }))
+                Check("README: searched text has its page and a box", m.PageIndex == 0 && m.Boxes.Count == 1 && $"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}".Length > 0);
+            foreach (PdfTextLine line in found.GetTextLines(0)) Equal("README: a line of the page", "Signature:", line.Text);
+            Equal("README: the text of a part of the page", "Signature:", found.ExtractText(0, new PdfBox(50, 680, 220, 60)));
+        }
         using (var stream = new MemoryStream(stamped))
         {
             var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };

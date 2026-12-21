@@ -269,7 +269,17 @@ PdfTextRun label = reader.FindText(0, "Signature:")[0];
 doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
 ```
 
-A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
+`SearchText` finds text also when the page draws it in pieces or wraps it onto the next line, `GetTextLines` gives a
+page in reading order, and `ExtractText` with a box reads one part of a page:
+
+```csharp
+foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", new PdfTextSearchOptions { IgnoreCase = true }))
+    Console.WriteLine($"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}");
+foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text);
+string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
+```
+
+More in the wiki: [Reading](https://github.com/geezery/arkki/wiki/Reading). A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
 `InvalidDataException`:
 
 ```csharp

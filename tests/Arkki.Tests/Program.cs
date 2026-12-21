@@ -65,6 +65,7 @@ PageGraphicTests.Run();
 StampNameTests.Run();
 TextExtractionTests.Run();
 TextPositionTests.Run();
+TextSearchTests.Run();
 FileSizeTests.Run();
 ImageTests.Run();
 EditingTests.Run();

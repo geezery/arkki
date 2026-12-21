@@ -12,6 +12,11 @@ project uses [semantic versioning](https://semver.org/).
   characters of a page, and carries the password. `PdfReader.Open` and `PdfDocument.Open` take it. A file over a
   limit is refused with `InvalidDataException` that names the limit.
 - `PdfDocument.Open(Stream)`.
+- `PdfReader.SearchText` finds text the page draws in several pieces or wraps onto the next line, on one page or in the
+  whole document, and gives each match a box for every line it touches. `PdfTextSearchOptions` ignores case and
+  character forms (ligatures, full-width digits) and asks for whole words. `FindText` stays as it was.
+- `PdfReader.GetTextLines`: a page's text as lines in reading order. `ExtractText(pageIndex, PdfBox)`: the text
+  inside a rectangle of the page.
 
 ### Fixed
 

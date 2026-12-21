@@ -45,4 +45,31 @@ public sealed class PdfTextRun
     /// <summary>A part of the run, with the box of just those characters.</summary>
     internal PdfTextRun Slice(int start, int length) =>
         new(Text.Substring(start, length), _points[(start * 4)..((start + length) * 4)], _ascentX, _ascentY, _descentX, _descentY, FontSize);
+
+    internal PdfBox Box => new(X, Y, Width, Height);
+
+    /// <summary>
+    /// The direction the text is written in, as a unit vector in canvas coordinates: (1, 0) for ordinary text. A run
+    /// too short to tell is taken to read across the direction its letters stand in.
+    /// </summary>
+    internal (double X, double Y) Direction
+    {
+        get
+        {
+            double dx = _points[^2] - _points[0], dy = _points[^1] - _points[1], length = Math.Sqrt(dx * dx + dy * dy);
+            if (length > 1e-6) return (dx / length, dy / length);
+            double up = Math.Sqrt(_ascentX * _ascentX + _ascentY * _ascentY);
+            return up > 0 ? (-_ascentY / up, _ascentX / up) : (1, 0);
+        }
+    }
+
+    /// <summary>Where the baseline starts and ends.</summary>
+    internal (double X0, double Y0, double X1, double Y1) Baseline => (_points[0], _points[1], _points[^2], _points[^1]);
+
+    /// <summary>The centre of one character's box.</summary>
+    internal (double X, double Y) CenterOf(int index)
+    {
+        int p = index * 4;
+        return ((_points[p] + _points[p + 2] + _ascentX + _descentX) / 2, (_points[p + 1] + _points[p + 3] + _ascentY + _descentY) / 2);
+    }
 }

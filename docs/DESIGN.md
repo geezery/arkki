@@ -51,6 +51,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count.
+- **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
+  guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
+  over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
+  both find is reported once. Unicode compatibility folding uses a 13 kB table of Arkki's own (`UnicodeFolding`),
+  since .NET's `Normalize` depends on the machine's ICU and does nothing in invariant mode.
 - **Limits.** The reader's built-in limits are constants in `ReaderLimits`. The ones an application may tighten are
   `PdfReaderOptions`, which takes its defaults and maximums from there. Damage is worked around where it can be (an
   unreadable stream is passed over, a broken cross-reference rebuilt), but a file over a limit the application set is
