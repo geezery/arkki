@@ -116,7 +116,8 @@ public sealed partial class Table
         }
 
         Cell[]? head = null;
-        bool headStarted = false;
+        bool headStarted = false, keptBack = false;
+        double roomAtBreak = room - y;
         if (index < _rows.Count)
         {
             int end = BandEnd(index);
@@ -147,6 +148,7 @@ public sealed partial class Table
                 {
                     rows.RemoveRange(fixedRows + (keep - _start), index - keep);
                     index = keep;
+                    keptBack = true;
                     y = rows.Count > 0 ? rows[^1].Y + rows[^1].Height : 0;
                 }
             }
@@ -170,9 +172,14 @@ public sealed partial class Table
         }
 
         var fragment = new TableFragment(this, rows, width, y);
-        return last
-            ? LayoutResult.Full(fragment)
-            : new LayoutResult(LayoutStatus.Partial, fragment, new Table(this, index, head, headStarted));
+        if (last) return LayoutResult.Full(fragment);
+        var next = new Table(this, index, head, headStarted);
+        PageBreakKind kind = head is not null ? PageBreakKind.Split : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
+        double? needed = kind == PageBreakKind.MovedWhole && !HasSpans(index)
+            ? FitRow(CellsOf(index), StyleOf(index), widths, double.PositiveInfinity, bodyPage, 0, AlignOf(index))?.Height : null;
+        next.Note = new BreakNote(kind, $"in {BreakNote.Describe(this)}", this, Math.Max(0, roomAtBreak), width, page)
+            { Name = $"row {index + 1} of {_rows.Count}", Needed = needed };
+        return new LayoutResult(LayoutStatus.Partial, fragment, next);
     }
 
     /// <summary>

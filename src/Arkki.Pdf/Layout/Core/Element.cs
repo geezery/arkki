@@ -26,6 +26,9 @@ public abstract class Element
     /// </summary>
     internal virtual double NaturalWidth => 0;
 
+    /// <summary>On an element that is the rest of another for the next page: why that one broke. Read by <see cref="FlowDocument.Diagnose"/>.</summary>
+    internal BreakNote? Note { get; set; }
+
     /// <summary>Space wanted above the element when a <see cref="Column"/> stacks it below another; the larger of two neighbours' spaces wins.</summary>
     internal virtual double SpaceAbove => 0;
 

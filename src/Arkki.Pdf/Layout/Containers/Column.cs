@@ -94,6 +94,7 @@ public sealed class Column : Element
             }
 
             // Child i ends this page. What of it is left, and the children after it, go on the next one.
+            double roomLeft = Math.Max(0, height - y - gap);
             Element? head = r.Remainder;
             int after = i + 1;
             bool started = r.Status == LayoutStatus.Partial && r.Fragment is { IsBlank: false };
@@ -124,7 +125,16 @@ public sealed class Column : Element
 
             if (placed.Count == 0) return LayoutResult.None(this);
             // After a page break as the last child nothing of this column is left for the next page.
-            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), Rest(head, after));
+            Column? rest = Rest(head, after);
+            if (rest is not null)
+            {
+                int at = pulled ? (head is not null ? after - 1 : after) : i;
+                PageBreakKind kind = pulled ? PageBreakKind.KeptWithNext : child is PageBreak ? PageBreakKind.ForcedBreak
+                    : started ? PageBreakKind.Split : PageBreakKind.MovedWhole;
+                rest.Note = new BreakNote(kind, $"element {at + 1} of {count} in a column", At(at), roomLeft, width, page)
+                    { Inner = kind is PageBreakKind.Split || (pulled && head is not null) ? head : null };
+            }
+            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), rest);
         }
         return LayoutResult.Full(new StackFragment(placed, width, y));
     }

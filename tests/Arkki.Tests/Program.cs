@@ -34,6 +34,7 @@ TableFlowTests.Run();
 TableColumnTests.Run();
 TableGroupTests.Run();
 SectionTests.Run();
+LayoutDiagnosticsTests.Run();
 TemplateTests.Run();
 TemplatePartTests.Run();
 ImageFitTests.Run();

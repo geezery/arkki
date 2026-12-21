@@ -132,6 +132,8 @@ public sealed class TextBlock : Element
         if (take == remaining) return LayoutResult.Full(fragment);
         // The rest starts the next page, where no space is left above it.
         var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, TabStops = _tabStops, MinLinesAtBreak = _minLines, _lines = _lines, _wrappedWidth = width, _start = _start + take };
+        rest.Note = new BreakNote(PageBreakKind.Split, $"in {BreakNote.Describe(this)}", this, Math.Max(0, height - take * advance), width, page)
+            { Name = $"line {_start + take + 1} of {_lines.Count}" };
         return new LayoutResult(LayoutStatus.Partial, fragment, rest);
     }
 }
