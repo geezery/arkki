@@ -221,7 +221,11 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             // Missing or wrong /Length: find "endstream" and trim the end-of-line before it.
             IsIrregular = true;
             int end = s[start..].IndexOf("endstream"u8);
-            if (end < 0) throw new InvalidDataException($"Stream at byte {start} has no 'endstream'.");
+            if (end < 0)
+            {
+                Position = s.Length; // all of it was looked through
+                throw new InvalidDataException($"Stream at byte {start} has no 'endstream'.");
+            }
             length = end;
             if (length > 0 && s[start + length - 1] == 10) length--;
             if (length > 0 && s[start + length - 1] == 13) length--;
