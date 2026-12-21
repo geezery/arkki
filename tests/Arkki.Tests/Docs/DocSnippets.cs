@@ -17,7 +17,7 @@ internal static partial class DocSnippets
     [GeneratedRegex(@"^[ \t]*#region (?<name>[A-Za-z0-9-]+)[ \t]*\r?\n(?<body>.*?)\r?\n[ \t]*#endregion", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex RegionPattern();
 
-    [GeneratedRegex(@"<!-- snippet: (?<name>[A-Za-z0-9-]+) -->\r?\n```csharp\r?\n(?:(?<body>.*?)\r?\n)?```", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<!-- snippet: (?<name>[A-Za-z0-9-]+) -->\r?\n```csharp\r?\n(?:(?<body>.*?)\r?\n)??```", RegexOptions.Singleline)]
     private static partial Regex SnippetPattern();
 
     /// <summary>Every region of the recipe files, by name, dedented.</summary>

@@ -27,6 +27,7 @@ internal static partial class Recipes
         TemplatesTheme();
         TemplatesParts();
         TemplatesGroups();
+        RunCookbook();
         RunReadingRecipes();
         RunSigningRecipes();
     }
