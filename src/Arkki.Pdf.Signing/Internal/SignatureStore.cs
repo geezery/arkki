@@ -11,12 +11,13 @@ internal static class SignatureFields
     public static List<(string Name, PdfDict Field, PdfDict Signature)> Find(PdfReader reader)
     {
         var found = new List<(string, PdfDict, PdfDict)>();
+        long work = 0;
         if (reader.Resolve(reader.AcroForm?.Get("Fields")) is PdfArray fields)
-            Collect(reader, fields, "", null, new HashSet<int>(), 0, found);
+            Collect(reader, fields, "", null, new HashSet<int>(), ref work, 0, found);
         return found;
     }
 
-    private static void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> seen, int depth,
+    private static void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> seen, ref long work, int depth,
         List<(string, PdfDict, PdfDict)> found)
     {
         if (depth > 32) return;
@@ -25,10 +26,13 @@ internal static class SignatureFields
             if (item is PdfRef r && !seen.Add(r.Number)) continue;
             if (reader.Resolve(item) is not PdfDict field) continue;
             string? partial = reader.Resolve(field.Get("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+            // A list of children may be its own grandchild, and a name of a million characters be taken over by thousands.
+            work += partial is null ? 1 : 1 + prefix.Length + partial.Length;
+            if (work > ReaderLimits.FieldWork) throw new InvalidDataException("The form's fields share too much between them.");
             string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
             string? type = reader.Resolve(field.Get("FT")) is PdfName ft ? ft.Encoded : inheritedType;
             if (type == "Sig" && reader.Resolve(field.Get("V")) is PdfDict sig) found.Add((name, field, sig));
-            if (reader.Resolve(field.Get("Kids")) is PdfArray children) Collect(reader, children, name, type, seen, depth + 1, found);
+            if (reader.Resolve(field.Get("Kids")) is PdfArray children) Collect(reader, children, name, type, seen, ref work, depth + 1, found);
         }
     }
 

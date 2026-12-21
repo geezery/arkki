@@ -26,6 +26,7 @@ internal sealed partial class UpdateJudge
                 Step();
                 if (_before.Resolve(item) is not PdfDict d || (item is PdfRef seen && _fields.ContainsKey(seen.Number))) continue;
                 string? partial = _before.Resolve(d.Get("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+                if ((_steps += partial is null ? 0 : (prefix.Length + partial.Length) / 32) > MaxSteps) throw new CannotJudgeException("the form's names are too long to judge");
                 string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
                 string? type = _before.Resolve(d.Get("FT")) is PdfName ft ? ft.Encoded : inheritedType;
                 bool signed = signedAbove || (type == "Sig" && _before.Resolve(d.Get("V")) is not (null or PdfNull));
