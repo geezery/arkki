@@ -98,6 +98,9 @@ public static partial class PdfSigner
         if (options.ReservedSize < 0) throw new ArgumentException("The reserved size cannot be negative.", nameof(options));
         if (!Enum.IsDefined(options.Certification)) throw new ArgumentException("Unknown certification level.", nameof(options));
 
+        if (options.Appearance is { } box && !(double.IsFinite(box.X) && double.IsFinite(box.Y) && double.IsFinite(box.Width) && double.IsFinite(box.Height) && double.IsFinite(box.FontSize)))
+            throw new ArgumentException("The appearance's box and text size must be finite numbers.", nameof(options));
+
         PdfReader reader = OpenPlain(pdf);
         if ((uint)options.PageIndex >= (uint)reader.PageCount) throw new ArgumentException($"The document has no page {options.PageIndex}.", nameof(options));
 
