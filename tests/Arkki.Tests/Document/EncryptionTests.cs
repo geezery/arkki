@@ -1,3 +1,4 @@
+using System.Text;
 using Arkki.Pdf;
 using Arkki.Pdf.Reading;
 using static Arkki.Tests.Assert;
@@ -66,6 +67,19 @@ internal static class EncryptionTests
         var nordic = new PdfDocument { Encryption = new PdfEncryption("sälasana€") };
         nordic.AddPage();
         Check("non-ASCII password round-trips", PdfReader.Open(nordic.ToArray(), "sälasana€").PageCount == 1);
+        OldDictionaries();
+    }
+
+    /// <summary>Encryption dictionaries of other programs: a length left out.</summary>
+    private static void OldDictionaries()
+    {
+        static byte[] Edited(string name, string from, string to)
+        {
+            string text = Encoding.Latin1.GetString(TestData.Pdf(name));
+            Check($"{name} says {from.Trim()}", text.Contains(from));
+            return Encoding.Latin1.GetBytes(text.Replace(from, to));
+        }
+        Check("AES-128 without /Length", PdfReader.Open(Edited("encrypted-aes-128", " /Length 128", "            "), "user").ExtractText(0).Contains("First page"));
     }
 
     private static byte[] PdfDocumentFrom(byte[] file, string password) => PdfDocument.Open(file, password).ToArray();
