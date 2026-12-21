@@ -4,7 +4,7 @@ Arkki 1.2.0 is about the whole life of a document: reading what others send,
 signing in turns, writing any language into forms, laying out reports, and
 keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
-grew. One behaviour changes on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
+grew. Signing and verification change on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
 
 ## Reading files from others
@@ -97,3 +97,16 @@ result was a file whose earlier signature no longer stood. Adding validation
 data and document timestamps is still allowed. If your application signs
 files it receives, catch the exception and tell the user why the file cannot
 be signed.
+
+1.2.0 also closes holes in signature verification that 1.0 and 1.1 have, so
+some files 1.1 called valid are no longer. The most serious is a forged file
+that 1.1 reported as intact and whole while it showed pages nobody signed; see
+the [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md),
+under Security. Two of these changes can touch working code:
+
+- When you pass `PdfVerificationOptions.TrustedRoots`, include the root of
+  your time-stamping authority. A timestamp now proves a time only when its
+  authority chains to one of the roots; without it, a certificate revoked
+  after signing counts as revoked.
+- Links, form fields and barcodes refuse NaN and infinite numbers when you
+  call them, and barcodes refuse null, where 1.1 wrote them into the file.
