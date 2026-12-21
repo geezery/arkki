@@ -29,6 +29,7 @@ internal static class PdfReaderTests
         Equal("a stream that claims two gigabytes", "Hi", PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
             "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", "<< /Length 2147483647 >>\nstream\nBT (Hi) Tj ET\nendstream")).ExtractText(0));
         HybridFile();
+        NewestVersionAfterRebuild();
     }
 
     /// <summary>
@@ -51,5 +52,18 @@ internal static class PdfReaderTests
         b.Append($"0000000000 65535 f \ntrailer\n<< /Size 7 /Root 1 0 R /XRefStm {at[4]} >>\nstartxref\n{xref}\n%%EOF\n");
         PdfReader reader = PdfReader.Open(Encoding.Latin1.GetBytes(b.ToString()));
         Equal("a hybrid file's compressed objects are found", "fi-FI", reader.Language);
+    }
+
+    /// <summary>Without a usable cross-reference the newest version of an object counts, wherever it is written.</summary>
+    private static void NewestVersionAfterRebuild()
+    {
+        static string Stream(int number, string language) => $"{number} 0 obj\n{HandMadePdf.Stream("/Type /ObjStm /N 1 /First 4", $"6 0 ({language})")}\nendobj\n";
+        static string? Language(params string[] versions) => PdfReader.Open(Encoding.Latin1.GetBytes("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Lang 6 0 R >>\nendobj\n2 0 obj\n"
+            + HandMadePdf.Pages(3) + "\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n" + string.Concat(versions) + "trailer\n<< /Root 1 0 R >>\n")).Language;
+        const string plain = "6 0 obj\n(plain)\nendobj\n";
+        Equal("rebuilt: an object stream after another", "new", Language(Stream(4, "old"), Stream(5, "new")));
+        Equal("rebuilt: whichever has the higher number", "new", Language(Stream(5, "old"), Stream(4, "new")));
+        Equal("rebuilt: an object stream after a plain object", "new", Language(plain, Stream(4, "new")));
+        Equal("rebuilt: a plain object after an object stream", "plain", Language(Stream(4, "old"), plain));
     }
 }
