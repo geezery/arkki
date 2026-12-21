@@ -21,6 +21,7 @@ internal static class WriterTrapTests
         JunkBeforeHeader();
         ManyAttachments();
         ManyGroups();
+        MetadataCharacters();
     }
 
     private static string Fails(Action action)

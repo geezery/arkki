@@ -37,12 +37,12 @@ internal static class PdfA3bWriter
             new XElement(Pdf + "Producer", PdfDocument.Producer),
             new XElement(Xmp + "CreateDate", XmlConvert.ToString(created)),
             new XElement(Xmp + "ModifyDate", XmlConvert.ToString(created)));
-        if (!string.IsNullOrEmpty(info.Title)) description.Add(Localized(Dc + "title", info.Title));
-        if (!string.IsNullOrEmpty(info.Subject)) description.Add(Localized(Dc + "description", info.Subject));
-        if (!string.IsNullOrEmpty(info.Author))
-            description.Add(new XElement(Dc + "creator", new XElement(Rdf + "Seq", new XElement(Rdf + "li", info.Author))));
-        if (!string.IsNullOrEmpty(info.Keywords)) description.Add(new XElement(Pdf + "Keywords", info.Keywords));
-        if (!string.IsNullOrEmpty(info.Creator)) description.Add(new XElement(Xmp + "CreatorTool", info.Creator));
+        if (XmlText(info.Title) is { Length: > 0 } title) description.Add(Localized(Dc + "title", title));
+        if (XmlText(info.Subject) is { Length: > 0 } subject) description.Add(Localized(Dc + "description", subject));
+        if (XmlText(info.Author) is { Length: > 0 } author)
+            description.Add(new XElement(Dc + "creator", new XElement(Rdf + "Seq", new XElement(Rdf + "li", author))));
+        if (XmlText(info.Keywords) is { Length: > 0 } keywords) description.Add(new XElement(Pdf + "Keywords", keywords));
+        if (XmlText(info.Creator) is { Length: > 0 } creator) description.Add(new XElement(Xmp + "CreatorTool", creator));
 
         XNamespace adobe = "adobe:ns:meta/";
         var rdf = new XElement(Rdf + "RDF", new XAttribute(XNamespace.Xmlns + "rdf", Rdf), description);
@@ -102,6 +102,22 @@ internal static class PdfA3bWriter
         writer.WriteStream(profileId, "/N 3", data.GetBuffer().AsSpan(0, (int)data.Length), compress: true);
         catalog.Ascii(" /Metadata ").Int(metadataId).Ascii(" 0 R /OutputIntents [<< /Type /OutputIntent /S /GTS_PDFA1")
             .Ascii(" /OutputConditionIdentifier (sRGB) /Info (sRGB) /DestOutputProfile ").Int(profileId).Ascii(" 0 R >>]");
+    }
+
+    /// <summary>
+    /// The text without what XML cannot hold: control characters and half surrogate pairs. An opened file's title may
+    /// have them, and a zero byte at its end is common.
+    /// </summary>
+    private static string? XmlText(string? text)
+    {
+        if (text is null) return null;
+        var kept = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (XmlConvert.IsXmlChar(text[i])) kept.Append(text[i]);
+            else if (i + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[i + 1], text[i])) kept.Append(text, i++, 2);
+        }
+        return kept.ToString();
     }
 
     private static XElement Localized(XName name, string value) =>
