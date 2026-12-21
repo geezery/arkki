@@ -20,6 +20,31 @@ time. The test suite lays out long columns and reads large files against time
 limits, so a change that makes layout or reading grow faster than the content
 fails the tests.
 
+### The performance suite
+
+Six large layouts run with the tests on every change. Each is held to its page
+count, to a budget of allocated memory, which is the same on every machine,
+and to a time ceiling that only a hang would reach. Measured on a desktop,
+building the content included and without writing a file:
+
+| Case | Time | Allocated |
+|---|---|---|
+| 50 000 rows, fixed and share columns | 0.5 s for 1 021 pages | 370 MB |
+| 50 000 rows, three automatic columns, one aligned on the decimal separator | 0.6 s for 1 021 pages | 481 MB |
+| 5 000 striped groups of ten rows, each with a header and a subtotal | 0.35 s for 1 250 pages | 186 MB |
+| A template with 200 uses of a 20-element part, bound 1 000 times | 3.7 s, under 4 ms for each document | 4.2 MB for each document |
+| One paragraph of 1 000 000 characters | 0.04 s for 98 pages | 111 MB |
+| `Diagnose` on the first table | 0.5 s for 1 021 pages | 460 MB |
+
+The memory is what passed through, not what was held at once. Each page break
+notes why it fell, for `Diagnose`, also when nobody asks: a break of the first
+table takes about 3 kB in all, the repeated header included, and one of the
+long paragraph 0.5 kB. To run the suite alone at its full size:
+
+```sh
+dotnet run -c Release --project tests/Arkki.Tests -- --perf
+```
+
 ## Habits
 
 **Load fonts and images once.** `TrueTypeFont.Load`, `PdfImage.Load` and

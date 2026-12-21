@@ -23,6 +23,13 @@ if (args is ["--pdfa"])
     return Assert.Failed == 0 ? 0 : 1;
 }
 
+if (args is ["--perf"])
+{
+    PerformanceTests.Run(full: true);
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
 // Library
 Code128Tests.Run();
 BarcodeTests.Run();
@@ -65,6 +72,7 @@ SecurityClaimTests.Run();
 FuzzTests.Run();
 TemplateFuzzTests.Run();
 ProductionTests.Run();
+PerformanceTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
 ApiReference.Run();
