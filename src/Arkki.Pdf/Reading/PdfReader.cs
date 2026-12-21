@@ -53,6 +53,7 @@ public sealed partial class PdfReader
     /// The text of a page (zero-based), in drawing order, with a line break where the baseline
     /// moves. Meant for tests and search, not for layout reconstruction.
     /// </summary>
+    /// <exception cref="InvalidDataException">The page holds more text than any real page does, or is damaged.</exception>
     public string ExtractText(int pageIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);

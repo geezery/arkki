@@ -185,9 +185,10 @@ internal sealed class TextExtractor(PdfReader reader)
             int code = 0;
             for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
             string text = font.ToText(code);
-            // The built-in limit guards the runs, which cost more to keep (see TextRunBuilder); a limit the application set counts all text.
-            if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage && reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage)
-                throw ReaderLimit.Exceeded($"A page has more than {reader.Options.MaxCharactersPerPage} characters of text", nameof(PdfReaderOptions.MaxCharactersPerPage));
+            if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
+                throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage
+                    ? ReaderLimit.Exceeded($"A page has more than {reader.Options.MaxCharactersPerPage} characters of text", nameof(PdfReaderOptions.MaxCharactersPerPage))
+                    : new InvalidDataException($"A page has more than {ReaderLimits.CharactersPerPage} characters of text; it is refused.");
             output.Append(text);
             double width = font.Width(code) / 1000 * _size * _scale;
             // Word spacing applies to the single-byte code 32 only (ISO 32000-1, 9.3.3).

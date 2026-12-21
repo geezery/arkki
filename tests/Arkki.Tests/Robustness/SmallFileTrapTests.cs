@@ -57,6 +57,7 @@ internal static class SmallFileTrapTests
         yield return ("a character map that ends at the last code there is", () => Mapped("1 beginbfrange <7FFFFFF0> <7FFFFFFF> <0041> endbfrange"));
         yield return ("a character map of long texts", () => Mapped("1 beginbfrange <0000> <FFFF> <" + new string('0', 400_000) + "> endbfrange"));
         yield return ("a character map of many ranges", () => Mapped("beginbfrange " + string.Concat(Enumerable.Range(1, 20_000).Select(n => $"<{n:X4}0000> <{n:X4}FFFF> <0041> ")) + "endbfrange"));
+        yield return ("one character that stands for a long text", () => Mapped("1 beginbfchar <41> <" + string.Concat(Enumerable.Repeat("0042", 100_000)) + "> endbfchar", new string('A', 100_000)));
         yield return ("one character map shared by 20 000 fonts", () =>
         {
             string map = "beginbfchar " + string.Concat(Enumerable.Range(0, 60_000).Select(n => $"<{n:X4}> <0041> ")) + "endbfchar";
