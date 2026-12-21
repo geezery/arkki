@@ -33,6 +33,7 @@ public sealed class Ean13 : IBarcodeSymbology
     /// <summary>Returns the 13 digits, computing the check digit when 12 are given.</summary>
     public static string WithCheckDigit(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         if (text.Length is not (12 or 13) || !text.All(char.IsAsciiDigit))
             throw new ArgumentException("EAN-13 needs 12 or 13 digits.", nameof(text));
         int sum = 0;

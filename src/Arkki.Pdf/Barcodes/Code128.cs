@@ -14,6 +14,7 @@ public sealed class Code128 : IBarcodeSymbology
     /// <inheritdoc />
     public BarcodeMatrix Encode(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         bool setC = text.Length > 0 && text.Length % 2 == 0 && text.All(char.IsAsciiDigit);
         byte[] modules = ToModules(setC ? EncodeSetC(text) : EncodeSetB(text));
         var m = new BarcodeMatrix(TotalModules(modules), 1, quietZone: 10);

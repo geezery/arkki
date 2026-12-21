@@ -23,6 +23,7 @@ internal static class WriterTrapTests
         ManyGroups();
         MetadataCharacters();
         PageNotANumber();
+        BarcodeArguments();
     }
 
     private static string Fails(Action action)
