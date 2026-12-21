@@ -1,3 +1,4 @@
+using System.Text;
 using Arkki.Pdf;
 using Arkki.Pdf.Reading;
 using static Arkki.Tests.Assert;
@@ -27,5 +28,28 @@ internal static class PdfReaderTests
         // A length far past the end of the file is a wrong length like any other.
         Equal("a stream that claims two gigabytes", "Hi", PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
             "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", "<< /Length 2147483647 >>\nstream\nBT (Hi) Tj ET\nendstream")).ExtractText(0));
+        HybridFile();
+    }
+
+    /// <summary>
+    /// A hybrid file (ISO 32000-1, 7.5.8.4; Word writes them): the table says its compressed objects are free, for old
+    /// programs, and the cross-reference stream beside it says where they are.
+    /// </summary>
+    private static void HybridFile()
+    {
+        var b = new StringBuilder("%PDF-1.7\n");
+        var at = new List<int>();
+        void Object(string body) { at.Add(b.Length); b.Append($"{at.Count} 0 obj\n{body}\nendobj\n"); }
+        Object("<< /Type /Catalog /Pages 2 0 R /Lang 6 0 R >>");
+        Object(HandMadePdf.Pages(3));
+        Object("<< /Type /Page /Parent 2 0 R >>");
+        Object(HandMadePdf.Stream("/Type /ObjStm /N 1 /First 4", "6 0 (fi-FI)"));
+        Object(HandMadePdf.Stream("/Type /XRef /W [1 1 1] /Index [6 1] /Size 7", "\x02\x04\x00"));
+        int xref = b.Length;
+        b.Append("xref\n0 7\n0000000006 65535 f \n");
+        foreach (int o in at) b.Append($"{o:D10} 00000 n \n");
+        b.Append($"0000000000 65535 f \ntrailer\n<< /Size 7 /Root 1 0 R /XRefStm {at[4]} >>\nstartxref\n{xref}\n%%EOF\n");
+        PdfReader reader = PdfReader.Open(Encoding.Latin1.GetBytes(b.ToString()));
+        Equal("a hybrid file's compressed objects are found", "fi-FI", reader.Language);
     }
 }
