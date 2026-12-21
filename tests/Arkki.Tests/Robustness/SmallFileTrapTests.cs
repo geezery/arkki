@@ -56,6 +56,11 @@ internal static class SmallFileTrapTests
             Page.Replace("/MediaBox", "/X << " + string.Concat(Enumerable.Range(0, 300_000).Select(n => $"/k{n} 0 ")) + ">> /MediaBox"))));
         yield return ("a font looked up a million times among 100 000", () => Text("/Font << " + string.Concat(Enumerable.Range(0, 100_000).Select(n => $"/k{n} 0 ")) + "/F1 5 0 R >>",
             "BT " + string.Concat(Enumerable.Repeat("/z 1 Tf ", 1_000_000)) + "ET", "null"));
+        yield return ("a page tree whose nodes share their kids", () => PdfReader.Open(HandMadePdf.Build([HandMadePdf.Catalog, HandMadePdf.Pages([.. Enumerable.Range(4, 60_000)]),
+            "[" + string.Concat(Enumerable.Repeat("4 0 R ", 200_000)) + "]", .. Enumerable.Repeat("<</Kids 3 0 R>>", 60_000)])));
+        yield return ("a name tree whose nodes share their kids", () => PdfReader.Open(HandMadePdf.Build(["<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 5 0 R >> >>", HandMadePdf.Pages(3), Page,
+            "[" + string.Concat(Enumerable.Repeat("6 0 R ", 200_000)) + "]", HandMadePdf.Pages([.. Enumerable.Range(6, 60_000)]), .. Enumerable.Repeat("<</Kids 4 0 R>>", 60_000)])).GetAttachments());
+
         // A page's text.
         yield return ("a number too large for a reference in a page's content", () => Text("", "9999999999 0 R", "null"));
         yield return ("a character map that ends at the last code there is", () => Mapped("1 beginbfrange <7FFFFFF0> <7FFFFFFF> <0041> endbfrange"));

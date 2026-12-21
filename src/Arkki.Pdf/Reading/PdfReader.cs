@@ -279,7 +279,7 @@ public sealed partial class PdfReader
             _objectStreams.Clear();
         }
         if (Resolve(_trailer.Get("Root")) is not PdfDict root || root.Get("Pages") is not PdfRef pagesRef) return false;
-        CollectPages(pagesRef, new Inherited(null, null, null, null), new HashSet<int>(), 0);
+        CollectPages(pagesRef, new Inherited(null, null, null, null), [], new(ReferenceEqualityComparer.Instance), 0);
         return true;
     }
 
@@ -584,7 +584,8 @@ public sealed partial class PdfReader
 
     private sealed record Inherited(PdfValue? Resources, PdfValue? MediaBox, PdfValue? CropBox, PdfValue? Rotate);
 
-    private void CollectPages(PdfRef nodeRef, Inherited inherited, HashSet<int> visited, int depth)
+    // The kids walked are remembered too: thousands of nodes can share one long list of them.
+    private void CollectPages(PdfRef nodeRef, Inherited inherited, HashSet<int> visited, HashSet<PdfArray> walked, int depth)
     {
         if (depth > ReaderLimits.PageTreeDepth || !visited.Add(nodeRef.Number)) return;
         if (Resolve(nodeRef) is not PdfDict node) return;
@@ -595,8 +596,9 @@ public sealed partial class PdfReader
             node.Get("Rotate") ?? inherited.Rotate);
         if (Resolve(node.Get("Kids")) is PdfArray kids && !node.IsType("Page"))
         {
+            if (!walked.Add(kids)) return;
             foreach (PdfValue kid in kids.Items)
-                if (kid is PdfRef kr) CollectPages(kr, here, visited, depth + 1);
+                if (kid is PdfRef kr) CollectPages(kr, here, visited, walked, depth + 1);
             return;
         }
         if (_pages.Count >= Options.MaxPages)
