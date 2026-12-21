@@ -2,19 +2,6 @@ using System.Text;
 
 namespace Arkki.Pdf.Barcodes;
 
-/// <summary>How much of a QR code may be damaged and still read; higher levels make a larger symbol.</summary>
-public enum QrErrorCorrection
-{
-    /// <summary>About 7 % may be damaged.</summary>
-    L,
-    /// <summary>About 15 % may be damaged.</summary>
-    M,
-    /// <summary>About 25 % may be damaged.</summary>
-    Q,
-    /// <summary>About 30 % may be damaged.</summary>
-    H,
-}
-
 /// <summary>
 /// QR code encoder (ISO/IEC 18004), versions 1 to 40. The text goes in one segment: numeric or
 /// alphanumeric mode when every character allows it, otherwise UTF-8 bytes. The smallest version

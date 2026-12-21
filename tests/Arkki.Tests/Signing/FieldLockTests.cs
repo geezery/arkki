@@ -14,6 +14,12 @@ internal static class FieldLockTests
 
     public static void Run()
     {
+        // A form nested deeper than locks are looked for is refused, so a lock deep inside cannot go unseen.
+        string deep = string.Concat(Enumerable.Range(1, 40).Select(i => $"<< /T (f{i}) /Kids [ ")) + "<< /T (leaf) /FT /Tx >>" + string.Concat(Enumerable.Repeat(" ] >>", 41));
+        byte[] tower = HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [ 4 0 R ] >> >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>", "<< /T (f0) /Kids [ " + deep + " ] >>");
+        Throws<InvalidDataException>("a form nested past the lock limit is refused when filled", () => PdfForm.Fill(tower, f => { }));
+
         var pki = new TestPki();
         TwoParties(pki);
         Scopes(pki);

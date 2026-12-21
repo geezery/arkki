@@ -53,8 +53,14 @@ them on Linux, so a pull request gets their opinion even if your machine has non
 ## Code style
 
 - C# with nullable reference types on and warnings as errors.
-- Files are grouped by feature, one public type per file; split a file before it grows past about 400
-  lines. Tests mirror the source folders under `tests/Arkki.Tests`.
+- Files are grouped by feature, one public type per file. A closed family of internal types (the reader's
+  object model, say) may share one.
+- **No library file is longer than 500 lines**; a test counts them and fails the build. The limit says
+  when a file must be divided, not how: divide by job, never by size, and never cut a method into helpers
+  that exist only to make it shorter.
+- A **partial class** may divide one job by topic (`PdfCanvas.Paths.cs`, `Table.Groups.cs`). It may not
+  hold a second job: a class that does two jobs is two classes.
+- Tests mirror the source folders under `tests/Arkki.Tests`.
 - Every public member has XML documentation that says what it does in plain words. The documentation
   ships in the package.
 - Comments explain *why* (a viewer's quirk, a clause of the specification), not what the next line does.

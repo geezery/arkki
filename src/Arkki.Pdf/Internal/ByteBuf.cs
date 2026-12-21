@@ -53,7 +53,8 @@ internal sealed class ByteBuf
         if (double.IsNaN(v) || double.IsInfinity(v)) v = 0;
         double r = Math.Round(v, 4);
         if (r == Math.Floor(r) && Math.Abs(r) < 1e15) return Int((long)r);
-        Span<byte> tmp = stackalloc byte[40];
+        // A finite double has up to 309 digits before the point: room for all of them, the point and four decimals.
+        Span<byte> tmp = stackalloc byte[320];
         Utf8Formatter.TryFormat(r, tmp, out int n, new System.Buffers.StandardFormat('F', 4));
         while (tmp[n - 1] == (byte)'0') n--;
         if (tmp[n - 1] == (byte)'.') n--;

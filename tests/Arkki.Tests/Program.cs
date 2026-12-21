@@ -6,6 +6,12 @@ if (args is ["--api-docs"])
     return 0;
 }
 
+if (args is ["--scenarios"])
+{
+    AuditScenarios.Print();
+    return 0;
+}
+
 if (args is ["--update-docs"])
 {
     DocSnippets.Update();

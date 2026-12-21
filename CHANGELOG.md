@@ -120,13 +120,50 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
   Document timestamps and validation data can still be added.
 
+### Security
+
+- **`PdfSignatureVerifier` accepted a forged file as intact, covering the whole document.** It checked only that the
+  gap the `/ByteRange` leaves unsigned begins with `<` and ends with `>`. Anyone holding a signed file could widen the
+  gap in a new signature dictionary and put new pages, that dictionary and a cross-reference inside it: the signed
+  bytes did not change and the signed `startxref` pointed at the new cross-reference, so the file showed other
+  content while `IsIntact` and `CoversWholeDocument` were true. The gap must now hold exactly the hex string of the
+  signature's `/Contents` and nothing else. Versions 1.0.0 to 1.1.0 are affected; signing is not.
+- With `PdfVerificationOptions.TrustedRoots` given, a timestamp counts as proof of time only when its authority
+  chains to one of them. A timestamp from an authority anyone could make proved a time before a revocation, so a
+  certificate revoked before the signing passed. A caller who gives only the signer's root no longer gets a proven
+  time from another authority; a revocation after signing then counts as `Revoked`.
+- One revocation answer that says revoked is enough: the first list or OCSP answer in the file used to decide, so an
+  older "good" list could hide a revocation. A list that covers only part of the certificates (a delta list, one for
+  authorities only, some reasons only, another part's address) no longer makes a certificate not on it `Good`.
+- `PadesLevel.BaselineLTA` is reported only when the document timestamp covers the validation data.
+- `LaterChanges` is `Unknown`, not `Permitted`, for an update that lists an object twice, which readers may take
+  either way.
+- Small hostile files no longer keep the verifier or a form fill busy: a field list that contains itself, a
+  signature field with thousands of widgets, a lock that names many fields; at most 500 signatures of a file are
+  checked, and the rest are reported as not intact, with the reason.
+
 ### Fixed
 
+- Filling a form or signing a file whose trailer `/Size` is too small gave new objects the numbers of old ones, which
+  replaced them (a page's content, for example). New objects now come after the highest number in the file.
+- With `EncryptMetadata` off, the metadata stream was written encrypted while the file said it was plain, so readers
+  got unreadable metadata.
+- Text strings are read in PDFDocEncoding: dashes, quotes, the euro sign and some letters in titles, bookmarks and
+  field values came out as control characters.
+- Adding validation data to a store another program made dropped its `/VRI` entries. Validation data for an encrypted
+  file is refused with `NotSupportedException`, as signing is, instead of being written unencrypted.
+- An OCSP responder that does not know the certificate no longer counts as an answer, so the revocation list is
+  asked for and the file reaches B-LT.
+- A signature field keeps its object's generation; a new field cannot take the name of a field group; a signature box
+  that is not a number is refused; a limit passed while reading validation data is reported.
 - A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
   with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
   are treated as damage.
 - A page break inside a cell of a `Row` made pagination add pages without end, so a template could hang `RenderTo`.
   The break now ends one page, as elsewhere. The bug was as old as rows that break.
+- A coordinate of 1e36 or more, which the canvas takes as finite, made saving fail with `IndexOutOfRangeException`.
+- A font whose glyph locations were out of order or past its glyph data loaded, and then made saving fail with
+  `ArgumentOutOfRangeException` while it was subset. `TrueTypeFont.Load` refuses it with `InvalidDataException`.
 - AES-256 files of revision 5 (Adobe's extension level 3 to PDF 1.7) open with their password; they were checked
   with revision 6's password hash and the right password was refused.
 
