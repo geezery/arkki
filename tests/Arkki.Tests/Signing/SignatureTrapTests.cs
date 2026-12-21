@@ -39,6 +39,7 @@ internal static class SignatureTrapTests
         UnknownToTheResponder(pki, roots, stamped);
         EncryptedFile(pki, roots);
         StoreKeepsItsEntries(pki, roots, stamped);
+        Generations(pki);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
