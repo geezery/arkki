@@ -52,6 +52,10 @@ internal static class SmallFileTrapTests
             PdfReader reader = PdfReader.Open(CompressedObjects(50_000, header, "[" + string.Concat(Enumerable.Repeat("0 ", 200_000)) + "]"));
             reader.GetActiveContent();
         });
+        yield return ("a dictionary of 300 000 keys", () => PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            Page.Replace("/MediaBox", "/X << " + string.Concat(Enumerable.Range(0, 300_000).Select(n => $"/k{n} 0 ")) + ">> /MediaBox"))));
+        yield return ("a font looked up a million times among 100 000", () => Text("/Font << " + string.Concat(Enumerable.Range(0, 100_000).Select(n => $"/k{n} 0 ")) + "/F1 5 0 R >>",
+            "BT " + string.Concat(Enumerable.Repeat("/z 1 Tf ", 1_000_000)) + "ET", "null"));
         // A page's text.
         yield return ("a number too large for a reference in a page's content", () => Text("", "9999999999 0 R", "null"));
         yield return ("a character map that ends at the last code there is", () => Mapped("1 beginbfrange <7FFFFFF0> <7FFFFFFF> <0041> endbfrange"));

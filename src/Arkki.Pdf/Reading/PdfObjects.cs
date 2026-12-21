@@ -58,8 +58,23 @@ internal class PdfDict(List<KeyValuePair<string, PdfValue>> entries) : PdfValue
     /// <summary>Entries in file order; keys are encoded names without the slash.</summary>
     public List<KeyValuePair<string, PdfValue>> Entries { get; } = entries;
 
+    /// <summary>From this many keys on, a dictionary is looked up through an index: a page can ask for a font a million times.</summary>
+    public const int ManyKeys = 64;
+
+    private Dictionary<string, PdfValue>? _index;
+
     public PdfValue? Get(string key)
     {
+        if (Entries.Count > ManyKeys)
+        {
+            if (_index is null)
+            {
+                var index = new Dictionary<string, PdfValue>(Entries.Count);
+                foreach (var e in Entries) index.TryAdd(e.Key, e.Value);
+                _index = index;
+            }
+            return _index.GetValueOrDefault(key);
+        }
         foreach (var e in Entries) if (e.Key == key) return e.Value;
         return null;
     }
