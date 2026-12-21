@@ -10,6 +10,10 @@ internal static class PdfDocumentTests
 {
     public static void Run()
     {
+        // Any finite number the canvas takes is written: 40 bytes of room once made 1e36 and up fail with IndexOutOfRange.
+        var huge = new PdfDocument { Compression = System.IO.Compression.CompressionLevel.NoCompression };
+        huge.AddPage().Canvas.Line(0, 0, 1e300, -1e40);
+        Check("a coordinate of 1e300 is written", Encoding.ASCII.GetString(huge.ToArray()).Contains("0 0 m 1000000000000000052504760255"));
         byte[] pdf = Render();
         Check("pdf header", pdf.AsSpan(0, 8).SequenceEqual("%PDF-1.7"u8));
         Check("pdf trailer", Encoding.Latin1.GetString(pdf, pdf.Length - 6, 6) == "%%EOF\n");
