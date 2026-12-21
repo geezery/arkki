@@ -66,6 +66,12 @@ internal static class SmallFileTrapTests
         });
         yield return ("glyph widths of many ranges", () => Text("/Font << /F1 << /Subtype /Type0 /DescendantFonts [<< /W 5 0 R >>] >> >>", "BT /F1 1 Tf ET",
             "[" + string.Concat(Enumerable.Repeat("0 65535 500 ", 100_000)) + "]"));
+        yield return ("a page that shows one content 100 000 times", () => PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            Page.Replace("/MediaBox", "/Contents [" + string.Concat(Enumerable.Repeat("4 0 R ", 100_000)) + "] /MediaBox"),
+            HandMadePdf.Stream("/Filter /FlateDecode", Deflated(new string(' ', 20_000_000))))).ExtractText(0));
+        yield return ("a form of nothing painted 100 000 times", () => Text("/XObject << /F 5 0 R >>", string.Concat(Enumerable.Repeat("/F Do ", 100_000)),
+            HandMadePdf.Stream("/Subtype /Form /Filter /FlateDecode", "\x78\x01" + string.Concat(Enumerable.Repeat("\0\0\0\xFF\xFF", 2_000_000)))));
+
     }
 
     private static string Deflated(string data)
