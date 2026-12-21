@@ -297,11 +297,11 @@ public static partial class PdfSigner
                 changed = IncrementalUpdate.With(changed, "AP", new PdfDict([new("N", new PdfOutputRef(Appearance(look, width, height)))]));
             }
             changed = IncrementalUpdate.With(changed, "F", new PdfNumber("132")); // print, locked
-            if (widgetId == existing.ObjectNumber) update.Put(widgetId, 0, IncrementalUpdate.With(changed, "V", sigRef));
+            if (widgetId == existing.ObjectNumber) update.Put(widgetId, reader.GenerationOf(widgetId), IncrementalUpdate.With(changed, "V", sigRef));
             else
             {
-                update.Put(existing.ObjectNumber, 0, IncrementalUpdate.With(field, "V", sigRef));
-                update.Put(widgetId, 0, changed);
+                update.Put(existing.ObjectNumber, reader.GenerationOf(existing.ObjectNumber), IncrementalUpdate.With(field, "V", sigRef));
+                update.Put(widgetId, reader.GenerationOf(widgetId), changed);
             }
             SetForm(update, null);
         }
