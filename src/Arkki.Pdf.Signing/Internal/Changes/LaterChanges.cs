@@ -11,10 +11,13 @@ internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
     /// </summary>
     private const long MaxBytesRead = 64L * 1024 * 1024;
 
+    /// <summary>The most bytes of signed versions opened to see that each signature was in its own.</summary>
+    private const long MaxBytesOpened = 1024L * 1024 * 1024;
+
     private readonly Dictionary<(int Start, int End), (List<string> Problems, bool Unknown)> _judged = [];
     private readonly Dictionary<int, (List<RevisionChain.Update>? Updates, string? Broken)> _chains = [];
     private readonly Dictionary<int, PdfReader> _versions = [];
-    private long _bytesRead;
+    private long _bytesRead, _bytesOpened;
 
     /// <summary>The verdict for a signature that covers the first <paramref name="end"/> bytes.</summary>
     public (PdfLaterChanges Verdict, IReadOnlyList<string> Problems) After(string name, PdfDict signature, long end)
@@ -28,7 +31,11 @@ internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
         if (!_chains.TryGetValue(covered, out var chain))
         {
             List<RevisionChain.Update>? found = null;
-            Try(() => found = RevisionChain.After(reader, pdf, covered), out string? broken);
+            Try(() =>
+            {
+                if ((_bytesOpened += covered) > MaxBytesOpened) throw new CannotJudgeException("the file has too many versions, or too large ones, to judge");
+                found = RevisionChain.After(reader, pdf, covered);
+            }, out string? broken);
             _chains[covered] = chain = (found, broken);
         }
         if (chain.Broken is not null) return (PdfLaterChanges.Unknown, [Sentence(chain.Broken)]);

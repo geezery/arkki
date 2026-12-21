@@ -30,6 +30,7 @@ internal static class SignatureTrapTests
         LongFieldNames();
         ManyWidgets(pki);
         LongLocks();
+        ManySignatures(plain);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
