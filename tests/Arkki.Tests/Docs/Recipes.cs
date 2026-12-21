@@ -27,7 +27,13 @@ internal static partial class Recipes
         TemplatesTheme();
         TemplatesParts();
         TemplatesGroups();
+        RunReadingRecipes();
+        RunSigningRecipes();
     }
+
+    // The reader's and the signatures' recipes live in Recipes.Reading.cs and Recipes.Signing.cs.
+    static partial void RunReadingRecipes();
+    static partial void RunSigningRecipes();
 
     // What the examples take as given: a document, a font family of a regular and a bold face, and a body style.
     private static (PdfDocument Doc, FontFamily Fonts, TextStyle Body) Given()
