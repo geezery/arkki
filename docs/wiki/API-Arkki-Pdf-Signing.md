@@ -43,21 +43,36 @@ HttpRevocationClient(HttpClient http)
 static IReadOnlyList<Uri> CrlUrls(X509Certificate2 certificate)
 ```
 
-The HTTP addresses of the revocation lists a certificate names.
+The HTTP and HTTPS addresses of the revocation lists a certificate names; unchecked, as for `HttpRevocationClient.OcspUrls`.
 
 ```csharp
 Task<byte[]?> GetCrlAsync(X509Certificate2 certificate, CancellationToken cancellationToken = default)
 ```
 
+Fetches the revocation list from the addresses the certificate names, one after another, and returns the first that comes, in DER also when it is served as PEM text. Null when the certificate names none or none can be had.
+
+- `certificate`: The certificate whose issuer's list is wanted.
+- `cancellationToken`: Cancels the call.
+
+**Throws** `OperationCanceledException`: The call was cancelled, or the client's timeout ran out.
+
 ```csharp
 Task<byte[]?> GetOcspResponseAsync(X509Certificate2 certificate, X509Certificate2 issuer, CancellationToken cancellationToken = default)
 ```
+
+Asks the responders the certificate names, one after another, and returns the first answer (DER). Null when it names none or none answers. The answer is not checked here: the signer and the verifier do that.
+
+- `certificate`: The certificate to ask about.
+- `issuer`: The certificate of the authority that issued it.
+- `cancellationToken`: Cancels the call.
+
+**Throws** `OperationCanceledException`: The call was cancelled, or the client's timeout ran out.
 
 ```csharp
 static IReadOnlyList<Uri> OcspUrls(X509Certificate2 certificate)
 ```
 
-The HTTP addresses of the OCSP responders a certificate names.
+The HTTP and HTTPS addresses of the OCSP responders a certificate names. They are what the certificate says: check them before calling them from a server that can reach more than the internet.
 
 ## HttpTimestampClient class
 
@@ -81,6 +96,13 @@ HttpTimestampClient(HttpClient http, Uri url)
 ```csharp
 Task<byte[]> RequestAsync(byte[] timestampRequest, CancellationToken cancellationToken = default)
 ```
+
+Posts the request to the authority and returns its answer, both in DER. The signer checks the answer.
+
+- `timestampRequest`: The TimeStampReq to send.
+- `cancellationToken`: Cancels the call.
+
+**Throws** `HttpRequestException`: The authority could not be reached, or answered with an error.
 
 ## IExternalSigner interface
 
@@ -336,7 +358,7 @@ X509Certificate2? Certificate { get; init; }
 The signer's certificate as embedded in the signature; for a document timestamp, the authority's.
 
 ```csharp
-int Certification { get; init; }
+PdfCertificationLevel Certification { get; init; }
 ```
 
 For a certification signature, the changes it allows afterwards; `PdfCertificationLevel.None` for an ordinary one.
@@ -408,7 +430,7 @@ IReadOnlyList<string> LaterChangeProblems { get; init; }
 In words, what about the later changes is not permitted or could not be judged: "The form field 'price' was filled in, but the signature 'Seller' locked it." Empty when nothing is.
 
 ```csharp
-int LaterChanges { get; init; }
+PdfLaterChanges LaterChanges { get; init; }
 ```
 
 What was done to the file after this signature: nothing, only what the document's signatures allow, something they do not, or something that cannot be judged. Everything that is not known to be allowed is not permitted.
@@ -418,7 +440,7 @@ Always allowed are validation data and invisible document timestamps. Filling in
 This is about the changes only: whether the signature itself holds is in `PdfSignatureInfo.IsIntact`. A permitted change can still be seen: a filled field shows its new value, and a new signature or comment may cover part of a page.
 
 ```csharp
-int Level { get; init; }
+PadesLevel Level { get; init; }
 ```
 
 The PAdES baseline level the signature meets.
@@ -442,7 +464,7 @@ string? Reason { get; init; }
 The reason the signer gave (/Reason).
 
 ```csharp
-int Revocation { get; init; }
+PdfRevocationStatus Revocation { get; init; }
 ```
 
 Whether the signer's certificate and the ones above it were revoked, by the revocation information in the file and, when a client was given, fetched from the issuers.
@@ -488,7 +510,7 @@ PdfSignatureAppearance? Appearance { get; init; }
 Draws the signature on the page. Null leaves a new field invisible; an existing field that has a box gets the default appearance.
 
 ```csharp
-int Certification { get; init; }
+PdfCertificationLevel Certification { get; init; }
 ```
 
 Makes this a certification signature: the author's signature that also says which later changes keep the document valid. It must be the document's first signature.
@@ -590,7 +612,13 @@ Verifies with the file's own data only; nothing is fetched.
 static Task<IReadOnlyList<PdfSignatureInfo>> VerifyAsync(byte[] pdf, PdfVerificationOptions options, CancellationToken cancellationToken = default)
 ```
 
-Verifies, fetching revocation information the file lacks when `PdfVerificationOptions.Revocation` is set.
+Verifies, fetching revocation information the file lacks when `PdfVerificationOptions.Revocation` is set. What it finds wrong with a signature is in the result, not an exception.
+
+- `pdf`: The signed file.
+- `options`: The trusted roots, more issuer certificates, and where revocation information comes from.
+- `cancellationToken`: Cancels the fetching.
+
+**Returns:** One result for each signature and document timestamp; empty when the file has none.
 
 ## PdfSigner static class
 
@@ -648,13 +676,30 @@ static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOp
 
 Signs with a key held outside the process: Arkki prepares the signature and `signer` signs its hash. The signature is timestamped when `PdfSignatureOptions.Timestamp` is set.
 
-**Throws** `InvalidOperationException`: The value the signer returned is not its certificate's signature of the hash.
+**Throws** `ArgumentException`: The signer has no certificate, the page does not exist or the field name is taken.
+
+**Throws** `InvalidOperationException`: The value the signer returned is not its certificate's signature of the hash, an earlier signature does not allow this one, or the timestamp authority's answer was refused.
+
+**Throws** `NotSupportedException`: The PDF is encrypted.
 
 ```csharp
 static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
 ```
 
 Signs, and timestamps the signature when `PdfSignatureOptions.Timestamp` is set.
+
+- `pdf`: The file to sign; it may be signed already.
+- `certificate`: The signer's certificate with its private key.
+- `options`: The field, the look, the timestamp and the rest; null signs invisibly in a field named Signature1.
+- `cancellationToken`: Cancels the call to the timestamp authority.
+
+**Returns:** The signed file: the bytes given, with the signature appended.
+
+**Throws** `ArgumentException`: The certificate has no private key, the page does not exist or the field name is taken.
+
+**Throws** `InvalidOperationException`: An earlier signature does not allow this one (it certified the document with no changes allowed, or locked the field), or the timestamp authority's answer was refused.
+
+**Throws** `NotSupportedException`: The PDF is encrypted.
 
 ## PdfVerificationOptions class
 

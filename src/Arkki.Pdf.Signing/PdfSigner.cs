@@ -39,6 +39,17 @@ public static partial class PdfSigner
     }
 
     /// <summary>Signs, and timestamps the signature when <see cref="PdfSignatureOptions.Timestamp"/> is set.</summary>
+    /// <param name="pdf">The file to sign; it may be signed already.</param>
+    /// <param name="certificate">The signer's certificate with its private key.</param>
+    /// <param name="options">The field, the look, the timestamp and the rest; null signs invisibly in a field named Signature1.</param>
+    /// <param name="cancellationToken">Cancels the call to the timestamp authority.</param>
+    /// <returns>The signed file: the bytes given, with the signature appended.</returns>
+    /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one (it certified the document with no changes allowed, or locked the
+    /// field), or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -54,7 +65,12 @@ public static partial class PdfSigner
     /// Signs with a key held outside the process: Arkki prepares the signature and <paramref name="signer"/> signs its
     /// hash. The signature is timestamped when <see cref="PdfSignatureOptions.Timestamp"/> is set.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The value the signer returned is not its certificate's signature of the hash.</exception>
+    /// <exception cref="ArgumentException">The signer has no certificate, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The value the signer returned is not its certificate's signature of the hash, an earlier signature does not allow
+    /// this one, or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
