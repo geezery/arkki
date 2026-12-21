@@ -16,6 +16,7 @@ internal static class WriterTrapTests
     public static void Run()
     {
         OpenMetadata();
+        PdfDocCharacters();
     }
 
     private static string Fails(Action action)
