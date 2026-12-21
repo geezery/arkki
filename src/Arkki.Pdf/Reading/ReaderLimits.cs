@@ -10,6 +10,12 @@ internal static class ReaderLimits
     /// <summary>The most one stream may decode to; more is treated as a decompression bomb.</summary>
     public const int DecodedStreamBytes = 256 * 1024 * 1024;
 
+    /// <summary>
+    /// More objects than a file lists: 8 388 607 is the most ISO 32000-1 (annex C) says to count on. A compressed
+    /// cross-reference can list a hundred million in a few kilobytes.
+    /// </summary>
+    public const int Objects = 10_000_000;
+
     /// <summary>How deep arrays and dictionaries nest inside one another.</summary>
     public const int NestingDepth = 256;
 

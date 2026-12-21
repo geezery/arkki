@@ -308,7 +308,7 @@ catch (InvalidDataException e)
 |---|---|---|---|
 | `MaxDecodedStreamBytes` | 256 MB | 32 MB | A decompression bomb: a kilobyte that unpacks to a gigabyte |
 | `MaxTotalDecodedBytes` | none | 256 MB | Many streams just under the limit for one |
-| `MaxObjects` | none | 200 000 | A cross-reference of millions of entries |
+| `MaxObjects` | 10 000 000 | 200 000 | A cross-reference of millions of entries |
 | `MaxPages` | none | 500, or what your service is for | Work for each page |
 | `MaxNestingDepth` | 256 | 64 | Arrays inside arrays inside arrays |
 | `MaxCharactersPerPage` | 4 000 000 | 200 000 | A page that draws the same text over and over |

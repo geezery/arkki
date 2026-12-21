@@ -92,6 +92,7 @@ public sealed partial class PdfReader
 
     private void CheckObjectCount()
     {
+        if (_xref.Count > ReaderLimits.Objects) throw new InvalidDataException($"The file lists more than {ReaderLimits.Objects} objects; it is refused.");
         if (_xref.Count > Options.MaxObjects)
             throw ReaderLimit.Exceeded($"The file has more than {Options.MaxObjects} objects", nameof(PdfReaderOptions.MaxObjects));
     }

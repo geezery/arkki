@@ -101,6 +101,7 @@ internal static class SmallFileTrapTests
             .. Enumerable.Repeat("<</T(a)>>", 5_000)])).GetFormFields());
         yield return ("a check box of 200 000 states", () => PdfReader.Open(Form("[5 0 R]",
             "<< /T (a) /FT /Btn /AP << /N << " + string.Concat(Enumerable.Range(0, 200_000).Select(n => $"/s{n} 0 ")) + ">> >> >>")).GetFormFields());
+        yield return ("a cross-reference stream of a hundred million entries", () => ManyEntries());
     }
 
     private static string Deflated(string data)
@@ -161,5 +162,13 @@ internal static class SmallFileTrapTests
         int xref = b.Length;
         b.Append("5 0 obj\n" + HandMadePdf.Stream($"/Type /XRef /W [1 4 3] /Size {count + 10} /Root 1 0 R", Encoding.Latin1.GetString([.. entries])) + $"\nendobj\nstartxref\n{xref}\n%%EOF\n");
         return Encoding.Latin1.GetBytes(b.ToString());
+    }
+
+    private static void ManyEntries()
+    {
+        string head = "%PDF-1.7\n1 0 obj\n" + HandMadePdf.Catalog + "\nendobj\n2 0 obj\n" + HandMadePdf.Pages(3) + "\nendobj\n3 0 obj\n" + Page + "\nendobj\n";
+        string zeros = Deflated(new string('\0', 100_000_000));
+        PdfReader.Open(Encoding.Latin1.GetBytes(head + "4 0 obj\n" + HandMadePdf.Stream("/Type /XRef /W [0 1 0] /Size 100000000 /Root 1 0 R /Filter /FlateDecode", zeros)
+            + $"\nendobj\nstartxref\n{head.Length}\n%%EOF\n"));
     }
 }
