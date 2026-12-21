@@ -62,7 +62,23 @@ internal static partial class DocSnippets
             }
         }
         foreach (string name in regions.Keys) Assert.Check($"the recipe '{name}' is shown in the wiki", used.Contains(name));
+        Links();
         Recipes.RunAll();
+    }
+
+    [GeneratedRegex(@"\[\[(?:[^\]|]*\|)?(?<page>[^\]|]+)\]\]")]
+    private static partial Regex WikiLinkPattern();
+
+    /// <summary>Every wiki link ([[Page Name]] or [[Text|Page-Name]]) leads to a page that exists.</summary>
+    private static void Links()
+    {
+        var pages = new HashSet<string>(Directory.GetFiles(WikiDir, "*.md").Select(Path.GetFileNameWithoutExtension)!, StringComparer.OrdinalIgnoreCase);
+        foreach (string file in Directory.GetFiles(WikiDir, "*.md").Order(StringComparer.Ordinal))
+            foreach (Match m in WikiLinkPattern().Matches(File.ReadAllText(file)))
+            {
+                string target = m.Groups["page"].Value.Trim().Replace(' ', '-');
+                Assert.Check($"{Path.GetFileName(file)}: the link {m.Value} leads to a page", pages.Contains(target));
+            }
     }
 
     /// <summary>Copies every region into the pages that show it.</summary>
