@@ -66,6 +66,7 @@ ImagePlacementTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();
+SignatureTrapTests.Run();
 SignedFormFillTests.Run();
 FieldLockTests.Run();
 LaterChangesTests.Run();
