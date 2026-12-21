@@ -9,8 +9,8 @@ internal static class EncryptionTests
 {
     public static void Run()
     {
-        // Files qpdf encrypted, every standard algorithm: RC4 40 and 128, AES-128, AES-256.
-        foreach (string name in new[] { "encrypted-rc4-40", "encrypted-rc4-128", "encrypted-aes-128", "encrypted" })
+        // Files qpdf and pypdf encrypted, every standard algorithm: RC4 40 and 128, AES-128, AES-256 (revisions 5 and 6).
+        foreach (string name in new[] { "encrypted-rc4-40", "encrypted-rc4-128", "encrypted-aes-128", "encrypted-aes-256-r5", "encrypted" })
         {
             byte[] file = TestData.Pdf(name);
             PdfReader user = PdfReader.Open(file, "user");

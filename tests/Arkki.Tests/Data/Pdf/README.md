@@ -9,6 +9,7 @@ so the reader is tested against what other producers write:
 | `objstm.pdf` | `qpdf --object-streams=generate` | cross-reference stream, object streams |
 | `uncompressed.pdf` | `qpdf --stream-data=uncompress --compress-streams=n` | streams without filters |
 | `encrypted.pdf` | `qpdf --encrypt user owner 256` | rejection of encrypted files |
+| `encrypted-aes-256-r5.pdf` | pypdf: `encrypt("user", "owner", algorithm="AES-256-R5")` | AES-256 with the password hash of revision 5 |
 | `ghostscript.pdf` | `gs -sDEVICE=pdfwrite` | Ghostscript output |
 | `libreoffice.pdf` | `soffice --convert-to pdf` of a short text with Finnish letters | LibreOffice output |
 | `incremental.pdf` | a new Info object and an appended cross-reference section with `/Prev` | incremental update |
