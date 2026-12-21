@@ -29,6 +29,7 @@ internal static class SignatureTrapTests
         LoopingFields();
         LongFieldNames();
         ManyWidgets(pki);
+        LongLocks();
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -180,6 +181,7 @@ internal static class SignatureTrapTests
             $"<< /FT /Sig /T (s) /V << /Reference [<< /TransformMethod /FieldMDP /TransformParams << /Action /Include /Fields [{names}] >> >>] >> >>")));
         Equal("a lock of a hundred thousand names", "20000", Within(() => Enumerable.Range(0, 40_000).Count(i => locks.For($"group{99_999 - i}.{(i % 2 == 0 ? "a.b" : "c")}") is not null
             && locks.For($"other{i}") is null && i % 2 == 0).ToString()));
+        Equal("a name of a million dots", "True", Within(() => (locks.For(new string('.', 1_000_000)) is null).ToString()));
         Check("a name that only begins alike is not locked", locks.For("group1x") is null && locks.For("group1") is not null && locks.For("group1.x") is not null);
     }
 
