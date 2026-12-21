@@ -213,11 +213,15 @@ internal sealed class TemplateNode
     /// <summary>One of a fixed set of words, such as an alignment.</summary>
     public T Choice<T>(string key, T fallback, (string Name, T Value)[] choices)
     {
-        if (!Find(key, out JsonElement v)) return fallback;
+        return Find(key, out JsonElement v) ? ParseChoice(v, key, choices) : fallback;
+    }
+
+    private T ParseChoice<T>(JsonElement v, string? key, (string Name, T Value)[] choices)
+    {
         if (v.ValueKind == JsonValueKind.String)
             foreach (var (name, value) in choices)
                 if (v.ValueEquals(name)) return value;
-        throw Error(key, $"must be one of: {string.Join(", ", choices.Select(c => c.Name))}.");
+        throw ErrorAt(key, $"must be one of: {string.Join(", ", choices.Select(c => c.Name))}.");
     }
 
     // ---- this value itself, where a key takes more than one kind of value ----
@@ -230,6 +234,9 @@ internal sealed class TemplateNode
 
     /// <summary>This value as a plain number in a range.</summary>
     public double AsNumber(double min, double max) => ParseNumber(_json, null, min, max);
+
+    /// <summary>This value as one of a fixed set of words.</summary>
+    public T AsChoice<T>((string Name, T Value)[] choices) => ParseChoice(_json, null, choices);
 
     private string ParseString(JsonElement v, string? key) =>
         v.ValueKind == JsonValueKind.String ? v.GetString()! : throw ErrorAt(key, "must be a text.");

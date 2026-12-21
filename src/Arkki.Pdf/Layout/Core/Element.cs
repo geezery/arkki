@@ -16,7 +16,19 @@ public abstract class Element
     /// resort, what it was asked to keep together. Positive infinity means the page is not known, and then
     /// nothing is given up. An element written outside the library lays out as it always did.
     /// </summary>
-    internal virtual LayoutResult Layout(double width, double height, double page) => Layout(width, height);
+    internal virtual LayoutResult Layout(double width, double height, double page)
+    {
+        LayoutResult r = Layout(width, height);
+        // What the element is, for a layout report; an element written outside the library is named here too.
+        if (r.Fragment is { Source: null } fragment) fragment.Source = this;
+        return r;
+    }
+
+    /// <summary>
+    /// The elements inside this one, each with the width and the height an empty page of height <paramref name="page"/>
+    /// leaves it. Asked only when nothing fits, to name what is in the way.
+    /// </summary>
+    internal virtual IEnumerable<(Element Element, double Width, double Page)> Inside(double width, double page) => [];
 
     /// <summary>
     /// The width the element takes when nothing makes it wrap, in points: the longest line of a paragraph, an image's
@@ -25,9 +37,6 @@ public abstract class Element
     /// the library.
     /// </summary>
     internal virtual double NaturalWidth => 0;
-
-    /// <summary>On an element that is the rest of another for the next page: why that one broke. Read by <see cref="FlowDocument.Diagnose"/>.</summary>
-    internal BreakNote? Note { get; set; }
 
     /// <summary>Space wanted above the element when a <see cref="Column"/> stacks it below another; the larger of two neighbours' spaces wins.</summary>
     internal virtual double SpaceAbove => 0;

@@ -67,7 +67,7 @@ internal static class ReportSampleTests
         // Amounts line up on the separator on every page.
         var amounts = fr.ExtractTextRuns(0).Where(r => System.Text.RegularExpressions.Regex.IsMatch(r.Text, @"^-?[\d\u00A0 ]+,\d\d$")).ToList();
         PdfFont probe = new PdfDocument().AddFont(TestData.Regular);
-        var separators = amounts.Select(r => Math.Round(r.X + probe.Width(r.Text[..r.Text.LastIndexOf(',')], 9), 1)).Distinct().ToList();
+        var separators = amounts.Select(r => Math.Round(r.X + probe.Width(r.Text.AsSpan(0, r.Text.LastIndexOf(',')), 9), 1)).Distinct().ToList();
         Check("report sample: the amounts stand on their decimal comma", amounts.Count > 5 && separators.Count <= 2, string.Join(",", separators));
 
         // As an archived document: PDF/A-3b, checked by veraPDF in the --pdfa run.

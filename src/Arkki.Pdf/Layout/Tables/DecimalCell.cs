@@ -47,5 +47,17 @@ internal sealed class DecimalCell : Element
     public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 
     internal override LayoutResult Layout(double width, double height, double page) =>
-        _right.Layout(Math.Max(0, width - Inset), height, page);
+        Named(_right.Layout(Math.Max(0, width - Inset), height, page));
+
+    // The text's fragment is told that it is this cell's, so that a report can say when the number had to wrap.
+    private LayoutResult Named(LayoutResult r)
+    {
+        if (r.Fragment is { } fragment) fragment.Source = this;
+        return r;
+    }
+
+    /// <summary>The width the number takes on one line, in points.</summary>
+    internal double OneLine => _right.NaturalWidth;
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page) => [(_right, Math.Max(0, width - Inset), page)];
 }

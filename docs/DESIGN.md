@@ -110,10 +110,22 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   is a header row and a closing row among the body rows, marked on them: keeping a header with the next row
   and a closing row with the one before is the table's existing keep-with-next loop, and a part that starts
   inside a group lays the group's "continued" row out with the fixed rows at its top.
-- **Why a page ended.** An element that breaks writes a `BreakNote` on the remainder it hands to the next
-  page: which child, row or line, what happened to it and the room there was. Trial layouts write notes too,
-  but on remainders nobody keeps; the one `FlowDocument` carries on with is the one that counted, so
-  `Diagnose` reads the chain from it with no state outside the layout.
+- **Why a page ended.** An element that breaks puts a `BreakNote` on the `LayoutResult` it returns: which child,
+  row or line, what happened to it and the room there was, with the note of what broke inside it as the next
+  one in. Trial layouts write notes too, but on results nobody keeps; the one `FlowDocument` makes a page from is
+  the one that counted, so `Diagnose` reads the chain from it with no state outside the layout. Every layout
+  writes notes, so a note is only the elements and numbers at hand: the words, and the heights that take another
+  layout to know, are made in `BreakNote.ToStep`, which only `Diagnose` calls.
+- **Where everything landed.** A `Fragment` remembers the element it is a piece of, and `Fragment.Walk` tells a
+  `LayoutWalk` its box and visits what it holds at the places `Draw` would draw it. `Diagnose` runs the walk after
+  pagination; rendering never does. The base class answers with one box, which is all there is to know of a fragment
+  written outside the library. A container checks there whether its widths pass its own, since layout never throws
+  for that. A test draws marks through every container and compares their places with the report's.
+- **Images.** `ImageBox` works in one order: crop, fit, anchor, clip. The whole picture is always drawn, at a scale
+  and a place that put the wanted part on the frame, and a clip hides the rest; nothing is re-encoded. A picture that
+  is contained and not cropped needs no clip, and one with neither a shape nor a crop keeps the 1.0 operators.
+- **What fits on no page.** Only when pagination fails does it ask each container for its children and the room
+  they would have on an empty page (`Element.Inside`), to name the innermost one in the way.
 - **Field fonts.** `PdfForm.FieldFont` is one `PdfFont` outside the document's own fonts, so that the glyphs of
   every appearance land in one subset that is written after the last appearance (new files) or as objects of
   the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
@@ -155,7 +167,7 @@ src/Arkki.Pdf/
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
     Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
-    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and the break notes
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)

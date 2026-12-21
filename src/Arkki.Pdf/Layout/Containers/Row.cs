@@ -37,18 +37,27 @@ public sealed class Row : Element
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
-        double[] widths = Len.Resolve(_cells.Select(c => c.Width).ToList(), width - Spacing * Math.Max(0, _cells.Count - 1), i => _cells[i].Child.NaturalWidth);
-        var placed = new List<(Fragment, double)>(_cells.Count);
+        double[] widths = Widths(width);
+        var placed = new List<(Fragment, double, double)>(_cells.Count);
         double x = 0, rowHeight = 0;
         for (int i = 0; i < _cells.Count; i++)
         {
             LayoutResult r = _cells[i].Child.Layout(widths[i], height, page);
             if (r.Status != LayoutStatus.Full) return Break(widths, width, height, page);
-            placed.Add((r.Fragment!, x));
+            placed.Add((r.Fragment!, x, widths[i]));
             rowHeight = Math.Max(rowHeight, r.Fragment!.Height);
             x += widths[i] + Spacing;
         }
-        return LayoutResult.Full(new RowFragment(placed, width, rowHeight, VerticalAlign));
+        return LayoutResult.Full(new RowFragment(placed, width, rowHeight, VerticalAlign) { Source = this });
+    }
+
+    private double[] Widths(double width) =>
+        Len.Resolve(_cells.Select(c => c.Width).ToList(), width - Spacing * Math.Max(0, _cells.Count - 1), i => _cells[i].Child.NaturalWidth);
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page)
+    {
+        double[] widths = Widths(width);
+        return _cells.Select((c, i) => (c.Child, widths[i], page));
     }
 
     /// <summary>The row does not fit: it waits for the next page, unless it is taller than a page and has to break here.</summary>
@@ -62,42 +71,59 @@ public sealed class Row : Element
             if (fits) return LayoutResult.None(this);
         }
 
-        var placed = new List<(Fragment, double)>(_cells.Count);
+        var placed = new List<(Fragment, double, double)>(_cells.Count);
         var rest = new Row { Spacing = Spacing, VerticalAlign = VerticalAlign };
         double x = 0, rowHeight = 0;
         bool started = false;
+        BreakNote? cell = null;
         for (int i = 0; i < _cells.Count; i++)
         {
             LayoutResult r = _cells[i].Child.Layout(widths[i], height, page);
             if (r.Status == LayoutStatus.Full || r.Started)
             {
-                placed.Add((r.Fragment!, x));
+                placed.Add((r.Fragment!, x, widths[i]));
                 rowHeight = Math.Max(rowHeight, r.Fragment!.Height);
                 started |= !r.Fragment.IsBlank;
             }
-            // A cell that is done leaves an empty one behind, so the others keep their places.
-            rest.Add(_cells[i].Width, r.Status == LayoutStatus.Full ? new Spacer(0) : r.Remainder ?? _cells[i].Child);
+            // The first cell that split tells how, or else the first one that waits.
+            if (r.Status != LayoutStatus.Full && (cell is null || (r.Started && cell.Kind != PageBreakKind.Split)))
+                cell = new BreakNote(r.Started ? PageBreakKind.Split : PageBreakKind.MovedWhole, this, i, _cells.Count, height)
+                    { Element = _cells[i].Child, Width = widths[i], Page = page, Inner = r.Note };
+            // A cell that is done leaves an empty one behind, so the others keep their places. One that started and has
+            // nothing left is done too: a page break, which would otherwise break every page after this one as well.
+            rest.Add(_cells[i].Width, r.Status == LayoutStatus.Full ? new Spacer(0) : r.Remainder ?? (r.Started ? new Spacer(0) : _cells[i].Child));
             x += widths[i] + Spacing;
         }
         // The parts of a broken row hang from its top, each where its text continues.
         return started
-            ? new LayoutResult(LayoutStatus.Partial, new RowFragment(placed, width, rowHeight, VAlign.Top), rest)
+            ? new LayoutResult(LayoutStatus.Partial, new RowFragment(placed, width, rowHeight, VAlign.Top) { Source = this }, rest)
+                { Note = new BreakNote(PageBreakKind.KeepGivenUp, this, 0, 1, height) { Element = this, Width = width, Page = page, Inner = cell } }
             : LayoutResult.None(this);
     }
 
     private sealed class RowFragment : Fragment
     {
-        private readonly List<(Fragment Fragment, double X)> _items;
+        private readonly List<(Fragment Fragment, double X, double Width)> _items;
         private readonly VAlign _align;
 
-        public RowFragment(List<(Fragment, double)> items, double width, double height, VAlign align)
+        public RowFragment(List<(Fragment, double, double)> items, double width, double height, VAlign align)
         {
             _items = items; Width = width; Height = height; _align = align;
         }
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            foreach (var (fragment, dx) in _items) fragment.Draw(canvas, x + dx, y + _align.Offset(Height - fragment.Height));
+            foreach (var (fragment, dx, _) in _items) fragment.Draw(canvas, x + dx, y + _align.Offset(Height - fragment.Height));
+        }
+
+        internal override void Walk(LayoutWalk walk, double x, double y)
+        {
+            walk.Add(this, x, y, Width, Height);
+            // Fixed and smallest widths that add up to more than the row's reach past its right edge.
+            if (_items.Count > 0) walk.Overflow(this, x, y, Width, _items[^1].X + _items[^1].Width);
+            walk.Enter();
+            foreach (var (fragment, dx, width) in _items) walk.Visit(fragment, x + dx, y + _align.Offset(Height - fragment.Height), width);
+            walk.Leave();
         }
     }
 }

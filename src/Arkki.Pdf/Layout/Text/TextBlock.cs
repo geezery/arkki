@@ -125,15 +125,15 @@ public sealed class TextBlock : Element
             if (kept >= _minLines) take = kept;
             // On an empty page there is no better page to wait for: the paragraph breaks anyway, and still
             // carries its lines on when it can.
-            else if (double.IsPositiveInfinity(page) || height < page - 0.001) return LayoutResult.None(this);
+            else if (double.IsPositiveInfinity(page) || height < page - 0.001)
+                return LayoutResult.None(this) with { Note = new BreakNote(PageBreakKind.KeptLines, this, _start, _lines.Count, height) { FirstLine = _start } };
             else if (kept >= 1) take = kept;
         }
-        var fragment = new TextFragment(_lines, _start, take, Style, Align, width);
+        var fragment = new TextFragment(_lines, _start, take, Style, Align, width) { Source = this };
         if (take == remaining) return LayoutResult.Full(fragment);
         // The rest starts the next page, where no space is left above it.
         var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, TabStops = _tabStops, MinLinesAtBreak = _minLines, _lines = _lines, _wrappedWidth = width, _start = _start + take };
-        rest.Note = new BreakNote(PageBreakKind.Split, $"in {BreakNote.Describe(this)}", this, Math.Max(0, height - take * advance), width, page)
-            { Name = $"line {_start + take + 1} of {_lines.Count}" };
-        return new LayoutResult(LayoutStatus.Partial, fragment, rest);
+        var note = new BreakNote(take < fits ? PageBreakKind.KeptLines : PageBreakKind.Split, this, _start + take, _lines.Count, Math.Max(0, height - take * advance)) { FirstLine = _start };
+        return new LayoutResult(LayoutStatus.Partial, fragment, rest) { Note = note };
     }
 }

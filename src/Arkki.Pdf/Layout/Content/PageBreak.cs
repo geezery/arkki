@@ -11,5 +11,6 @@ public sealed class PageBreak : Element
     {
         public BreakFragment(double width) => Width = width;
         public override void Draw(PdfCanvas canvas, double x, double y) { }
+        internal override void Walk(LayoutWalk walk, double x, double y) { }
     }
 }

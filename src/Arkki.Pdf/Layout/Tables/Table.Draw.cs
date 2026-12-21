@@ -2,7 +2,7 @@ namespace Arkki.Pdf.Layout;
 
 public sealed partial class Table
 {
-    private sealed class TableFragment : Fragment
+    private sealed partial class TableFragment : Fragment
     {
         private readonly Table _t;
         private readonly List<RowLayout> _rows;
