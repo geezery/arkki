@@ -24,6 +24,7 @@ internal static class WriterTrapTests
         MetadataCharacters();
         PageNotANumber();
         BarcodeArguments();
+        MergedForms();
     }
 
     private static string Fails(Action action)
