@@ -51,7 +51,8 @@ fetches what is missing when you give it a client. A list or response counts onl
 issuer (or a responder the issuer delegated) signed it. What the verifier does **not** judge: how fresh
 revocation information is, and certificate policies. A certificate revoked after a time that a valid timestamp proves is reported
 as good, because the signature was made while it was; without a timestamp the claimed time proves nothing,
-so a later revocation counts.
+so a later revocation counts. When you pass roots, a timestamp proves a time only if its authority chains to one
+of them, so pass the time-stamping authority's root too.
 
 A signature stays intact when a file is added to, so also read `LaterChanges`. It compares every update after a
 signature with the version before it and permits only what the certification and the locks in the file allow; what no
