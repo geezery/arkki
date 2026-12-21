@@ -58,6 +58,7 @@ PdfDocumentTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();
 PdfReaderTests.Run();
+ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();
 MergeTests.Run();
 PageGraphicTests.Run();

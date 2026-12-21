@@ -269,6 +269,14 @@ PdfTextRun label = reader.FindText(0, "Signature:")[0];
 doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
 ```
 
+A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
+`InvalidDataException`:
+
+```csharp
+var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };
+PdfReader upload = PdfReader.Open(stream, strict);
+```
+
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
 its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 

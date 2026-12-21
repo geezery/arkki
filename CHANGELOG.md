@@ -5,6 +5,20 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `PdfReaderOptions`: limits stricter than the reader's own, for a service that takes files from anywhere. It
+  limits the bytes one stream and all streams together may decode to, the objects, the pages, the nesting and the
+  characters of a page, and carries the password. `PdfReader.Open` and `PdfDocument.Open` take it. A file over a
+  limit is refused with `InvalidDataException` that names the limit.
+- `PdfDocument.Open(Stream)`.
+
+### Fixed
+
+- A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
+  with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
+  are treated as damage.
+
 ## [1.1.0] - 2026-12-20
 
 Tables that split and carry totals, text and font features, canvas paths, a PDF page as a graphic, form

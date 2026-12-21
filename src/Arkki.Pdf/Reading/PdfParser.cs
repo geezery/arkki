@@ -8,10 +8,11 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal sealed class PdfParser(ReadOnlyMemory<byte> data)
 {
-    private const int MaxDepth = 256;
-
     public ReadOnlyMemory<byte> Data { get; } = data;
     public int Position { get; set; }
+
+    /// <summary>How deep arrays and dictionaries may nest in one object.</summary>
+    public int MaxDepth { get; init; } = ReaderLimits.NestingDepth;
 
     /// <summary>Resolves an indirect /Length while a stream is parsed; null when lengths cannot be resolved.</summary>
     public Func<PdfRef, PdfValue?>? ResolveLength { get; init; }
@@ -80,7 +81,10 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
     /// <summary>Parses one object. Inside an indirect object a dictionary followed by "stream" becomes a <see cref="PdfStream"/>.</summary>
     public PdfValue ReadObject(bool allowStream = false, int depth = 0)
     {
-        if (depth > MaxDepth) throw new InvalidDataException("Objects are nested too deeply.");
+        if (depth > MaxDepth)
+            throw MaxDepth < ReaderLimits.NestingDepth
+                ? ReaderLimit.Exceeded($"Objects are nested more than {MaxDepth} deep", nameof(PdfReaderOptions.MaxNestingDepth))
+                : new InvalidDataException("Objects are nested too deeply.");
         SkipWhiteAndComments();
         ReadOnlySpan<byte> s = Span;
         if (Position >= s.Length) throw new InvalidDataException("Unexpected end of file.");

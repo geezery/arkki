@@ -34,7 +34,7 @@ public sealed class PdfAttachment
     /// with a filter Arkki does not decode with <see cref="NotSupportedException"/>, and one that decodes past 256 MB
     /// is refused.
     /// </summary>
-    public byte[] Data => _data ??= StreamDecoder.Decode(SourceStream!, Source!.Resolve);
+    public byte[] Data => _data ??= Source!.Decode(SourceStream!);
 
     /// <summary>The MIME type, such as application/xml.</summary>
     public string? MimeType { get; }

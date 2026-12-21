@@ -25,6 +25,10 @@ read). The reader is built for files made to hurt: objects nested too deeply are
 cycles are followed once, counts and lengths larger than the file can hold are refused, and a stream
 that decodes past 256 MB (a decompression bomb) is refused.
 
+`PdfReaderOptions` sets stricter limits for a service that reads files from strangers: the bytes one stream and
+all streams together may decode to, and the number of objects, pages, nesting levels and characters of a page. They
+can only be tightened, and a file over one is refused with `InvalidDataException`.
+
 The test suite mutates every sample file thousands of times on each run and adds hand-made traps
 (`tests/Arkki.Tests/Robustness`). If you serve many users, still run PDF parsing with the memory and
 time limits you would give any parser of untrusted input.

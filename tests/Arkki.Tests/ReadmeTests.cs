@@ -147,6 +147,13 @@ internal static class ReadmeTests
         toSign.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
         Check("README reading examples run", read.GetAttachments().Count == 1 && read.GetBookmarks().Count == 1 && toSign.ToArray().Length > contractPdf.Length);
 
+        using (var stream = new MemoryStream(stamped))
+        {
+            var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };
+            PdfReader upload = PdfReader.Open(stream, strict);
+            Equal("README: a file within the limits opens", read.PageCount, upload.PageCount);
+        }
+
         // PDF/A-3b with the hooks for hybrid invoices
         var hybrid = new PdfDocument { PdfA3b = true };
         hybrid.AddPage().Canvas.Text(hybrid.AddFont(TestData.Regular), 11, 60, 100, "Invoice");

@@ -9,10 +9,6 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal sealed class OutlineReader(PdfReader reader)
 {
-    /// <summary>More bookmarks than any real document has.</summary>
-    internal const int MaxItems = 200_000;
-    private const int MaxDepth = 64;
-
     private readonly HashSet<int> _visited = [];
     private readonly Dictionary<int, int> _pageIndex = [];
     private Dictionary<string, PdfValue>? _named;
@@ -28,9 +24,9 @@ internal sealed class OutlineReader(PdfReader reader)
     private List<PdfBookmarkInfo> Siblings(PdfValue? first, int depth)
     {
         var list = new List<PdfBookmarkInfo>();
-        if (depth > MaxDepth) return list;
+        if (depth > ReaderLimits.OutlineDepth) return list;
         PdfValue? next = first;
-        while (next is PdfRef r && _count < MaxItems && _visited.Add(r.Number) && reader.Resolve(r) is PdfDict item)
+        while (next is PdfRef r && _count < ReaderLimits.OutlineItems && _visited.Add(r.Number) && reader.Resolve(r) is PdfDict item)
         {
             _count++;
             string title = reader.Resolve(item.Get("Title")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : "";

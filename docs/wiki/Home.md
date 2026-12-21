@@ -31,6 +31,7 @@ Arkki is Finnish for a sheet of paper.
 | [[Layout]] | Text, lists, tables, rows and columns that flow over pages |
 | [[Templates]] | A layout stored as JSON and filled with data: invoices that each tenant adjusts |
 | [[Forms]] | Read, fill and create text fields, check boxes, radio buttons, combo and list boxes; flatten a form; fill a signed file |
+| [[Reading]] | Text with its place, fields, bookmarks, attachments, and limits for files from strangers |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach |
 | [[Encryption and Signing]] | AES-256 passwords and PAdES digital signatures: visible, timestamped, long-term |
 | [[Fonts Images Barcodes]] | What goes on the page besides text |

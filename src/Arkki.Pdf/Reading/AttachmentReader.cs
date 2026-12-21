@@ -14,7 +14,7 @@ internal static class AttachmentReader
         // The catalog's /AF array names the attachments that are associated with the document as a whole.
         var associated = new HashSet<int>();
         if (reader.Resolve(reader.Catalog?.Get("AF")) is PdfArray af)
-            foreach (PdfValue item in af.Items.Take(NameTree.MaxEntries)) if (item is PdfRef r) associated.Add(r.Number);
+            foreach (PdfValue item in af.Items.Take(ReaderLimits.TreeEntries)) if (item is PdfRef r) associated.Add(r.Number);
 
         foreach (var (key, value) in NameTree.Read(reader, names.Get("EmbeddedFiles")))
         {

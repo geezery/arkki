@@ -7,10 +7,6 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal static class NameTree
 {
-    /// <summary>More entries than any real document has; a file cannot make the reader collect more.</summary>
-    public const int MaxEntries = 1_000_000;
-    private const int MaxDepth = 32;
-
     /// <summary>The entries in file order: each key's bytes and its value, unresolved.</summary>
     public static List<KeyValuePair<byte[], PdfValue>> Read(PdfReader reader, PdfValue? root)
     {
@@ -21,17 +17,17 @@ internal static class NameTree
 
     private static void Walk(PdfReader reader, PdfValue? node, List<KeyValuePair<byte[], PdfValue>> entries, HashSet<int> visited, int depth)
     {
-        if (depth > MaxDepth || (node is PdfRef r && !visited.Add(r.Number)) || reader.Resolve(node) is not PdfDict d) return;
+        if (depth > ReaderLimits.TreeDepth || (node is PdfRef r && !visited.Add(r.Number)) || reader.Resolve(node) is not PdfDict d) return;
         if (reader.Resolve(d.Get("Names")) is PdfArray names)
         {
-            for (int i = 0; i + 1 < names.Items.Count && entries.Count < MaxEntries; i += 2)
+            for (int i = 0; i + 1 < names.Items.Count && entries.Count < ReaderLimits.TreeEntries; i += 2)
                 if (reader.Resolve(names.Items[i]) is PdfString key) entries.Add(new(key.Bytes, names.Items[i + 1]));
         }
         if (reader.Resolve(d.Get("Kids")) is PdfArray kids)
         {
             foreach (PdfValue kid in kids.Items)
             {
-                if (entries.Count >= MaxEntries) break;
+                if (entries.Count >= ReaderLimits.TreeEntries) break;
                 Walk(reader, kid, entries, visited, depth + 1);
             }
         }

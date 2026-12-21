@@ -51,6 +51,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count.
+- **Limits.** The reader's built-in limits are constants in `ReaderLimits`. The ones an application may tighten are
+  `PdfReaderOptions`, which takes its defaults and maximums from there. Damage is worked around where it can be (an
+  unreadable stream is passed over, a broken cross-reference rebuilt), but a file over a limit the application set is
+  refused: `ReaderLimit` marks that exception so no recovery path swallows it. All decoding goes through
+  `PdfReader.Decode`, which keeps the total.
 - **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
   attachments. They stay objects of the source and are copied when the document is saved, like the
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream

@@ -16,9 +16,9 @@ public sealed partial class PdfDocument
     private void CarryOver(PdfReader reader)
     {
         try { _attachments.AddRange(reader.GetAttachments()); }
-        catch (InvalidDataException) { }
+        catch (InvalidDataException e) when (!ReaderLimit.IsLimit(e)) { }
         try { Outline.Import(reader, _pages); }
-        catch (InvalidDataException) { }
+        catch (InvalidDataException e) when (!ReaderLimit.IsLimit(e)) { }
     }
 
     /// <summary>
