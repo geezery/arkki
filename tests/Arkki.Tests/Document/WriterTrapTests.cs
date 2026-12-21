@@ -18,6 +18,8 @@ internal static class WriterTrapTests
         OpenMetadata();
         PdfDocCharacters();
         SmallSize();
+        JunkBeforeHeader();
+        ManyAttachments();
     }
 
     private static string Fails(Action action)
@@ -128,18 +130,26 @@ internal static class WriterTrapTests
         Check("forty thousand attachments are written in seconds", clock.Elapsed.TotalSeconds < 2, clock.Elapsed.ToString());
         Check("a repeated name is numbered", pdf.AsSpan().IndexOf(Encoding.ASCII.GetBytes(Convert.ToHexString(Encoding.ASCII.GetBytes($"00000007 ({count + 1})")))) > 0);
         Equal("and none is lost", count + 1, PdfReader.Open(pdf).GetAttachments().Count);
+
+        var clash = new PdfDocument();
+        clash.Info.CreationDate = Date;
+        clash.AddPage();
+        foreach (string name in new[] { "a", "a (3)", "a" }) clash.Attach(name, []);
+        string names = Encoding.Latin1.GetString(clash.ToArray());
+        // Each name is in its file specification too; only the numbered one is a key alone.
+        Check("a number that is taken is not given again", names.Contains($"<{Convert.ToHexString("a (4)"u8)}>") && names.Split($"<{Convert.ToHexString("a (3)"u8)}>").Length == 3);
     }
 
     private static void ManyGroups()
     {
-        const int count = 20_000;
+        const int count = 40_000;
         var doc = new PdfDocument { Compression = System.IO.Compression.CompressionLevel.NoCompression };
         doc.Info.CreationDate = Date;
         PdfPage page = doc.AddPage();
         for (int i = 0; i < count; i++) page.AddSignatureField($"a row of the form {i:D6}.amount", 0, 0, 10, 10);
         var clock = Stopwatch.StartNew();
         doc.ToArray();
-        Check("twenty thousand groups of fields are written in seconds", clock.Elapsed.TotalSeconds < 2, clock.Elapsed.ToString());
+        Check("forty thousand groups of fields are written in seconds", clock.Elapsed.TotalSeconds < 2, clock.Elapsed.ToString());
     }
 
     /// <summary>A title may hold what XML cannot: files end their titles with a zero byte.</summary>
@@ -160,6 +170,9 @@ internal static class WriterTrapTests
     {
         var doc = new PdfDocument();
         Equal("a page of no size (NaN)", "ArgumentOutOfRangeException", Fails(() => doc.AddPage(double.NaN, 100)));
+        PdfPage page = doc.AddPage();
+        Equal("a link at no place (NaN)", "ArgumentOutOfRangeException", Fails(() => page.AddLink(double.NaN, 0, 10, 10, page)));
+        Equal("a field of no size (infinite)", "ArgumentOutOfRangeException", Fails(() => page.AddSignatureField("s", 0, 0, double.PositiveInfinity, 10)));
         Equal("a page of no height (NaN)", "ArgumentOutOfRangeException", Fails(() => doc.AddPage(100, double.NaN)));
     }
 
