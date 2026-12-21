@@ -243,7 +243,7 @@ QR code encoder (ISO/IEC 18004), versions 1 to 40. The text goes in one segment:
 ### Constructors
 
 ```csharp
-QrCode(int level = int.M)
+QrCode(QrErrorCorrection level = QrErrorCorrection.M)
 ```
 
 QR code encoder (ISO/IEC 18004), versions 1 to 40. The text goes in one segment: numeric or alphanumeric mode when every character allows it, otherwise UTF-8 bytes. The smallest version that holds the text at the requested error correction level is used, with the mask that the standard's penalty rules score best.
@@ -251,7 +251,7 @@ QR code encoder (ISO/IEC 18004), versions 1 to 40. The text goes in one segment:
 ### Properties
 
 ```csharp
-int Level { get; }
+QrErrorCorrection Level { get; }
 ```
 
 The error correction level: how much of the symbol may be damaged and still read.

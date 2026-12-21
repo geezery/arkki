@@ -58,13 +58,16 @@ internal sealed class Decryptor
             if (o.Length < 48 || u.Length < 48) throw new InvalidDataException("The encryption dictionary is malformed.");
             byte[] oe = (resolve(enc.Get("OE")) as PdfString)?.Bytes ?? [], ue = (resolve(enc.Get("UE")) as PdfString)?.Bytes ?? [];
             byte[] u48 = u[..48];
-            if (PasswordR6.Hash(pw, o.AsSpan(32, 8), u48).AsSpan().SequenceEqual(o.AsSpan(0, 32)))
+            // Revision 5, Adobe's extension to PDF 1.7, hashes the password once; revision 6 made the hash slow to guess.
+            byte[] Hash(ReadOnlySpan<byte> salt, byte[] userKey) =>
+                _revision == 5 ? SHA256.HashData([.. pw, .. salt, .. userKey]) : PasswordR6.Hash(pw, salt, userKey);
+            if (Hash(o.AsSpan(32, 8), u48).AsSpan().SequenceEqual(o.AsSpan(0, 32)))
             {
-                _key = PasswordR6.AesNoIv(PasswordR6.Hash(pw, o.AsSpan(40, 8), u48), oe[..32], encrypt: false);
+                _key = PasswordR6.AesNoIv(Hash(o.AsSpan(40, 8), u48), oe[..32], encrypt: false);
                 IsOwner = true;
             }
-            else if (PasswordR6.Hash(pw, u.AsSpan(32, 8), []).AsSpan().SequenceEqual(u.AsSpan(0, 32)))
-                _key = PasswordR6.AesNoIv(PasswordR6.Hash(pw, u.AsSpan(40, 8), []), ue[..32], encrypt: false);
+            else if (Hash(u.AsSpan(32, 8), []).AsSpan().SequenceEqual(u.AsSpan(0, 32)))
+                _key = PasswordR6.AesNoIv(Hash(u.AsSpan(40, 8), []), ue[..32], encrypt: false);
             else
                 throw new PdfPasswordException(password is null ? "The PDF file is encrypted: a password is needed to open it." : "The password does not open this PDF file.");
             return;

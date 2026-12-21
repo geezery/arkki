@@ -25,7 +25,14 @@ public static class PdfSignatureVerifier
         // Without a revocation client nothing is awaited: the task is already complete.
         VerifyAsync(pdf, new PdfVerificationOptions { TrustedRoots = trustedRoots }).GetAwaiter().GetResult();
 
-    /// <summary>Verifies, fetching revocation information the file lacks when <see cref="PdfVerificationOptions.Revocation"/> is set.</summary>
+    /// <summary>
+    /// Verifies, fetching revocation information the file lacks when <see cref="PdfVerificationOptions.Revocation"/> is
+    /// set. What it finds wrong with a signature is in the result, not an exception.
+    /// </summary>
+    /// <param name="pdf">The signed file.</param>
+    /// <param name="options">The trusted roots, more issuer certificates, and where revocation information comes from.</param>
+    /// <param name="cancellationToken">Cancels the fetching.</param>
+    /// <returns>One result for each signature and document timestamp; empty when the file has none.</returns>
     public static async Task<IReadOnlyList<PdfSignatureInfo>> VerifyAsync(byte[] pdf, PdfVerificationOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);

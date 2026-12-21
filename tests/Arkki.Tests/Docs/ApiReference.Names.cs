@@ -94,7 +94,8 @@ internal static partial class ApiReference
         string mark = info is { ReadState: NullabilityState.Nullable } && !t.IsValueType ? "?" : "";
         if (t.IsArray) return Friendly(t.GetElementType()!, info?.ElementType) + "[]" + mark;
         if (t.IsGenericParameter) return t.Name + mark;
-        string? keyword = Type.GetTypeCode(t) switch
+        // An enum has the type code of the number it is kept in; it is written by its name.
+        string? keyword = t.IsEnum ? null : Type.GetTypeCode(t) switch
         {
             TypeCode.Boolean => "bool", TypeCode.Byte => "byte", TypeCode.SByte => "sbyte", TypeCode.Char => "char",
             TypeCode.Int16 => "short", TypeCode.UInt16 => "ushort", TypeCode.Int32 => "int", TypeCode.UInt32 => "uint",

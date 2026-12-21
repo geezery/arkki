@@ -56,6 +56,7 @@ LongTermTests.Run();
 SignedFormFillTests.Run();
 FieldLockTests.Run();
 LaterChangesTests.Run();
+SecurityClaimTests.Run();
 FuzzTests.Run();
 TemplateFuzzTests.Run();
 ProductionTests.Run();

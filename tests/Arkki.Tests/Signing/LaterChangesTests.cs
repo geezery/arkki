@@ -119,8 +119,8 @@ internal static class LaterChangesTests
         byte[] lasting = PdfSigner.AddDocumentTimestampAsync(PdfSigner.AddValidationDataAsync(closed, pki.Revocation(), new X509Certificate2Collection(pki.Root)).GetAwaiter().GetResult(), pki.TimestampAuthority()).GetAwaiter().GetResult();
         Verdict("no changes allowed: validation data and a timestamp are none", PdfLaterChanges.Permitted, lasting);
         Verdict("no changes allowed: filling", PdfLaterChanges.NotPermitted, Edit(closed, Field(closed, "buyer.name"), ("V", "(x)")), "'buyer.name' was filled in, and the document allows no changes");
-        Verdict("no changes allowed: signing", PdfLaterChanges.NotPermitted, PdfSigner.Sign(closed, pki.EcSigner, new PdfSignatureOptions { FieldName = "buyer.signature" }), "was signed");
-        Verdict("no changes allowed: a new signature", PdfLaterChanges.NotPermitted, PdfSigner.Sign(closed, pki.EcSigner, new PdfSignatureOptions { FieldName = "New" }), "'New' was added");
+        Verdict("no changes allowed: signing", PdfLaterChanges.NotPermitted, SignAnyway(closed, "buyer.signature"), "was signed");
+        Verdict("no changes allowed: a new signature", PdfLaterChanges.NotPermitted, SignAnyway(closed, "New"), "'New' was added");
         Verdict("no changes allowed: NeedAppearances", PdfLaterChanges.NotPermitted, EditForm(closed, ("NeedAppearances", "true")), "/NeedAppearances");
         Verdict("form filling: NeedAppearances", PdfLaterChanges.Permitted, EditForm(Certified(pki), ("NeedAppearances", "true")));
 
@@ -156,7 +156,7 @@ internal static class LaterChangesTests
             u.Put(value, "(Ab)"u8);
             u.Put(seller, 0, IncrementalUpdate.With(Dict(u, seller), "V", new PdfOutputRef(value)));
         }), "locked it");
-        Verdict("a locked signature field", PdfLaterChanges.NotPermitted, PdfSigner.Sign(locked, pki.EcSigner, new PdfSignatureOptions { FieldName = "seller.signature" }), "locked it");
+        Verdict("a locked signature field", PdfLaterChanges.NotPermitted, SignAnyway(locked, "seller.signature"), "locked it");
         var appearance = (PdfRef)((PdfDict)((PdfDict)PdfReader.Open(locked).GetObject(seller)!).Get("AP")!).Get("N")!;
         Verdict("the look of a locked field", PdfLaterChanges.NotPermitted, Update(locked, u => u.PutStream(appearance.Number, "/Type /XObject /Subtype /Form /BBox [0 0 200 18]", "0 0 9 9 re f"u8)), "which the form field 'seller.name' uses");
         Verdict("the lock itself", PdfLaterChanges.NotPermitted, Edit(locked, Field(locked, "Author"), ("Lock", null)), "signed signature field 'Author' was changed");
@@ -165,7 +165,7 @@ internal static class LaterChangesTests
         byte[] second = PdfSigner.Sign(locked, pki.EcSigner, new PdfSignatureOptions { FieldName = "buyer.signature", FieldLock = PdfFieldLock.All });
         Verdict("two signatures", PdfLaterChanges.Permitted, second);
         Verdict("a field the second signature locked", PdfLaterChanges.NotPermitted, Edit(second, Field(second, "buyer.name"), ("V", "(x)")), "'buyer.signature' locked it");
-        Verdict("a new signature after everything was locked", PdfLaterChanges.NotPermitted, PdfSigner.Sign(second, pki.Signer, new PdfSignatureOptions { FieldName = "Late" }), "'Late' was added, but");
+        Verdict("a new signature after everything was locked", PdfLaterChanges.NotPermitted, SignAnyway(second, "Late"), "'Late' was added, but");
         Verdict("a timestamp after everything was locked", PdfLaterChanges.Permitted, PdfSigner.AddDocumentTimestampAsync(second, pki.TimestampAuthority()).GetAwaiter().GetResult());
 
         // A value kept in an object of its own.
@@ -237,15 +237,35 @@ internal static class LaterChangesTests
         return "[" + string.Join(' ', ((PdfArray)r.Resolve(r.AcroForm!.Get("Fields"))!).Items.Select(i => $"{((PdfRef)i).Number} 0 R")) + " " + more + "]";
     }
 
-    private static byte[] AddField(byte[] pdf, string field) => Update(pdf, u =>
+    private static byte[] AddField(byte[] pdf, string field, string? signature = null) => Update(pdf, u =>
     {
         int number = u.Reserve();
         u.Put(number, Encoding.Latin1.GetBytes(field));
+        if (signature is not null) u.Put(u.Reserve(), Encoding.Latin1.GetBytes(signature));
         var form = (PdfDict)u.Reader.Resolve(u.Catalog.Get("AcroForm"))!;
         PdfDict changed = IncrementalUpdate.With(form, "Fields", new PdfArray([.. ((PdfArray)u.Reader.Resolve(form.Get("Fields"))!).Items, new PdfOutputRef(number)]));
         if (u.Catalog.Get("AcroForm") is PdfRef r) u.Put(r.Number, 0, changed);
         else u.SetCatalog(IncrementalUpdate.With(u.Catalog, "AcroForm", changed));
     });
+
+    /// <summary>What a program that ignores locks does: a signature dictionary (it signs nothing) in the field, or in a new one.</summary>
+    private static byte[] SignAnyway(byte[] pdf, string name)
+    {
+        const string signature = "<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0 0 0] /Contents <00> >>";
+        int next = ((PdfNumber)PdfReader.Open(pdf).Trailer.Get("Size")!).IntValue;
+        PdfFormField? field = PdfReader.Open(pdf).GetFormFields().FirstOrDefault(f => f.Name == name);
+        if (field is null)
+        {
+            // AddField takes the next number for the field; the signature gets the one after it.
+            return AddField(pdf, $"<< /Type /Annot /Subtype /Widget /FT /Sig /T ({name}) /V {next + 1} 0 R /Rect [0 0 0 0] >>", signature);
+        }
+        return Update(pdf, u =>
+        {
+            int number = u.Reserve();
+            u.Put(number, Encoding.Latin1.GetBytes(signature));
+            u.Put(field.ObjectNumber, 0, IncrementalUpdate.With(Dict(u, field.ObjectNumber), "V", new PdfOutputRef(number)));
+        });
+    }
 
     private static void DocumentTricks(TestPki pki)
     {

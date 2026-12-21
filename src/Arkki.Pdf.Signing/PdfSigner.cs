@@ -27,6 +27,9 @@ public static partial class PdfSigner
 
     /// <summary>Signs without a timestamp. For a timestamped signature use <see cref="SignAsync(byte[], X509Certificate2, PdfSignatureOptions?, CancellationToken)"/>.</summary>
     /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+    /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static byte[] Sign(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null)
     {
@@ -36,6 +39,17 @@ public static partial class PdfSigner
     }
 
     /// <summary>Signs, and timestamps the signature when <see cref="PdfSignatureOptions.Timestamp"/> is set.</summary>
+    /// <param name="pdf">The file to sign; it may be signed already.</param>
+    /// <param name="certificate">The signer's certificate with its private key.</param>
+    /// <param name="options">The field, the look, the timestamp and the rest; null signs invisibly in a field named Signature1.</param>
+    /// <param name="cancellationToken">Cancels the call to the timestamp authority.</param>
+    /// <returns>The signed file: the bytes given, with the signature appended.</returns>
+    /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one (it certified the document with no changes allowed, or locked the
+    /// field), or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -51,7 +65,12 @@ public static partial class PdfSigner
     /// Signs with a key held outside the process: Arkki prepares the signature and <paramref name="signer"/> signs its
     /// hash. The signature is timestamped when <see cref="PdfSignatureOptions.Timestamp"/> is set.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The value the signer returned is not its certificate's signature of the hash.</exception>
+    /// <exception cref="ArgumentException">The signer has no certificate, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The value the signer returned is not its certificate's signature of the hash, an earlier signature does not allow
+    /// this one, or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -221,6 +240,14 @@ public static partial class PdfSigner
         PdfFieldLock? fieldLock = docTimestamp ? null : options.FieldLock;
         fieldLock?.Validate(fields, options.FieldName);
 
+        // Signing against an earlier signature's word would only make a file whose earlier signature no longer stands. A
+        // document timestamp changes nothing the signatures speak of, and is always allowed.
+        void RefuseLocked()
+        {
+            if (!docTimestamp && FormLocks.Read(reader).For(options.FieldName) is { } why)
+                throw new InvalidOperationException($"The field '{options.FieldName}' cannot be signed: {why}.");
+        }
+
         int Appearance(PdfSignatureAppearance look, double width, double height) =>
             AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options));
 
@@ -232,6 +259,7 @@ public static partial class PdfSigner
                 throw new ArgumentException($"The document already has a field named '{options.FieldName}'.", nameof(options));
             if (reader.Resolve(field.Get("V")) is not (null or PdfNull))
                 throw new ArgumentException($"The signature field '{options.FieldName}' is already signed.", nameof(options));
+            RefuseLocked();
             if (fieldLock is not null)
             {
                 if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock)
@@ -275,6 +303,7 @@ public static partial class PdfSigner
         else
         {
             if (options.FieldName.Contains('.')) throw new ArgumentException("A new signature field's name cannot contain '.'.", nameof(options));
+            RefuseLocked();
             ReaderPage page = reader.Pages[options.PageIndex];
             PdfSignatureAppearance? look = docTimestamp ? null : options.Appearance;
             if (look is not null && (look.Width <= 0 || look.Height <= 0))

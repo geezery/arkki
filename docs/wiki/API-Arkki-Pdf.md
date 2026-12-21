@@ -304,7 +304,7 @@ string Name { get; }
 The file name shown in the viewer.
 
 ```csharp
-int? Relationship { get; set; }
+PdfAttachmentRelationship? Relationship { get; set; }
 ```
 
 What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A-3b document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
@@ -524,13 +524,13 @@ void SetFillColor(Color c)
 Sets the colour that text and filled shapes are drawn in. Components are clamped to 0..1.
 
 ```csharp
-void SetLineCap(int cap)
+void SetLineCap(LineCap cap)
 ```
 
 Sets how the ends of lines and dashes are drawn.
 
 ```csharp
-void SetLineJoin(int join)
+void SetLineJoin(LineJoin join)
 ```
 
 Sets how the corners of outlines and paths are drawn.
@@ -590,7 +590,7 @@ void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text
 Draws text with its baseline starting at (x, y).
 
 ```csharp
-void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, int anchor)
+void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor)
 ```
 
 Draws text starting at `x`, with the line `anchor` names at `y`.
@@ -602,7 +602,7 @@ void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlyS
 Draws text centred on `xCenter`, with its baseline at `y`.
 
 ```csharp
-void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text, int anchor)
+void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text, TextAnchor anchor)
 ```
 
 Draws text centred on `xCenter`, with the line `anchor` names at `y`.
@@ -614,7 +614,7 @@ void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<
 Draws text aligned so that it ends at `xRight`.
 
 ```csharp
-void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text, int anchor)
+void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text, TextAnchor anchor)
 ```
 
 Draws text ending at `xRight`, with the line `anchor` names at `y`.
@@ -642,7 +642,7 @@ IReadOnlyList<PdfAttachment> Attachments { get; }
 Files embedded in the document.
 
 ```csharp
-int Compression { get; set; }
+CompressionLevel Compression { get; set; }
 ```
 
 How hard content streams and fonts are compressed: Optimal (default) or Fastest for speed.
@@ -881,7 +881,7 @@ Password protection with AES-256 (PDF 2.0 standard security handler, revision 6)
 ### Constructors
 
 ```csharp
-PdfEncryption(string userPassword, string? ownerPassword = null, int permissions = int.All)
+PdfEncryption(string userPassword, string? ownerPassword = null, PdfPermissions permissions = PdfPermissions.All)
 ```
 
 Encryption with a user password (may be empty: the file opens without one) and an owner password (random when null) that lifts the restrictions.
@@ -901,7 +901,7 @@ string? OwnerPassword { get; }
 Null makes a random one: nobody can then lift the permissions.
 
 ```csharp
-int Permissions { get; }
+PdfPermissions Permissions { get; }
 ```
 
 What a user who opened the file with the user password may do.
@@ -1156,7 +1156,7 @@ bool IsMultiSelect { get; }
 True for a list box in which several options can be chosen at once.
 
 ```csharp
-int Kind { get; }
+PdfFieldKind Kind { get; }
 ```
 
 What kind of field it is.

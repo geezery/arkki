@@ -80,7 +80,7 @@ True when something is set off by opening the document or one of its pages, with
 ### Methods
 
 ```csharp
-bool Has(int kind)
+bool Has(PdfActiveContentKind kind)
 ```
 
 True when something of this kind was found.
@@ -102,7 +102,7 @@ string? Detail { get; init; }
 What it is about: the address, the file's name, the viewer command, or for a script its length ("120 characters"). Null when there is nothing to tell. It is text from the file: do not open it, or show it as a link, unchecked.
 
 ```csharp
-int Kind { get; init; }
+PdfActiveContentKind Kind { get; init; }
 ```
 
 What it does.
@@ -126,7 +126,7 @@ int? PageIndex { get; init; }
 The page, counted from zero, for a page, an annotation, or a form field seen on a page; otherwise null.
 
 ```csharp
-int Place { get; init; }
+PdfActiveContentPlace Place { get; init; }
 ```
 
 Where it was found.
@@ -276,7 +276,7 @@ PdfDestination? Destination { get; init; }
 The place in this document a link leads to; null when it leads to none.
 
 ```csharp
-int Flags { get; init; }
+PdfAnnotationFlags Flags { get; init; }
 ```
 
 Whether it is hidden, printed, locked and so on.
@@ -288,7 +288,7 @@ bool? IsOpen { get; init; }
 Whether it is shown open, for a note or its pop-up window; null when the file does not say.
 
 ```csharp
-int Kind { get; init; }
+PdfAnnotationKind Kind { get; init; }
 ```
 
 What the annotation is.
@@ -592,7 +592,7 @@ int PageCount { get; }
 Number of pages.
 
 ```csharp
-int Permissions { get; }
+PdfPermissions Permissions { get; }
 ```
 
 What the file permits a reader without the owner password; `PdfPermissions.All` for an unencrypted file or the owner.

@@ -67,13 +67,13 @@ A barcode of a fixed size. The size includes the symbology's quiet zone on the l
 ### Constructors
 
 ```csharp
-BarcodeBox(BarcodeMatrix matrix, double width, double height, int align = int.Left)
+BarcodeBox(BarcodeMatrix matrix, double width, double height, HAlign align = HAlign.Left)
 ```
 
 A barcode of a fixed size. The size includes the symbology's quiet zone on the left and right (and above and below for a 2D code), so the light margin scanners need is always kept.
 
 ```csharp
-BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height, int align = int.Left)
+BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height, HAlign align = HAlign.Left)
 ```
 
 A box that encodes `text` with `symbology` and fits it, quiet zone included, into width × height points.
@@ -846,13 +846,13 @@ An image, or a page of another PDF as a graphic, scaled into a box while keeping
 ### Constructors
 
 ```csharp
-ImageBox(PdfGraphic graphic, double maxWidth, double maxHeight, int align = int.Left)
+ImageBox(PdfGraphic graphic, double maxWidth, double maxHeight, HAlign align = HAlign.Left)
 ```
 
 Places a page graphic, such as a vector logo, at most `maxWidth` wide and `maxHeight` tall, in points.
 
 ```csharp
-ImageBox(PdfImage image, double maxWidth, double maxHeight, int align = int.Left)
+ImageBox(PdfImage image, double maxWidth, double maxHeight, HAlign align = HAlign.Left)
 ```
 
 Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
@@ -866,7 +866,7 @@ ImageCrop Crop { get; init; }
 The sides cut away from the picture before it is fitted; `ImageCrop.None` by default.
 
 ```csharp
-int Fit { get; init; }
+ImageFit Fit { get; init; }
 ```
 
 How the picture fits the box: `ImageFit.Contain` (the default) keeps all of it and shrinks the box to it; `ImageFit.Cover` fills a box as wide as the room allows, up to the maximum width, and exactly the maximum height, cutting off what overflows.
@@ -1051,7 +1051,7 @@ The outcome of laying out an element in the space offered.
 ### Constructors
 
 ```csharp
-LayoutResult(int Status, Fragment? Fragment, Element? Remainder)
+LayoutResult(LayoutStatus Status, Fragment? Fragment, Element? Remainder)
 ```
 
 The outcome of laying out an element in the space offered.
@@ -1075,7 +1075,7 @@ Element? Remainder { get; init; }
 What did not fit, to lay out on the next page; null when everything fit.
 
 ```csharp
-int Status { get; init; }
+LayoutStatus Status { get; init; }
 ```
 
 Whether all, part or none of the element fit.
@@ -1206,7 +1206,7 @@ new ListBlock(body, ListMarker.Number).Add("First step").Add("Second step")
 ### Constructors
 
 ```csharp
-ListBlock(TextStyle style, int marker = int.Bullet, double indent = 14)
+ListBlock(TextStyle style, ListMarker marker = ListMarker.Bullet, double indent = 14)
 ```
 
 - `style`: The style of the markers, and of items added as text.
@@ -1216,7 +1216,7 @@ ListBlock(TextStyle style, int marker = int.Bullet, double indent = 14)
 ### Properties
 
 ```csharp
-int Align { get; init; }
+HAlign Align { get; init; }
 ```
 
 Alignment of items added as text.
@@ -1234,7 +1234,7 @@ IReadOnlyList<Element> Items { get; }
 The items, in order.
 
 ```csharp
-int Marker { get; }
+ListMarker Marker { get; }
 ```
 
 How items are marked.
@@ -1411,7 +1411,7 @@ string Element { get; }
 The element, named by its kind and the start of its text, such as `text "Terms of payment"`.
 
 ```csharp
-int Kind { get; }
+PageBreakKind Kind { get; }
 ```
 
 What happened.
@@ -1541,7 +1541,7 @@ double Spacing { get; init; }
 Horizontal space between cells, in points.
 
 ```csharp
-int VerticalAlign { get; init; }
+VAlign VerticalAlign { get; init; }
 ```
 
 Where a cell shorter than the row sits in it: at the top (the default), in the middle or at the bottom.
@@ -1679,7 +1679,7 @@ double RuleWidth { get; init; }
 The width of those lines in points.
 
 ```csharp
-int? VerticalAlign { get; init; }
+VAlign? VerticalAlign { get; init; }
 ```
 
 Where cells shorter than the row sit in it; null (the default) uses the table's `Table.VerticalAlign`.
@@ -1752,7 +1752,7 @@ A place a tab character in a paragraph moves to (`TextBlock.TabStops`). A table 
 ### Constructors
 
 ```csharp
-TabStop(double position, int align = int.Left, string? leader = null)
+TabStop(double position, TabAlign align = TabAlign.Left, string? leader = null)
 ```
 
 - `position`: Distance from the paragraph's left edge in points. A stop past the right edge sits at the edge.
@@ -1762,7 +1762,7 @@ TabStop(double position, int align = int.Left, string? leader = null)
 ### Properties
 
 ```csharp
-int Align { get; }
+TabAlign Align { get; }
 ```
 
 Whether the text after the tab starts or ends at the stop.
@@ -1884,7 +1884,7 @@ double RuleWidth { get; set; }
 Width of rules in points.
 
 ```csharp
-int VerticalAlign { get; set; }
+VAlign VerticalAlign { get; set; }
 ```
 
 Where a cell shorter than its row sits in it: at the top (the default), in the middle or at the bottom. A row's `RowStyle.VerticalAlign` overrides it. The parts of a row split across pages hang from the top.
@@ -1987,7 +1987,7 @@ A table column.
 ### Constructors
 
 ```csharp
-TableColumn(Len Width, int Align = int.Left)
+TableColumn(Len Width, HAlign Align = HAlign.Left)
 ```
 
 A table column.
@@ -1998,7 +1998,7 @@ A table column.
 ### Properties
 
 ```csharp
-int Align { get; init; }
+HAlign Align { get; init; }
 ```
 
 How text added to the column as strings is aligned.
@@ -2231,13 +2231,13 @@ A paragraph of text in one style or several (`TextSpan`). Wraps to the offered w
 ### Constructors
 
 ```csharp
-TextBlock(IReadOnlyList<TextSpan> spans, int align = int.Left)
+TextBlock(IReadOnlyList<TextSpan> spans, HAlign align = HAlign.Left)
 ```
 
 A paragraph that mixes styles. Line spacing and the baseline follow the first span's style.
 
 ```csharp
-TextBlock(string text, TextStyle style, int align = int.Left)
+TextBlock(string text, TextStyle style, HAlign align = HAlign.Left)
 ```
 
 A paragraph in one style.
@@ -2245,7 +2245,7 @@ A paragraph in one style.
 ### Properties
 
 ```csharp
-int Align { get; }
+HAlign Align { get; }
 ```
 
 Horizontal alignment of the lines.
@@ -2453,7 +2453,7 @@ double LineHeight { get; init; }
 Line height as a multiple of the size.
 
 ```csharp
-int Position { get; init; }
+TextPosition Position { get; init; }
 ```
 
 Sets the text as a superscript ("m²", a footnote mark) or a subscript: smaller and moved off the baseline. The line keeps its height.
