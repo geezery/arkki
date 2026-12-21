@@ -1,20 +1,5 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>How a <see cref="ListBlock"/> marks its items.</summary>
-public enum ListMarker
-{
-    /// <summary>A bullet (•).</summary>
-    Bullet,
-    /// <summary>An en dash (–).</summary>
-    Dash,
-    /// <summary>1. 2. 3.</summary>
-    Number,
-    /// <summary>a) b) c)</summary>
-    LowerLetter,
-    /// <summary>No marker; the indent stays.</summary>
-    None,
-}
-
 /// <summary>
 /// A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text
 /// wraps under itself, not under the marker. An item can be any element (a nested list too) and splits across
