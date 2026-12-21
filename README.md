@@ -286,6 +286,14 @@ foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
     Console.WriteLine($"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}");
 ```
 
+`GetActiveContent` tells what a file from outside could do beyond showing pages, without running any of it:
+
+```csharp
+PdfActiveContent active = reader.GetActiveContent();
+if (active.HasJavaScript || active.HasLaunchActions || !active.IsComplete)
+    foreach (PdfActiveContentItem item in active.Items) Console.WriteLine(item);   // what, where, and what sets it off
+```
+
 A page is also known by its label, a place by its name and a sheet by its boxes:
 
 ```csharp

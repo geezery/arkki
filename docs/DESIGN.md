@@ -56,6 +56,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
   both find is reported once. Unicode compatibility folding uses a 13 kB table of Arkki's own (`UnicodeFolding`),
   since .NET's `Normalize` depends on the machine's ICU and does nothing in invariant mode.
+- **Active content.** `ActiveContentReader` visits the places the standard gives actions, to tell where each is and what
+  sets it off, then walks every object for actions and embedded files it has not seen. The second pass is what makes
+  the report trustworthy: a new or odd place is still found. Keys and names are compared decoded, damage sets
+  `IsComplete` to false, and steps and findings are limited.
 - **Limits.** The reader's built-in limits are constants in `ReaderLimits`. The ones an application may tighten are
   `PdfReaderOptions`, which takes its defaults and maximums from there. Damage is worked around where it can be (an
   unreadable stream is passed over, a broken cross-reference rebuilt), but a file over a limit the application set is

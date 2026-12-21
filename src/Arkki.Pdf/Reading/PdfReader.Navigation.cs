@@ -48,6 +48,19 @@ public sealed partial class PdfReader
             ReadBox(p.Dict.Get("ArtBox")), p.Box, GetPageRotation(pageIndex));
     }
 
+    /// <summary>
+    /// Reports what the document could make a viewer do beyond showing its pages: scripts, programs it would start,
+    /// addresses and files it opens, and the files inside it, each with its place and what sets it off. For checking a
+    /// file from outside before a person opens it. Nothing is run, opened or fetched.
+    /// <para>Every object of the file is looked at, so on a large file this takes as long as reading all of it.</para>
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is over a limit set in <see cref="PdfReaderOptions"/>. Damage does
+    /// not throw: it makes <see cref="PdfActiveContent.IsComplete"/> false.</exception>
+    public PdfActiveContent GetActiveContent() => new ActiveContentReader(this).Read();
+
+    /// <summary>The numbers of the file's objects, in order.</summary>
+    internal IEnumerable<int> ObjectNumbers => _xref.Where(e => e.Value.Type != 0).Select(e => e.Key).Order();
+
     /// <summary>Destinations and the names that stand for them, looked up once for the reader.</summary>
     internal DestinationReader Destinations => field ??= new DestinationReader(this);
 

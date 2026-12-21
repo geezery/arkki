@@ -19,6 +19,10 @@ project uses [semantic versioning](https://semver.org/).
   inside a rectangle of the page.
 - `PdfReader.GetAnnotations`: a page's comments, marked text, links and form field places, with their text, author,
   date, colour, flags, the boxes they mark, the comment they reply to, and the address or place a link opens.
+- `PdfReader.GetActiveContent`: a report of what a file could make a viewer do (scripts, programs to start, addresses,
+  form submission, media, embedded files, XFA, data kept elsewhere), with the place and the trigger of each. Every
+  object is looked at, names written with escapes are recognised, and a part that cannot be read makes the report
+  incomplete instead of clean. Nothing is run.
 - `PdfReader.GetPageLabels` ("iv", "A-1"), `GetNamedDestinations` (the places links name, with page and position) and
   `GetPageBoxes` (media, crop, bleed, trim and art box, with the standard's defaults).
 - A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps

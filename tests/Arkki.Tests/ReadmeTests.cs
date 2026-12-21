@@ -154,6 +154,8 @@ internal static class ReadmeTests
             foreach (PdfTextLine line in found.GetTextLines(0)) Equal("README: a line of the page", "Signature:", line.Text);
             foreach (PdfAnnotationInfo a in found.GetAnnotations(0))
                 Check("README: an annotation", a.Kind == PdfAnnotationKind.Widget && $"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}".Length > 0);
+            PdfActiveContent active = found.GetActiveContent();
+            Check("README: nothing active in it", !(active.HasJavaScript || active.HasLaunchActions || !active.IsComplete), string.Join("; ", active.Items));
             string? pageLabel = found.GetPageLabels()?[0];
             foreach (PdfDestination d in found.GetNamedDestinations()) Check("README: no names", false, $"{d.Name}: page {d.PageIndex + 1}");
             PdfRectangle trim = found.GetPageBoxes(0).TrimBox;

@@ -62,6 +62,7 @@ ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();
 NavigationTests.Run();
 AnnotationTests.Run();
+ActiveContentTests.Run();
 MergeTests.Run();
 PageGraphicTests.Run();
 StampNameTests.Run();

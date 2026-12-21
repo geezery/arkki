@@ -93,6 +93,34 @@ for (int page = 0; page < reader.PageCount; page++)
   has neither `Uri` nor `Destination`.
 - Annotations are read only: Arkki does not add or delete comments.
 
+## Check a file from outside for active content
+
+A PDF can do more than show pages: run scripts, start programs, open addresses, carry
+files. `GetActiveContent` reports all of it before anyone opens the file:
+
+```csharp
+PdfActiveContent report = reader.GetActiveContent();
+if (report.HasJavaScript || report.HasLaunchActions || report.HasEmbeddedFiles || !report.IsComplete)
+    Console.WriteLine("Hold this file for a closer look.");
+
+foreach (PdfActiveContentItem item in report.Items)
+    Console.WriteLine(item);     // "JavaScript in page (page index 0), when the page is opened: 120 characters"
+foreach (PdfActiveContentItem item in report.Items.Where(i => i.Kind == PdfActiveContentKind.Uri))
+    Console.WriteLine($"page index {item.PageIndex}: {item.Detail}");
+```
+
+- Arkki runs, opens and fetches nothing, also not to make this report. A script is
+  told by its length.
+- `RunsOnOpen` marks what needs no click.
+- `IsComplete` is false when a part of the file could not be read, or there was more
+  than 100 000 findings. Treat such a file as suspect.
+- What stands in an unusual place, or in an object nothing refers to, is reported with
+  `Place` `Elsewhere` and the object's number.
+- An XFA form is reported as one finding; the scripts inside its XML are not listed.
+- It is not a virus scanner: it does not judge scripts or embedded files, nor find
+  attacks through damaged fonts and images.
+- Removing active content is not supported.
+
 ## Page labels, named places and page boxes
 
 ```csharp
