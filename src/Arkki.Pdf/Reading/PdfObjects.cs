@@ -61,6 +61,17 @@ internal class PdfDict(List<KeyValuePair<string, PdfValue>> entries) : PdfValue
         return null;
     }
 
+    /// <summary>
+    /// The entry whose key means <paramref name="key"/> also when it is written with escapes: /J#61vaScript is
+    /// /JavaScript. Writers have no reason to do that; files that hide something do.
+    /// </summary>
+    public PdfValue? Find(string key)
+    {
+        if (Get(key) is { } plain) return plain;
+        foreach (var e in Entries) if (e.Key.Contains('#') && AttachmentReader.DecodeName(e.Key) == key) return e.Value;
+        return null;
+    }
+
     public bool IsType(string type) => Get("Type") is PdfName n && n.Encoded == type;
 }
 

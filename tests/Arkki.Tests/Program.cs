@@ -60,6 +60,7 @@ XmpTests.Run();
 PdfReaderTests.Run();
 ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();
+NavigationTests.Run();
 MergeTests.Run();
 PageGraphicTests.Run();
 StampNameTests.Run();

@@ -64,7 +64,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
 - **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
   attachments. They stay objects of the source and are copied when the document is saved, like the
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
-  as stored.
+  as stored. Page labels are kept with the pages they belong to and written again as ranges; named
+  destinations keep their names byte for byte, because the copied links use them.
 - **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
   attachment and four properties in the XMP. The core has the general hooks (an attachment's
   relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the

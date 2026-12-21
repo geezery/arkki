@@ -245,8 +245,8 @@ byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
 ```
 
-`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks and attachments
-come along and are saved with the pages.
+`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks, attachments, page
+labels and named destinations come along and are saved with the pages.
 
 The reader (`PdfReader`) handles cross-reference tables and streams, object streams, incremental updates,
 damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256 with a
@@ -277,6 +277,14 @@ foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", new PdfText
     Console.WriteLine($"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}");
 foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text);
 string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
+```
+
+A page is also known by its label, a place by its name and a sheet by its boxes:
+
+```csharp
+string? label = reader.GetPageLabels()?[0];                               // "iv"; null when the file has no labels
+foreach (PdfDestination d in reader.GetNamedDestinations()) Console.WriteLine($"{d.Name}: page {d.PageIndex + 1}");
+PdfRectangle trim = reader.GetPageBoxes(0).TrimBox;                       // in the file's coordinates, y up
 ```
 
 More in the wiki: [Reading](https://github.com/geezery/arkki/wiki/Reading). A service that takes files from strangers can tighten the reader's limits; a file over one is refused with

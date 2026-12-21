@@ -103,6 +103,7 @@ doc.Attach("order.xml", File.ReadAllBytes("order.xml"), "application/xml");
 A file opened with `PdfDocument.Open` keeps the bookmarks and attachments it
 had: they are listed in `doc.Outline` and `doc.Attachments` next to the ones you
 add, and saved with the pages. A bookmark to a page you removed is dropped.
+Page labels ("iv") and the names links use for places are kept too.
 `Merge`, `ExtractPages` and `ImportPages` take pages only.
 
 An attachment can say what it is to the document:

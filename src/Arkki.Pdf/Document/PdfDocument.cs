@@ -340,7 +340,7 @@ public sealed partial class PdfDocument
         // Bookmarks and attachments that came with an opened file are copied from it, like its pages.
         PageImporter Importer() => importer ??= new PageImporter(w, Compression);
         int outlineId = WriteOutline(w, ctx, Importer);
-        int namesId = WriteAttachments(w, created, Importer, out var associated);
+        int namesId = WriteAttachments(w, created, Importer, NamedDestinations(Importer), out var associated);
 
         b.Reset();
         b.Ascii("<< /Type /Catalog /Pages ").Int(pagesId).Ascii(" 0 R");
@@ -352,6 +352,7 @@ public sealed partial class PdfDocument
         if (PrintAtActualSize) b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
+        WriteNavigation(b, Importer);
         if (metadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, metadata, outputIntent: PdfA3b);
         if (associated.Count > 0)
         {

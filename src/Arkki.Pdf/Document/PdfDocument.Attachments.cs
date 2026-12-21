@@ -10,7 +10,7 @@ namespace Arkki.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
-    /// Takes over what an opened file has besides its pages, information and form: its attachments and bookmarks.
+    /// Takes over what an opened file has besides its pages, information and form: its attachments, bookmarks, page labels and named destinations.
     /// A list too damaged to read is left behind, as it was before Arkki carried these over; the pages still open.
     /// </summary>
     private void CarryOver(PdfReader reader)
@@ -19,17 +19,20 @@ public sealed partial class PdfDocument
         catch (InvalidDataException e) when (!ReaderLimit.IsLimit(e)) { }
         try { Outline.Import(reader, _pages); }
         catch (InvalidDataException e) when (!ReaderLimit.IsLimit(e)) { }
+        CarryNavigation(reader);
     }
 
     /// <summary>
-    /// Writes the embedded files and their name tree, and returns the tree's object number (0 when there are none).
+    /// Writes the embedded files and the document's name dictionary, with their name tree and that of the named
+    /// destinations (<paramref name="destinations"/>, written by <see cref="NamedDestinations"/>), and returns the
+    /// dictionary's object number (0 when there is nothing in it).
     /// <paramref name="associated"/> gets the files the catalog lists in /AF: all of them in PDF/A-3b, where every
     /// attachment must be associated with the document, otherwise the ones given a relationship.
     /// </summary>
-    private int WriteAttachments(PdfWriter w, DateTimeOffset date, Func<PageImporter> importer, out List<int> associated)
+    private int WriteAttachments(PdfWriter w, DateTimeOffset date, Func<PageImporter> importer, string destinations, out List<int> associated)
     {
         associated = [];
-        if (_attachments.Count == 0) return 0;
+        if (_attachments.Count == 0 && destinations.Length == 0) return 0;
         var specs = new List<(string Name, int Id)>();
         foreach (PdfAttachment a in _attachments)
         {
@@ -62,7 +65,7 @@ public sealed partial class PdfDocument
             if (PdfA3b || a.Relationship is not null) associated.Add(specId);
             specs.Add((a.Name, specId));
         }
-        if (specs.Count == 0) return 0;
+        if (specs.Count == 0) return destinations.Length == 0 ? 0 : WriteNames(w, new ByteBuf(64).Ascii("<<").Bytes(Encoding.Latin1.GetBytes(destinations)).Ascii(" >>"));
         // A repeated name gets a numbered key so none is lost.
         var keys = specs.Select((s, i) => (Bytes: PdfSerializer.TextBytes(specs.Take(i).Any(o => o.Name == s.Name) ? $"{s.Name} ({i + 1})" : s.Name), s.Id)).ToList();
         // The name tree's keys must be in order. The specification orders them by their bytes; readers such as
@@ -78,10 +81,15 @@ public sealed partial class PdfDocument
             PdfSerializer.WriteString(n, key, hex: true);
             n.Sp().Int(id).Ascii(" 0 R ");
         }
-        n.Ascii("] >> >>");
-        int namesId = w.Reserve();
-        w.WriteObject(namesId, n);
-        return namesId;
+        n.Ascii("] >>").Bytes(Encoding.Latin1.GetBytes(destinations)).Ascii(" >>");
+        return WriteNames(w, n);
+    }
+
+    private static int WriteNames(PdfWriter w, ByteBuf names)
+    {
+        int id = w.Reserve();
+        w.WriteObject(id, names);
+        return id;
     }
 
     private static bool IsUtf16(byte[] text) => text is [0xFE, 0xFF, ..];

@@ -62,6 +62,28 @@ together. Two columns of prose side by side therefore give lines across both: re
 each column with its own box. Text in another direction, such as a watermark, comes
 last.
 
+## Page labels, named places and page boxes
+
+```csharp
+IReadOnlyList<string>? labels = reader.GetPageLabels();        // "i", "ii", "1", "2", "A-1"; null when there are none
+int page = labels is null ? 3 : labels.ToList().IndexOf("iv"); // the page a reader calls "iv"
+
+foreach (PdfDestination d in reader.GetNamedDestinations())     // what manual.pdf#chapter-3 opens
+    Console.WriteLine($"{d.Name}: page index {d.PageIndex}, {d.Top} points down");
+
+PdfPageBoxes boxes = reader.GetPageBoxes(0);
+Console.WriteLine($"finished size {boxes.TrimBox.Width} x {boxes.TrimBox.Height} points, turned {boxes.Rotation} degrees");
+PdfBox trim = boxes.ToCanvas(boxes.TrimBox);                    // where to draw on the page's canvas
+```
+
+- `PdfRectangle`, the type of the page boxes, is in the file's own coordinates, y up.
+  `ToCanvas` converts one.
+- A box the file leaves out has the standard's default: the crop box is the media box,
+  and the others are the crop box. All are cut to the media box.
+- `PdfDocument.Open` keeps labels and named places when the document is saved. Pages keep
+  their label when they are moved; a new page gets its number. `ExtractPages` and
+  `ImportPages` leave them out.
+
 ## Limits for files from strangers
 
 The reader has limits of its own: 256 MB for one decoded stream, 256 levels of
