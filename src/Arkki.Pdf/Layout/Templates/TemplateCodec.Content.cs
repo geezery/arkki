@@ -18,19 +18,35 @@ internal static partial class TemplateCodec
 
     // {"type": "image", "image": "logo", "maxWidth": "50mm", "maxHeight": "20mm", "align": "right"}
     // {"type": "image", "graphic": "vector-logo", "maxWidth": "50mm", "maxHeight": "20mm"}
+    // {"type": "image", "image": "photo", "maxWidth": "30mm", "maxHeight": "40mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0]}
     private static ImageBox ReadImage(TemplateNode n, TemplateScope s)
     {
         double maxWidth = n.RequiredLength("maxWidth"), maxHeight = n.RequiredLength("maxHeight");
         HAlign align = n.Choice("align", HAlign.Left, Aligns);
+        ImageFit fit = n.Choice("fit", ImageFit.Contain, Fits);
+        ImageCrop crop = ReadCrop(n);
         if (n.Child("graphic") is { } graphicName)
         {
             if (n.Has("image")) throw n.Error("give either \"image\" or \"graphic\", not both.");
-            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align)
+            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align) { Fit = fit, Crop = crop }
                 : throw graphicName.Error($"no graphic is named '{Shorten(graphicName.Text)}'; {s.Resources.Graphics.Describe()}.");
         }
         TemplateNode name = n.Required("image");
-        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align)
+        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align) { Fit = fit, Crop = crop }
             : throw name.Error($"no image is named '{Shorten(name.Text)}'; {s.Resources.Images.Describe()}.");
+    }
+
+    private static readonly (string, ImageFit)[] Fits = [("contain", ImageFit.Contain), ("cover", ImageFit.Cover)];
+
+    // "crop": [left, top, right, bottom], each a fraction of the picture.
+    private static ImageCrop ReadCrop(TemplateNode n)
+    {
+        if (!n.Has("crop")) return ImageCrop.None;
+        double[] sides = [.. n.Items("crop").Select(side => side.AsNumber(0, 0.999))];
+        if (sides.Length != 4) throw n.Error("crop", "give four fractions: [left, top, right, bottom].");
+        var crop = new ImageCrop(sides[0], sides[1], sides[2], sides[3]);
+        if (sides[0] + sides[2] >= 1 || sides[1] + sides[3] >= 1) throw n.Error("crop", "the sides together must leave part of the picture.");
+        return crop;
     }
 
     private static void WriteImage(ImageBox e, TemplateOutput w)
@@ -41,6 +57,8 @@ internal static partial class TemplateCodec
         w.Number("maxWidth", e.MaxWidth);
         w.Number("maxHeight", e.MaxHeight);
         w.Choice("align", e.Align, HAlign.Left, Aligns);
+        w.Choice("fit", e.Fit, ImageFit.Contain, Fits);
+        if (!e.Crop.IsNone) w.Numbers("crop", [e.Crop.Left, e.Crop.Top, e.Crop.Right, e.Crop.Bottom]);
         w.End();
     }
 

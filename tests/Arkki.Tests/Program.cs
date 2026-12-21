@@ -33,6 +33,7 @@ LastResortTests.Run();
 TableFlowTests.Run();
 SectionTests.Run();
 TemplateTests.Run();
+ImageFitTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();

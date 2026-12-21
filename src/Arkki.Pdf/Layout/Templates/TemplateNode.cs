@@ -208,6 +208,9 @@ internal sealed class TemplateNode
     /// <summary>This value as a length in points.</summary>
     public double AsLength() => ParseLength(_json, null);
 
+    /// <summary>This value as a plain number in a range.</summary>
+    public double AsNumber(double min, double max) => ParseNumber(_json, null, min, max);
+
     private string ParseString(JsonElement v, string? key) =>
         v.ValueKind == JsonValueKind.String ? v.GetString()! : throw ErrorAt(key, "must be a text.");
 

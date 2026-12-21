@@ -72,6 +72,18 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
         json.WriteNumber(key, value);
     }
 
+    /// <summary>Writes an array of numbers.</summary>
+    public void Numbers(string key, ReadOnlySpan<double> values)
+    {
+        json.WriteStartArray(key);
+        foreach (double v in values)
+        {
+            if (!double.IsFinite(v)) throw new ArgumentException($"\"{key}\" holds a number that is not finite and cannot be stored in a template.");
+            json.WriteNumberValue(v);
+        }
+        json.WriteEndArray();
+    }
+
     /// <summary>Writes a number unless it is the default.</summary>
     public void Number(string key, double value, double fallback)
     {
