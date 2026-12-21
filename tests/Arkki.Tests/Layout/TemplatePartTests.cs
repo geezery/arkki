@@ -238,6 +238,9 @@ internal static class TemplatePartTests
         Refused("a part in its own carried-forward row is refused", carried, "uses itself");
         Throws<InvalidDataException>("and so is validating it", () => DocumentTemplate.Parse(carried).Validate(resources));
 
+        // A value given twice to a part is refused, as a key given twice is everywhere else.
+        Refused("a part's value given twice", Letter.Replace("\"with\": { \"name\": \"{{sellerName}}\",", "\"with\": { \"name\": \"{{sellerName}}\", \"name\": \"x\","), "given twice", shared);
+
         // The rows between pages are read again on every page while rendering, each under limits of its own: a long
         // document does not run out of the binding's budget halfway through its pages.
         var budgetDoc = new PdfDocument();
