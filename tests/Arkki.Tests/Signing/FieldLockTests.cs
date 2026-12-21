@@ -130,6 +130,24 @@ internal static class FieldLockTests
         Throws<ArgumentException>("a field the document does not have", () => PdfSigner.Sign(Contract(), pki.Signer, new PdfSignatureOptions { FieldLock = PdfFieldLock.Only("sellr.name") }));
         Throws<ArgumentException>("part of a name is no group", () => PdfSigner.Sign(Contract(), pki.Signer, new PdfSignatureOptions { FieldLock = PdfFieldLock.Only("sell") }));
 
+        // Signing against an earlier signature.
+        byte[] Next(byte[] pdf, string field) => PdfSigner.Sign(pdf, pki.EcSigner, new PdfSignatureOptions { FieldName = field });
+        byte[] all = PdfSigner.Sign(Contract(), pki.Signer, new PdfSignatureOptions { FieldName = "seller.signature", FieldLock = PdfFieldLock.All });
+        Throws<InvalidOperationException>("a locked signature field is not signed", () => Next(all, "buyer.signature"));
+        Throws<InvalidOperationException>("nor is a new one added when everything is locked", () => Next(all, "New"));
+        Throws<ArgumentException>("a field that is signed already is told as such", () => Next(all, "seller.signature"));
+        byte[] closed = PdfSigner.Sign(Contract(), pki.Signer, new PdfSignatureOptions { FieldName = "seller.signature", Certification = PdfCertificationLevel.NoChanges });
+        Throws<InvalidOperationException>("a document that allows no changes is not signed", () => Next(closed, "buyer.signature"));
+        try { Next(closed, "New"); Check("nor in a new field", false); }
+        catch (InvalidOperationException e) { Check("the refusal says which field and why", e.Message.Contains("'New'") && e.Message.Contains("allows no changes"), e.Message); }
+        foreach (byte[] pdf in (byte[][])[all, closed])
+        {
+            byte[] stamped = PdfSigner.AddDocumentTimestampAsync(pdf, pki.TimestampAuthority()).GetAwaiter().GetResult();
+            Check("a document timestamp is always allowed", PdfSignatureVerifier.Verify(stamped).All(s => s.IsIntact && s.LaterChanges is PdfLaterChanges.None or PdfLaterChanges.Permitted));
+        }
+        byte[] open = PdfSigner.Sign(Contract(), pki.Signer, new PdfSignatureOptions { FieldName = "seller.signature", FieldLock = PdfFieldLock.AllExcept("buyer") });
+        Check("a field left open is signed", PdfSignatureVerifier.Verify(Next(open, "buyer.signature")).All(s => s.IsIntact));
+
         // A field another program made with a lock of its own.
         byte[] planned = SignedFormFillTests.LockFile(null, "/Lock << /Type /SigFieldLock /Action /Include /Fields [(b) (a)] >>");
         byte[] Sign(PdfFieldLock fieldLock) => PdfSigner.Sign(planned, pki.Signer, new PdfSignatureOptions { FieldName = "sig", FieldLock = fieldLock });

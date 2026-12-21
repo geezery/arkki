@@ -638,6 +638,8 @@ Signs without a timestamp. For a timestamped signature use `PdfSigner.SignAsync`
 
 **Throws** `ArgumentException`: The certificate has no private key, the page does not exist or the field name is taken.
 
+**Throws** `InvalidOperationException`: An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+
 **Throws** `NotSupportedException`: The PDF is encrypted.
 
 ```csharp

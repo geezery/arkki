@@ -197,7 +197,9 @@ byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions
 ```
 
 `Fill` refuses a file certified with `NoChanges`, and fields that a signature
-has locked; see [[Forms]].
+has locked; see [[Forms]]. `PdfSigner` refuses to sign them with
+`InvalidOperationException`. Document timestamps and validation data can always
+be added.
 
 ## Lock fields when signing
 
@@ -230,7 +232,7 @@ byte[] bought = PdfSigner.Sign(answered, buyerCert, new PdfSignatureOptions
 
 A name is a field's full name, or a group's ("buyer" for `buyer.name` and
 `buyer.signature`). A name the document does not have is refused. `PdfForm.Fill`
-refuses to change a locked field, and so do other programs that follow the
+refuses to change a locked field, `PdfSigner` to sign one, and so do other programs that follow the
 standard. Anyone can still edit the bytes: the receiver checks `LaterChanges`, below.
 
 ## Keys held elsewhere

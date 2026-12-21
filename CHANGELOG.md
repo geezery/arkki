@@ -74,6 +74,9 @@ Everything new is opt-in: a document that uses none of it is written byte for by
 ### Changed
 
 - Positional records (`Color`, `TextStyle`, `TextSpan`, `FontFamily`, `Len`, `RowStyle`) document their parameters.
+- `PdfSigner` refuses with `InvalidOperationException` to sign a field an earlier signature locked, and to sign a
+  document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
+  Document timestamps and validation data can still be added.
 
 ### Fixed
 

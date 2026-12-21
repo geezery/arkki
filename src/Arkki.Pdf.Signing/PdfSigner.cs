@@ -27,6 +27,9 @@ public static partial class PdfSigner
 
     /// <summary>Signs without a timestamp. For a timestamped signature use <see cref="SignAsync(byte[], X509Certificate2, PdfSignatureOptions?, CancellationToken)"/>.</summary>
     /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+    /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static byte[] Sign(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null)
     {
@@ -221,6 +224,14 @@ public static partial class PdfSigner
         PdfFieldLock? fieldLock = docTimestamp ? null : options.FieldLock;
         fieldLock?.Validate(fields, options.FieldName);
 
+        // Signing against an earlier signature's word would only make a file whose earlier signature no longer stands. A
+        // document timestamp changes nothing the signatures speak of, and is always allowed.
+        void RefuseLocked()
+        {
+            if (!docTimestamp && FormLocks.Read(reader).For(options.FieldName) is { } why)
+                throw new InvalidOperationException($"The field '{options.FieldName}' cannot be signed: {why}.");
+        }
+
         int Appearance(PdfSignatureAppearance look, double width, double height) =>
             AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options));
 
@@ -232,6 +243,7 @@ public static partial class PdfSigner
                 throw new ArgumentException($"The document already has a field named '{options.FieldName}'.", nameof(options));
             if (reader.Resolve(field.Get("V")) is not (null or PdfNull))
                 throw new ArgumentException($"The signature field '{options.FieldName}' is already signed.", nameof(options));
+            RefuseLocked();
             if (fieldLock is not null)
             {
                 if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock)
@@ -275,6 +287,7 @@ public static partial class PdfSigner
         else
         {
             if (options.FieldName.Contains('.')) throw new ArgumentException("A new signature field's name cannot contain '.'.", nameof(options));
+            RefuseLocked();
             ReaderPage page = reader.Pages[options.PageIndex];
             PdfSignatureAppearance? look = docTimestamp ? null : options.Appearance;
             if (look is not null && (look.Width <= 0 || look.Height <= 0))
