@@ -645,6 +645,8 @@ Adds a document timestamp: an RFC 3161 timestamp over the whole file as it is no
 - `fieldName`: The timestamp field's name; null picks the first free one of Timestamp1, Timestamp2, …
 - `cancellationToken`: Cancels the call to the authority.
 
+**Throws** `NotSupportedException`: The PDF is encrypted.
+
 ```csharp
 static Task<byte[]> AddValidationDataAsync(byte[] pdf, IRevocationClient revocation, X509Certificate2Collection? certificates = null, CancellationToken cancellationToken = default)
 ```
@@ -657,6 +659,8 @@ Takes a signed file to PAdES B-LT: fetches the revocation information of every c
 - `cancellationToken`: Cancels the fetching.
 
 **Throws** `InvalidOperationException`: The file has no signature, an issuer certificate is missing, or neither an OCSP response nor a revocation list could be had for a certificate.
+
+**Throws** `NotSupportedException`: The PDF is encrypted.
 
 ```csharp
 static byte[] Sign(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null)
@@ -727,4 +731,4 @@ Fetches revocation information the file does not carry. Null checks with the fil
 X509Certificate2Collection? TrustedRoots { get; init; }
 ```
 
-Root certificates to build chains to; null skips the chain check.
+Root certificates to build chains to; null skips the chain check. Include the time-stamping authority's root: when roots are given, a timestamp proves a time only if its authority chains to one of them too.
