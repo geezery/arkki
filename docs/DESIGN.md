@@ -99,6 +99,25 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   whole, so `KeepTogether`, `Row`, `Table` and `Column` give up a keep exactly there, as a last
   resort, instead of waiting for a page that never comes. Elements written outside the library
   do not see the page height and behave as they always did.
+- **Column widths.** `Len.Resolve` keeps the 1.0 arithmetic for plain fixed and star columns, so old tables
+  lay out to the same bytes; automatic and limited widths take a second path. An automatic column asks its cells
+  for their `NaturalWidth` (an internal virtual on `Element`: the widest unwrapped line of a paragraph, an image
+  at its largest, containers adding or taking the widest of their children) once over the whole table, and the
+  result is cached on an object the table's later parts share, so every page agrees.
+- **Decimal alignment and groups.** A cell of a column with a decimal separator is wrapped, when the row is
+  added, in an internal `DecimalCell` that sets the text right-aligned short of the edge by the difference
+  between the widest fraction and its own; the table's row list gives the original back for templates. A group
+  is a header row and a closing row among the body rows, marked on them: keeping a header with the next row
+  and a closing row with the one before is the table's existing keep-with-next loop, and a part that starts
+  inside a group lays the group's "continued" row out with the fixed rows at its top.
+- **Why a page ended.** An element that breaks writes a `BreakNote` on the remainder it hands to the next
+  page: which child, row or line, what happened to it and the room there was. Trial layouts write notes too,
+  but on remainders nobody keeps; the one `FlowDocument` carries on with is the one that counted, so
+  `Diagnose` reads the chain from it with no state outside the layout.
+- **Field fonts.** `PdfForm.FieldFont` is one `PdfFont` outside the document's own fonts, so that the glyphs of
+  every appearance land in one subset that is written after the last appearance (new files) or as objects of
+  the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
+  update implement.
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
@@ -109,6 +128,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
   size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
   and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
+  A theme is read before anything else and travels down the tree on every `TemplateNode`, where a value
+  `"@name"` is looked up as it is read. A part is a JSON element kept apart (the template's `"parts"` or the
+  application's `AddPart`) and read where it is used, with its `"with"` values pushed as a data frame and its
+  name on a stack that refuses a part using itself; it counts against the same element and depth limits.
 
 ## Source layout
 
@@ -128,9 +151,9 @@ src/Arkki.Pdf/
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
-    Tables/      Table, TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart
-    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure
-    Templates/   DocumentTemplate, TemplateResources, TemplateData, the JSON reader and writer
+    Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and the break notes
+    Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
@@ -143,6 +166,7 @@ samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Sample
 samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
                  HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
+  Docs/          the API reference generator, the wiki's compiled recipes and the checks that keep the wiki true
 ```
 
 Printed texts are data, not code. In the sample, the invoice labels and the form's pre-printed wording are
