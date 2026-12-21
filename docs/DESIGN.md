@@ -50,7 +50,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   on demand; stream data is never decoded except for cross-reference and object streams, a page's
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
-  visited once and limited in depth and count.
+  visited once and limited in depth and count. What hangs off the pages has a reader class of its own beside it:
+  form fields (`FormFieldReader`), annotations, page labels, destinations, outline, attachments, active content.
 - **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
   guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
   over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
