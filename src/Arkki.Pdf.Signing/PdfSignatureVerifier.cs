@@ -42,42 +42,47 @@ public static class PdfSignatureVerifier
         ArgumentNullException.ThrowIfNull(options);
         var reader = PdfReader.Open(pdf);
         Dss dss = Dss.Read(reader);
-        var checkedSignatures = new List<(PdfSignatureInfo Info, long End)>();
+        var checkedSignatures = new List<Checked>();
         var dictionaries = new List<PdfDict>();
         foreach (var (name, field, sig) in SignatureFields.Find(reader))
         {
             checkedSignatures.Add(checkedSignatures.Count < MaxSignatures
                 ? await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false)
-                : (new PdfSignatureInfo { FieldName = name, Problem = $"The file has more signatures than the {MaxSignatures} that are checked." }, 0));
+                : new Checked(new PdfSignatureInfo { FieldName = name, Problem = $"The file has more signatures than the {MaxSignatures} that are checked." }, 0));
             dictionaries.Add(sig);
         }
         JudgeLaterChanges(reader, pdf, checkedSignatures, dictionaries);
 
-        // B-LTA: a valid document timestamp made after the signature protects it and its validation data.
+        // B-LTA: a valid document timestamp made after the signature protects it and the validation data that was there by then.
+        var dataBefore = new Dictionary<long, RevocationData>();
+        RevocationData DataBefore(long end) => dataBefore.TryGetValue(end, out RevocationData? known) ? known : dataBefore[end] = dss.ToRevocationData(end);
         var result = new List<PdfSignatureInfo>(checkedSignatures.Count);
-        foreach (var (info, end) in checkedSignatures)
+        foreach (var (info, end, isGood) in checkedSignatures)
         {
             bool archived = info.Level == PadesLevel.BaselineLT
-                && checkedSignatures.Any(t => t.Info.IsDocumentTimestamp && t.Info.IsIntact && t.End > end);
+                && checkedSignatures.Any(t => t.Info.IsDocumentTimestamp && t.Info.IsIntact && t.End > end && isGood!(DataBefore(t.End)));
             result.Add(archived ? info with { Level = PadesLevel.BaselineLTA } : info);
         }
         return result;
     }
 
+    /// <summary>A signature, where what it covers ends, and whether given revocation information says its certificates were good.</summary>
+    private readonly record struct Checked(PdfSignatureInfo Info, long End, Func<RevocationData, bool>? IsGood = null);
+
     /// <summary>What followed each signature that holds. One that does not says nothing about any version of the file.</summary>
-    private static void JudgeLaterChanges(PdfReader reader, byte[] pdf, List<(PdfSignatureInfo Info, long End)> signatures, List<PdfDict> dictionaries)
+    private static void JudgeLaterChanges(PdfReader reader, byte[] pdf, List<Checked> signatures, List<PdfDict> dictionaries)
     {
         var changes = new LaterChanges(reader, pdf);
         for (int i = 0; i < signatures.Count; i++)
         {
-            var (info, end) = signatures[i];
+            var (info, end, _) = signatures[i];
             var (verdict, problems) = info.IsIntact ? changes.After(info.FieldName, dictionaries[i], end)
                 : (PdfLaterChanges.Unknown, ["The signature is not intact, so what it was made for is not known."]);
-            signatures[i] = (info with { LaterChanges = verdict, LaterChangeProblems = problems }, end);
+            signatures[i] = signatures[i] with { Info = info with { LaterChanges = verdict, LaterChangeProblems = problems } };
         }
     }
 
-    private static async Task<(PdfSignatureInfo Info, long End)> CheckAsync(PdfReader reader, byte[] pdf, string name, PdfDict field, PdfDict sig,
+    private static async Task<Checked> CheckAsync(PdfReader reader, byte[] pdf, string name, PdfDict field, PdfDict sig,
         Dss dss, PdfVerificationOptions options, CancellationToken ct)
     {
         string? Text(string key) => reader.Resolve(sig.Get(key)) is PdfString s ? PdfSerializer.DecodeText(s.Bytes) : null;
@@ -94,7 +99,7 @@ public static class PdfSignatureVerifier
             IsVisible = IsVisible(reader, field),
             Certification = Certification(reader, sig),
         };
-        (PdfSignatureInfo, long) Fail(string problem, long end = 0) => (info with { Problem = problem }, end);
+        Checked Fail(string problem, long end = 0) => new(info with { Problem = problem }, end);
 
         if (reader.Resolve(sig.Get("ByteRange")) is not PdfArray { Items.Count: 4 } br || br.Items.Any(v => v is not PdfNumber))
             return Fail("The signature has no valid /ByteRange.");
@@ -180,6 +185,7 @@ public static class PdfSignatureVerifier
 
         // Revocation: first with what the file carries, which is what makes a signature long-term; then with what can be fetched.
         PdfRevocationStatus embedded = PdfRevocationStatus.NotChecked;
+        Func<RevocationData, bool>? isGood = null;
         if (cert is not null)
         {
             RevocationData data = dss.ToRevocationData();
@@ -189,6 +195,7 @@ public static class PdfSignatureVerifier
 
             (PdfRevocationStatus status, string? problem) = Revocation(paths, data, at, proven);
             embedded = status;
+            isGood = known => Revocation(paths, known, at, proven).Status == PdfRevocationStatus.Good;
             if (options.Revocation is not null && status is PdfRevocationStatus.NotChecked or PdfRevocationStatus.Unknown)
             {
                 foreach (var path in paths) await FetchAsync(options.Revocation, path, data, ct).ConfigureAwait(false);
@@ -198,13 +205,13 @@ public static class PdfSignatureVerifier
             if (status == PdfRevocationStatus.Revoked) info = info with { Problem = problem };
         }
 
-        if (docTimestamp) return (info, end);
+        if (docTimestamp) return new Checked(info, end);
         bool baseline = info.SubFilter == "ETSI.CAdES.detached" && info.HasSigningCertificateV2 && !info.HasSigningTimeAttribute;
         PadesLevel level = !baseline ? PadesLevel.None
             : !info.TimestampValid ? PadesLevel.BaselineB
             : embedded != PdfRevocationStatus.Good ? PadesLevel.BaselineT
             : PadesLevel.BaselineLT;
-        return (info with { Level = level }, end);
+        return new Checked(info with { Level = level }, end, isGood);
     }
 
     /// <summary>True when the bytes are one hex string, brackets included, that holds this value and nothing else.</summary>

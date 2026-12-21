@@ -51,8 +51,8 @@ internal sealed class Dss
     private const int MaxItems = 2000;
 
     public List<X509Certificate2> Certificates { get; } = [];
-    public List<byte[]> Crls { get; } = [];
-    public List<byte[]> Ocsps { get; } = [];
+    public List<(byte[] Data, long Offset)> Crls { get; } = [];
+    public List<(byte[] Data, long Offset)> Ocsps { get; } = [];
 
     /// <summary>The references the store already lists, kept when it is extended.</summary>
     public List<PdfValue> CertificateRefs { get; } = [];
@@ -63,18 +63,18 @@ internal sealed class Dss
     {
         var dss = new Dss();
         if (reader.Resolve(reader.Catalog?.Get("DSS")) is not PdfDict dict) return dss;
-        foreach (var (item, data) in Streams(reader, dict, "Certs", dss.CertificateRefs))
+        foreach (var (data, _) in Streams(reader, dict, "Certs", dss.CertificateRefs))
         {
             try { dss.Certificates.Add(X509CertificateLoader.LoadCertificate(data)); }
             catch (CryptographicException) { }
-            _ = item;
         }
-        foreach (var (_, data) in Streams(reader, dict, "CRLs", dss.CrlRefs)) dss.Crls.Add(data);
-        foreach (var (_, data) in Streams(reader, dict, "OCSPs", dss.OcspRefs)) dss.Ocsps.Add(data);
+        dss.Crls.AddRange(Streams(reader, dict, "CRLs", dss.CrlRefs));
+        dss.Ocsps.AddRange(Streams(reader, dict, "OCSPs", dss.OcspRefs));
         return dss;
     }
 
-    private static IEnumerable<(PdfValue Item, byte[] Data)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
+    /// <summary>The streams a list of the store names, and where in the file each one is.</summary>
+    private static IEnumerable<(byte[] Data, long Offset)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
     {
         if (reader.Resolve(dss.Get(key)) is not PdfArray array) yield break;
         foreach (PdfValue item in array.Items.Take(MaxItems))
@@ -84,15 +84,16 @@ internal sealed class Dss
             byte[]? data = null;
             try { data = reader.Decode(stream); }
             catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
-            if (data is not null) yield return (item, data);
+            if (data is not null) yield return (data, item is PdfRef r ? reader.EntryOf(r.Number).Offset : 0);
         }
     }
 
-    public RevocationData ToRevocationData()
+    /// <summary>The store's lists and responses, or only those in the first <paramref name="end"/> bytes of the file.</summary>
+    public RevocationData ToRevocationData(long end = long.MaxValue)
     {
         var data = new RevocationData();
-        foreach (byte[] crl in Crls) data.AddCrl(crl);
-        foreach (byte[] ocsp in Ocsps) data.AddOcsp(ocsp);
+        foreach (var (crl, offset) in Crls) if (offset < end) data.AddCrl(crl);
+        foreach (var (ocsp, offset) in Ocsps) if (offset < end) data.AddOcsp(ocsp);
         return data;
     }
 }
