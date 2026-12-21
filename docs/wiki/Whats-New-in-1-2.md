@@ -4,7 +4,7 @@ Arkki 1.2.0 is about the whole life of a document: reading what others send,
 signing in turns, writing any language into forms, laying out reports, and
 keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
-grew. The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
+grew. One behaviour changes on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
 
 ## Reading files from others
@@ -82,9 +82,18 @@ room left. See [[Diagnostics]].
 - A stream with decoding parameters no image has could hang the reader, and
   an object stream claiming billions of objects could exhaust the memory. Both
   are now treated as damage.
+- AES-256 files of revision 5 (Adobe's extension to PDF 1.7) open with their
+  password.
 
 ## Upgrading from 1.1
 
-Update the packages; nothing else is needed. Code compiled against 1.1.0
-keeps working, and documents come out the same. To use a new feature, opt in
-where you need it.
+Update the packages. Code compiled against 1.1.0 keeps working, and documents
+come out the same. To use a new feature, opt in where you need it.
+
+One behaviour changes on purpose: `PdfSigner` now refuses, with
+`InvalidOperationException`, to sign a field that an earlier signature locked
+or a document certified with no changes allowed. In 1.1 it signed, and the
+result was a file whose earlier signature no longer stood. Adding validation
+data and document timestamps is still allowed. If your application signs
+files it receives, catch the exception and tell the user why the file cannot
+be signed.

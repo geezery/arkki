@@ -12,7 +12,8 @@ what they could make a viewer do) and takes limits of the application's own; sig
 whether later changes were allowed; form fields write any language; tables size columns to their content, line
 numbers up and keep groups of rows together; templates get themes and shared parts; a layout says why each page
 ended; and the documentation gains a generated API reference and examples that are compiled and run.
-Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.1.0.
+Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.1.0. One behaviour
+changes on purpose: signing a field that an earlier signature locked now fails instead of breaking that signature.
 
 ### Added
 
@@ -83,6 +84,8 @@ Everything new is opt-in: a document that uses none of it is written byte for by
 - A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
   with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
   are treated as damage.
+- AES-256 files of revision 5 (Adobe's extension level 3 to PDF 1.7) open with their password; they were checked
+  with revision 6's password hash and the right password was refused.
 
 ## [1.1.0] - 2026-12-20
 
