@@ -48,7 +48,9 @@ internal sealed class FormLocks
 
     private void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> visited, int depth, HashSet<PdfDict> seen)
     {
-        if (depth > 32) return;
+        // A lock deeper than this would go unseen, and a fill would change a field its signer locked: such a tree is
+        // damage, not a form, and no lock is assumed absent in it.
+        if (depth > 32) throw new InvalidDataException("The form's fields are nested more than 32 deep.");
         foreach (PdfValue item in kids.Items)
         {
             if (item is PdfRef r && !visited.Add(r.Number)) continue;
