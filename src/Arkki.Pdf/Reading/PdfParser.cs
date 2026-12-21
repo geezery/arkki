@@ -71,8 +71,9 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         if (t != keyword) throw new InvalidDataException($"Expected '{keyword}' at byte {at}, found '{t}'.");
     }
 
+    /// <summary>True for digits alone that fit an <see cref="int"/>: an object number, a generation or a count.</summary>
     public static bool IsInteger(string token) =>
-        token.Length > 0 && token.Length < 11 && token.All(char.IsAsciiDigit);
+        token.Length is > 0 and < 11 && token.All(char.IsAsciiDigit) && (token.Length < 10 || string.CompareOrdinal(token, "2147483647") <= 0);
 
     /// <summary>Reads "n g obj" and returns the object number and generation.</summary>
     public (int Number, int Generation) ReadObjectHeader()

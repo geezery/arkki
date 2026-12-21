@@ -53,6 +53,7 @@ internal static class SmallFileTrapTests
             reader.GetActiveContent();
         });
         // A page's text.
+        yield return ("a number too large for a reference in a page's content", () => Text("", "9999999999 0 R", "null"));
         yield return ("a character map that ends at the last code there is", () => Mapped("1 beginbfrange <7FFFFFF0> <7FFFFFFF> <0041> endbfrange"));
         yield return ("a character map of long texts", () => Mapped("1 beginbfrange <0000> <FFFF> <" + new string('0', 400_000) + "> endbfrange"));
         yield return ("a character map of many ranges", () => Mapped("beginbfrange " + string.Concat(Enumerable.Range(1, 20_000).Select(n => $"<{n:X4}0000> <{n:X4}FFFF> <0041> ")) + "endbfrange"));
