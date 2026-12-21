@@ -121,6 +121,8 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   password.
 - A title with control characters no longer stops saving with XMP metadata or PDF/A.
 - Merged forms keep the fonts of every file, not only the first one's.
+- A form whose fields nest more than 32 deep is refused when filled (`InvalidDataException`), so a lock deeper than
+  that cannot go unseen.
 - A repeated attachment name never gets a key already in use.
 - Filling a form or signing a file whose trailer `/Size` is too small gave new objects the numbers of old ones, which
   replaced them (a page's content, for example). New objects now come after the highest number in the file.
