@@ -1,5 +1,11 @@
 using Arkki.Tests;
 
+if (args is ["--api-docs"])
+{
+    ApiReference.Write();
+    return 0;
+}
+
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
@@ -47,6 +53,7 @@ TemplateFuzzTests.Run();
 ProductionTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
+ApiReference.Run();
 PdfDocumentTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();

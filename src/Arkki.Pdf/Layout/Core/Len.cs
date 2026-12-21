@@ -5,6 +5,8 @@ namespace Arkki.Pdf.Layout;
 /// (<see cref="Star"/>), or the width of the content (<see cref="Auto"/>). A share and an automatic width can be kept
 /// between a smallest and a largest width with <see cref="Min"/> and <see cref="Max"/>.
 /// </summary>
+/// <param name="Value">Points for a fixed width, the weight for a share; 0 for an automatic width.</param>
+/// <param name="IsStar">True for a share of the remaining space.</param>
 public readonly record struct Len(double Value, bool IsStar)
 {
     private readonly double _min;

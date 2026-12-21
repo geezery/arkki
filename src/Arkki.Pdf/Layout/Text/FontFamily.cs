@@ -1,6 +1,10 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>The faces of one typeface. A missing italic face falls back to the upright one.</summary>
+/// <param name="Regular">The upright face of normal weight.</param>
+/// <param name="Bold">The upright bold face.</param>
+/// <param name="Italic">The italic face; null to use <paramref name="Regular"/>.</param>
+/// <param name="BoldItalic">The bold italic face; null to use <paramref name="Bold"/>.</param>
 public sealed record FontFamily(PdfFont Regular, PdfFont Bold, PdfFont? Italic = null, PdfFont? BoldItalic = null)
 {
     private static readonly IReadOnlyList<FontFamily> None = [];

@@ -1,0 +1,1576 @@
+# Arkki.Pdf
+
+Generated from the code; see [[API Reference]] for the other namespaces. `using Arkki.Pdf;`
+
+| Type | Kind | Summary |
+|---|---|---|
+| [Color](#color-record-struct) | record struct | An RGB color with components in the 0..1 range. |
+| [LineCap](#linecap-enum) | enum | How the ends of a stroked line, and of each dash, are drawn. |
+| [LineJoin](#linejoin-enum) | enum | How the corner where two stroked segments of a path meet is drawn. |
+| [PageSize](#pagesize-static-class) | static class | Common paper sizes in points, portrait (width less than height). |
+| [PdfAttachment](#pdfattachment-class) | class | A file embedded in the document, listed by viewers among its attachments: one added with `PdfDocument.Attach`, or one found in a file that was read. |
+| [PdfAttachmentRelationship](#pdfattachmentrelationship-enum) | enum | What an attached file is to the document it is attached to (the PDF's /AFRelationship). |
+| [PdfBookmark](#pdfbookmark-class) | class | A bookmark of the document outline: a title that opens a page, with bookmarks of its own under it. |
+| [PdfCanvas](#pdfcanvas-class) | class | Immediate-mode drawing surface for one page. |
+| [PdfDocument](#pdfdocument-class) | class | A PDF document: built from scratch, or opened from an existing file to be stamped, filled, reordered or merged. |
+| [PdfEncryption](#pdfencryption-class) | class | Password protection with AES-256 (PDF 2.0 standard security handler, revision 6). |
+| [PdfFieldKind](#pdffieldkind-enum) | enum | The kind of a form field. |
+| [PdfFont](#pdffont-class) | class | A font as used by one document. |
+| [PdfFontUsage](#pdffontusage-class) | class | What one font of a document has drawn so far: the characters, the glyphs that will be embedded, and the characters it had no glyph for. |
+| [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see `PdfDocument.Open`) and the ones added with `PdfPage.AddTextField`, `PdfPage.AddCheckBox`, `PdfPage.AddRadioButton`, `PdfPage.AddComboBox`, `PdfPage.AddListBox` and `PdfPage.AddSignatureField`. |
+| [PdfFormField](#pdfformfield-class) | class | A form field (AcroForm) by its fully qualified name, such as "customer.name". |
+| [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
+| [PdfImage](#pdfimage-class) | class | A raster image. |
+| [PdfInfo](#pdfinfo-class) | class | The document's metadata (the information dictionary). |
+| [PdfOutline](#pdfoutline-class) | class | The outline (bookmarks) viewers show beside the pages. |
+| [PdfPage](#pdfpage-class) | class | One page of a `PdfDocument`: a new page drawn with `PdfPage.Canvas`, or a page imported from another PDF, which can be drawn on too (stamping: whatever the canvas draws lies on top of the page's own content). |
+| [PdfPasswordException](#pdfpasswordexception-class) | class | The password given does not open the encrypted document. |
+| [PdfPermissions](#pdfpermissions-enum) | enum | What a reader of an encrypted document may do without the owner password. |
+| [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a `PdfXmpSchema`: a name and its text value. |
+| [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
+| [TextAnchor](#textanchor-enum) | enum | Which line of the text a `PdfCanvas` text call's y coordinate gives. |
+| [Unit](#unit-static-class) | static class | Unit conversions. |
+
+## Color record struct
+
+```csharp
+public record struct Color
+```
+
+An RGB color with components in the 0..1 range.
+
+- `R`: Red, from 0 (none) to 1 (full).
+- `G`: Green, from 0 (none) to 1 (full).
+- `B`: Blue, from 0 (none) to 1 (full).
+
+### Constructors
+
+```csharp
+Color(double R, double G, double B)
+```
+
+An RGB color with components in the 0..1 range.
+
+- `R`: Red, from 0 (none) to 1 (full).
+- `G`: Green, from 0 (none) to 1 (full).
+- `B`: Blue, from 0 (none) to 1 (full).
+
+### Properties
+
+```csharp
+double B { get; init; }
+```
+
+Blue, from 0 (none) to 1 (full).
+
+```csharp
+double G { get; init; }
+```
+
+Green, from 0 (none) to 1 (full).
+
+```csharp
+double R { get; init; }
+```
+
+Red, from 0 (none) to 1 (full).
+
+### Fields
+
+```csharp
+static readonly Color Black
+```
+
+Black.
+
+```csharp
+static readonly Color White
+```
+
+White.
+
+### Methods
+
+```csharp
+static Color FromHex(string hex)
+```
+
+Parses "#RRGGBB" or "RRGGBB".
+
+```csharp
+static Color Gray(double level)
+```
+
+A grey from 0 (black) to 1 (white).
+
+## LineCap enum
+
+```csharp
+public enum LineCap
+```
+
+How the ends of a stroked line, and of each dash, are drawn.
+
+| Value | Meaning |
+|---|---|
+| `Butt` | The line stops square at its end point. The default. |
+| `Round` | A half circle around the end point, half the line width in radius. |
+| `Square` | The line continues square for half its width past the end point. |
+
+## LineJoin enum
+
+```csharp
+public enum LineJoin
+```
+
+How the corner where two stroked segments of a path meet is drawn.
+
+| Value | Meaning |
+|---|---|
+| `Miter` | The outer edges continue until they meet in a point. The default. |
+| `Round` | A circle around the corner point: a rounded corner. |
+| `Bevel` | The corner is cut off straight. |
+
+## PageSize static class
+
+```csharp
+public static class PageSize
+```
+
+Common paper sizes in points, portrait (width less than height). `PageSize.Landscape` turns one on its side. ISO 216 A and B series, ISO 269 envelopes, and the North American sizes.
+
+### Fields
+
+```csharp
+static readonly (double, double) A0
+```
+
+A0, 841 × 1189 mm.
+
+```csharp
+static readonly (double, double) A1
+```
+
+A1, 594 × 841 mm.
+
+```csharp
+static readonly (double, double) A2
+```
+
+A2, 420 × 594 mm.
+
+```csharp
+static readonly (double, double) A3
+```
+
+A3, 297 × 420 mm.
+
+```csharp
+static readonly (double, double) A4
+```
+
+A4, 210 × 297 mm.
+
+```csharp
+static readonly (double, double) A5
+```
+
+A5, 148 × 210 mm.
+
+```csharp
+static readonly (double, double) A6
+```
+
+A6, 105 × 148 mm.
+
+```csharp
+static readonly (double, double) A7
+```
+
+A7, 74 × 105 mm.
+
+```csharp
+static readonly (double, double) B4
+```
+
+B4, 250 × 353 mm.
+
+```csharp
+static readonly (double, double) B5
+```
+
+B5, 176 × 250 mm.
+
+```csharp
+static readonly (double, double) C4
+```
+
+Envelope for an unfolded A4 sheet.
+
+```csharp
+static readonly (double, double) C5
+```
+
+Envelope for an A4 sheet folded once.
+
+```csharp
+static readonly (double, double) C6
+```
+
+Envelope for an A4 sheet folded twice.
+
+```csharp
+static readonly (double, double) DL
+```
+
+The DL envelope, for an A4 sheet folded in three.
+
+```csharp
+static readonly (double, double) Executive
+```
+
+Executive, 7.25 × 10.5 in.
+
+```csharp
+static readonly (double, double) Legal
+```
+
+US Legal, 8.5 × 14 in.
+
+```csharp
+static readonly (double, double) Letter
+```
+
+US Letter, 8.5 × 11 in.
+
+```csharp
+static readonly (double, double) Tabloid
+```
+
+Tabloid, 11 × 17 in.
+
+### Methods
+
+```csharp
+static (double, double) Landscape((double, double) size)
+```
+
+The size with its longer side horizontal.
+
+```csharp
+static (double, double) Mm(double width, double height)
+```
+
+A custom size in millimetres.
+
+```csharp
+static (double, double) Portrait((double, double) size)
+```
+
+The size with its longer side vertical.
+
+## PdfAttachment class
+
+```csharp
+public sealed class PdfAttachment
+```
+
+A file embedded in the document, listed by viewers among its attachments: one added with `PdfDocument.Attach`, or one found in a file that was read.
+
+### Properties
+
+```csharp
+byte[] Data { get; }
+```
+
+The file's contents. Those of an attachment found in a read file are decoded when first asked for, so listing attachments costs nothing; a damaged attachment then fails with `InvalidDataException`, one stored with a filter Arkki does not decode with `NotSupportedException`, and one that decodes past 256 MB is refused.
+
+```csharp
+string? Description { get; }
+```
+
+A description shown with the attachment.
+
+```csharp
+string? MimeType { get; }
+```
+
+The MIME type, such as application/xml.
+
+```csharp
+string Name { get; }
+```
+
+The file name shown in the viewer.
+
+```csharp
+int? Relationship { get; set; }
+```
+
+What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A-3b document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
+
+## PdfAttachmentRelationship enum
+
+```csharp
+public enum PdfAttachmentRelationship
+```
+
+What an attached file is to the document it is attached to (the PDF's /AFRelationship). Programs that read hybrid documents, such as an invoice with its data attached, look at it to tell the data from other attachments.
+
+| Value | Meaning |
+|---|---|
+| `Source` | The file the document was made from, such as the text a report was typeset from. |
+| `Data` | The data the document shows, such as the figures behind a table. |
+| `Alternative` | The same content in another form, such as an invoice as XML next to its printed pages. |
+| `Supplement` | Something that adds to the document, such as a more detailed appendix. |
+| `Unspecified` | The relationship is not known or fits none of the others. |
+
+## PdfBookmark class
+
+```csharp
+public sealed class PdfBookmark
+```
+
+A bookmark of the document outline: a title that opens a page, with bookmarks of its own under it.
+
+### Properties
+
+```csharp
+IReadOnlyList<PdfBookmark> Children { get; }
+```
+
+Nested bookmarks.
+
+```csharp
+bool Open { get; set; }
+```
+
+True to show the bookmark's children when the document opens.
+
+```csharp
+PdfPage? Page { get; }
+```
+
+The page the bookmark opens; null for a heading that only groups others.
+
+```csharp
+string Title { get; }
+```
+
+The text shown in the viewer's bookmark panel.
+
+```csharp
+double Top { get; }
+```
+
+Points from the top of the page that the bookmark scrolls to.
+
+### Methods
+
+```csharp
+PdfBookmark Add(string title, PdfPage page, double top = 0)
+```
+
+Adds a bookmark under this one.
+
+## PdfCanvas class
+
+```csharp
+public sealed class PdfCanvas
+```
+
+Immediate-mode drawing surface for one page. The origin is the top-left corner of the page and y grows downwards; units are points. Every call appends PDF operators directly to the page's content stream, so there is no intermediate object model to allocate.
+
+### Properties
+
+```csharp
+PdfPage Page { get; }
+```
+
+The page this canvas draws on.
+
+### Methods
+
+```csharp
+void Barcode(BarcodeMatrix matrix, double x, double y, double width, double height)
+```
+
+Draws a barcode's dark modules into the given rectangle, without its quiet zone. Each row's runs of dark modules become one rectangle; all of them are filled once.
+
+```csharp
+void Bars(ReadOnlySpan<byte> modules, double x, double y, double moduleWidth, double height)
+```
+
+Fills a run of bars. `modules` holds alternating bar/space widths in modules, starting with a bar. All bars are emitted as one path and filled once.
+
+```csharp
+void ClipRect(double x, double y, double width, double height)
+```
+
+Limits drawing to the rectangle until the next `PdfCanvas.Restore`.
+
+```csharp
+void ClosePath()
+```
+
+Closes the current part of the path with a straight line back to where it started.
+
+```csharp
+void CurveTo(double x1, double y1, double x2, double y2, double x, double y)
+```
+
+Adds a cubic Bezier curve from the current point to (x, y). The curve leaves towards the first control point (x1, y1) and arrives from the second (x2, y2).
+
+```csharp
+void Fill()
+```
+
+Fills the path in the fill colour. Open parts are closed first. The path is then used up.
+
+```csharp
+void FillAndStroke()
+```
+
+Fills the path and then draws its outline on top. The path is then used up.
+
+```csharp
+void FillEllipse(double x, double y, double width, double height)
+```
+
+Fills an ellipse that touches the four sides of the rectangle; a square gives a circle.
+
+```csharp
+void FillPolygon(params ReadOnlySpan<(double, double)> points)
+```
+
+Fills the closed shape whose corners are `points`, in order; at least three.
+
+```csharp
+void FillRect(double x, double y, double width, double height)
+```
+
+Fills a rectangle (top-left corner, width, height) in the fill colour.
+
+```csharp
+void FillRoundedRect(double x, double y, double width, double height, double radius)
+```
+
+Fills a rectangle whose corners are rounded with the given radius; the radius is at most half the shorter side.
+
+```csharp
+void Graphic(PdfGraphic graphic, double x, double y, double width, double height)
+```
+
+Draws a page of another PDF into the given rectangle, as a viewer shows that page. The rectangle is filled exactly: give it the proportions of `PdfGraphic.Width` and `PdfGraphic.Height` to keep the shape.
+
+```csharp
+void Image(PdfImage image, double x, double y, double width, double height)
+```
+
+Draws an image into the given rectangle.
+
+```csharp
+void Line(double x1, double y1, double x2, double y2)
+```
+
+Draws a straight line in the stroke colour.
+
+```csharp
+void LineTo(double x, double y)
+```
+
+Adds a straight line from the current point to (x, y).
+
+```csharp
+void Link(double x, double y, double width, double height, PdfPage target, double top = 0)
+```
+
+Makes the rectangle a link to a place in the document.
+
+```csharp
+void Link(double x, double y, double width, double height, Uri target)
+```
+
+Makes the rectangle a link to a web address; see `PdfPage.AddLink`.
+
+```csharp
+void MoveTo(double x, double y)
+```
+
+Starts a part of the path at (x, y). A path is built with `PdfCanvas.MoveTo`, `PdfCanvas.LineTo`, `PdfCanvas.CurveTo` and `PdfCanvas.ClosePath` and drawn by `PdfCanvas.Fill`, `PdfCanvas.Stroke` or `PdfCanvas.FillAndStroke`, in the colours and stroke style set when it is drawn.
+
+```csharp
+void Restore()
+```
+
+Restores the state saved by the last `PdfCanvas.Save`; does nothing without one.
+
+```csharp
+void Save()
+```
+
+Saves the graphics state (colours, line width, opacity, clipping) until the matching `PdfCanvas.Restore`.
+
+```csharp
+void SetDash(params ReadOnlySpan<double> pattern)
+```
+
+Makes lines and outlines dashed: the lengths, in points, of a dash, the gap after it, the next dash and so on, repeated along the line. One length gives dashes and gaps of that length. Call it with no lengths for a solid line again.
+
+```csharp
+void SetFillColor(Color c)
+```
+
+Sets the colour that text and filled shapes are drawn in. Components are clamped to 0..1.
+
+```csharp
+void SetLineCap(int cap)
+```
+
+Sets how the ends of lines and dashes are drawn.
+
+```csharp
+void SetLineJoin(int join)
+```
+
+Sets how the corners of outlines and paths are drawn.
+
+```csharp
+void SetLineWidth(double width)
+```
+
+Sets the width of lines and outlines in points; 0 is the thinnest line the device can draw.
+
+```csharp
+void SetOpacity(double opacity)
+```
+
+Sets the opacity (0 transparent to 1 opaque) of everything drawn after it, until `PdfCanvas.Restore` or the next call. A watermark under `PdfCanvas.Save`/`PdfCanvas.Restore` is the typical use.
+
+```csharp
+void SetStrokeColor(Color c)
+```
+
+Sets the colour of lines and outlines. Components are clamped to 0..1.
+
+```csharp
+void Stroke()
+```
+
+Draws the outline of the path in the stroke colour, line width and stroke style. The path is then used up.
+
+```csharp
+void StrokeEllipse(double x, double y, double width, double height)
+```
+
+Outlines an ellipse that touches the four sides of the rectangle; a square gives a circle.
+
+```csharp
+void StrokePolygon(params ReadOnlySpan<(double, double)> points)
+```
+
+Outlines the closed shape whose corners are `points`, in order; at least three.
+
+```csharp
+void StrokeRect(double x, double y, double width, double height)
+```
+
+Outlines a rectangle in the stroke colour.
+
+```csharp
+void StrokeRoundedRect(double x, double y, double width, double height, double radius)
+```
+
+Outlines a rectangle whose corners are rounded with the given radius; the radius is at most half the shorter side.
+
+```csharp
+void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text)
+```
+
+Draws text with its baseline starting at (x, y).
+
+```csharp
+void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, int anchor)
+```
+
+Draws text starting at `x`, with the line `anchor` names at `y`.
+
+```csharp
+void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text)
+```
+
+Draws text centred on `xCenter`, with its baseline at `y`.
+
+```csharp
+void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlySpan<char> text, int anchor)
+```
+
+Draws text centred on `xCenter`, with the line `anchor` names at `y`.
+
+```csharp
+void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text)
+```
+
+Draws text aligned so that it ends at `xRight`.
+
+```csharp
+void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text, int anchor)
+```
+
+Draws text ending at `xRight`, with the line `anchor` names at `y`.
+
+```csharp
+void TextRotated(PdfFont font, double size, double x, double y, double degrees, ReadOnlySpan<char> text)
+```
+
+Draws text rotated counter-clockwise by `degrees` around its baseline origin.
+
+## PdfDocument class
+
+```csharp
+public sealed class PdfDocument
+```
+
+A PDF document: built from scratch, or opened from an existing file to be stamped, filled, reordered or merged. Add fonts, images and pages, draw on the page canvases, then call `PdfDocument.Save`. A document instance is not thread-safe, but any number of documents can be built in parallel and they can share `TrueTypeFont` and `PdfImage` instances.
+
+### Properties
+
+```csharp
+IReadOnlyList<PdfAttachment> Attachments { get; }
+```
+
+Files embedded in the document.
+
+```csharp
+int Compression { get; set; }
+```
+
+How hard content streams and fonts are compressed: Optimal (default) or Fastest for speed.
+
+```csharp
+PdfEncryption? Encryption { get; set; }
+```
+
+Password protection and permissions; null (default) saves the file unencrypted.
+
+```csharp
+IReadOnlyList<PdfFontUsage> FontUsage { get; }
+```
+
+What each font added to this document has drawn so far, in the order the fonts were added: the characters, the number of glyphs that will be embedded, and the characters the font had no glyph for. Fonts that drew nothing are left out; they are not embedded either. Read it after the document is laid out (before or after saving) to log what a document needed, or to catch a missing character without making drawing throw (`PdfDocument.ThrowOnMissingGlyph`). The form's `PdfForm.FieldFont` is not among them.
+
+```csharp
+PdfForm Form { get; }
+```
+
+The form fields: the imported pages' and the ones added to pages of this document.
+
+```csharp
+PdfInfo Info { get; }
+```
+
+Title, author and the other metadata written to the file.
+
+```csharp
+string? Language { get; set; }
+```
+
+Natural language of the document as a BCP 47 tag, e.g. "fi-FI".
+
+```csharp
+PdfOutline Outline { get; }
+```
+
+The bookmarks viewers show beside the pages.
+
+```csharp
+IReadOnlyList<PdfPage> Pages { get; }
+```
+
+The pages in order.
+
+```csharp
+bool PdfA3b { get; set; }
+```
+
+Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts, RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
+
+```csharp
+bool PrintAtActualSize { get; set; }
+```
+
+When true (default) viewers are told not to scale the page when printing, which keeps forms and barcodes at their exact physical size.
+
+```csharp
+bool ThrowOnMissingGlyph { get; set; }
+```
+
+When true, drawing a character that the font has no glyph for throws an `ArgumentException` that names the character and the font, at the call that draws it. When false (the default) the character is drawn as the font's empty box. In the layout engine a character is missing only when neither the style's font nor any of its fallback families (`FontFamily.Fallbacks`) has it.
+
+```csharp
+IReadOnlyList<PdfXmpSchema> XmpSchemas { get; }
+```
+
+The schemas of custom XMP properties added with `PdfDocument.AddXmpSchema`.
+
+### Fields
+
+```csharp
+const string Producer
+```
+
+The /Producer written into every document's metadata.
+
+### Methods
+
+```csharp
+PdfFont AddFont(TrueTypeFont face)
+```
+
+Adds a font to the document; only the glyphs used are embedded.
+
+```csharp
+PdfFont AddFont(byte[] trueTypeData)
+```
+
+Parses a .ttf or .otf file and adds it. Parse once with `TrueTypeFont.Load` to share a font between documents.
+
+```csharp
+PdfPage AddPage((double, double) size)
+```
+
+Adds a page of the given size, such as `PageSize.A4` or `PageSize.Landscape(PageSize.A5)`.
+
+```csharp
+PdfPage AddPage()
+```
+
+Adds an A4 page.
+
+```csharp
+PdfPage AddPage(double width, double height)
+```
+
+Adds a page of the given size in points.
+
+```csharp
+PdfXmpSchema AddXmpSchema(string namespaceUri, string prefix, string? description = null)
+```
+
+Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a PDF/A-3b document the packet describes the schema too, as PDF/A requires: `description` and the properties' descriptions go there.
+
+- `namespaceUri`: The namespace that identifies the schema; by convention it ends in '/' or '#'.
+- `prefix`: The short name the properties are written with, such as "ord".
+- `description`: What the schema is, in a few words.
+
+**Throws** `ArgumentException`: The prefix is not an XML name, the prefix or the namespace is one XMP itself uses, or the document already has a schema with the prefix or the namespace.
+
+```csharp
+PdfAttachment Attach(string name, byte[] data, string? mimeType = null, string? description = null)
+```
+
+Embeds a file in the document. Viewers list it among the document's attachments. What the file is to the document can be set on the returned attachment's `PdfAttachment.Relationship`.
+
+```csharp
+static PdfDocument ExtractPages(byte[] pdf, params int[] pages)
+```
+
+A new document of the chosen pages (zero-based, in the order given) of `pdf`.
+
+```csharp
+PdfPage ImportPage(PdfReader source, int index)
+```
+
+Appends a copy of one page of `source` (zero-based `index`).
+
+```csharp
+IReadOnlyList<PdfPage> ImportPages(PdfReader source)
+```
+
+Appends copies of all pages of `source`. The pages keep their content, resources and annotations exactly; nothing is re-rendered. The reader must stay alive until the document is saved.
+
+```csharp
+PdfPage InsertPage(int index, (double, double) size)
+```
+
+Inserts a new page at `index` (zero-based); the pages from there on move one down.
+
+```csharp
+static PdfDocument Merge(IEnumerable<byte[]> pdfs)
+```
+
+Combines whole PDF files into one, in order. Resources that are identical across the inputs, such as a logo or a font subset repeated in every invoice of a batch, are stored once.
+
+```csharp
+void MovePage(int from, int to)
+```
+
+Moves a page from one position to another (both zero-based).
+
+```csharp
+static PdfDocument Open(byte[] pdf, string? password = null)
+```
+
+Opens an existing PDF for changes: every page is imported (and can be drawn on), along with the document information, the language, the form fields, the bookmarks and the attachments. Save writes a new file; the input is not changed.
+
+- `pdf`: The file's bytes.
+- `password`: The user or owner password of an encrypted file.
+
+```csharp
+void RemovePageAt(int index)
+```
+
+Removes the page at `index`. Links and bookmarks to it are dropped when saving.
+
+```csharp
+void Save(Stream output)
+```
+
+Writes the document to `output`, which stays open.
+
+```csharp
+static IReadOnlyList<PdfDocument> Split(byte[] pdf)
+```
+
+One document per page of `pdf`.
+
+```csharp
+byte[] ToArray()
+```
+
+Writes the document and returns its bytes.
+
+## PdfEncryption class
+
+```csharp
+public sealed class PdfEncryption
+```
+
+Password protection with AES-256 (PDF 2.0 standard security handler, revision 6). The user password opens the document; the owner password opens it with every permission. An empty user password lets anyone open the file but keeps the permissions, which viewers honour.
+
+### Constructors
+
+```csharp
+PdfEncryption(string userPassword, string? ownerPassword = null, int permissions = int.All)
+```
+
+Encryption with a user password (may be empty: the file opens without one) and an owner password (random when null) that lifts the restrictions.
+
+### Properties
+
+```csharp
+bool EncryptMetadata { get; init; }
+```
+
+Encrypt the XMP metadata too (default). Search tools can index unencrypted metadata.
+
+```csharp
+string? OwnerPassword { get; }
+```
+
+Null makes a random one: nobody can then lift the permissions.
+
+```csharp
+int Permissions { get; }
+```
+
+What a user who opened the file with the user password may do.
+
+```csharp
+string UserPassword { get; }
+```
+
+The password that opens the file.
+
+## PdfFieldKind enum
+
+```csharp
+public enum PdfFieldKind
+```
+
+The kind of a form field.
+
+| Value | Meaning |
+|---|---|
+| `Text` | A text field. |
+| `CheckBox` | A check box. |
+| `RadioButton` | A group of radio buttons; the value is the chosen option. |
+| `Choice` | A list or combo box. |
+| `PushButton` | A button with no value. |
+| `Signature` | A signature field. |
+| `Unknown` | A field type Arkki does not know. |
+
+## PdfFont class
+
+```csharp
+public sealed class PdfFont
+```
+
+A font as used by one document. Tracks which glyphs the document actually draws so that only those are embedded. Text is encoded as two-byte glyph ids (Identity-H), and a ToUnicode map is written so the text stays searchable and copyable.
+
+### Properties
+
+```csharp
+double Ascent { get; }
+```
+
+Ascent above the baseline for a font size of 1.
+
+```csharp
+double CapHeight { get; }
+```
+
+Height of capital letters at size 1.
+
+```csharp
+double Descent { get; }
+```
+
+Descent below the baseline for a font size of 1 (negative).
+
+```csharp
+TrueTypeFont Face { get; }
+```
+
+The parsed font file this font embeds.
+
+### Methods
+
+```csharp
+double Width(ReadOnlySpan<char> text, double size)
+```
+
+Width of `text` in points at the given font size.
+
+## PdfFontUsage class
+
+```csharp
+public sealed class PdfFontUsage
+```
+
+What one font of a document has drawn so far: the characters, the glyphs that will be embedded, and the characters it had no glyph for. Returned by `PdfDocument.FontUsage`.
+
+### Properties
+
+```csharp
+string Characters { get; }
+```
+
+Every character drawn with the font, each once, in code point order.
+
+```csharp
+PdfFont Font { get; }
+```
+
+The font, as added with `PdfDocument.AddFont`.
+
+```csharp
+int GlyphCount { get; }
+```
+
+The number of glyphs the font program embedded in the file will hold: a TrueType font is subset to these, an OpenType font with CFF outlines is embedded whole (`PdfFontUsage.IsSubset`).
+
+```csharp
+bool IsSubset { get; }
+```
+
+True when only the drawn glyphs are embedded; false for a CFF font, which is embedded whole.
+
+```csharp
+IReadOnlyList<Rune> MissingCharacters { get; }
+```
+
+The characters drawn with this font that it has no glyph for, in code point order. They show as the font's empty box. Empty when every character was found (in the layout engine, a character a fallback family drew counts against that family's font, not this one).
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The font's name and what it drew, for logs.
+
+## PdfForm class
+
+```csharp
+public sealed class PdfForm
+```
+
+The form of a document: the fields of the pages it imported (see `PdfDocument.Open`) and the ones added with `PdfPage.AddTextField`, `PdfPage.AddCheckBox`, `PdfPage.AddRadioButton`, `PdfPage.AddComboBox`, `PdfPage.AddListBox` and `PdfPage.AddSignatureField`. Filling a field gives it a new appearance, so it shows the value in every viewer.
+
+`PdfForm.Flatten` turns filled fields into ordinary page content. `PdfForm.Fill` fills a file that is signed without breaking its signatures.
+
+### Properties
+
+```csharp
+TrueTypeFont? FieldFont { get; set; }
+```
+
+The font that text fields, combo boxes and list boxes draw their values in, or null (the default) for Helvetica, which every viewer has but which writes only Western European characters (others show as "?").
+
+Set a TrueType font when values may hold other letters: Czech, Polish, Baltic, Greek or Cyrillic names, the Sámi alphabets, or symbols such as "≤". The font is embedded once, as a subset of the glyphs the values use, so the appearance looks the same in every viewer and in print. A character the font does not have shows as its empty box; check with `TrueTypeFont.HasGlyph` or `TrueTypeFont.MissingCharacters`.
+
+It applies to the appearances written when the document is saved (fields created with `PdfPage.AddTextField` and the like, and fields of an opened file that were filled) and to the appearances `PdfForm.Fill` appends; set it inside the fill action for that. Fields created in this document also name the font as the one a viewer types in (their /DA). A viewer that lets a person type a letter the subset lacks draws that letter with a font of its own choosing until the file is filled again. Fields of an existing file keep the typing font they had, so a fill changes nothing but the values and their appearances: what a certification that allows form filling permits. Check boxes and radio buttons are not affected.
+
+Setting a font is opt-in: a form that does not set one is written exactly as before.
+
+```csharp
+IReadOnlyList<PdfFormField> Fields { get; }
+```
+
+Every field: those of imported pages and those created in this document.
+
+```csharp
+PdfFormField this[string name] { get; }
+```
+
+The field with this full name; throws `KeyNotFoundException` when there is none.
+
+### Methods
+
+```csharp
+static byte[] Fill(byte[] pdf, Action<PdfForm> fill)
+```
+
+Fills the form of an existing file by appending to it (an incremental update): every byte the file had stays as it was, so the signatures in it stay valid. This is how the next party fills a contract that was certified with form filling allowed, before signing it in turn. `PdfDocument.Open` followed by a save writes a new file instead, which ends the validity of every signature.
+
+`fill` gets the file's form and sets values with `PdfForm.SetValue`, `PdfForm.SetChecked` and `PdfForm.SetValues`. A field the file's signatures do not let change refuses with `InvalidOperationException`: every field when a certification allows no changes, and the fields a signature has locked. A signature that is no certification and locks nothing allows filling; it then no longer covers the whole file, as after any later signature.
+
+- `pdf`: The file's bytes; they are not changed.
+- `fill`: Sets the values.
+
+**Returns:** The file with the update appended, or `pdf` itself when no value was set.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, or is too damaged to be appended to.
+
+**Throws** `NotSupportedException`: The file is encrypted, or its form is an XFA form.
+
+**Throws** `InvalidOperationException`: A field is locked, or `fill` flattened fields, which an update cannot do.
+
+```csharp
+PdfFormField? Find(string name)
+```
+
+The field with this full name, or null.
+
+```csharp
+void Flatten()
+```
+
+Flattens the form: every field becomes ordinary page content showing what the field shows now, and leaves the form, so the saved file is a finished paper with nothing to edit. Fill the fields first.
+
+Signature fields stay: an empty one is still there to be signed after flattening. To flatten one too, name it in `PdfForm.Flatten`.
+
+A field that is hidden, or shown only in print, is removed without being drawn. A text or choice field without an appearance gets one first. Fields of every imported file are flattened, also those whose name another file's field already had. Fields added or imported after the call are not affected.
+
+```csharp
+void Flatten(params string[] names)
+```
+
+Flattens the fields with these full names and leaves the others as fields; see `PdfForm.Flatten`.
+
+A signature field named here is flattened like any other: an empty one leaves its box on the page, a signed one leaves the picture of its signature. That picture is not a signature any more. (Saving an opened document writes a new file, which ends the validity of the signatures it had in any case.)
+
+**Throws** `KeyNotFoundException`: The form has no field with one of the names; nothing is flattened then.
+
+```csharp
+void SetChecked(string name, bool on)
+```
+
+Checks or unchecks a check box.
+
+```csharp
+void SetValue(string name, string value)
+```
+
+Sets a text field's text, chooses an option of a combo or list box, or chooses a radio button by its export value ("Off" chooses none). A choice must be one of `PdfFormField.Options`, unless the field is an editable combo box.
+
+```csharp
+void SetValues(string name, IEnumerable<string> values)
+```
+
+Chooses the options of a combo or list box: several for a list box that allows it (`PdfFormField.IsMultiSelect`), one otherwise, none to clear the choice.
+
+## PdfFormField class
+
+```csharp
+public sealed class PdfFormField
+```
+
+A form field (AcroForm) by its fully qualified name, such as "customer.name".
+
+### Properties
+
+```csharp
+bool IsChecked { get; }
+```
+
+True for a check box or radio button that is on.
+
+```csharp
+bool IsComboBox { get; }
+```
+
+True for a choice field that is a combo box (a drop-down list); false for a list box and other kinds.
+
+```csharp
+bool IsEditable { get; }
+```
+
+True for a combo box that also takes text that is not among its options.
+
+```csharp
+bool IsMultiSelect { get; }
+```
+
+True for a list box in which several options can be chosen at once.
+
+```csharp
+int Kind { get; }
+```
+
+What kind of field it is.
+
+```csharp
+string Name { get; }
+```
+
+The field's full name, with parent names joined by dots ("customer.email").
+
+```csharp
+IReadOnlyList<string> Options { get; }
+```
+
+The choices of a choice field as the reader sees them, or the export values of a radio group's buttons.
+
+```csharp
+bool ReadOnly { get; }
+```
+
+True when the form does not let a user change the field.
+
+```csharp
+string? Value { get; }
+```
+
+The value: the text of a text or choice field, the export value of the chosen button ("Yes", or "Off" when a check box is not checked), null when the field has none.
+
+```csharp
+IReadOnlyList<string> Values { get; }
+```
+
+The chosen values: every chosen option of a list box that allows several, otherwise `PdfFormField.Value` alone, and nothing when the field has no value.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The field's name, kind and value, for debugging.
+
+## PdfGraphic class
+
+```csharp
+public sealed class PdfGraphic
+```
+
+One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. It is drawn with `PdfCanvas.Graphic` or placed in the flow with `ImageBox`, and stays vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut to its crop box; its links, form fields and other annotations are not part of the picture. Instances are immutable: load a letterhead once at start-up and reuse it in every document, from any thread. A document stores the page's content, fonts and images once, however many of its pages draw it.
+
+### Properties
+
+```csharp
+double Height { get; }
+```
+
+Height in points, as the page is shown.
+
+```csharp
+double Width { get; }
+```
+
+Width in points, as the page is shown: a page turned on its side reports its sides swapped.
+
+### Methods
+
+```csharp
+static PdfGraphic Load(byte[] pdf, int pageIndex = 0, string? password = null)
+```
+
+Makes a graphic of one page of a PDF file.
+
+- `pdf`: The file's bytes.
+- `pageIndex`: Which page, counting from zero.
+- `password`: The user or owner password of an encrypted file.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair or has no pages.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+
+**Throws** `NotSupportedException`: The page's content is stored in a way Arkki does not read.
+
+## PdfImage class
+
+```csharp
+public sealed class PdfImage
+```
+
+A raster image. JPEG data is passed through untouched (DCTDecode) and drawn the way its EXIF orientation says; PNG data is decoded once and stored losslessly, with the alpha channel as a soft mask. Instances are immutable: load a logo once at start-up and reuse it in every document, from any thread. The decoded and compressed form is kept, so reuse costs nothing per document.
+
+### Properties
+
+```csharp
+int EncodedLength { get; }
+```
+
+Size of the encoded image data in bytes, soft mask included: what embedding it adds to a file.
+
+```csharp
+int Height { get; }
+```
+
+Height in pixels, as the image is shown.
+
+```csharp
+int Width { get; }
+```
+
+Width in pixels, as the image is shown: a JPEG that its EXIF orientation turns on its side reports its sides swapped.
+
+### Methods
+
+```csharp
+static PdfImage Load(byte[] data)
+```
+
+Loads a PNG or JPEG image.
+
+```csharp
+static PdfImage Load(byte[] data, int maxPixelWidth, int maxPixelHeight)
+```
+
+Loads a PNG or JPEG image, shrinking a PNG that is larger than `maxPixelWidth` × `maxPixelHeight` (0 means no limit). Pick the limits from the printed size: a 60 mm wide logo needs about 710 pixels at 300 dpi. JPEG data is never re-encoded, so a JPEG keeps its size.
+
+## PdfInfo class
+
+```csharp
+public sealed class PdfInfo
+```
+
+The document's metadata (the information dictionary).
+
+### Properties
+
+```csharp
+string? Author { get; set; }
+```
+
+Who wrote the document.
+
+```csharp
+DateTimeOffset? CreationDate { get; set; }
+```
+
+Set to a fixed value to get byte-identical output for identical input.
+
+```csharp
+string? Creator { get; set; }
+```
+
+The application that created the content (Arkki itself is the producer).
+
+```csharp
+string? Keywords { get; set; }
+```
+
+Search keywords.
+
+```csharp
+DateTimeOffset? ModificationDate { get; set; }
+```
+
+When the file was last changed. Read from a file; a saved document uses its creation date.
+
+```csharp
+string? Producer { get; set; }
+```
+
+The program that wrote the file. Read from a file; a saved document always names Arkki.
+
+```csharp
+string? Subject { get; set; }
+```
+
+What the document is about.
+
+```csharp
+string? Title { get; set; }
+```
+
+The document's title; viewers show it instead of the file name.
+
+## PdfOutline class
+
+```csharp
+public sealed class PdfOutline
+```
+
+The outline (bookmarks) viewers show beside the pages.
+
+### Properties
+
+```csharp
+IReadOnlyList<PdfBookmark> Items { get; }
+```
+
+The top-level bookmarks.
+
+### Methods
+
+```csharp
+PdfBookmark Add(string title, PdfPage page, double top = 0)
+```
+
+Adds a top-level bookmark to `page`, `top` points from its top.
+
+## PdfPage class
+
+```csharp
+public sealed class PdfPage
+```
+
+One page of a `PdfDocument`: a new page drawn with `PdfPage.Canvas`, or a page imported from another PDF, which can be drawn on too (stamping: whatever the canvas draws lies on top of the page's own content).
+
+### Properties
+
+```csharp
+PdfCanvas Canvas { get; }
+```
+
+Drawing surface of the page: origin at the top-left corner, y down, units in points. On an imported page it draws over the page's existing content.
+
+```csharp
+double Height { get; }
+```
+
+Page height in points.
+
+```csharp
+bool IsImported { get; }
+```
+
+True for a page copied from another PDF with `PdfDocument.ImportPages`.
+
+```csharp
+int Rotation { get; set; }
+```
+
+How viewers turn the page when showing and printing it, clockwise: 0, 90, 180 or 270 degrees. The canvas still draws in the unrotated page's coordinates. An imported page starts with the rotation it had.
+
+```csharp
+double Width { get; }
+```
+
+Page width in points.
+
+### Methods
+
+```csharp
+PdfFormField AddCheckBox(string name, double x, double y, double size, bool isChecked = false, bool readOnly = false)
+```
+
+Adds a check box of `size` points square; its value is "Yes" when checked and "Off" when not.
+
+```csharp
+PdfFormField AddComboBox(string name, double x, double y, double width, double height, IEnumerable<string> options, string? value = null, double fontSize = 10, bool editable = false, bool readOnly = false)
+```
+
+Adds a combo box: a drop-down list of `options` showing `value`, the chosen one (null for none). `editable` lets the reader also type text that is not an option.
+
+```csharp
+void AddLink(double x, double y, double width, double height, PdfPage target, double top = 0)
+```
+
+Makes the rectangle a link to a place in this document: `top` points from the top of `target`.
+
+```csharp
+void AddLink(double x, double y, double width, double height, Uri target)
+```
+
+Makes the rectangle a link to a web address (or any URI).
+
+```csharp
+PdfFormField AddListBox(string name, double x, double y, double width, double height, IEnumerable<string> options, string? value = null, double fontSize = 10, bool multiSelect = false, bool readOnly = false)
+```
+
+Adds a list box showing `options` with `value` chosen (null for none). With `multiSelect` the reader can choose several; choose them here with `PdfForm.SetValues`. Make the box tall enough for its options: a row is 1.25 times the font size.
+
+```csharp
+PdfFormField AddRadioButton(string group, string value, double x, double y, double size, bool selected = false, bool readOnly = false)
+```
+
+Adds a radio button of `size` points square to the group `group`; the first button of a name creates the group, and its buttons can lie on any pages of the document. Choosing a button gives the group that button's `value`, which is a plain name: ASCII letters, digits, '.', '_' and '-'. `selected` chooses this button; `readOnly` locks the whole group.
+
+```csharp
+PdfFormField AddSignatureField(string name, double x, double y, double width, double height)
+```
+
+Adds an empty signature field: a box that marks where a signature goes. Sign it with `PdfSigner` of the Arkki.Pdf.Signing package by giving the field's name, or leave it for the reader to sign in a viewer.
+
+```csharp
+PdfFormField AddTextField(string name, double x, double y, double width, double height, string value = "", double fontSize = 10, bool multiline = false, bool readOnly = false, int maxLength = 0)
+```
+
+Adds a text field the reader can type in. `name` is the field's name in the form; dots make it a path, so "customer.name" and "customer.email" are the fields "name" and "email" under one parent, "customer". `fontSize` 0 sizes the text to the box.
+
+## PdfPasswordException class
+
+```csharp
+public sealed class PdfPasswordException : Exception
+```
+
+The password given does not open the encrypted document.
+
+### Constructors
+
+```csharp
+PdfPasswordException(string message)
+```
+
+The password given does not open the encrypted document.
+
+## PdfPermissions enum
+
+```csharp
+public enum PdfPermissions
+```
+
+What a reader of an encrypted document may do without the owner password.
+
+| Value | Meaning |
+|---|---|
+| `None` | No permissions. |
+| `Print` | Print. |
+| `Modify` | Change the content. |
+| `Copy` | Copy text and images. |
+| `Annotate` | Add comments and fill forms. |
+| `FillForms` | Fill forms. |
+| `ExtractForAccessibility` | Extract content for accessibility tools. |
+| `Assemble` | Insert, rotate and delete pages. |
+| `PrintHighQuality` | Print at full quality. |
+| `All` | Everything. |
+
+## PdfXmpProperty class
+
+```csharp
+public sealed class PdfXmpProperty
+```
+
+One property of a `PdfXmpSchema`: a name and its text value.
+
+### Properties
+
+```csharp
+string? Description { get; }
+```
+
+What the property means, for the schema description a PDF/A file carries; null uses the name.
+
+```csharp
+string Name { get; }
+```
+
+The property's name inside its schema, without the prefix.
+
+```csharp
+string Value { get; }
+```
+
+The value, as text.
+
+## PdfXmpSchema class
+
+```csharp
+public sealed class PdfXmpSchema
+```
+
+Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with `PdfDocument.AddXmpSchema`. In a PDF/A-3b document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
+
+### Properties
+
+```csharp
+string? Description { get; }
+```
+
+What the schema is, for the schema description a PDF/A file carries; null uses the prefix.
+
+```csharp
+string NamespaceUri { get; }
+```
+
+The namespace that identifies the schema, such as "http://example.com/ns/orders/1.0/".
+
+```csharp
+string Prefix { get; }
+```
+
+The short name the properties are written with, as in "ord:Number".
+
+```csharp
+IReadOnlyList<PdfXmpProperty> Properties { get; }
+```
+
+The properties, in the order they were first set.
+
+### Methods
+
+```csharp
+PdfXmpSchema Set(string name, string value, string? description = null)
+```
+
+Sets a property to a text value and returns the schema, so calls chain. Setting a name again replaces its value. `description` says what the property means; a PDF/A file carries it in its description of the schema.
+
+**Throws** `ArgumentException`: The name is not an XML name, or the value has characters XML cannot hold.
+
+## TextAnchor enum
+
+```csharp
+public enum TextAnchor
+```
+
+Which line of the text a `PdfCanvas` text call's y coordinate gives.
+
+| Value | Meaning |
+|---|---|
+| `Baseline` | The baseline, the line the letters sit on. |
+| `Top` | The top of the font's ascent above the baseline, so y is the top edge of a line of text. |
+
+## Unit static class
+
+```csharp
+public static class Unit
+```
+
+Unit conversions. All Arkki coordinates are in PDF points (1/72 inch).
+
+### Fields
+
+```csharp
+const double PointsPerMm
+```
+
+Points in a millimetre (72 points to the inch).
+
+### Methods
+
+```csharp
+static double Inch(double inches)
+```
+
+Inches to points.
+
+```csharp
+static double Mm(double mm)
+```
+
+Millimetres to points.

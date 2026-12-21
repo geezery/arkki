@@ -1,6 +1,8 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>A run of text in one style, for paragraphs that mix styles: <c>new TextBlock([new("Due ", body), new("today", body with { Bold = true })])</c>.</summary>
+/// <param name="Text">The text of the run.</param>
+/// <param name="Style">How the run looks.</param>
 public sealed record TextSpan(string Text, TextStyle Style)
 {
     /// <summary>

@@ -1,6 +1,12 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size).</summary>
+/// <param name="Family">The fonts to draw with.</param>
+/// <param name="Size">The font size in points.</param>
+/// <param name="Bold">True to draw with the family's bold face.</param>
+/// <param name="Ink">The colour of the text; null for black.</param>
+/// <param name="LineHeight">The distance between baselines as a multiple of the size.</param>
+/// <param name="Italic">True to draw with the family's italic face (its upright one when it has none).</param>
 public sealed record TextStyle(FontFamily Family, double Size = 9, bool Bold = false, Color? Ink = null, double LineHeight = 1.25, bool Italic = false)
 {
     private readonly FontFamily _family = Family ?? throw new ArgumentNullException(nameof(Family));
