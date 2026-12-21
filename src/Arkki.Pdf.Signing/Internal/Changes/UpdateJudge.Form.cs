@@ -11,6 +11,7 @@ internal sealed partial class UpdateJudge
 
     private readonly Dictionary<int, Field> _fields = [];
     private readonly HashSet<string> _names = [];
+    private HashSet<string>? _signedNow;
     // Widgets of signature fields this update brought, and whether each is an invisible document timestamp.
     private readonly Dictionary<int, bool> _newFields = [];
 
@@ -192,7 +193,7 @@ internal sealed partial class UpdateJudge
             if (!(signature && key == "V") && keys.Contains(key) | now.Get(key) is PdfRef or PdfDict) Explain(now.Get(key), (owner, _) => owner == number);
     }
 
-    private bool IsSignedNow(string name) => SignatureFields.Find(_after).Any(s => s.Name == name);
+    private bool IsSignedNow(string name) => (_signedNow ??= [.. SignatureFields.Find(_after).Select(s => s.Name)]).Contains(name);
 
     /// <summary>
     /// True when every use of an object is under one of these keys, also when that is through a list that is an object
