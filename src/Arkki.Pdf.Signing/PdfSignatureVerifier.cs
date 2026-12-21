@@ -100,6 +100,9 @@ public static class PdfSignatureVerifier
             return Fail("The /ByteRange gap is not exactly the /Contents string.");
         long end = range[2] + range[3];
         if (reader.Resolve(sig.Get("Contents")) is not PdfString contents) return Fail("The signature has no /Contents.", end);
+        // The only bytes no signature covers: whatever else stood there could be anything, other pages included.
+        if (!IsHexOf(pdf.AsSpan((int)range[1], (int)(range[2] - range[1])), contents.Bytes))
+            return Fail("The /ByteRange leaves out more than the /Contents string.", end);
         info = info with { CoversWholeDocument = end == pdf.Length };
         if (!docTimestamp && info.SubFilter is not ("ETSI.CAdES.detached" or "adbe.pkcs7.detached"))
             return Fail($"Sub-filter '{info.SubFilter}' is not supported.", end);
@@ -214,6 +217,21 @@ public static class PdfSignatureVerifier
             : embedded != PdfRevocationStatus.Good ? PadesLevel.BaselineT
             : PadesLevel.BaselineLT;
         return (info with { Level = level }, end);
+    }
+
+    /// <summary>True when the bytes are one hex string, brackets included, that holds this value and nothing else.</summary>
+    private static bool IsHexOf(ReadOnlySpan<byte> text, ReadOnlySpan<byte> value)
+    {
+        int digits = 0;
+        foreach (byte b in text[1..^1])
+        {
+            if (PdfParser.IsWhite(b)) continue;
+            if (!char.IsAsciiHexDigit((char)b) || digits / 2 >= value.Length) return false;
+            int digit = digits % 2 == 0 ? value[digits / 2] >> 4 : value[digits / 2] & 15;
+            if ("0123456789abcdef"[digit] != (b | 0x20)) return false;
+            digits++;
+        }
+        return (digits + 1) / 2 == value.Length;
     }
 
     /// <summary>The status of every certificate on the paths below their roots, as one answer.</summary>
