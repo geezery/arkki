@@ -67,6 +67,7 @@ ReadmeTests.Run();
 ApiReference.Run();
 DocSnippets.Run();
 PdfDocumentTests.Run();
+CorpusTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();
 PdfReaderTests.Run();

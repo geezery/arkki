@@ -396,6 +396,35 @@ A paragraph that mixes styles:
   { "text": "Due " }, { "text": "{{due}}", "style": { "base": "body", "bold": true } } ] }
 ```
 
+## The format's version
+
+Every template says `"version": 1`. **The number stays 1 for keys that only
+add**, and would rise only if an existing key changed meaning, which the 1.x
+line never does. Nothing is ever misread: a library meets a key it does not
+know and refuses the template with `InvalidDataException` naming the key, and
+a template of a higher version with `NotSupportedException`.
+
+So a template that uses a newer key needs a library that reads it. The keys and
+the release that first reads each, for an editor that lets tenants write
+templates for a known library version:
+
+| Key | First read by |
+|---|---|
+| Everything else on this page | 1.1.0 |
+| `"fit"`, `"crop"` on an image | 1.2.0 |
+| `"auto"` widths, `"minWidth"`, `"maxWidth"` on a column or a row cell | 1.2.0 |
+| `"decimal"` on a column | 1.2.0 (a placeholder in it: 1.2.1) |
+| `{"group": …}` rows | 1.2.0 |
+| `"parts"`, `{"type": "part"}`, `"with"` | 1.2.0 |
+| `"theme"` with `"colors"` and `"sizes"`, `"@name"` values | 1.2.0 |
+| `"stripes"` on a table | 1.2.1 |
+| `"fonts"` in a theme, `"font": "@role"` | 1.2.1 |
+| `"anchor"`, `"aspectRatio"` on an image | 1.2.1 |
+
+Templates saved for earlier releases bind to the same document in later ones:
+the test suite keeps the SHA-256 of documents made from 1.1.0 and 1.2.0
+templates, and fails if one changes.
+
 ## A template is untrusted input
 
 A tenant writes the template, so Arkki reads it as it reads a PDF from a

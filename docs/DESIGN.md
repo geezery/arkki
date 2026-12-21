@@ -128,6 +128,9 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
   size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
   and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
+  The format's `"version"` stays 1 while keys are only added: a library that meets a key it does not know refuses
+  the template naming the key, so nothing is misread, and the number would rise only if a key changed meaning.
+  `Templates` in the wiki lists the release that first reads each key.
   A theme is read before anything else and travels down the tree on every `TemplateNode`, where a value
   `"@name"` is looked up as it is read. A part is a JSON element kept apart (the template's `"parts"` or the
   application's `AddPart`) and read where it is used, with its `"with"` values pushed as a data frame and its
