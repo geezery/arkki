@@ -168,6 +168,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
     {
         Position += 2;
         var entries = new List<KeyValuePair<string, PdfValue>>();
+        Dictionary<string, int>? index = null; // where each key is, once there are too many to look through for each
         while (true)
         {
             SkipWhiteAndComments();
@@ -191,9 +192,18 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             }
             PdfValue value = ReadObject(false, depth + 1);
             // A later duplicate key wins, as in most readers.
-            int existing = entries.FindIndex(e => e.Key == key);
+            if (index is null && entries.Count >= PdfDict.ManyKeys)
+            {
+                index = new Dictionary<string, int>();
+                for (int i = 0; i < entries.Count; i++) index.TryAdd(entries[i].Key, i);
+            }
+            int existing = index is null ? entries.FindIndex(e => e.Key == key) : index.GetValueOrDefault(key, -1);
             if (existing >= 0) { entries[existing] = new(key, value); IsIrregular = true; }
-            else entries.Add(new(key, value));
+            else
+            {
+                index?.Add(key, entries.Count);
+                entries.Add(new(key, value));
+            }
         }
         return entries;
     }
