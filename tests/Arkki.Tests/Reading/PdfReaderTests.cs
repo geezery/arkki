@@ -23,5 +23,9 @@ internal static class PdfReaderTests
         Throws<PdfPasswordException>("encrypted file needs its password", () => PdfReader.Open(TestData.Pdf("encrypted")));
         Throws<InvalidDataException>("non-PDF data is rejected", () => PdfReader.Open("hello, world"u8.ToArray()));
         Throws<InvalidDataException>("truncated PDF without catalog is rejected", () => PdfReader.Open("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n"u8.ToArray()));
+
+        // A length far past the end of the file is a wrong length like any other.
+        Equal("a stream that claims two gigabytes", "Hi", PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", "<< /Length 2147483647 >>\nstream\nBT (Hi) Tj ET\nendstream")).ExtractText(0));
     }
 }
