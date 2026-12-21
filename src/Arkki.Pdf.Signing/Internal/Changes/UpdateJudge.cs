@@ -33,7 +33,22 @@ internal sealed partial class UpdateJudge
         _level = Level(before);
         _locks = FormLocks.Read(before);
         FindChanged();
-        _uses = new References(before, _changed);
+        HashSet<int> store = StoreObjects(before, ref _steps);
+        _uses = new References(before, new HashSet<int>(_changed.Concat(store)), Step);
+        // What the store holds stays its own only while every use of it is the catalog's /DSS or another of its own.
+        int root = (before.Trailer.Get("Root") as PdfRef)?.Number ?? -1;
+        _storeOnly.UnionWith(store);
+        for (bool removed = true; removed;)
+        {
+            removed = false;
+            foreach (int number in _storeOnly.ToList())
+            {
+                Step();
+                if (_uses.Of(number).All(u => (u.Owner == root && u.Key == "DSS") || _storeOnly.Contains(u.Owner))) continue;
+                _storeOnly.Remove(number);
+                removed = true;
+            }
+        }
     }
 
     /// <summary>What the update did that it may not have; empty when everything is permitted.</summary>
@@ -69,11 +84,11 @@ internal sealed partial class UpdateJudge
         bool Signature(PdfDict? signature)
         {
             bool certifies = false;
-            if (reader.Resolve(signature?.Get("Reference")) is not PdfArray references) return false;
+            if (reader.Resolve(signature?.Find("Reference")) is not PdfArray references) return false;
             foreach (PdfValue item in references.Items)
-                if (reader.Resolve(item) is PdfDict d && reader.Resolve(d.Get("TransformMethod")) is PdfName { Encoded: "DocMDP" })
+                if (reader.Resolve(item) is PdfDict d && reader.Resolve(d.Find("TransformMethod")) is PdfName n2 && n2.Decoded == "DocMDP")
                 {
-                    Take((reader.Resolve(d.Get("TransformParams")) as PdfDict)?.Get("P"));
+                    Take((reader.Resolve(d.Find("TransformParams")) as PdfDict)?.Find("P"));
                     certifies = true;
                 }
             return certifies;
@@ -81,9 +96,9 @@ internal sealed partial class UpdateJudge
         foreach (var (_, field, signature) in SignatureFields.Find(reader))
         {
             Signature(signature);
-            if (reader.Resolve(field.Get("Lock")) is PdfDict fieldLock && fieldLock.Get("P") is { } p) Take(p);
+            if (reader.Resolve(field.Find("Lock")) is PdfDict fieldLock && fieldLock.Find("P") is { } p) Take(p);
         }
-        if (reader.Resolve(reader.Catalog?.Get("Perms")) is PdfDict perms && perms.Get("DocMDP") is { } certification)
+        if (reader.Resolve(reader.Catalog?.Find("Perms")) is PdfDict perms && perms.Find("DocMDP") is { } certification)
         {
             if (!Signature(reader.Resolve(certification) as PdfDict)) Take(null); // it does not say: what the standard takes for granted
         }
@@ -109,7 +124,12 @@ internal sealed partial class UpdateJudge
         foreach (int number in numbers)
         {
             Step();
-            if (number != 0 && !Structure.Same(_before.GetObject(number), _after.GetObject(number))) _changed.Add(number);
+            if (number == 0)
+            {
+                if (_after.EntryOf(0).Type != 0) throw new CannotJudgeException("the update gives object number 0 a value");
+                continue;
+            }
+            if (!Structure.Same(_before.GetObject(number), _after.GetObject(number))) _changed.Add(number);
         }
     }
 
@@ -144,7 +164,7 @@ internal sealed partial class UpdateJudge
                     // Naming the extension a file uses, such as ESIC for PAdES; one named before stays as it was.
                     foreach (var e in (_before.Resolve(was.Get(key)) as PdfDict)?.Entries ?? [])
                         if (!Structure.Same(e.Value, extensions.Get(e.Key))) Problem("an extension the catalog names was changed");
-                    Explain(now.Get(key), (_, k) => k == "Extensions");
+                    Explain(now.Get(key), (owner, k) => owner == root.Number && k == "Extensions");
                     break;
                 default:
                     Problem($"the catalog's /{Short(key)} was {(was.Get(key) is null ? "added" : now.Get(key) is null ? "removed" : "changed")}");
@@ -156,12 +176,43 @@ internal sealed partial class UpdateJudge
         ValidationData(now);
     }
 
-    /// <summary>The document security store: certificates, revocation information and what groups them. Nothing in it is shown.</summary>
+    /// <summary>
+    /// The document security store: certificates, revocation information and what groups them. Nothing in it is shown,
+    /// so an object may change for it only when nothing but the store used it: a store that names a page's content as a
+    /// certificate explains nothing about that content.
+    /// </summary>
     private void ValidationData(PdfDict catalog)
     {
         if (catalog.Get("DSS") is not { } store) return;
-        Explain(store, (_, key) => key is "DSS" or "VRI" or "Certs" or "CRLs" or "OCSPs" or "Cert" or "CRL" or "OCSP" or "TS" or "[]"
-            || (key.Length == 40 && key.All(char.IsAsciiHexDigit)));
+        int root = (_before.Trailer.Get("Root") as PdfRef)?.Number ?? -1;
+        Explain(store, (owner, key) => (owner == root && key == "DSS") || _storeOnly.Contains(owner));
+    }
+
+    /// <summary>
+    /// The objects of the version before that only the document security store uses: reached from the catalog's /DSS,
+    /// and used by nothing else, directly or through objects that something else uses.
+    /// </summary>
+    private readonly HashSet<int> _storeOnly = [];
+
+    private static HashSet<int> StoreObjects(PdfReader reader, ref int steps)
+    {
+        var found = new HashSet<int>();
+        if (reader.Catalog?.Get("DSS") is not { } store) return found;
+        var stack = new Stack<(PdfValue Value, int Depth)>();
+        stack.Push((store, 0));
+        while (stack.Count > 0)
+        {
+            var (value, depth) = stack.Pop();
+            if (++steps > MaxSteps) throw new CannotJudgeException("the update is too large to judge");
+            if (depth > MaxDepth) throw new CannotJudgeException("objects are nested too deeply");
+            switch (value)
+            {
+                case PdfRef r when found.Add(r.Number) && reader.GetObject(r.Number) is { } target: stack.Push((target, depth + 1)); break;
+                case PdfArray a: foreach (PdfValue item in a.Items) stack.Push((item, depth + 1)); break;
+                case PdfDict d: foreach (var e in d.Entries) stack.Push((e.Value, depth + 1)); break;
+            }
+        }
+        return found;
     }
 
     /// <summary>New cross-reference and object streams; what an object stream holds is judged object by object.</summary>

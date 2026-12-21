@@ -87,14 +87,21 @@ internal static class RevisionChain
     public static void CheckPlain(PdfReader before, PdfReader after, byte[] pdf, Update update)
     {
         if (before.WasRebuilt || after.WasRebuilt) throw new CannotJudgeException("a cross-reference is damaged");
-        var own = new List<(int Number, int Offset)>();
+        var own = new List<(int Number, int Offset, int Generation)>();
         foreach (var (number, entry) in after.Entries)
         {
             var was = before.EntryOf(number);
+            // Object 0 heads the list of free numbers and is never an object: one that is used is a trap for readers
+            // that resolve "0 0 R" anyway.
+            if (number == 0 && entry.Type != 0) throw new CannotJudgeException("the update gives object number 0 a value");
+            // A new generation of a number in use deletes the old object for readers that follow generations, and
+            // keeps it for those that do not; which one a viewer shows cannot be told.
+            if (entry != was && entry.Type == 1 && was.Type != 0 && entry.Index != (was.Type == 1 ? was.Index : 0))
+                throw new CannotJudgeException($"object {number} is given a new generation number");
             if (entry.Type == 1 && entry.Offset >= update.Start)
             {
                 if (entry.Offset > update.CrossReference) throw new CannotJudgeException($"object {number} is not where it should be");
-                own.Add((number, (int)entry.Offset));
+                own.Add((number, (int)entry.Offset, entry.Index));
             }
             else if (entry.Type == 1 && entry != was)
                 throw new CannotJudgeException($"object {number} is taken back to an older version");
@@ -106,13 +113,15 @@ internal static class RevisionChain
         own.Sort((a, b) => a.Offset.CompareTo(b.Offset));
         int at = update.Start;
         var p = new PdfParser(pdf) { ResolveLength = r => after.Resolve(r) };
-        foreach (var (number, offset) in own)
+        foreach (var (number, offset, generation) in own)
         {
             at = SkipWhite(pdf, at);
             if (offset != at) throw new CannotJudgeException($"there is data outside the objects before byte {offset}");
             if (offset == update.CrossReference) break; // the cross-reference stream lists itself, and has been read
             p.Position = offset;
-            if (p.ReadObjectHeader().Number != number) throw new CannotJudgeException($"object {number} is not where it should be");
+            var header = p.ReadObjectHeader();
+            if (header.Number != number) throw new CannotJudgeException($"object {number} is not where it should be");
+            if (header.Generation != generation) throw new CannotJudgeException($"object {number}'s generation differs from the cross-reference's");
             PdfValue value = p.ReadObject(allowStream: true);
             p.ExpectKeyword("endobj");
             at = p.Position;

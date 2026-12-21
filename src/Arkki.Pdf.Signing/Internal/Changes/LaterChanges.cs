@@ -5,24 +5,33 @@ namespace Arkki.Pdf.Signing.Internal.Changes;
 /// <summary>Judges what was done to a file after each of its signatures. An update several signatures precede is judged once.</summary>
 internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
 {
-    private readonly Dictionary<int, (List<string> Problems, bool Unknown)> _judged = [];
-    private readonly Dictionary<int, PdfReader> _versions = [];
-    private List<RevisionChain.Update>? _updates;
-    private string? _broken;
-
     /// <summary>
-    /// The verdict for a signature that covers the first <paramref name="end"/> bytes; <paramref name="first"/> is the least of those of all signatures.
+    /// The most bytes of versions read in judging one file's updates: each update is judged by reading the version before it
+    /// whole. A file of many versions of many megabytes would otherwise keep the verifier busy for minutes.
     /// </summary>
-    public (PdfLaterChanges Verdict, IReadOnlyList<string> Problems) After(string name, PdfDict signature, long end, long first)
+    private const long MaxBytesRead = 64L * 1024 * 1024;
+
+    private readonly Dictionary<(int Start, int End), (List<string> Problems, bool Unknown)> _judged = [];
+    private readonly Dictionary<int, (List<RevisionChain.Update>? Updates, string? Broken)> _chains = [];
+    private readonly Dictionary<int, PdfReader> _versions = [];
+    private long _bytesRead;
+
+    /// <summary>The verdict for a signature that covers the first <paramref name="end"/> bytes.</summary>
+    public (PdfLaterChanges Verdict, IReadOnlyList<string> Problems) After(string name, PdfDict signature, long end)
     {
         int covered = Trim((int)end);
         if (RevisionChain.SkipWhite(pdf, covered) == pdf.Length) return (PdfLaterChanges.None, []);
-        Try(() => _updates ??= RevisionChain.After(reader, pdf, Trim((int)first)), out string? broken);
-        _broken ??= broken;
-        if (_broken is not null) return (PdfLaterChanges.Unknown, [Sentence(_broken)]);
-        int from = covered == Trim((int)first) ? 0 : _updates!.FindIndex(u => u.End == covered) + 1;
-        if ((from == 0 && covered != Trim((int)first)) || !pdf.AsSpan(0, covered).EndsWith("%%EOF"u8))
+        if (!pdf.AsSpan(0, covered).EndsWith("%%EOF"u8))
             return (PdfLaterChanges.Unknown, ["The signature does not end where a version of the file ends."]);
+        // Each signature's updates are found from its own end, so that one signature of an odd shape cannot make every
+        // other signature's verdict unknown.
+        if (!_chains.TryGetValue(covered, out var chain))
+        {
+            List<RevisionChain.Update>? found = null;
+            Try(() => found = RevisionChain.After(reader, pdf, covered), out string? broken);
+            _chains[covered] = chain = (found, broken);
+        }
+        if (chain.Broken is not null) return (PdfLaterChanges.Unknown, [Sentence(chain.Broken)]);
 
         // The signature must have been in the version it covers, as it is now: one put in later covers less than it seems.
         bool there = false;
@@ -32,28 +41,29 @@ internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
 
         var problems = new List<string>();
         bool unknown = false;
-        for (int i = from; i < _updates!.Count; i++)
+        foreach (RevisionChain.Update update in chain.Updates!)
         {
-            var (found, unclear) = Judge(i);
+            var (found, unclear) = Judge(update);
             unknown |= unclear;
             foreach (string p in found) if (problems.Count < 100 && !problems.Contains(p)) problems.Add(p);
+            // The first update that broke what the signature allows decides; what came after it cannot mend it.
+            if (!unclear && found.Count > 0) return (PdfLaterChanges.NotPermitted, problems);
         }
-        bool forbidden = Enumerable.Range(from, _updates.Count - from).Any(i => _judged[i] is { Unknown: false, Problems.Count: > 0 });
-        return (forbidden ? PdfLaterChanges.NotPermitted : unknown ? PdfLaterChanges.Unknown : PdfLaterChanges.Permitted, problems);
+        return (unknown ? PdfLaterChanges.Unknown : PdfLaterChanges.Permitted, problems);
     }
 
-    private (List<string> Problems, bool Unknown) Judge(int index)
+    private (List<string> Problems, bool Unknown) Judge(RevisionChain.Update update)
     {
-        if (_judged.TryGetValue(index, out var known)) return known;
-        RevisionChain.Update update = _updates![index];
+        if (_judged.TryGetValue((update.Start, update.End), out var known)) return known;
         List<string> problems = [];
         Try(() =>
         {
+            if ((_bytesRead += update.Start) > MaxBytesRead) throw new CannotJudgeException("the file has too many versions, or too large ones, to judge");
             PdfReader before = Version(update.Start), after = Version(update.End);
             RevisionChain.CheckPlain(before, after, pdf, update);
             problems = UpdateJudge.Judge(before, after);
         }, out string? reason);
-        return _judged[index] = reason is null ? ([.. problems.Select(Sentence)], false) : ([Sentence("a later change cannot be judged: " + reason)], true);
+        return _judged[(update.Start, update.End)] = reason is null ? ([.. problems.Select(Sentence)], false) : ([Sentence("a later change cannot be judged: " + reason)], true);
     }
 
     private PdfReader Version(int end)

@@ -31,6 +31,9 @@ internal sealed class PdfNumber(string text) : PdfValue
 internal sealed class PdfName(string encoded) : PdfValue
 {
     public string Encoded { get; } = encoded;
+
+    /// <summary>The name with its #xx escapes decoded: /Doc#4DDP is DocMDP. Compare with this where a file could hide a meaning.</summary>
+    public string Decoded => Encoded.Contains('#') ? AttachmentReader.DecodeName(Encoded) : Encoded;
 }
 
 internal sealed class PdfString(byte[] bytes, bool hex) : PdfValue

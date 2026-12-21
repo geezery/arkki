@@ -193,6 +193,16 @@ internal sealed partial class UpdateJudge
 
     private bool IsSignedNow(string name) => SignatureFields.Find(_after).Any(s => s.Name == name);
 
-    /// <summary>True when every use of an object is under one of these keys, also when that is through a list that is an object itself.</summary>
-    private bool UsedOnlyAs(int number, params string[] keys) => _uses.Of(number).All(u => u.Key == "[]" || keys.Contains(u.Key));
+    /// <summary>
+    /// True when every use of an object is under one of these keys, also when that is through a list that is an object
+    /// itself: then every use of that list must be under one of them too.
+    /// </summary>
+    private bool UsedOnlyAs(int number, params string[] keys) => UsedOnlyAs(number, keys, 0);
+
+    private bool UsedOnlyAs(int number, string[] keys, int depth)
+    {
+        Step();
+        if (depth > MaxDepth) throw new CannotJudgeException("lists are nested too deeply");
+        return _uses.Of(number).All(u => u.Key == "[]" ? u.Owner != number && UsedOnlyAs(u.Owner, keys, depth + 1) : keys.Contains(u.Key));
+    }
 }

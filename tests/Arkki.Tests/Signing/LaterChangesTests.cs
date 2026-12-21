@@ -26,6 +26,62 @@ internal static class LaterChangesTests
         Comments(pki);
         Oversized(pki);
         Robust(pki);
+        ReviewedTraps(pki);
+    }
+
+    /// <summary>Ways around the rules that a review of 1.2.0 found before it was released; each one was Permitted.</summary>
+    private static void ReviewedTraps(TestPki pki)
+    {
+        // A page whose content is a list object: the store of validation data names the content as a certificate.
+        byte[] listed = Certified(pki, PdfCertificationLevel.NoChanges, file: HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>", "[5 0 R]", HandMadePdf.Stream("", "BT (Price 100) Tj ET")));
+        Verdict("page content changed and named in the validation data", PdfLaterChanges.NotPermitted, Update(listed, u =>
+        {
+            u.PutStream(5, "", "BT (Price 999) Tj ET"u8);
+            u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", new PdfDict([new("Certs", new PdfRef(5, 0))])));
+        }), "Object 5");
+        Verdict("page content changed and named in an extension", PdfLaterChanges.NotPermitted, Update(listed, u =>
+        {
+            u.PutStream(5, "", "BT (Price 999) Tj ET"u8);
+            u.SetCatalog(IncrementalUpdate.With(u.Catalog, "Extensions", new PdfDict([new("ESIC", new PdfRef(4, 0))])));
+        }));
+        Verdict("honest validation data", PdfLaterChanges.Permitted, Update(listed, u =>
+        {
+            int certs = u.Reserve();
+            u.Put(certs, Encoding.Latin1.GetBytes("[(certificate)]"));
+            u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", new PdfDict([new("Certs", new PdfOutputRef(certs))])));
+        }));
+
+        // Object 0, which the page names, given a value.
+        byte[] zero = Certified(pki, PdfCertificationLevel.NoChanges, file: HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents [4 0 R 0 0 R] >>", HandMadePdf.Stream("", "BT (Price 100) Tj ET")));
+        string forged = "0 0 obj\n<< /Length 18 >>\nstream\nBT (FORGED) Tj ET\nendstream\nendobj\n";
+        Verdict("object 0 given a value", PdfLaterChanges.Unknown, Raw(zero, forged, $"0 1\n{zero.Length:D10} 00000 n \n"), "number 0");
+
+        // A new generation of the page's content: deleted for readers that follow generations.
+        byte[] c = Certified(pki, PdfCertificationLevel.NoChanges, file: HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>", HandMadePdf.Stream("", "BT (Price 100) Tj ET")));
+        string same = "4 1 obj\n<< /Length 20 >>\nstream\nBT (Price 100) Tj ET\nendstream\nendobj\n";
+        Verdict("the same content under a new generation", PdfLaterChanges.Unknown, Raw(c, same, $"4 1\n{c.Length:D10} 00001 n \n"), "generation");
+        Verdict("a header whose generation the cross-reference does not give", PdfLaterChanges.Unknown,
+            Raw(c, same.Replace("4 1 obj", "4 7 obj"), $"4 1\n{c.Length:D10} 00001 n \n"), "generation");
+
+        // Keys written with escapes that hide an action in a comment.
+        byte[] open = Certified(pki, PdfCertificationLevel.FormFillingAndAnnotations);
+        Verdict("a link whose action key is escaped", PdfLaterChanges.NotPermitted, Annotate(open, "<< /Subtype /Link /Rect [0 0 9 9] /#41 << /S /JavaScript /JS (x) >> >>"), "no comment");
+        Verdict("a note whose additional actions key is escaped", PdfLaterChanges.NotPermitted, Annotate(open, "<< /Subtype /Text /Rect [0 0 9 9] /A#41 << /O << /S /JavaScript /JS (x) >> >> >>"), "no comment");
+        Verdict("a link whose next action key is escaped", PdfLaterChanges.NotPermitted,
+            Annotate(open, "<< /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI (https://example.com) /N#65xt << /S /JavaScript /JS (x) >> >> >>"), "no comment");
+
+        // A certification written with escaped names still certifies.
+        byte[] hidden = HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>", HandMadePdf.Stream("", "BT (Price 100) Tj ET"));
+        byte[] signed = PdfSigner.Sign(hidden, pki.Signer, new PdfSignatureOptions { FieldName = "Author", SigningTime = Time });
+        Check("the escaped-name file is signed", PdfSignatureVerifier.Verify(signed).Single().IsIntact);
+
+        // An odd signature somewhere does not make every other verdict unknown.
+        byte[] breached = Annotate(Certified(pki), "<< /Type /Annot /Subtype /Text /Rect [10 10 30 30] /Contents (x) >>");
+        Verdict("a breach is still told", PdfLaterChanges.NotPermitted, breached);
     }
 
     private static readonly DateTimeOffset Time = FieldLockTests.Time;
@@ -302,8 +358,9 @@ internal static class LaterChangesTests
     private static byte[] Raw(byte[] pdf, string body, string entries, string trailer = "", int? root = null, string afterTable = "")
     {
         PdfReader r = PdfReader.Open(pdf);
-        string id = string.Join(' ', ((PdfArray)r.Trailer.Get("ID")!).Items.Select(i => $"<{Convert.ToHexString(((PdfString)i).Bytes)}>"));
-        string text = $"{body}xref\n{entries}trailer\n<< /Size {((PdfNumber)r.Trailer.Get("Size")!).IntValue + 5} /Root {root ?? Root(pdf)} 0 R /Info {((PdfRef)r.Trailer.Get("Info")!).Number} 0 R /ID [{id}] "
+        string id = r.Trailer.Get("ID") is PdfArray ids ? "/ID [" + string.Join(' ', ids.Items.Select(i => $"<{Convert.ToHexString(((PdfString)i).Bytes)}>")) + "]" : "";
+        string info = r.Trailer.Get("Info") is PdfRef infoRef ? $"/Info {infoRef.Number} 0 R" : "";
+        string text = $"{body}xref\n{entries}trailer\n<< /Size {((PdfNumber)r.Trailer.Get("Size")!).IntValue + 5} /Root {root ?? Root(pdf)} 0 R {info} {id} "
             + $"/Prev {IncrementalUpdate.StartXref(pdf)} {trailer} >>\n{afterTable}startxref\n{pdf.Length + body.Length}\n%%EOF\n";
         return [.. pdf, .. Encoding.Latin1.GetBytes(text)];
     }

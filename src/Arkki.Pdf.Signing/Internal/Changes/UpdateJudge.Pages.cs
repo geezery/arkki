@@ -72,7 +72,7 @@ internal sealed partial class UpdateJudge
         if (!UsedOnlyAs(number, "Annots", "IRT", "Popup", "Parent", "Obj")) return;
         PdfValue? now = _after.GetObject(number);
         if (now is null or PdfNull) { _explained.Add(number); return; } // removed, which the list of the page tells
-        if (now is not PdfDict d || d is PdfStream || !IsComment(d) || !Structure.Same(was.Get("Subtype"), d.Get("Subtype"))) return;
+        if (now is not PdfDict d || d is PdfStream || !IsComment(d) || !Structure.Same(was.Find("Subtype"), d.Find("Subtype"))) return;
         _explained.Add(number);
         Content(d, number);
     }
@@ -83,7 +83,7 @@ internal sealed partial class UpdateJudge
             if (e.Key is not ("P" or "Parent" or "IRT" or "Dest")) Explain(e.Value, (o, _) => o == owner && owner != 0);
     }
 
-    private bool IsWidget(PdfValue? value) => value is PdfDict d && _before.Resolve(d.Get("Subtype")) is PdfName { Encoded: "Widget" };
+    private bool IsWidget(PdfValue? value) => value is PdfDict d && _before.Resolve(d.Find("Subtype")) is PdfName { Decoded: "Widget" };
 
     /// <summary>
     /// Annotations people make when commenting, and links that go to a page or an address. Files, media and anything
@@ -91,10 +91,15 @@ internal sealed partial class UpdateJudge
     /// </summary>
     private bool IsComment(PdfDict d)
     {
-        if (d.Get("AA") is not null) return false;
-        if (_after.Resolve(d.Get("A")) is not (null or PdfNull)
-            && (_after.Resolve(d.Get("A")) is not PdfDict action || action.Get("Next") is not null || _after.Resolve(action.Get("S")) is not PdfName { Encoded: "URI" or "GoTo" })) return false;
-        return _after.Resolve(d.Get("Subtype")) is PdfName { Encoded: "Text" or "FreeText" or "Link" or "Line" or "Square" or "Circle" or "Polygon" or "PolyLine"
+        // Keys and names are read as viewers read them, escapes decoded: /#41 is /A.
+        if (HasEscapedKey(d) || d.Find("AA") is not null) return false;
+        if (_after.Resolve(d.Find("A")) is not (null or PdfNull)
+            && (_after.Resolve(d.Find("A")) is not PdfDict action || HasEscapedKey(action) || action.Find("Next") is not null
+                || _after.Resolve(action.Find("S")) is not PdfName { Encoded: "URI" or "GoTo" })) return false;
+        return _after.Resolve(d.Find("Subtype")) is PdfName { Encoded: "Text" or "FreeText" or "Link" or "Line" or "Square" or "Circle" or "Polygon" or "PolyLine"
             or "Highlight" or "Underline" or "Squiggly" or "StrikeOut" or "Stamp" or "Caret" or "Ink" or "Popup" };
     }
+
+    /// <summary>True when a key is written with escapes, which no writer needs and which hides what the key is from a quick look.</summary>
+    private static bool HasEscapedKey(PdfDict d) => d.Entries.Any(e => e.Key.Contains('#'));
 }

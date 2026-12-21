@@ -14,17 +14,29 @@ internal sealed class References
 
     private readonly Dictionary<int, HashSet<Use>> _uses = [];
 
-    public References(PdfReader reader, IReadOnlySet<int> targets)
+    private readonly Action _step;
+
+    /// <param name="reader">The version whose references are wanted.</param>
+    /// <param name="targets">The objects whose uses are wanted. Arrays that are objects of their own are added, so that a use
+    /// through one can be followed to what uses the array.</param>
+    /// <param name="step">Counts one value looked at, against the judge's budget.</param>
+    public References(PdfReader reader, IReadOnlySet<int> targets, Action step)
     {
-        Walk(reader.Trailer, 0, "", targets, trailer: true);
+        _step = step;
+        var objects = new List<(int Number, PdfValue? Value)>();
+        var wanted = new HashSet<int>(targets);
         foreach (var (number, entry) in reader.Entries)
         {
             if (entry.Type == 0) continue;
+            step();
             PdfValue? value = reader.GetObject(number);
             // The cross-reference stream's own entries are the trailer's.
             if (value is PdfStream s && s.IsType("XRef")) continue;
-            Walk(value, number, value is PdfArray ? "[]" : "", targets, trailer: false);
+            objects.Add((number, value));
+            if (value is PdfArray) wanted.Add(number);
         }
+        Walk(reader.Trailer, 0, "", wanted, trailer: true);
+        foreach (var (number, value) in objects) Walk(value, number, value is PdfArray ? "[]" : "", wanted, trailer: false);
     }
 
     public bool Any(int number) => _uses.ContainsKey(number);
@@ -38,6 +50,7 @@ internal sealed class References
 
     private void Walk(PdfValue? value, int owner, string key, IReadOnlySet<int> targets, bool trailer)
     {
+        _step();
         switch (value)
         {
             case PdfRef r:

@@ -62,12 +62,11 @@ public static class PdfSignatureVerifier
     /// <summary>What followed each signature that holds. One that does not says nothing about any version of the file.</summary>
     private static void JudgeLaterChanges(PdfReader reader, byte[] pdf, List<(PdfSignatureInfo Info, long End)> signatures, List<PdfDict> dictionaries)
     {
-        long first = signatures.Where(s => s.Info.IsIntact).Select(s => s.End).DefaultIfEmpty(0).Min();
         var changes = new LaterChanges(reader, pdf);
         for (int i = 0; i < signatures.Count; i++)
         {
             var (info, end) = signatures[i];
-            var (verdict, problems) = info.IsIntact ? changes.After(info.FieldName, dictionaries[i], end, first)
+            var (verdict, problems) = info.IsIntact ? changes.After(info.FieldName, dictionaries[i], end)
                 : (PdfLaterChanges.Unknown, ["The signature is not intact, so what it was made for is not known."]);
             signatures[i] = (info with { LaterChanges = verdict, LaterChangeProblems = problems }, end);
         }
