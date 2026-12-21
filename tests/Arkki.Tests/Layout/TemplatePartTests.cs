@@ -194,6 +194,19 @@ internal static class TemplatePartTests
         Refused("a part in its own carried-forward row is refused", carried, "uses itself");
         Throws<InvalidDataException>("and so is validating it", () => DocumentTemplate.Parse(carried).Validate(resources));
 
+        // The rows between pages are read again on every page while rendering, each under limits of its own: a long
+        // document does not run out of the binding's budget halfway through its pages.
+        var budgetDoc = new PdfDocument();
+        TemplateResources budgetResources = Resources(budgetDoc);
+        var carriedTable = (Table)DocumentTemplate.Parse("""
+            {"version":1,"styles":{"b":{"font":"sans"}},"content":{"type":"table","textStyle":"b","columns":[{"width":"*"}],
+             "rows":[{"cells":["x"]}],"carriedForward":{"cells":[{"type":"text","text":"Carried forward","style":"b"}]}}}
+            """).Bind(budgetResources, new TemplateData()).Content;
+        bool lasted = true;
+        try { for (int i = 0; i < 260_000; i++) carriedTable.Footer!(new TablePart(0, 1, false)); }
+        catch (InvalidDataException) { lasted = false; }
+        Check("a carried-forward row built for 260 000 pages stays within its own limits", lasted);
+
         // A part meant for the footer, with page numbers, validates.
         string footer = """
             {"version":1,"styles":{"b":{"font":"sans","size":9}},
