@@ -13,7 +13,7 @@ internal sealed class TextExtractor(PdfReader reader)
 {
     private readonly TextFonts _fonts = new(reader);
     private readonly HashSet<PdfStream> _activeForms = new(ReferenceEqualityComparer.Instance);
-    private long _formBudget = ReaderLimits.DecodedStreamBytes;
+    private long _contentBudget = ReaderLimits.DecodedStreamBytes, _formBudget = ReaderLimits.DecodedStreamBytes;
     private int _characters;
     private int _formPaintings;
     private TextRunBuilder? _runs;
@@ -46,9 +46,16 @@ internal sealed class TextExtractor(PdfReader reader)
         IEnumerable<PdfValue> parts = value is PdfArray a ? a.Items : value is null ? [] : [value];
         foreach (PdfValue part in parts)
         {
-            if (reader.Resolve(part) is PdfStream s && Decode(s) is { } data) yield return data;
+            if (reader.Resolve(part) is not PdfStream s) continue;
+            byte[]? data = Decode(s);
+            // A page can list one stream any number of times, and each costs its decoding.
+            if ((_contentBudget -= Cost(s, data)) < 0) throw new InvalidDataException("A page's content streams hold more than 256 MB together; it is refused.");
+            if (data is not null) yield return data;
         }
     }
+
+    /// <summary>What decoding a stream cost: a stream can be long and decode to nothing.</summary>
+    private static long Cost(PdfStream stream, byte[]? decoded) => Math.Max(stream.Data.Length, decoded?.Length ?? 0);
 
     private byte[]? Decode(PdfStream stream)
     {
@@ -214,7 +221,8 @@ internal sealed class TextExtractor(PdfReader reader)
         {
             // Every painting counts, by number and by size, so forms that paint each other over and over end in time.
             _formPaintings++;
-            if (Decode(form) is not { } content || (_formBudget -= content.Length) < 0) return;
+            byte[]? content = Decode(form);
+            if ((_formBudget -= Cost(form, content)) < 0 || content is null) return;
             var state = (_ctm, _tm, _lm, _leading, _size, _charSpace, _wordSpace, _scale, _rise, _resources, _font, _savedFloor, _unsaved);
             if (reader.Resolve(form.Get("Matrix")) is PdfArray { Items.Count: 6 } m)
             {
