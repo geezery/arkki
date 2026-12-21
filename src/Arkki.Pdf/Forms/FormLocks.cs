@@ -12,7 +12,8 @@ internal sealed class FormLocks
     // Lock every field, the named ones, or all but the named ones.
     private enum Scope { All, Include, Exclude }
 
-    private readonly List<(Scope Scope, List<string> Names, string Why)> _rules = [];
+    private readonly List<(Scope Scope, HashSet<string> Names, string Why)> _rules = [];
+    private readonly HashSet<int> _lengths = []; // of the names: a field's name made of a million dots has as many parents
 
     /// <summary>More names than any real lock lists; a hostile file cannot make a lock cost more than this.</summary>
     private const int MaxNames = 100_000;
@@ -25,7 +26,9 @@ internal sealed class FormLocks
         foreach (var (scope, names, why) in _rules)
         {
             // A lock that names a parent covers the fields under it.
-            bool named = names.Any(n => fieldName == n || fieldName.StartsWith(n + ".", StringComparison.Ordinal));
+            bool named = names.Contains(fieldName);
+            for (int dot = fieldName.IndexOf('.'); dot >= 0 && !named; dot = fieldName.IndexOf('.', dot + 1))
+                named = _lengths.Contains(dot) && names.Contains(fieldName[..dot]);
             if (scope == Scope.All || (scope == Scope.Include) == named) return why;
         }
         return null;
@@ -104,10 +107,11 @@ internal sealed class FormLocks
             _ => null,
         };
         if (scope is null) return;
-        var names = new List<string>();
+        var names = new HashSet<string>();
         if (reader.Resolve(parameters.Find("Fields")) is PdfArray fields)
             foreach (PdfValue v in fields.Items.Take(MaxNames))
                 if (reader.Resolve(v) is PdfString s) names.Add(PdfSerializer.DecodeText(s.Bytes));
+        foreach (string name in names) _lengths.Add(name.Length);
         _rules.Add((scope.Value, names, $"{who} locked it"));
     }
 }
