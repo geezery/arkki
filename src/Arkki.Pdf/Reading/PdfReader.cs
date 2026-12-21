@@ -296,18 +296,25 @@ public sealed partial class PdfReader
         bool first = true;
         while (offset > 0 && offset < s.Length && seen.Add(offset))
         {
-            PdfDict trailer = ReadXrefSection((int)offset);
+            var free = new List<int>();
+            PdfDict trailer = ReadXrefSection((int)offset, free);
             _sections.Add((offset, trailer));
             if (first) { _trailer = trailer; first = false; }
-            // A hybrid file's table points to a cross-reference stream with the compressed objects.
-            if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue);
+            // A hybrid file's table points to a cross-reference stream with the compressed objects, and calls them free
+            // for programs that cannot read them: what the table says is free counts only after that stream.
+            if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue, free);
+            foreach (int number in free) _xref.TryAdd(number, new XrefEntry(0, 0, 0));
+            CheckObjectCount();
             offset = trailer.Get("Prev") is PdfNumber prev ? prev.LongValue : 0;
         }
         return !first;
     }
 
-    /// <summary>Reads one cross-reference section (table or stream) and returns its trailer dictionary.</summary>
-    private PdfDict ReadXrefSection(int offset)
+    /// <summary>
+    /// Reads one cross-reference section (table or stream) and returns its trailer dictionary. The numbers a table lists as
+    /// free go to <paramref name="free"/>.
+    /// </summary>
+    private PdfDict ReadXrefSection(int offset, List<int> free)
     {
         CheckOverlap();
         var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = offset };
@@ -337,7 +344,7 @@ public sealed partial class PdfReader
                     if (kind == "n" && long.TryParse(off, out long o) && o > 0)
                         _xref[num] = new XrefEntry(1, o, int.Parse(gen));
                     else
-                        _xref[num] = new XrefEntry(0, 0, 0);
+                        free.Add(num);
                     CheckObjectCount();
                 }
             }
