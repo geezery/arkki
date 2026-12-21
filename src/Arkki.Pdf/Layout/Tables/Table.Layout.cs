@@ -190,25 +190,43 @@ public sealed partial class Table
     {
         if (!Columns.Any(c => c.Width.IsAuto)) return Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
         AutoWidths cache = _auto;
-        if (cache.Width == width && cache.Rows == _rows.Count && cache.Widths is { } known) return known;
+        if (cache.Width == width && cache.Rows == _rows.Count && cache.Padding == CellPaddingX && ReferenceEquals(cache.Header, Header)
+            && cache.Widths is { } known) return known;
         var natural = new double[Columns.Count];
         void Measure(Cell cell)
         {
             if (cell.Columns != 1 || !Columns[cell.Column].Width.IsAuto) return;
             natural[cell.Column] = Math.Max(natural[cell.Column], cell.Content.NaturalWidth + 2 * CellPaddingX);
         }
-        if (Header is not null) foreach (Cell cell in Place(Header, null, exact: false)) Measure(cell);
-        foreach (BodyRow row in _rows) foreach (Cell cell in row.Cells) Measure(cell);
+        void MeasureRow(Element[]? cells)
+        {
+            if (cells is null) return;
+            Cell[] placed = Place(cells, null, exact: false);
+            Decimals(placed, register: false);
+            foreach (Cell cell in placed) Measure(cell);
+        }
+        MeasureRow(Header);
+        foreach (BodyRow row in _rows)
+        {
+            foreach (Cell cell in row.Cells) Measure(cell);
+            if (row.IsGroupHeader && !ReferenceEquals(row.Group!.Continued, row.Cells)) foreach (Cell cell in row.Group.Continued) Measure(cell);
+        }
+        // A total carried forward is often wider than the amounts it adds up: the rows between pages count too, as the
+        // functions give them for a part in the middle of the table and for its last part.
+        MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, false)));
+        MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, true)));
+        MeasureRow(Opening?.Invoke(new TablePart(_rows.Count, _rows.Count, false)));
         double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width, i => natural[i]);
-        (cache.Width, cache.Rows, cache.Widths) = (width, _rows.Count, widths);
+        (cache.Width, cache.Rows, cache.Padding, cache.Header, cache.Widths) = (width, _rows.Count, CellPaddingX, Header, widths);
         return widths;
     }
 
     /// <summary>The automatic column widths last worked out, shared by the parts of a table on later pages.</summary>
     private sealed class AutoWidths
     {
-        public double Width = double.NaN;
+        public double Width = double.NaN, Padding = double.NaN;
         public int Rows = -1;
+        public Element[]? Header;
         public double[]? Widths;
     }
 

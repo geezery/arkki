@@ -31,7 +31,11 @@ internal sealed class DecimalCell : Element
         int at = text.LastIndexOf(separator);
         double tail = at < 0 ? 0 : TextRuns.Width(block.Style, text[at..]);
         if (register) tails[column] = Math.Max(tails[column], tail);
-        var right = new TextBlock(block.Spans, HAlign.Right) { Hyphenator = block.Hyphenator };
+        var right = new TextBlock(block.Spans, HAlign.Right)
+        {
+            Hyphenator = block.Hyphenator, TabStops = block.TabStops, MinLinesAtBreak = block.MinLinesAtBreak,
+            SpaceBefore = block.SpaceBefore, SpaceAfter = block.SpaceAfter,
+        };
         return new DecimalCell(block, right, tails, column, tail);
     }
 

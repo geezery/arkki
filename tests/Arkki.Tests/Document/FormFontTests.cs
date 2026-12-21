@@ -17,6 +17,19 @@ internal static class FormFontTests
         Flattened();
         FilledUpdate();
         DefaultUnchanged();
+        Reopened();
+    }
+
+    private static void Reopened()
+    {
+        // Saved with a field font, opened, given the font again and a new field: the form's fonts name it once.
+        PdfDocument reopened = PdfDocument.Open(Form(withFont: true).ToArray());
+        reopened.Form.FieldFont = TestData.Regular;
+        reopened.Pages[0].AddTextField("extra", 72, 300, 200, 18, "Žaneta");
+        string text = Encoding.Latin1.GetString(reopened.ToArray());
+        int dr = text.IndexOf("/DR <<", StringComparison.Ordinal);
+        string fonts = text[dr..text.IndexOf(">> >>", dr, StringComparison.Ordinal)];
+        Equal("the form's resources name the field font once", 1, fonts.Split("/AkFF ").Length - 1);
     }
 
     private static PdfDocument Form(bool withFont)

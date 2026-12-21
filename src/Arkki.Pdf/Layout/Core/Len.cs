@@ -93,7 +93,10 @@ public readonly record struct Len(double Value, bool IsStar)
             Len l = lens[i];
             if (l.IsAuto)
             {
-                double want = Math.Clamp(natural?.Invoke(i) ?? 0, l.Min, Math.Max(l.Min, l.Max));
+                // Content that would take any width it is given, such as a cover image without a largest width, takes the room.
+                double wanted = natural?.Invoke(i) ?? 0;
+                if (!double.IsFinite(wanted) || wanted < 0) wanted = double.IsPositiveInfinity(wanted) ? Math.Max(0, available) : 0;
+                double want = Math.Clamp(wanted, l.Min, Math.Max(l.Min, l.Max));
                 widths[i] = want;
                 autoWant += want;
                 autoSpare += want - l.Min;

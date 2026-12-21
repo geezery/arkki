@@ -14,6 +14,7 @@ internal static class TableColumnTests
         AutoTable();
         Decimals();
         Templates();
+        ReviewedCases();
         Arguments();
     }
 
@@ -129,6 +130,52 @@ internal static class TableColumnTests
         Throws<InvalidDataException>("limits on a fixed width", () => DocumentTemplate.Parse(json.Replace("\"width\": \"30mm\",", "\"width\": \"30mm\", \"minWidth\": 5,")).Bind(resources, new TemplateData()));
         Throws<InvalidDataException>("a negative minimum", () => DocumentTemplate.Parse(json.Replace("\"minWidth\": 20", "\"minWidth\": -1")).Bind(resources, new TemplateData()));
         _ = written;
+    }
+
+    private static void ReviewedCases()
+    {
+        var (doc, style) = Doc();
+        // The carried total is wider than every amount: the automatic column makes room for it.
+        var table = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Auto(), HAlign.Right)])
+        {
+            Footer = part => [new TextBlock("Total", style), new TextBlock("1 234 567,00", style, HAlign.Right)],
+        };
+        table.AddRow(style, "x", "1,00");
+        double[] widths = Len.Resolve(table.Columns.Select(c => c.Width).ToList(), 400, null);
+        var lines = PdfReader.Open(RenderBytes(doc, table)).ExtractText(0);
+        Check("a footer wider than the body fits its automatic column", lines.Contains("1 234 567,00"), lines);
+
+        // A padding changed after measuring is measured again.
+        var (doc2, style2) = Doc();
+        var padded = new Table([new TableColumn(Len.Auto()), new TableColumn(Len.Star())]);
+        padded.AddRow(style2, "A fairly long first cell", "x");
+        new FlowDocument { Content = padded }.Measure();
+        padded.CellPaddingX = 20;
+        string text = PdfReader.Open(RenderBytes(doc2, padded)).ExtractText(0);
+        Check("a padding changed after measuring does not wrap the automatic column", text.Contains("A fairly long first cell"), text);
+
+        // Content that takes any width it is given takes the room, not "not a number".
+        var image = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath));
+        var row = new Row().Add(Len.Auto(), new ImageBox(image, double.PositiveInfinity, 40) { Fit = ImageFit.Cover }).Add(Len.Pt(100), new Spacer(1));
+        LayoutResult r = row.Layout(400, 400);
+        Check("an endless natural width lays out to the room left", r.Status == LayoutStatus.Full && double.IsFinite(r.Fragment!.Height));
+
+        // A row's limits hold in its natural width and survive a template.
+        var limited = new Row().Add(Len.Auto(max: 30), new TextBlock("A sentence much longer than thirty points", style));
+        Check("a row's natural width keeps its cells' largest widths", limited.NaturalWidth <= 30.001, limited.NaturalWidth.ToString());
+        var fonts = new PdfDocument();
+        var resources = new TemplateResources().AddStyle("body", new TextStyle(new FontFamily(fonts.AddFont(TestData.Regular), fonts.AddFont(TestData.Bold)), 10));
+        var flow = new FlowDocument { Content = new Row().Add(Len.Auto(min: 20, max: 50), new TextBlock("a", style)).Add(Len.Star() with { Min = 300 }, new TextBlock("b", style)) };
+        string json = string.Concat(DocumentTemplate.From(flow, resources.AddStyle("s", style)).ToJson().Where(c => !char.IsWhiteSpace(c)));
+        Check("a row's limits are written", json.Contains("\"width\":\"auto\",\"minWidth\":20,\"maxWidth\":50") && json.Contains("\"minWidth\":300"), json);
+        var back = (Row)DocumentTemplate.Parse(json).Bind(resources, new TemplateData()).Content;
+        Check("and read back", back.Cells[0].Width is { IsAuto: true, Min: 20, Max: 50 } && back.Cells[1].Width is { IsStar: true, Min: 300 });
+    }
+
+    private static byte[] RenderBytes(PdfDocument doc, Element content)
+    {
+        new FlowDocument { Content = content, Margins = Margins.Mm(10, 10, 10, 10) }.RenderTo(doc);
+        return doc.ToArray();
     }
 
     private static void Arguments()

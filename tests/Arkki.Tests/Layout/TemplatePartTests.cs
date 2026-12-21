@@ -174,5 +174,26 @@ internal static class TemplatePartTests
               "content": { "type": "part", "name": "p6" } }
             """;
         Refused("parts that multiply past the element limit are refused", bomb, "elements");
+
+        // A part used in its own table's carried-forward row: read in a scope of its own, which once forgot what it was in.
+        string carried = """
+            {"version":1,"styles":{"b":{"font":"sans"}},
+             "parts":{"p":{"type":"table","textStyle":"b","columns":[{"width":"*"}],"rows":[],
+               "carriedForward":{"cells":[{"type":"part","name":"p"}]}}},
+             "content":{"type":"part","name":"p"}}
+            """;
+        Refused("a part in its own carried-forward row is refused", carried, "uses itself");
+        Throws<InvalidDataException>("and so is validating it", () => DocumentTemplate.Parse(carried).Validate(resources));
+
+        // A part meant for the footer, with page numbers, validates.
+        string footer = """
+            {"version":1,"styles":{"b":{"font":"sans","size":9}},
+             "parts":{"foot":{"type":"text","text":"Page {{page}} of {{pages}}","style":"b"}},
+             "footer":{"type":"part","name":"foot"},
+             "content":{"type":"text","text":"Body","style":"b"}}
+            """;
+        DocumentTemplate.Parse(footer).Validate(resources);
+        Check("a footer part with page numbers validates", true);
+        Refused("the same part in the content is still refused", footer.Replace("\"content\":{\"type\":\"text\",\"text\":\"Body\",\"style\":\"b\"}", "\"content\":{\"type\":\"part\",\"name\":\"foot\"}"), "header and the footer");
     }
 }

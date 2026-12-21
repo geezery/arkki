@@ -15,18 +15,7 @@ internal static partial class TemplateCodec
         var columns = new List<TableColumn>();
         foreach (TemplateNode column in n.Items("columns", required: true))
         {
-            Len width = column.RequiredWidth("width");
-            try
-            {
-                if (column.Length("minWidth") is { } min) width = width with { Min = min };
-                if (column.Length("maxWidth") is { } max) width = width with { Max = max };
-            }
-            catch (ArgumentException e)
-            {
-                throw column.Error(e.Message, e);
-            }
-            if ((width.Min > 0 || !double.IsPositiveInfinity(width.Max)) && !width.IsStar && !width.IsAuto)
-                throw column.Error("minWidth", "a smallest or largest width applies to a share (\"*\") or an \"auto\" width.");
+            Len width = ReadWidth(column);
             char? separator = null;
             if (column.String("decimal") is { } d)
                 separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
@@ -171,6 +160,32 @@ internal static partial class TemplateCodec
         return row => Build(row).Cells;
     }
 
+    // "width": "*", "auto" or a length, with "minWidth" and "maxWidth" for a share or "auto": a table column or a row cell.
+    private static Len ReadWidth(TemplateNode n)
+    {
+        Len width = n.RequiredWidth("width");
+        try
+        {
+            if (n.Length("minWidth") is { } min) width = width with { Min = min };
+            if (n.Length("maxWidth") is { } max) width = width with { Max = max };
+        }
+        catch (ArgumentException e)
+        {
+            throw n.Error(e.Message, e);
+        }
+        if ((width.Min > 0 || !double.IsPositiveInfinity(width.Max)) && !width.IsStar && !width.IsAuto)
+            throw n.Error("minWidth", "a smallest or largest width applies to a share (\"*\") or an \"auto\" width.");
+        return width;
+    }
+
+    private static void WriteWidth(Len width, TemplateOutput w)
+    {
+        w.Width("width", width);
+        if (!width.IsStar && !width.IsAuto) return;
+        w.Number("minWidth", width.Min, 0);
+        if (!double.IsPositiveInfinity(width.Max)) w.Number("maxWidth", width.Max);
+    }
+
     private static void WriteTable(Table e, TemplateOutput w)
     {
         if (e.Footer is not null || e.Opening is not null)
@@ -181,12 +196,7 @@ internal static partial class TemplateCodec
         foreach (TableColumn column in e.Columns)
         {
             w.Json.WriteStartObject();
-            w.Width("width", column.Width);
-            if (column.Width.IsStar || column.Width.IsAuto)
-            {
-                w.Number("minWidth", column.Width.Min, 0);
-                if (!double.IsPositiveInfinity(column.Width.Max)) w.Number("maxWidth", column.Width.Max);
-            }
+            WriteWidth(column.Width, w);
             w.Choice("align", column.Align, HAlign.Left, Aligns);
             if (column.DecimalSeparator is { } separator) w.Json.WriteString("decimal", separator.ToString());
             w.End();

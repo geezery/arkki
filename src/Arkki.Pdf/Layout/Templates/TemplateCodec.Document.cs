@@ -60,8 +60,13 @@ internal static partial class TemplateCodec
         }
 
         // A check reads every part the template defines, also those nothing uses yet.
+        // A part may be meant for the header or the footer, where {{page}} and {{pages}} are known, so it is read here as
+        // if on a page; one the content uses is read again, as content, where it is used.
         if (scope.Check)
-            foreach (var (name, part) in parts) ReadPartBody(scope, root, name, part, $"$.parts.{name}");
+        {
+            var asOnPage = new TemplateScope(resources, null, styles, new PageContext(1, 1)) { Parts = parts, Theme = theme };
+            foreach (var (name, part) in parts) ReadPartBody(asOnPage, root, name, part, $"$.parts.{name}");
+        }
 
         Element content = ReadOne(root.Required("content"), scope);
         var plain = new FlowDocument { Content = content };

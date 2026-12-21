@@ -42,8 +42,9 @@ internal static partial class TemplateCodec
     private static ImageCrop ReadCrop(TemplateNode n)
     {
         if (!n.Has("crop")) return ImageCrop.None;
-        double[] sides = [.. n.Items("crop").Select(side => side.AsNumber(0, 0.999))];
+        double[] sides = [.. n.Items("crop").Select(side => side.AsNumber(0, 1))];
         if (sides.Length != 4) throw n.Error("crop", "give four fractions: [left, top, right, bottom].");
+        if (sides.Any(side => side >= 1)) throw n.Error("crop", "each side is a fraction below 1.");
         var crop = new ImageCrop(sides[0], sides[1], sides[2], sides[3]);
         if (sides[0] + sides[2] >= 1 || sides[1] + sides[3] >= 1) throw n.Error("crop", "the sides together must leave part of the picture.");
         return crop;

@@ -20,8 +20,16 @@ internal sealed class TemplateScope
 
     private readonly List<TemplateData> _data = [];
     private readonly Dictionary<string, TextStyle> _styles;
-    private int _depth, _elements;
-    private long _characters;
+    // The limits and the parts being read are shared with every fork of the scope: a table's carried-forward row is read
+    // in a fork, and a fork that started afresh would let a part use itself, or a nesting multiply, without end.
+    private readonly Budget _budget;
+
+    private sealed class Budget
+    {
+        public int Depth, Elements;
+        public long Characters;
+        public readonly List<string> OpenParts = [];
+    }
 
     /// <param name="resources">The application's fonts, styles, images and hyphenators.</param>
     /// <param name="data">The values; null for a check.</param>
@@ -34,10 +42,12 @@ internal sealed class TemplateScope
         Check = data is null;
         _styles = styles;
         Page = page;
+        _budget = new Budget();
     }
 
     private TemplateScope(TemplateScope from, TemplateData[] frames)
     {
+        _budget = from._budget;
         Resources = from.Resources;
         Check = from.Check;
         _styles = from._styles;
@@ -53,19 +63,17 @@ internal sealed class TemplateScope
     /// <summary>The theme in force: the template's own values with the application's laid on top.</summary>
     public TemplateTheme? Theme { get; init; }
 
-    // The parts being read, innermost last: a part that uses itself, directly or through others, is refused.
-    private readonly List<string> _openParts = [];
-
-    /// <summary>Starts reading a part; pair with <see cref="LeavePart"/>.</summary>
+    /// <summary>Starts reading a part; pair with <see cref="LeavePart"/>. A part that uses itself, directly or through others, is refused.</summary>
     public void EnterPart(TemplateNode use, string name)
     {
-        if (_openParts.Contains(name))
-            throw use.Error("name", $"the part '{name}' uses itself: {string.Join(" → ", _openParts)} → {name}.");
-        _openParts.Add(name);
+        List<string> open = _budget.OpenParts;
+        if (open.Contains(name))
+            throw use.Error("name", $"the part '{name}' uses itself: {string.Join(" → ", open)} → {name}.");
+        open.Add(name);
     }
 
     /// <summary>Ends reading the part <see cref="EnterPart"/> started.</summary>
-    public void LeavePart() => _openParts.RemoveAt(_openParts.Count - 1);
+    public void LeavePart() => _budget.OpenParts.RemoveAt(_budget.OpenParts.Count - 1);
 
     /// <summary>Puts values in front of the others while a part is read; pair with <see cref="PopData"/>.</summary>
     public void PushData(TemplateData data) => _data.Add(data);
@@ -76,7 +84,7 @@ internal sealed class TemplateScope
     /// <summary>The data in view right now, outermost first: kept to read something later as if it stood here.</summary>
     public TemplateData[] Frames() => [.. _data];
 
-    /// <summary>A scope of its own, with its own limits, that sees the data of <paramref name="frames"/>.</summary>
+    /// <summary>A scope that sees the data of <paramref name="frames"/>, under the same limits as this one.</summary>
     public TemplateScope Fork(TemplateData[] frames) => new(this, frames);
 
     /// <summary>The application's objects.</summary>
@@ -90,16 +98,16 @@ internal sealed class TemplateScope
     public void Enter(TemplateNode node)
     {
         Count(node);
-        if (++_depth > MaxDepth) throw node.Error($"elements are nested more than {MaxDepth} deep.");
+        if (++_budget.Depth > MaxDepth) throw node.Error($"elements are nested more than {MaxDepth} deep.");
     }
 
     /// <summary>Leaves the level <see cref="Enter"/> opened.</summary>
-    public void Leave() => _depth--;
+    public void Leave() => _budget.Depth--;
 
     /// <summary>Counts one element, row or repeated item against the limit.</summary>
     public void Count(TemplateNode node)
     {
-        if (++_elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat multiplies.");
+        if (++_budget.Elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat multiplies.");
     }
 
     // ---- styles ----
@@ -136,7 +144,7 @@ internal sealed class TemplateScope
         {
             throw text.Error(e.Message);
         }
-        if ((_characters += result.Length) > MaxCharacters) throw text.Error($"the document's text grows past {MaxCharacters} characters.");
+        if ((_budget.Characters += result.Length) > MaxCharacters) throw text.Error($"the document's text grows past {MaxCharacters} characters.");
         return result;
     }
 

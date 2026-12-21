@@ -20,7 +20,8 @@ public sealed class Row : Element
         get
         {
             double sum = Spacing * Math.Max(0, _cells.Count - 1);
-            foreach (var (len, child) in _cells) sum += len.IsAuto || len.IsStar ? child.NaturalWidth : len.Value;
+            foreach (var (len, child) in _cells)
+                sum += len.IsAuto || len.IsStar ? Math.Clamp(child.NaturalWidth, len.Min, Math.Max(len.Min, len.Max)) : len.Value;
             return sum;
         }
     }

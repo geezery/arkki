@@ -65,9 +65,10 @@ table.AddRow(body, "WX-20410", "Washers", "1 250,00");
 How the widths are worked out, in order:
 
 1. Fixed columns take their width.
-2. Automatic columns want the width of their widest cell without wrapping
-   (the header counts, cells spanning several columns do not), held between
-   their `Min` and `Max`.
+2. Automatic columns want the width of their widest cell without wrapping,
+   held between their `Min` and `Max`. The header, the `Footer` and `Opening`
+   rows and the groups' continued rows count, so a carried total fits; cells
+   spanning several columns do not.
 3. If the automatic columns and the shares' minimums do not fit in what the
    fixed columns leave, every automatic column gives up width **in proportion to
    what it can spare above its minimum**, and its text wraps.

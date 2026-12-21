@@ -416,7 +416,8 @@ public sealed partial class PdfDocument
                 {
                     var fb = new ByteBuf(64);
                     foreach (var e in fd.Entries)
-                        if (e.Key is not ("Helv" or "ZaDb")) fb.Ascii(" /").Ascii(e.Key).Sp().Ascii(importer.MapValue(r, e.Value));
+                        if (e.Key is not ("Helv" or "ZaDb") && !(e.Key == AppearanceFont.ResourceName && ctx.UsedFieldFont))
+                            fb.Ascii(" /").Ascii(e.Key).Sp().Ascii(importer.MapValue(r, e.Value));
                     sourceFonts = Encoding.Latin1.GetString(fb.Span);
                 }
             }
