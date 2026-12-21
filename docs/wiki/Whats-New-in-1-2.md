@@ -1,4 +1,4 @@
-# What's new in 1.2 and 1.2.1
+# What's new in 1.2, 1.2.1 and 1.2.2
 
 Arkki 1.2.0 is about the whole life of a document: reading what others send,
 signing in turns, writing any language into forms, laying out reports, and
@@ -6,6 +6,14 @@ keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
 grew. Signing and verification change on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
+
+## 1.2.2: an audit of the whole library
+
+1.2.2 adds nothing and changes no public API or written byte. Every part of the
+library was audited for hangs, crashes, wrong answers and code that is hard to
+change. The fixes went into 1.2.0, so that the first 1.2 release already has
+them; 1.2.2 keeps the rest: each public type in a file of its own, no library
+file over 500 lines, and tests that check both.
 
 ## 1.2.1: completing 1.2
 

@@ -5,6 +5,29 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-22
+
+A code-quality release after an audit of every part of the library by the text of Ponytail's `ponytail-audit`. The
+audit found 63 problems, 19 of them serious; 45 are fixed, every serious one among them, and each fix for a bug that
+1.2.0 would also have shipped went into 1.2.0 (see there). The 18 left are minor or wait for a decision. What is left in 1.2.2 changes no public API and no written byte: the source is arranged so that each part
+is easier to find and to change.
+
+### Changed
+
+- Each public type is in a file of its own, and the reader's form-field walk is a reader class of its own. Nothing
+  public moved: the namespaces and members are those of 1.2.1.
+- `CONTRIBUTING.md` says no library file is longer than 500 lines, and that a partial class divides one job by topic
+  and never holds a second job. A test checks the line limit and the one-type-per-file rule, so CI fails on every push that breaks them.
+
+### Tests
+
+- Fonts damaged anywhere, not only in their header, are loaded and used through layout, kerning, ligatures and the
+  subset; damaged images that load are also drawn and saved, in PDF/A mode every second time.
+- Traps for small hostile files in the reader, the writer and the verifier, each a file that hung, crashed or was
+  misjudged before its fix.
+- `--scenarios` measures six workloads (an invoice, a grouped table, a template, text extraction, merging, signing);
+  1.2.2 is within 2 % of 1.2.1 on each.
+
 ## [1.2.1] - 2026-12-22
 
 Completes the layout and template work of 1.2: striped rows, font roles in themes and themes stored as data, a decimal
