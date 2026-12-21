@@ -20,6 +20,7 @@ internal static class WriterTrapTests
         SmallSize();
         JunkBeforeHeader();
         ManyAttachments();
+        ManyGroups();
     }
 
     private static string Fails(Action action)
@@ -37,7 +38,7 @@ internal static class WriterTrapTests
             if (doc.Pages.Count == 0) doc.AddPage();
             doc.Info.CreationDate = Date;
             doc.Encryption = new PdfEncryption("pw") { EncryptMetadata = encrypt };
-            if (doc.XmpSchemas.Count == 0) doc.AddXmpSchema("http://example.com/ns/", "ex").Set("Number", "4711");
+            if (doc.XmpSchemas.Count == 0) doc.AddXmpSchema("http://example.com/ns/", "ex").Set("Number", "Order-no-4711");
             return doc.ToArray();
         }
         static string Metadata(byte[] pdf)
@@ -46,8 +47,8 @@ internal static class WriterTrapTests
             return Encoding.UTF8.GetString(r.Decode((PdfStream)r.Resolve(r.Catalog!.Get("Metadata"))!));
         }
         byte[] open = Save(encrypt: false), closed = Save(encrypt: true);
-        Check("metadata left open is written as it is", open.AsSpan().IndexOf("4711"u8) > 0 && Metadata(open).Contains("4711"));
-        Check("metadata is encrypted otherwise", closed.AsSpan().IndexOf("4711"u8) < 0 && Metadata(closed).Contains("4711"));
+        Check("metadata left open is written as it is", open.AsSpan().IndexOf("Order-no-4711"u8) > 0 && Metadata(open).Contains("Order-no-4711"));
+        Check("metadata is encrypted otherwise", closed.AsSpan().IndexOf("Order-no-4711"u8) < 0 && Metadata(closed).Contains("Order-no-4711"));
         External.QpdfClean("encrypted, metadata left open", open, "pw");
 
         // A page's own metadata, copied from an opened file.
