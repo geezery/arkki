@@ -102,13 +102,22 @@ public static partial class PdfSigner
         foreach (var (_, crl) in newCrls.OrderBy(p => p.Key, StringComparer.Ordinal)) crlRefs.Add(Stream(update, crl));
         foreach (var (_, ocsp) in newOcsps.OrderBy(p => p.Key, StringComparer.Ordinal)) ocspRefs.Add(Stream(update, ocsp));
 
-        var dss = new StringBuilder("<< /Type /DSS");
-        if (certRefs.Count > 0) dss.Append(" /Certs [").AppendJoin(' ', certRefs).Append(']');
-        if (ocspRefs.Count > 0) dss.Append(" /OCSPs [").AppendJoin(' ', ocspRefs).Append(']');
-        if (crlRefs.Count > 0) dss.Append(" /CRLs [").AppendJoin(' ', crlRefs).Append(']');
-        dss.Append(" >>");
+        var dss = new ByteBuf(256);
+        dss.Ascii("<< /Type /DSS");
+        void List(string key, List<string> refs) { if (refs.Count > 0) dss.Ascii($" /{key} [").Ascii(string.Join(' ', refs)).Ascii("]"); }
+        List("Certs", certRefs);
+        List("OCSPs", ocspRefs);
+        List("CRLs", crlRefs);
+        // What else another program put there stays: /VRI lists the data by signature.
+        foreach (var e in (reader.Resolve(reader.Catalog?.Get("DSS")) as PdfDict)?.Entries ?? [])
+        {
+            if (e.Key is "Type" or "Certs" or "OCSPs" or "CRLs") continue;
+            dss.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp();
+            PdfSerializer.Write(dss, e.Value, IncrementalUpdate.MapRef);
+        }
+        dss.Ascii(" >>");
         int dssId = update.Reserve();
-        update.Put(dssId, Encoding.ASCII.GetBytes(dss.ToString()));
+        update.Put(dssId, dss.Span);
         update.SetCatalog(IncrementalUpdate.With(update.Catalog, "DSS", new PdfOutputRef(dssId)));
         return update.Write(out _);
 
