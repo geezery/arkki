@@ -3,7 +3,9 @@ namespace Arkki.Pdf.Layout;
 /// <summary>
 /// An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture
 /// inside the box (<see cref="ImageFit.Contain"/>, the default), or the box filled and the overflow cut off
-/// (<see cref="ImageFit.Cover"/>). <see cref="Crop"/> cuts away the sides of the picture first.
+/// (<see cref="ImageFit.Cover"/>). <see cref="Crop"/> cuts away the sides of the picture first,
+/// <see cref="AspectRatio"/> gives the box a shape of its own, and <see cref="Anchor"/> says where the picture sits in it.
+/// The order is always the same: crop, fit, anchor, and then the clip that cuts off what is not to be seen.
 /// </summary>
 public sealed class ImageBox : Element
 {
@@ -54,6 +56,40 @@ public sealed class ImageBox : Element
         }
     }
 
+    /// <summary>
+    /// The shape of the box as its width divided by its height, such as 3.0 / 4 for a portrait; null (the default) for
+    /// none. The box is then as wide as the room allows and its height follows, so it keeps its shape in a column of
+    /// any width; it stays within both the largest width and the largest height. With <see cref="ImageFit.Cover"/> the
+    /// picture fills the box, and with <see cref="ImageFit.Contain"/> the whole picture stands in it with room to spare
+    /// on two sides. From 0.001 to 1000.
+    /// </summary>
+    public double? AspectRatio
+    {
+        get => _aspectRatio;
+        init => _aspectRatio = value is null or (>= MinAspectRatio and <= MaxAspectRatio) ? value
+            : throw new ArgumentOutOfRangeException(nameof(AspectRatio), value, "The aspect ratio is the width divided by the height, from 0.001 to 1000.");
+    }
+
+    /// <summary>
+    /// Where the picture sits in the box when the two differ in shape: which part is kept when
+    /// <see cref="ImageFit.Cover"/> cuts it off, and where the room is left when an <see cref="AspectRatio"/> makes the
+    /// box larger than a contained picture. <see cref="ImageAnchor.Center"/> by default. Where the box itself sits in
+    /// the width offered is the alignment given to the constructor.
+    /// </summary>
+    public ImageAnchor Anchor
+    {
+        get => _anchor;
+        init
+        {
+            value.Validate(nameof(Anchor));
+            _anchor = value;
+        }
+    }
+
+    internal const double MinAspectRatio = 0.001, MaxAspectRatio = 1000;
+
+    private readonly double? _aspectRatio;
+    private readonly ImageAnchor _anchor = ImageAnchor.Center;
     private readonly ImageFit _fit;
     private readonly ImageCrop _crop;
 
@@ -72,6 +108,7 @@ public sealed class ImageBox : Element
     {
         get
         {
+            if (_aspectRatio is { } ratio) return Math.Min(_maxWidth, _maxHeight * ratio);
             if (_fit == ImageFit.Cover) return _maxWidth;
             double visibleWidth = _naturalWidth * (1 - _crop.Left - _crop.Right), visibleHeight = _naturalHeight * (1 - _crop.Top - _crop.Bottom);
             return visibleWidth * Math.Min(_maxWidth / visibleWidth, _maxHeight / visibleHeight);
@@ -84,6 +121,13 @@ public sealed class ImageBox : Element
         // The part of the picture that is shown, in the picture's own units.
         double visibleWidth = _naturalWidth * (1 - _crop.Left - _crop.Right), visibleHeight = _naturalHeight * (1 - _crop.Top - _crop.Bottom);
         double boxWidth = Math.Min(_maxWidth, width);
+        if (_aspectRatio is { } ratio)
+        {
+            double frameWidth = Math.Max(0, Math.Min(boxWidth, _maxHeight * ratio)), frameHeight = frameWidth / ratio;
+            double across = frameWidth / visibleWidth, down = frameHeight / visibleHeight;
+            return frameHeight > height + 0.001 ? LayoutResult.None(this)
+                : LayoutResult.Full(new ImageFragment(this, frameWidth, frameHeight, width, _fit == ImageFit.Cover ? Math.Max(across, down) : Math.Min(across, down)));
+        }
         double scale = _fit == ImageFit.Cover
             ? Math.Max(boxWidth / visibleWidth, _maxHeight / visibleHeight)
             : Math.Min(boxWidth / visibleWidth, _maxHeight / visibleHeight);
@@ -108,20 +152,32 @@ public sealed class ImageBox : Element
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
             double dx = Dx;
-            if (_box._fit == ImageFit.Contain && _box._crop.IsNone)
+            // A frame with a shape of its own in a column with no width left has no area to draw in.
+            if (_box._aspectRatio is not null && _w <= 0) return;
+            if (_box._fit == ImageFit.Contain && _box._crop.IsNone && _box._aspectRatio is null)
             {
                 Place(canvas, x + dx, y, _w, Height);
                 return;
             }
-            // The whole picture is drawn at the scale, placed so the shown part lands on the box (centred when it
-            // overflows), and clipped to the box.
+            // The whole picture is drawn at the scale, placed so the shown part lands on the box where the anchor says,
+            // and clipped to the box.
             ImageCrop crop = _box._crop;
             double fullWidth = _box._naturalWidth * _scale, fullHeight = _box._naturalHeight * _scale;
             double shownWidth = fullWidth * (1 - crop.Left - crop.Right), shownHeight = fullHeight * (1 - crop.Top - crop.Bottom);
-            double left = x + dx - crop.Left * fullWidth - (shownWidth - _w) / 2;
-            double top = y - crop.Top * fullHeight - (shownHeight - Height) / 2;
+            // How far the shown part starts outside the box; negative when it starts inside.
+            double overX = _box._anchor.Horizontal switch { HAlign.Left => 0, HAlign.Right => shownWidth - _w, _ => (shownWidth - _w) / 2 };
+            double overY = _box._anchor.Vertical switch { VAlign.Top => 0, VAlign.Bottom => shownHeight - Height, _ => (shownHeight - Height) / 2 };
+            double left = x + dx - crop.Left * fullWidth - overX, top = y - crop.Top * fullHeight - overY;
+            bool inside = _box._fit == ImageFit.Contain && _box._aspectRatio is not null;
+            if (inside && crop.IsNone)
+            {
+                Place(canvas, left, top, fullWidth, fullHeight);
+                return;
+            }
             canvas.Save();
-            canvas.ClipRect(x + dx, y, _w, Height);
+            // A contained picture is smaller than its frame: the cut-away sides would show in the room beside it.
+            if (inside) canvas.ClipRect(x + dx - overX, y - overY, shownWidth, shownHeight);
+            else canvas.ClipRect(x + dx, y, _w, Height);
             Place(canvas, left, top, fullWidth, fullHeight);
             canvas.Restore();
         }

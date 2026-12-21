@@ -21,6 +21,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Fragment](#fragment-class) | class | A laid-out, positioned-on-demand piece of an element: knows its size and how to draw itself. |
 | [HAlign](#halign-enum) | enum | Horizontal alignment. |
 | [IHyphenator](#ihyphenator-interface) | interface | Finds where a word may be hyphenated. |
+| [ImageAnchor](#imageanchor-record-struct) | record struct | Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame. |
 | [ImageBox](#imagebox-class) | class | An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). |
 | [ImageCrop](#imagecrop-record-struct) | record struct | The parts of a picture an `ImageBox` cuts away before fitting it, as fractions of its width and height from each side: `new ImageCrop(0.1, 0, 0.1, 0)` drops a tenth on the left and a tenth on the right. |
 | [ImageFit](#imagefit-enum) | enum | How an `ImageBox` fits its picture into its box. |
@@ -907,13 +908,55 @@ IEnumerable<int> BreakPoints(string word)
 
 The positions inside `word` (1 to length-1) before which a hyphen may break it, e.g. "kirjasto" → [3, 5] for "kir-jas-to". Positions out of range are ignored.
 
+## ImageAnchor record struct
+
+```csharp
+public record struct ImageAnchor
+```
+
+Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame.
+
+- `Horizontal`: The side of the picture that meets the box's: left, centre or right.
+- `Vertical`: The edge of the picture that meets the box's: top, middle or bottom.
+
+### Constructors
+
+```csharp
+ImageAnchor(HAlign Horizontal, VAlign Vertical)
+```
+
+Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame.
+
+- `Horizontal`: The side of the picture that meets the box's: left, centre or right.
+- `Vertical`: The edge of the picture that meets the box's: top, middle or bottom.
+
+### Properties
+
+```csharp
+static ImageAnchor Center { get; }
+```
+
+The middle of the picture in the middle of the box, the default.
+
+```csharp
+HAlign Horizontal { get; init; }
+```
+
+The side of the picture that meets the box's: left, centre or right.
+
+```csharp
+VAlign Vertical { get; init; }
+```
+
+The edge of the picture that meets the box's: top, middle or bottom.
+
 ## ImageBox class
 
 ```csharp
 public sealed class ImageBox : Element
 ```
 
-An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). `ImageBox.Crop` cuts away the sides of the picture first.
+An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). `ImageBox.Crop` cuts away the sides of the picture first, `ImageBox.AspectRatio` gives the box a shape of its own, and `ImageBox.Anchor` says where the picture sits in it. The order is always the same: crop, fit, anchor, and then the clip that cuts off what is not to be seen.
 
 ### Constructors
 
@@ -930,6 +973,18 @@ ImageBox(PdfImage image, double maxWidth, double maxHeight, HAlign align = HAlig
 Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
 
 ### Properties
+
+```csharp
+ImageAnchor Anchor { get; init; }
+```
+
+Where the picture sits in the box when the two differ in shape: which part is kept when `ImageFit.Cover` cuts it off, and where the room is left when an `ImageBox.AspectRatio` makes the box larger than a contained picture. `ImageAnchor.Center` by default. Where the box itself sits in the width offered is the alignment given to the constructor.
+
+```csharp
+double? AspectRatio { get; init; }
+```
+
+The shape of the box as its width divided by its height, such as 3.0 / 4 for a portrait; null (the default) for none. The box is then as wide as the room allows and its height follows, so it keeps its shape in a column of any width; it stays within both the largest width and the largest height. With `ImageFit.Cover` the picture fills the box, and with `ImageFit.Contain` the whole picture stands in it with room to spare on two sides. From 0.001 to 1000.
 
 ```csharp
 ImageCrop Crop { get; init; }

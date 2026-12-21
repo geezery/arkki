@@ -62,6 +62,7 @@ LayoutPlacesTests.Run();
 TemplateTests.Run();
 TemplatePartTests.Run();
 ImageFitTests.Run();
+ImagePlacementTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();

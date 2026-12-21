@@ -22,6 +22,7 @@ internal static partial class Recipes
         TablesGroups();
         TablesStripes();
         ImagesFit();
+        RunImageRecipes();
         LayoutDiagnose();
         RunDiagnosticsRecipes();
         FontsCoverage();

@@ -338,7 +338,7 @@ classes on [[Layout]].
 | `spacer` | `height` |
 | `rule` | `color`, `thickness` |
 | `pageBreak` | |
-| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions) |
+| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`) |
 | `part` | `name`, `with` (values for the part, each a text with placeholders) |
 | `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
 

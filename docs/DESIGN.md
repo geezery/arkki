@@ -121,6 +121,9 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   pagination; rendering never does. The base class answers with one box, which is all there is to know of a fragment
   written outside the library. A container checks there whether its widths pass its own, since layout never throws
   for that. A test draws marks through every container and compares their places with the report's.
+- **Images.** `ImageBox` works in one order: crop, fit, anchor, clip. The whole picture is always drawn, at a scale
+  and a place that put the wanted part on the frame, and a clip hides the rest; nothing is re-encoded. A picture that
+  is contained and not cropped needs no clip, and one with neither a shape nor a crop keeps the 1.0 operators.
 - **What fits on no page.** Only when pagination fails does it ask each container for its children and the room
   they would have on an empty page (`Element.Inside`), to name the innermost one in the way.
 - **Field fonts.** `PdfForm.FieldFont` is one `PdfFont` outside the document's own fonts, so that the glyphs of
