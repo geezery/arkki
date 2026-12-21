@@ -79,7 +79,7 @@ public static partial class PdfSigner
                     continue;
                 }
                 byte[]? crl = await revocation.GetCrlAsync(certificate, cancellationToken).ConfigureAwait(false);
-                if (crl is not null && Crl.TryParse(crl) is { } list && list.IsFrom(issuer))
+                if (crl is not null && Crl.TryParse(crl) is { } list && list.Covers(certificate) && list.IsFrom(issuer))
                 {
                     newCrls[Convert.ToHexString(SHA256.HashData(crl))] = crl;
                     have.AddCrl(crl);

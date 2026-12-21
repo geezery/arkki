@@ -83,8 +83,52 @@ internal sealed class TestPki
         return builder.Build(Root, 1, now.AddDays(7), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, now.AddMinutes(-1));
     }
 
-    /// <summary>The root's OCSP responder answering one request: good, or revoked when the certificate is in <paramref name="revoked"/>.</summary>
-    public byte[] Ocsp(byte[] request, DateTimeOffset? revokedAt = null, params X509Certificate2[] revoked)
+    /// <summary>The same list with one more extension, a critical one: a list that covers only some certificates says so in one.</summary>
+    public byte[] PartialCrl(string oid, byte[] value)
+    {
+        AsnReader tbs = new AsnReader(new AsnReader(Crl(), AsnEncodingRules.DER).ReadSequence().ReadEncodedValue(), AsnEncodingRules.DER).ReadSequence();
+        var extensions = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
+        var w = new AsnWriter(AsnEncodingRules.DER);
+        using (w.PushSequence())
+        {
+            while (tbs.HasData)
+            {
+                if (!tbs.PeekTag().HasSameClassAndValue(extensions)) { w.WriteEncodedValue(tbs.ReadEncodedValue().Span); continue; }
+                AsnReader own = tbs.ReadSequence(extensions).ReadSequence();
+                using (w.PushSequence(extensions))
+                using (w.PushSequence())
+                {
+                    while (own.HasData) w.WriteEncodedValue(own.ReadEncodedValue().Span);
+                    using (w.PushSequence())
+                    {
+                        w.WriteObjectIdentifier(oid);
+                        w.WriteBoolean(true);
+                        w.WriteOctetString(value);
+                    }
+                }
+            }
+        }
+        return Signed(w.Encode());
+    }
+
+    /// <summary>What the root signs, with its algorithm and signature.</summary>
+    private byte[] Signed(byte[] toBeSigned)
+    {
+        var w = new AsnWriter(AsnEncodingRules.DER);
+        using (w.PushSequence())
+        {
+            w.WriteEncodedValue(toBeSigned);
+            using (w.PushSequence()) { w.WriteObjectIdentifier("1.2.840.113549.1.1.11"); w.WriteNull(); }
+            w.WriteBitString(_rootKey.SignData(toBeSigned, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        }
+        return w.Encode();
+    }
+
+    /// <summary>
+    /// The root's OCSP responder answering one request: good, revoked when the certificate is in <paramref name="revoked"/>,
+    /// or that it does not know the certificate.
+    /// </summary>
+    public byte[] Ocsp(byte[] request, DateTimeOffset? revokedAt = null, bool unknown = false, params X509Certificate2[] revoked)
     {
         // The request names the certificate by hashes of its issuer and its serial number.
         AsnReader id = new AsnReader(request, AsnEncodingRules.DER).ReadSequence().ReadSequence().ReadSequence().ReadSequence().ReadSequence();
@@ -111,7 +155,8 @@ internal sealed class TestPki
                     tbs.WriteOctetString(keyHash);
                     tbs.WriteInteger(serial);
                 }
-                if (isRevoked)
+                if (unknown) tbs.WriteNull(new Asn1Tag(TagClass.ContextSpecific, 2));
+                else if (isRevoked)
                     using (tbs.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 1, isConstructed: true)))
                         tbs.WriteGeneralizedTime(revokedAt ?? now.AddHours(-1), omitFractionalSeconds: true);
                 else tbs.WriteNull(new Asn1Tag(TagClass.ContextSpecific, 0));
@@ -120,14 +165,7 @@ internal sealed class TestPki
                     tbs.WriteGeneralizedTime(now.AddDays(7), omitFractionalSeconds: true);
             }
         }
-        byte[] data = tbs.Encode();
-        var basic = new AsnWriter(AsnEncodingRules.DER);
-        using (basic.PushSequence())
-        {
-            basic.WriteEncodedValue(data);
-            using (basic.PushSequence()) { basic.WriteObjectIdentifier("1.2.840.113549.1.1.11"); basic.WriteNull(); }
-            basic.WriteBitString(_rootKey.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
-        }
+        byte[] basic = Signed(tbs.Encode());
         var response = new AsnWriter(AsnEncodingRules.DER);
         using (response.PushSequence())
         {
@@ -136,7 +174,7 @@ internal sealed class TestPki
             using (response.PushSequence())
             {
                 response.WriteObjectIdentifier("1.3.6.1.5.5.7.48.1.1");
-                response.WriteOctetString(basic.Encode());
+                response.WriteOctetString(basic);
             }
         }
         return response.Encode();
@@ -162,7 +200,7 @@ internal sealed class TestPki
             if (!ocsp) return Task.FromResult<byte[]?>(null);
             // Built the way HttpRevocationClient builds it, so the request encoding is exercised too.
             byte[] request = Arkki.Pdf.Signing.Internal.OcspResponse.BuildRequest(certificate, issuer);
-            return Task.FromResult<byte[]?>(pki.Ocsp(request, revokedAt, revoked));
+            return Task.FromResult<byte[]?>(pki.Ocsp(request, revokedAt, revoked: revoked));
         }
 
         public Task<byte[]?> GetCrlAsync(X509Certificate2 certificate, CancellationToken cancellationToken = default)
@@ -189,10 +227,13 @@ internal sealed class TestPki
         }
     }
 
-    /// <summary>An in-memory time-stamping authority. <paramref name="corrupt"/> makes it answer for another hash.</summary>
-    public ITimestampClient TimestampAuthority(bool corrupt = false) => new MemoryTsa(Tsa, corrupt);
+    /// <summary>
+    /// An in-memory time-stamping authority. <paramref name="corrupt"/> makes it answer for another hash, and
+    /// <paramref name="at"/> makes it lie about the time.
+    /// </summary>
+    public ITimestampClient TimestampAuthority(bool corrupt = false, DateTimeOffset? at = null) => new MemoryTsa(Tsa, corrupt, at);
 
-    private sealed class MemoryTsa(X509Certificate2 tsa, bool corrupt) : ITimestampClient
+    private sealed class MemoryTsa(X509Certificate2 tsa, bool corrupt, DateTimeOffset? at) : ITimestampClient
     {
         private long _serial = 1000;
 
@@ -204,7 +245,7 @@ internal sealed class TestPki
             byte[] hash = request.GetMessageHash().ToArray();
             if (corrupt) hash[0] ^= 0xFF;
             var tstInfo = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4.5"), request.HashAlgorithmId, hash,
-                SerialBytes(Interlocked.Increment(ref _serial)), DateTimeOffset.UtcNow,
+                SerialBytes(Interlocked.Increment(ref _serial)), at ?? DateTimeOffset.UtcNow,
                 accuracyInMicroseconds: 1_000_000, isOrdering: false, nonce: request.GetNonce());
             var cms = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), tstInfo.Encode()));
             var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, tsa) { IncludeOption = X509IncludeOption.EndCertOnly };

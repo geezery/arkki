@@ -1,3 +1,4 @@
+using System.Globalization;
 using Arkki.Pdf.Reading;
 
 namespace Arkki.Pdf.Signing.Internal.Changes;
@@ -52,13 +53,18 @@ internal static class RevisionChain
     private static int EndOf(byte[] pdf, int section)
     {
         var p = new PdfParser(pdf) { Position = section };
+        var listed = new List<(long First, long Count)>();
         if (p.TryReadKeyword("xref"))
         {
             while (true)
             {
                 string token = p.ReadToken();
                 if (token == "trailer") break;
-                if (token.Length == 0) throw new CannotJudgeException("a cross-reference has no trailer");
+                if (!long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out long first) || !int.TryParse(p.ReadToken(), NumberStyles.None, CultureInfo.InvariantCulture, out int count))
+                    throw new CannotJudgeException("a cross-reference is not written as it should be");
+                listed.Add((first, count));
+                for (int i = 0; i < count; i++) // offset, generation, and n or f
+                    if (p.ReadToken().Length == 0 || p.ReadToken().Length == 0 || p.ReadToken().Length == 0) throw new CannotJudgeException("a cross-reference has no trailer");
             }
             p.ReadObject();
         }
@@ -66,14 +72,20 @@ internal static class RevisionChain
         {
             p.Position = section;
             p.ReadObjectHeader();
-            p.ReadObject(allowStream: true);
+            if (p.ReadObject(allowStream: true) is PdfDict stream && stream.Get("Index") is PdfArray index)
+                for (int i = 0; i + 1 < index.Items.Count; i += 2)
+                    listed.Add(((index.Items[i] as PdfNumber)?.LongValue ?? 0, (index.Items[i + 1] as PdfNumber)?.LongValue ?? 0));
             p.ExpectKeyword("endobj");
         }
+        listed.Sort();
+        for (int i = 1; i < listed.Count; i++)
+            if (listed[i].First - listed[i - 1].First < listed[i - 1].Count) // some programs take the first, others the last
+                throw new CannotJudgeException("an update lists an object twice");
         if (p.IsIrregular) throw new CannotJudgeException("a cross-reference is not written as it should be");
         int at = SkipWhite(pdf, p.Position);
         if (!pdf.AsSpan(at).StartsWith("startxref"u8)) throw new CannotJudgeException("a cross-reference does not end as it should");
         p.Position = at + 9;
-        if (!long.TryParse(p.ReadToken(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long said) || said != section)
+        if (!long.TryParse(p.ReadToken(), NumberStyles.None, CultureInfo.InvariantCulture, out long said) || said != section)
             throw new CannotJudgeException("an update points to another cross-reference than its own");
         at = SkipWhite(pdf, p.Position);
         if (!pdf.AsSpan(at).StartsWith("%%EOF"u8)) throw new CannotJudgeException("an update has no end-of-file mark");
