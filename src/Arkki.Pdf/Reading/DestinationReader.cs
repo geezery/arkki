@@ -65,7 +65,7 @@ internal sealed class DestinationReader(PdfReader reader)
     {
         string? name = reader.Resolve(destination) switch
         {
-            PdfName n => AttachmentReader.DecodeName(n.Encoded),
+            PdfName n => n.Decoded,
             PdfString s => reader.TextOf(s),
             _ => null,
         };

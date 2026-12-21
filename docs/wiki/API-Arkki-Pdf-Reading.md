@@ -623,6 +623,8 @@ string ExtractText(int pageIndex)
 
 The text of a page (zero-based), in drawing order, with a line break where the baseline moves. Meant for tests and search, not for layout reconstruction.
 
+**Throws** `InvalidDataException`: The page holds more text than any real page does, or is damaged.
+
 ```csharp
 string ExtractText(int pageIndex, PdfBox area)
 ```
@@ -693,6 +695,8 @@ IReadOnlyList<PdfFormField> GetFormFields()
 ```
 
 The form fields (AcroForm) of the document, by their fully qualified names.
+
+**Throws** `InvalidDataException`: The form is damaged.
 
 ```csharp
 IReadOnlyList<PdfDestination> GetNamedDestinations()
@@ -831,7 +835,7 @@ How deep arrays and dictionaries may nest inside one another in one object. The 
 int MaxObjects { get; init; }
 ```
 
-The most objects the file may list in its cross-reference, unused ones included. Unlimited unless set.
+The most objects the file may list in its cross-reference, unused ones included. Unless it is set, only a file that lists more than 10 000 000 is refused.
 
 ```csharp
 int MaxPages { get; init; }

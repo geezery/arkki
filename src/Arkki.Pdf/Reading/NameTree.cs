@@ -28,11 +28,11 @@ internal static class NameTree
     public static List<(PdfValue? Key, PdfValue Value)> Walk(PdfReader reader, PdfValue? root, string leaves)
     {
         var entries = new List<(PdfValue?, PdfValue)>();
-        Walk(reader, root, leaves, entries, [], 0);
+        Walk(reader, root, leaves, entries, [], new(ReferenceEqualityComparer.Instance), 0);
         return entries;
     }
 
-    private static void Walk(PdfReader reader, PdfValue? node, string leaves, List<(PdfValue?, PdfValue)> entries, HashSet<int> visited, int depth)
+    private static void Walk(PdfReader reader, PdfValue? node, string leaves, List<(PdfValue?, PdfValue)> entries, HashSet<int> visited, HashSet<PdfArray> walked, int depth)
     {
         if (depth > ReaderLimits.TreeDepth || (node is PdfRef r && !visited.Add(r.Number)) || reader.Resolve(node) is not PdfDict d) return;
         if (reader.Resolve(d.Find(leaves)) is PdfArray items)
@@ -40,12 +40,12 @@ internal static class NameTree
             for (int i = 0; i + 1 < items.Items.Count && entries.Count < ReaderLimits.TreeEntries; i += 2)
                 entries.Add((reader.Resolve(items.Items[i]), items.Items[i + 1]));
         }
-        if (reader.Resolve(d.Find("Kids")) is PdfArray kids)
+        if (reader.Resolve(d.Find("Kids")) is PdfArray kids && walked.Add(kids)) // nodes can share one long list of kids
         {
             foreach (PdfValue kid in kids.Items)
             {
                 if (entries.Count >= ReaderLimits.TreeEntries) break;
-                Walk(reader, kid, leaves, entries, visited, depth + 1);
+                Walk(reader, kid, leaves, entries, visited, walked, depth + 1);
             }
         }
     }

@@ -67,7 +67,14 @@ public sealed partial class PdfDocument
         }
         if (specs.Count == 0) return destinations.Length == 0 ? 0 : WriteNames(w, new ByteBuf(64).Ascii("<<").Bytes(Encoding.Latin1.GetBytes(destinations)).Ascii(" >>"));
         // A repeated name gets a numbered key so none is lost.
-        var keys = specs.Select((s, i) => (Bytes: PdfSerializer.TextBytes(specs.Take(i).Any(o => o.Name == s.Name) ? $"{s.Name} ({i + 1})" : s.Name), s.Id)).ToList();
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new List<(byte[] Bytes, int Id)>(specs.Count);
+        foreach (var (name, id) in specs)
+        {
+            string key = name;
+            for (int number = keys.Count + 1; !taken.Add(key); number++) key = $"{name} ({number})";
+            keys.Add((PdfSerializer.TextBytes(key), id));
+        }
         // The name tree's keys must be in order. The specification orders them by their bytes; readers such as
         // qpdf order them as text. An ASCII key and a UTF-16 key sort one way as bytes and another as text, so
         // when any key needs UTF-16 they are all written in it, and the two orders agree.

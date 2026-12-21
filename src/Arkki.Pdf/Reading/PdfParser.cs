@@ -71,8 +71,9 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         if (t != keyword) throw new InvalidDataException($"Expected '{keyword}' at byte {at}, found '{t}'.");
     }
 
+    /// <summary>True for digits alone that fit an <see cref="int"/>: an object number, a generation or a count.</summary>
     public static bool IsInteger(string token) =>
-        token.Length > 0 && token.Length < 11 && token.All(char.IsAsciiDigit);
+        token.Length is > 0 and < 11 && token.All(char.IsAsciiDigit) && (token.Length < 10 || string.CompareOrdinal(token, "2147483647") <= 0);
 
     /// <summary>Reads "n g obj" and returns the object number and generation.</summary>
     public (int Number, int Generation) ReadObjectHeader()
@@ -167,6 +168,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
     {
         Position += 2;
         var entries = new List<KeyValuePair<string, PdfValue>>();
+        Dictionary<string, int>? index = null; // where each key is, once there are too many to look through for each
         while (true)
         {
             SkipWhiteAndComments();
@@ -190,9 +192,18 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             }
             PdfValue value = ReadObject(false, depth + 1);
             // A later duplicate key wins, as in most readers.
-            int existing = entries.FindIndex(e => e.Key == key);
+            if (index is null && entries.Count >= PdfDict.ManyKeys)
+            {
+                index = new Dictionary<string, int>();
+                for (int i = 0; i < entries.Count; i++) index.TryAdd(entries[i].Key, i);
+            }
+            int existing = index is null ? entries.FindIndex(e => e.Key == key) : index.GetValueOrDefault(key, -1);
             if (existing >= 0) { entries[existing] = new(key, value); IsIrregular = true; }
-            else entries.Add(new(key, value));
+            else
+            {
+                index?.Add(key, entries.Count);
+                entries.Add(new(key, value));
+            }
         }
         return entries;
     }
@@ -212,7 +223,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         if (lengthValue is PdfRef r && ResolveLength is not null) lengthValue = ResolveLength(r);
         if (lengthValue is PdfNumber n) length = n.IntValue;
 
-        if (length >= 0 && start + length <= s.Length && EndstreamFollows(start + length))
+        if (length >= 0 && length <= s.Length - start && EndstreamFollows(start + length))
         {
             Position = start + length;
         }
@@ -221,7 +232,11 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
             // Missing or wrong /Length: find "endstream" and trim the end-of-line before it.
             IsIrregular = true;
             int end = s[start..].IndexOf("endstream"u8);
-            if (end < 0) throw new InvalidDataException($"Stream at byte {start} has no 'endstream'.");
+            if (end < 0)
+            {
+                Position = s.Length; // all of it was looked through
+                throw new InvalidDataException($"Stream at byte {start} has no 'endstream'.");
+            }
             length = end;
             if (length > 0 && s[start + length - 1] == 10) length--;
             if (length > 0 && s[start + length - 1] == 13) length--;

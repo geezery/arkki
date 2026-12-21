@@ -37,7 +37,10 @@ public sealed class PdfReaderOptions
         init => field = Checked(value, long.MaxValue);
     } = long.MaxValue;
 
-    /// <summary>The most objects the file may list in its cross-reference, unused ones included. Unlimited unless set.</summary>
+    /// <summary>
+    /// The most objects the file may list in its cross-reference, unused ones included. Unless it is set, only a file that
+    /// lists more than 10 000 000 is refused.
+    /// </summary>
     public int MaxObjects
     {
         get;

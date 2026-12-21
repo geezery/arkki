@@ -53,6 +53,7 @@ They are far above any real document. Those marked "can be tightened" are proper
 | One stream, decoded | 256 MB, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | All streams, decoded | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
 | Objects, pages | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
+| Objects in a cross-reference | 10 000 000 | Refused | `Reading/ReaderLimits.cs` |
 | Arrays and dictionaries inside one another | 256, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | Characters on a page | 4 000 000, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | Depth of the page tree | 64 | Left out | `Reading/ReaderLimits.cs` |
@@ -85,6 +86,8 @@ pictures you take from strangers.
 
 | What | Limit | Over it | Where |
 |---|---|---|---|
+| Signatures checked in one file | 500 | Listed with `IsIntact` false | `PdfSignatureVerifier.cs` |
+| Bytes of a file's versions: read to judge updates, opened to find each signature | 64 MB, 1 GB | `LaterChanges` is `Unknown` | `Internal/Changes/LaterChanges.cs` |
 | Updates after the first signature | 500 | `LaterChanges` is `Unknown` | `Internal/Changes/RevisionChain.cs` |
 | Updates times objects | 5 000 000 | `Unknown` | `Internal/Changes/RevisionChain.cs` |
 | Steps in judging one update | 3 000 000 | `Unknown` | `Internal/Changes/UpdateJudge.cs` |
