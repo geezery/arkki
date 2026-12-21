@@ -115,21 +115,24 @@ internal sealed class TextFonts(PdfReader reader)
                     for (int i = 0; i + 2 < operands.Count; i += 3)
                     {
                         if (operands[i] is not PdfString lo || operands[i + 1] is not PdfString hi) continue;
-                        int from = Code(lo.Bytes), to = Code(hi.Bytes);
-                        if (to - from > 65535) continue;
+                        int from = Code(lo.Bytes);
+                        long count = (long)Code(hi.Bytes) - from + 1; // as a number of codes: the last one may be the last there is
+                        if (count > 65536) continue;
                         if (operands[i + 2] is PdfString first)
                         {
                             byte[] dst = (byte[])first.Bytes.Clone();
-                            for (int c = from; c <= to; c++)
+                            for (int k = 0; k < count; k++)
                             {
-                                map[c] = Utf16(dst);
-                                if (dst.Length > 0) dst[^1]++; // the last byte counts up through the range
+                                map[from + k] = Utf16(dst);
+                                // The last character counts up through the range. Its last byte alone should, but programs
+                                // write ranges longer than 256 too.
+                                if (dst.Length > 0 && ++dst[^1] == 0 && dst.Length > 1) dst[^2]++;
                             }
                         }
                         else if (operands[i + 2] is PdfArray list)
                         {
-                            for (int c = from; c <= to && c - from < list.Items.Count; c++)
-                                if (list.Items[c - from] is PdfString d) map[c] = Utf16(d.Bytes);
+                            for (int k = 0; k < count && k < list.Items.Count; k++)
+                                if (list.Items[k] is PdfString d) map[from + k] = Utf16(d.Bytes);
                         }
                     }
                     section = null; break;

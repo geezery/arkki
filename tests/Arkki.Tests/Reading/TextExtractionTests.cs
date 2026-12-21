@@ -28,6 +28,7 @@ internal static class TextExtractionTests
         }.RenderTo(doc);
         Equal("table row and rich text read back", "Due today.\nMachining 258,00", PdfReader.Open(doc.ToArray()).ExtractText(0));
         CharacterCodes();
+        CharacterRanges();
     }
 
     /// <summary>The text of a page that shows codes (in hexadecimal) in one font with this character map.</summary>
@@ -42,5 +43,13 @@ internal static class TextExtractionTests
             "1 begincodespacerange <0000> <FFFF> endcodespacerange 2 beginbfchar <01> <0041> <02> <0042> endbfchar", "0102"));
         Equal("Identity-H's codes are two bytes", "AB", Shown("/Subtype /Type0 /Encoding /Identity-H",
             "1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfchar <0001> <0041> <0002> <0042> endbfchar", "00010002"));
+    }
+
+    private static void CharacterRanges()
+    {
+        const string font = "/Subtype /Type0 /Encoding /Identity-H";
+        Equal("a range that runs over 256 characters", "Aā\u0141", Shown(font, "1 beginbfrange <0000> <FFFF> <0000> endbfrange", "004101010141"));
+        Equal("a range from the middle of a block", "\u04FF\u0500", Shown(font, "1 beginbfrange <0010> <0011> <04FF> endbfrange", "00100011"));
+        Equal("a range outside the basic plane", "\U0001F600\U0001F601", Shown(font, "1 beginbfrange <0010> <0011> <D83DDE00> endbfrange", "00100011"));
     }
 }
