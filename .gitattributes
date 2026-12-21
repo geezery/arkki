@@ -8,3 +8,5 @@
 *.p12 binary
 *.woff2 binary
 *.bin binary
+# Embedded as they are: a sample's XML must have the same bytes on every system, or the PDF/A sample changes.
+*.xml text eol=lf
