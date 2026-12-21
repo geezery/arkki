@@ -52,7 +52,18 @@ internal static class SmallFileTrapTests
             PdfReader reader = PdfReader.Open(CompressedObjects(50_000, header, "[" + string.Concat(Enumerable.Repeat("0 ", 200_000)) + "]"));
             reader.GetActiveContent();
         });
-        // Lists of the document.
+        // A page's text.
+        yield return ("a character map that ends at the last code there is", () => Mapped("1 beginbfrange <7FFFFFF0> <7FFFFFFF> <0041> endbfrange"));
+        yield return ("a character map of long texts", () => Mapped("1 beginbfrange <0000> <FFFF> <" + new string('0', 400_000) + "> endbfrange"));
+        yield return ("a character map of many ranges", () => Mapped("beginbfrange " + string.Concat(Enumerable.Range(1, 20_000).Select(n => $"<{n:X4}0000> <{n:X4}FFFF> <0041> ")) + "endbfrange"));
+        yield return ("one character map shared by 20 000 fonts", () =>
+        {
+            string map = "beginbfchar " + string.Concat(Enumerable.Range(0, 60_000).Select(n => $"<{n:X4}> <0041> ")) + "endbfchar";
+            Text("/Font << " + string.Concat(Enumerable.Range(0, 20_000).Select(n => $"/F{n} << /ToUnicode 5 0 R >> ")) + ">>",
+                "BT " + string.Concat(Enumerable.Range(0, 20_000).Select(n => $"/F{n} 1 Tf ")) + "ET", HandMadePdf.Stream("", map));
+        });
+        yield return ("glyph widths of many ranges", () => Text("/Font << /F1 << /Subtype /Type0 /DescendantFonts [<< /W 5 0 R >>] >> >>", "BT /F1 1 Tf ET",
+            "[" + string.Concat(Enumerable.Repeat("0 65535 500 ", 100_000)) + "]"));
     }
 
     private static string Deflated(string data)
@@ -61,6 +72,13 @@ internal static class SmallFileTrapTests
         using (var z = new ZLibStream(ms, CompressionLevel.SmallestSize, leaveOpen: true)) z.Write(Encoding.Latin1.GetBytes(data));
         return Encoding.Latin1.GetString(ms.ToArray());
     }
+
+    private static void Text(string resources, string content, string fifth) =>
+        PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3), Page.Replace("/MediaBox", $"/Resources << {resources} >> /Contents 4 0 R /MediaBox"),
+            HandMadePdf.Stream("", content), fifth)).ExtractText(0);
+
+    private static void Mapped(string map, string shown = "A") =>
+        Text("/Font << /F1 << /ToUnicode 5 0 R >> >>", $"BT /F1 1 Tf ({shown}) Tj ET", HandMadePdf.Stream("", map));
 
     /// <summary>Objects from 4 on that each open something no later one closes, so each reaches to the end of the file.</summary>
     private static byte[] Overlapping(int count, string opening, bool encrypted = false, bool broken = false)
