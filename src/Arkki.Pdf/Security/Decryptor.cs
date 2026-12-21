@@ -32,7 +32,8 @@ internal sealed class Decryptor
         if (filter != "Standard") throw new NotSupportedException($"PDF files encrypted with the '{filter}' security handler are not supported.");
         int v = (resolve(enc.Get("V")) as PdfNumber)?.IntValue ?? 0;
         _revision = (resolve(enc.Get("R")) as PdfNumber)?.IntValue ?? 0;
-        int lengthBits = (resolve(enc.Get("Length")) as PdfNumber)?.IntValue ?? 40;
+        // 40 bits is the standard's default for the old ciphers; AES-128 (V 4) has one length, which not every program repeats.
+        int lengthBits = (resolve(enc.Get("Length")) as PdfNumber)?.IntValue ?? (v == 4 ? 128 : 40);
         Permissions = (resolve(enc.Get("P")) as PdfNumber)?.IntValue ?? 0;
         EncryptMetadata = resolve(enc.Get("EncryptMetadata")) is not PdfBool { Value: false };
         byte[] o = (resolve(enc.Get("O")) as PdfString)?.Bytes ?? [];
