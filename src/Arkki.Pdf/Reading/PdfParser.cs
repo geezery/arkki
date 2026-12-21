@@ -212,7 +212,7 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         if (lengthValue is PdfRef r && ResolveLength is not null) lengthValue = ResolveLength(r);
         if (lengthValue is PdfNumber n) length = n.IntValue;
 
-        if (length >= 0 && start + length <= s.Length && EndstreamFollows(start + length))
+        if (length >= 0 && length <= s.Length - start && EndstreamFollows(start + length))
         {
             Position = start + length;
         }
