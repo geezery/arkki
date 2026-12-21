@@ -32,6 +32,7 @@ internal static class SignatureTrapTests
         LongLocks();
         ManySignatures(plain);
         NumberListedTwice(plain);
+        StoreOverTheLimit(pki, roots, stamped);
         RevokedInOneOfTwo(pki, roots, stamped);
         PartialLists(pki, roots, stamped);
         TimestampBeforeTheData(pki, roots, stamped);
