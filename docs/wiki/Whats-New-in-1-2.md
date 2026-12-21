@@ -1,0 +1,90 @@
+# What's new in 1.2
+
+Arkki 1.2.0 is about the whole life of a document: reading what others send,
+signing in turns, writing any language into forms, laying out reports, and
+keeping many templates in one style. Every addition is opt-in: a document that
+uses none of it is written byte for byte as by 1.1.0, and the public API only
+grew. The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
+lists every change.
+
+## Reading files from others
+
+| New | What it does | Guide |
+|---|---|---|
+| `PdfReader.SearchText` | Finds text drawn in pieces or wrapped onto the next line, with a box for every line it touches; ignores case and character forms on request | [[Reading]] |
+| `GetTextLines`, `ExtractText(page, PdfBox)` | A page as lines in reading order; the text of one area | [[Reading]] |
+| `GetAnnotations` | Comments, highlights, links and field places, with authors, dates and reply chains | [[Reading]] |
+| `GetPageLabels`, `GetNamedDestinations`, `GetPageBoxes` | "iv" and "A-1" page numbers, the places links name, the five page boxes | [[Reading]] |
+| `GetActiveContent` | What a file could make a viewer do (scripts, programs, addresses, submissions, media, embedded files), reported, never run | [[Security Model]] |
+| `PdfReaderOptions` | Tighter limits and a total decoding budget for files from the internet | [[Security Model]] |
+| `PdfDocument.Open(Stream)` | Open from a stream | [[Editing and Merging]] |
+
+An opened file now keeps its page labels and named destinations when saved.
+
+## Signing in turns
+
+| New | What it does | Guide |
+|---|---|---|
+| `PdfSignatureOptions.FieldLock` | A signature locks all, the named or all but the named fields (FieldMDP) | [[Encryption and Signing]] |
+| `PdfSignatureInfo.LaterChanges` | Whether what was added after a signature was allowed, with the reasons when not | [[Encryption and Signing]] |
+
+## Forms in any language
+
+`PdfForm.FieldFont` draws field values in a TrueType font of yours instead of
+Helvetica's Western European letters, in new forms and in fills of signed
+files. See [[Forms]].
+
+## Tables for reports
+
+| New | What it does |
+|---|---|
+| `Len.Auto()`, `Len.Min`, `Len.Max` | Columns as wide as their content, and shares held between limits |
+| `TableColumn.DecimalSeparator` | Numbers lined up on the decimal comma |
+| `Table.AddGroup`, `EndGroup` | Groups of rows whose header follows them over pages and whose subtotal stays with them |
+
+See [[Tables]].
+
+## Templates for many brands
+
+| New | What it does |
+|---|---|
+| `TemplateTheme`, `"@name"` | Colours and sizes named once and supplied per tenant |
+| Parts, `TemplateResources.AddPart` | A letterhead or an address block kept once and used by many templates, with values of its own |
+| `"auto"`, `"decimal"`, `"group"` | The new table features in JSON |
+| `"fit"`, `"crop"` | The new image fits in JSON |
+
+See [[Templates]].
+
+## Pictures and fonts
+
+- `ImageBox.Fit = ImageFit.Cover` fills a frame; `ImageBox.Crop` cuts the
+  sides away first. See [[Fonts Images Barcodes]].
+- `TrueTypeFont.MissingCharacters`, `FontFamily.Coverage` and
+  `PdfDocument.FontUsage` find the letters a font lacks. See [[Diagnostics]].
+
+## Knowing why a page ended
+
+`FlowDocument.Diagnose()` reports every page's room and use, and why it
+ended: what split or moved, at which row or line, the height it needed and the
+room left. See [[Diagnostics]].
+
+## Documentation
+
+- The [[API Reference]]: every public type and member, generated from the
+  code and kept in step with it by a test.
+- Examples that are compiled and run by the test suite, across the wiki.
+- New pages: [[Concepts]], [[Tables]], [[Reading]], [[Diagnostics]],
+  [[Security Model]], [[Cookbook]], [[Cookbook Existing Files]],
+  [[Performance]], [[Migrating from PDFsharp]] and [[Glossary]].
+
+## Fixed
+
+- A stream with decoding parameters no image has could hang the reader, and
+  an object stream claiming billions of objects could exhaust the memory. Both
+  are now treated as damage.
+
+## Upgrading from 1.1
+
+Update the packages; nothing else is needed. Code compiled against 1.1.0
+keeps working, and documents come out the same. To use a new feature, opt in
+where you need it.

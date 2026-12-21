@@ -23,20 +23,56 @@ a part of the job. Arkki is one library for all of it.
 
 Arkki is Finnish for a sheet of paper.
 
+## New in 1.2
+
+Reading received files in depth (search across lines, annotations, page
+labels, active content), signatures that lock fields and judge later changes,
+form fields in any language, tables with automatic columns, decimal alignment
+and groups, template themes and shared parts, and a report of why each page
+ended. See [[What's New in 1.2|Whats-New-in-1-2]].
+
 ## Start here
 
 | | |
 |---|---|
 | [[Getting Started]] | Install the package and write your first PDF |
-| [[Layout]] | Text, lists, tables, rows and columns that flow over pages |
-| [[Templates]] | A layout stored as JSON and filled with data: invoices that each tenant adjusts |
-| [[Forms]] | Read, fill and create text fields, check boxes, radio buttons, combo and list boxes; flatten a form; fill a signed file |
-| [[Reading]] | Text with its place, fields, bookmarks, attachments, and limits for files from strangers |
+| [[Concepts]] | The ideas behind the API: canvas and layout, coordinates, fonts, files, determinism, errors |
+| [[Cookbook]] | Whole documents to copy: an invoice, a letter, labels, a certificate, a form, a batch |
+| [[Migrating from PDFsharp]] | PDFsharp and MigraDoc classes, and what they are called here |
+
+## Creating documents
+
+| | |
+|---|---|
+| [[Layout]] | Text, lists, rows, columns and boxes that flow over pages; the canvas for exact positions |
+| [[Tables]] | Columns sized to content, numbers on the decimal comma, groups of rows, totals carried forward |
+| [[Templates]] | A layout stored as JSON and filled with data, with themes and shared parts for many tenants |
+| [[Fonts Images Barcodes]] | Fonts and fallbacks, pictures fitted and cropped, vector graphics, six barcodes |
+| [[Forms]] | Create, fill and flatten forms, in any language; fill a signed file |
+
+## Existing files
+
+| | |
+|---|---|
+| [[Reading]] | Text, search, annotations, page labels, destinations, boxes, attachments, bookmarks, active content |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach |
-| [[Encryption and Signing]] | AES-256 passwords and PAdES digital signatures: visible, timestamped, long-term |
-| [[Fonts Images Barcodes]] | What goes on the page besides text |
+| [[Encryption and Signing]] | AES-256, and PAdES signatures from B-B to B-LTA: visible, locking fields, verified with later changes judged |
+| [[Cookbook Existing Files]] | Recipes for received invoices, contracts to fill and sign, files to check |
+
+## Help and reference
+
+| | |
+|---|---|
+| [[Security Model]] | What Arkki treats as untrusted, every limit, and how to take files from the internet |
+| [[Diagnostics]] | Missing letters, page breaks explained, templates validated |
 | [[Troubleshooting]] | Exceptions and what they mean, threads, missing letters |
+| [[Performance]] | Numbers and habits for documents by the thousand |
 | [[FAQ]] | Licence, platforms, what is not included |
+| [[Glossary]] | PDF words explained |
+| [[API Reference]] | Every public type and member, generated from the code |
+
+Every code example marked as compiled is the text of a test that runs on every
+change, so the examples work with the version they describe.
 
 ## The two packages
 

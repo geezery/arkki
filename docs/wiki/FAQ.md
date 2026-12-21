@@ -32,7 +32,10 @@ a document looks the same wherever it is made and wherever it is opened. Ship
 the font files with your application.
 
 **Is the output really the same every time?**
-Yes. Output is deterministic: the same input gives the same bytes.
+Yes. Output is deterministic: the same input gives the same bytes. Set
+`doc.Info.CreationDate`, since an unset one takes the current time, and expect
+encrypted files to differ: their keys and salts are random by design. See
+[[Concepts]].
 
 **Is it thread-safe?**
 Fonts (`TrueTypeFont`) and images (`PdfImage`) are immutable and safe to share
@@ -53,8 +56,9 @@ code is a JSON template; see [[Templates]].
 Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic,
 Indic), rendering pages to images, SVG, and CFF font subsetting. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS with an
-external signer, signature policies, locking fields with a signature, and
-signing encrypted PDFs; the full list is on [[Encryption and Signing]].
+external signer, signature policies, and signing encrypted PDFs; the full list
+is on [[Encryption and Signing]]. Annotations other than links and form fields
+are read but not written.
 
 **Can I use a vector logo, or an SVG?**
 As a PDF. Export the logo to PDF from the drawing program and load the page
@@ -89,6 +93,22 @@ in an HSM or with a signing service. See [[Encryption and Signing]].
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read,
 filled and created; see [[Forms]].
 
+**Can form fields hold Polish, Czech, Greek or Cyrillic text?**
+Yes: set `doc.Form.FieldFont` (or `form.FieldFont` inside `PdfForm.Fill`) to a
+TrueType font that has the letters. Without it, fields are drawn in Helvetica
+with Western European letters only. See [[Forms]].
+
+**Can I tell whether a signed contract was changed after it was signed?**
+Yes. `PdfSignatureVerifier.Verify` reports for every signature whether what was
+added after it is allowed by the file's certification and field locks
+(`LaterChanges`), and why not when it is not. See [[Encryption and Signing]].
+
+**Can I find text that a PDF draws in pieces, or that wraps onto the next line?**
+Yes: `PdfReader.SearchText`. See [[Reading]].
+
+**I'm moving from PDFsharp or MigraDoc. Where do I start?**
+[[Migrating from PDFsharp]] maps their classes to Arkki's.
+
 **Can I make a filled form uneditable?**
 Yes: `doc.Form.Flatten()` paints the values into the pages and removes the
 fields. See [[Forms]].
@@ -113,7 +133,9 @@ The reader is hardened for that. A file that cannot be read fails with
 never with another exception or a hang. The test suite mutates every sample
 file thousands of times and tries hand-made traps: deep nesting, reference
 cycles, huge counts and lengths, and a decompression bomb (streams decoding
-past 256 MB are refused).
+past 256 MB are refused). `PdfReaderOptions` sets tighter limits for a service,
+and `GetActiveContent` reports scripts, links and attachments before a person
+opens the file. See [[Security Model]].
 
 **Does it ship hyphenation dictionaries?**
 No. Soft hyphens and a compound word's own hyphen are break points, and you can
@@ -124,6 +146,10 @@ The [samples folder](https://github.com/geezery/arkki/tree/main/samples) shows
 a complete Finnish Finvoice invoice with the credit transfer form, its bank
 barcode and its payment QR code, and the same invoice as a Factur-X hybrid.
 They are examples to copy, not part of the library.
+
+**Where is the full API?**
+In the [[API Reference]], generated from the code, and in your IDE: the
+packages ship their documentation.
 
 **How do I build and test it myself?**
 
