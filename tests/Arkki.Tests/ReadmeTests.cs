@@ -59,6 +59,7 @@ internal static class ReadmeTests
             grouped.AddRow(body, "Machining", "258,00");
             grouped.EndGroup(bold, "Subtotal", "378,00");
             Equal("README: a group adds its header and subtotal", 3, grouped.RowCount);
+            grouped.Stripes = new RowStripes(First: null, Second: Color.Gray(0.94));
 
             // 1.2: fonts and images.
             Check("README: coverage checks", TestData.Regular.MissingCharacters("Matti").Count == 0 && fonts.Coverage("Matti").IsComplete && doc.FontUsage.Count > 0);

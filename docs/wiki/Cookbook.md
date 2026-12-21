@@ -324,5 +324,8 @@ foreach (double size in new[] { 10.0, 9, 8, 7 })
 - [[Diagnostics]]: missing letters and page breaks.
 - The [samples folder](https://github.com/geezery/arkki/tree/main/samples):
   a complete Finnish Finvoice invoice with its credit transfer form, bank
-  barcode and payment QR code, and the same invoice as a Factur-X hybrid with
-  its XML inside.
+  barcode and payment QR code, the same invoice as a Factur-X hybrid with
+  its XML inside, and an account statement (`Arkki.Samples.Report`) of
+  several pages from one JSON template, with groups, automatic and decimal
+  columns, stripes, carried totals and a shared letterhead, in two companies'
+  themes.
