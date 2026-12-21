@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "theme": {
+    "colors": { "brand": "#19416e", "muted": "#6b6b6b", "zebra": "#f1f4f8", "band": "#dde5ef" },
+    "sizes": { "title": 16, "body": 9, "gap": "3mm" },
+    "fonts": { "heading": "sans", "text": "sans" }
+  },
+  "page": { "size": "A4", "margins": { "left": "20mm", "top": "15mm", "right": "15mm", "bottom": "15mm" } },
+  "styles": {
+    "body": { "font": "@text", "size": "@body" },
+    "muted": { "base": "body", "ink": "@muted" },
+    "bold": { "base": "body", "bold": true },
+    "title": { "font": "@heading", "size": "@title", "bold": true, "ink": "@brand" }
+  },
+  "header": { "type": "part", "name": "letterhead" },
+  "footer": { "type": "text", "text": "{{company}} · Statement {{number}} · page {{page}} of {{pages}}", "style": "muted", "align": "center" },
+  "content": { "type": "column", "spacing": "@gap", "children": [
+    { "type": "text", "text": "Account statement {{number}}", "style": "title" },
+    { "type": "row", "spacing": 20, "cells": [
+      { "width": "*", "content": { "type": "text", "text": "{{customer}}\n{{street}}\n{{city}}", "style": "body" } },
+      { "width": "auto", "content": { "type": "text", "text": "Period {{period}}\nCustomer number {{customerNumber}}", "style": "muted", "align": "right" } } ] },
+    { "type": "table", "textStyle": "body", "headerRule": "@brand", "stripes": { "second": "@zebra" },
+      "columns": [
+        { "width": "auto", "maxWidth": "30mm" },
+        { "width": "*", "minWidth": "50mm" },
+        { "width": "auto", "minWidth": "25mm", "align": "right", "decimal": "{{separator}}" } ],
+      "header": { "textStyle": "bold", "cells": [ "Date", "Description", "Amount" ] },
+      "rows": [
+        { "repeat": "accounts", "item": { "group": {
+          "header": { "style": { "background": "@band" }, "textStyle": "bold",
+                      "cells": [ { "type": "columnSpan", "columns": 3, "content": { "type": "text", "text": "{{account}}", "style": "bold" } } ] },
+          "continued": { "style": { "background": "@band" }, "textStyle": "bold",
+                         "cells": [ { "type": "columnSpan", "columns": 3, "content": { "type": "text", "text": "{{account}} (continued)", "style": "bold" } } ] },
+          "rows": [ { "repeat": "entries", "item": { "cells": [ "{{date}}", "{{text}}", "{{amount}}" ] } } ],
+          "footer": { "style": { "ruleAbove": "@brand" }, "textStyle": "bold", "cells": [ "", "Balance", "{{balance}}" ] } } } } ],
+      "carriedForward": { "textStyle": "muted", "cells": [ "", "Carried forward", "{{running}}" ] },
+      "broughtForward": { "textStyle": "muted", "cells": [ "", "Brought forward", "{{running}}" ] } },
+    { "type": "keepTogether", "child": { "type": "column", "spacing": 4, "children": [
+      { "type": "rule", "color": "@brand", "thickness": 1 },
+      { "type": "text", "text": "Total of all accounts: {{total}}", "style": "bold", "align": "right" } ] } } ] }
+}

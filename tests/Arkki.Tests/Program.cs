@@ -18,6 +18,7 @@ if (args is ["--pdfa"])
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
+    ReportSampleTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -101,6 +102,9 @@ InvoiceRenderTests.Run();
 
 // The Factur-X sample
 FacturXTests.Run();
+
+// The report sample
+ReportSampleTests.Run();
 
 if (Environment.GetEnvironmentVariable("ARKKI_REQUIRE_EXTERNAL") == "1" && External.Skipped > 0)
     Assert.Check("required external checks were not skipped", false, $"{External.Skipped} skipped; see the tool diagnostics above.");

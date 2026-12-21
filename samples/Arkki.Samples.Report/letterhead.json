@@ -1,0 +1,5 @@
+{ "type": "row", "spacing": 12, "verticalAlign": "middle", "cells": [
+  { "width": "auto", "content": { "type": "image", "image": "logo", "maxWidth": "35mm", "maxHeight": "12mm" } },
+  { "width": "*", "content": { "type": "column", "children": [
+    { "type": "text", "text": "{{company}}", "style": { "font": "@heading", "size": 11, "bold": true, "ink": "@brand" }, "align": "right" },
+    { "type": "text", "text": "{{companyAddress}}", "style": { "font": "@text", "size": 8, "ink": "@muted" }, "align": "right" } ] } } ] }

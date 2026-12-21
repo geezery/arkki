@@ -7,6 +7,7 @@
     <Project Path="samples/Arkki.Samples.FacturX/Arkki.Samples.FacturX.csproj" />
     <Project Path="samples/Arkki.Samples.Finvoice/Arkki.Samples.Finvoice.csproj" />
     <Project Path="samples/Arkki.Samples.Invoice/Arkki.Samples.Invoice.csproj" />
+    <Project Path="samples/Arkki.Samples.Report/Arkki.Samples.Report.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Arkki.Tests/Arkki.Tests.csproj" />
