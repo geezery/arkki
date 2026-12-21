@@ -26,6 +26,8 @@ internal static class SignatureTrapTests
         Wrapped(plain);
         CarriesItsOwnContent(pki, plain);
         UntrustedAuthority(pki, roots);
+        LoopingFields();
+        LongFieldNames();
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -133,12 +135,13 @@ internal static class SignatureTrapTests
     }
 
     /// <summary>Two fields without numbers whose children are the list they are in: twice as many on each level.</summary>
-    private static void LoopingFields() => Equal("fields that hold themselves end", "InvalidDataException", Within(() =>
+    private static void LoopingFields()
     {
-        PdfSignatureVerifier.Verify(HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields 4 0 R >> >>", HandMadePdf.Pages(3),
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>", "[<< /Kids 4 0 R >> << /Kids 4 0 R >>]"));
-        return "read";
-    }));
+        byte[] file = HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields 4 0 R >> >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>", "[<< /Kids 4 0 R >> << /Kids 4 0 R >>]");
+        Equal("fields that hold themselves end", "InvalidDataException", Within(() => { PdfSignatureVerifier.Verify(file); return "read"; }));
+        Equal("the locks on fields that hold themselves end", "InvalidDataException", Within(() => { FormLocks.Read(PdfReader.Open(file)); return "read"; }));
+    }
 
     /// <summary>A long name that a hundred thousand children take over.</summary>
     private static void LongFieldNames() => Equal("fields that share a long name end", "InvalidDataException", Within(() =>

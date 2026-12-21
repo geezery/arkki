@@ -17,6 +17,8 @@ internal sealed class FormLocks
     /// <summary>More names than any real lock lists; a hostile file cannot make a lock cost more than this.</summary>
     private const int MaxNames = 100_000;
 
+    private long _work;
+
     /// <summary>Why this field cannot be filled, or null when nothing in the file forbids it.</summary>
     public string? For(string fieldName)
     {
@@ -49,6 +51,9 @@ internal sealed class FormLocks
             if (item is PdfRef r && !visited.Add(r.Number)) continue;
             if (reader.Resolve(item) is not PdfDict field) continue;
             string? partial = reader.Resolve(field.Find("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+            // A list of children may be its own grandchild, and a name of a million characters be taken over by thousands.
+            _work += partial is null ? 1 : 1 + prefix.Length + partial.Length;
+            if (_work > ReaderLimits.FieldWork) throw new InvalidDataException("The form's fields share too much between them.");
             string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
             string? type = reader.Resolve(field.Find("FT")) is PdfName ft ? ft.Decoded : inheritedType;
             // Only a signature that was made locks anything: an empty signature field's /Lock is a plan, not a lock.
