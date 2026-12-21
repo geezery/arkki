@@ -20,7 +20,10 @@ internal sealed class TextFonts(PdfReader reader)
         int codeBytes = composite ? 2 : 1;
         if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
         {
-            try { (map, int bytes) = ParseCMap(reader.Decode(cmap)); if (bytes > 0) codeBytes = bytes; }
+            // The map's codespace range counts only where nothing better says how long a code is: programs write a
+            // two-byte range for simple fonts too, whose codes are always one byte.
+            bool known = !composite || reader.Resolve(dict.Get("Encoding")) is PdfName { Encoded: "Identity-H" or "Identity-V" };
+            try { (map, int bytes) = ParseCMap(reader.Decode(cmap)); if (bytes > 0 && !known) codeBytes = bytes; }
             catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { }
         }
 
