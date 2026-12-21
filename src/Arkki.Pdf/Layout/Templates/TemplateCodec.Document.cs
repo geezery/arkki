@@ -179,9 +179,12 @@ internal static partial class TemplateCodec
         if (n.Child("with") is { } given)
         {
             with = new TemplateData();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (key, value) in given.Members())
             {
                 if (!TemplateText.IsName(key)) throw given.Error($"'{Shorten(key)}' cannot name a value: use letters, digits, '_', '.' or '-'.");
+                // JSON lets a key come twice; everywhere else a template refuses that, and so does "with".
+                if (!seen.Add(key)) throw given.Error(key, "the key is given twice.");
                 with.Set(key, s.Expand(value));
             }
         }
