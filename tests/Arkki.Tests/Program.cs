@@ -18,6 +18,7 @@ Pdf417Tests.Run();
 BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
 ShapingTests.Run();
+FontCoverageTests.Run();
 LayoutTests.Run();
 CanvasPathTests.Run();
 SpanAndBreakTests.Run();
@@ -57,6 +58,7 @@ EditingTests.Run();
 FormTests.Run();
 FormChoiceTests.Run();
 FormFlattenTests.Run();
+FormFontTests.Run();
 EncryptionTests.Run();
 
 // The Finvoice sample

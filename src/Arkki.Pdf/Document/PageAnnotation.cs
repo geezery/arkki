@@ -7,8 +7,24 @@ namespace Arkki.Pdf;
 internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) : IAppearanceTarget
 {
     private int _helvetica, _zapf;
+    private AppearanceFont? _fieldFont;
 
     public PdfWriter Writer { get; } = writer;
+
+    /// <summary>The font field text is drawn in (<see cref="PdfForm.FieldFont"/>), or null for Helvetica.</summary>
+    public Fonts.TrueTypeFont? FieldFace { get; init; }
+
+    /// <inheritdoc/>
+    public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, Writer.Reserve());
+
+    /// <summary>True once an appearance has used <see cref="FieldFont"/>, which must then be written.</summary>
+    public bool UsedFieldFont => _fieldFont is not null;
+
+    /// <summary>Writes the field font's subset, after the last appearance that adds glyphs to it.</summary>
+    public void WriteFieldFont()
+    {
+        if (_fieldFont is { } f) f.Font.Write(Writer, f.Id);
+    }
     public Func<PdfPage, int?> PageId { get; } = pageId;
 
     /// <summary>The top of the tree of fields created in this document, in creation order, for the form's /Fields.</summary>

@@ -260,7 +260,7 @@ public sealed partial class PdfDocument
         var pageIds = new int[_pages.Count];
         var index = new Dictionary<PdfPage, int>(_pages.Count);
         for (int i = 0; i < _pages.Count; i++) { pageIds[i] = w.Reserve(); index[_pages[i]] = i; }
-        var ctx = new SaveContext(w, p => index.TryGetValue(p, out int i) ? pageIds[i] : null);
+        var ctx = new SaveContext(w, p => index.TryGetValue(p, out int i) ? pageIds[i] : null) { FieldFace = Form.FieldFont };
 
         PageImporter? importer = null;
         for (int i = 0; i < _pages.Count; i++)
@@ -393,6 +393,7 @@ public sealed partial class PdfDocument
         b.Ascii(" /CreationDate (").Ascii(date).Ascii(") /ModDate (").Ascii(date).Ascii(") >>");
         w.WriteObject(infoId, b);
 
+        ctx.WriteFieldFont();
         if (Encryption is not null) w.WriteObject(encryptId, w.Encryptor!.Dictionary, encrypt: false);
         w.Finish(catalogId, infoId, id16, encryptId);
     }
@@ -442,7 +443,9 @@ public sealed partial class PdfDocument
         b.Ascii(" /AcroForm << /Fields [");
         foreach (int id in ctx.NewFields) b.Int(id).Ascii(" 0 R ");
         foreach (string f in imported) b.Ascii(f).Sp();
-        b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R").Ascii(sourceFonts)
+        b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R");
+        if (ctx.UsedFieldFont) b.Sp().Ascii(ctx.FieldFont!.Entry);
+        b.Ascii(sourceFonts)
             .Ascii(" >> >> /DA (/Helv 0 Tf 0 g)").Ascii(ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
     }
 

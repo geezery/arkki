@@ -47,13 +47,15 @@ public sealed partial class PdfForm
 
         var update = new IncrementalUpdate(reader, pdf);
         // Replaced fields and widgets keep their numbers; the update's own order is by number, not by this dictionary's.
-        foreach (var ((_, number), value) in form.BuildOverrides(new UpdateAppearances(update)))
+        var appearances = new UpdateAppearances(update) { FieldFace = form.FieldFont };
+        foreach (var ((_, number), value) in form.BuildOverrides(appearances))
         {
             // Replacing an object in place is only safe when it is what the form says it is.
             if (reader.GetObject(number) is not PdfDict || value is PdfStream)
                 throw new InvalidDataException($"The form names object {number} as a field, but it is not a dictionary.");
             update.Put(number, reader.GenerationOf(number), value);
         }
+        appearances.WriteFieldFont();
         return update.Write(out _);
     }
 
@@ -61,6 +63,16 @@ public sealed partial class PdfForm
     private sealed class UpdateAppearances(IncrementalUpdate update) : IAppearanceTarget
     {
         private int _helvetica, _zapf;
+        private AppearanceFont? _fieldFont;
+
+        public Fonts.TrueTypeFont? FieldFace { get; init; }
+
+        public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, update.Reserve());
+
+        public void WriteFieldFont()
+        {
+            if (_fieldFont is { } f) f.Font.Write(new UpdateSink(update), f.Id);
+        }
 
         public int Helvetica => _helvetica != 0 ? _helvetica : _helvetica = Font("Helvetica", " /Encoding /WinAnsiEncoding");
         public int ZapfDingbats => _zapf != 0 ? _zapf : _zapf = Font("ZapfDingbats", "");

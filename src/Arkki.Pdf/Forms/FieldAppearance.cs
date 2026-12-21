@@ -66,8 +66,31 @@ internal interface IAppearanceTarget
     /// <summary>ZapfDingbats, for the tick of a check box.</summary>
     int ZapfDingbats { get; }
 
+    /// <summary>
+    /// The font chosen for field text (<see cref="PdfForm.FieldFont"/>), embedded once for every appearance that uses it,
+    /// or null for Helvetica.
+    /// </summary>
+    AppearanceFont? FieldFont { get; }
+
     /// <summary>Writes an uncompressed stream with these dictionary entries and returns its object number.</summary>
     int AddStream(string dictEntries, ReadOnlySpan<byte> data);
+}
+
+/// <summary>
+/// A TrueType font used by field appearances: one <see cref="PdfFont"/> outside the document's own fonts, so that the
+/// glyphs of every appearance land in one subset that is written after the last appearance, under a number reserved
+/// when the first one used it.
+/// </summary>
+internal sealed class AppearanceFont(Fonts.TrueTypeFont face, int id)
+{
+    /// <summary>The name appearances and /DA give the font in their resources.</summary>
+    public const string ResourceName = "AkFF";
+
+    public PdfFont Font { get; } = new(face, ResourceName, null);
+    public int Id { get; } = id;
+
+    /// <summary>The resource dictionary entry that names the font.</summary>
+    public string Entry => $"/{ResourceName} {Id} 0 R";
 }
 
 /// <summary>
@@ -83,21 +106,25 @@ internal static class FieldAppearance
     public static int Text(IAppearanceTarget ctx, double width, double height, string value, double fontSize, bool multiline, FieldFrame? frame = null)
     {
         double size = fontSize > 0 ? fontSize : Math.Clamp(height * 0.6, 4, 12);
+        AppearanceFont? font = ctx.FieldFont;
         var c = new ByteBuf(128);
         frame?.Write(c, width, height);
-        c.Ascii("/Tx BMC q 1 1 ").Num(Math.Max(0, width - 2)).Sp().Num(Math.Max(0, height - 2)).Ascii(" re W n BT /Helv ").Num(size).Ascii(" Tf 0 g ");
+        c.Ascii("/Tx BMC q 1 1 ").Num(Math.Max(0, width - 2)).Sp().Num(Math.Max(0, height - 2)).Ascii(" re W n BT /")
+            .Ascii(font is null ? "Helv" : AppearanceFont.ResourceName).Sp().Num(size).Ascii(" Tf 0 g ");
         string[] lines = multiline ? value.Replace("\r\n", "\n").Split('\n') : [value.Replace("\r", " ").Replace("\n", " ")];
         double leading = size * 1.15;
-        double y = multiline ? height - 2 - size : (height - size * 0.7) / 2;
+        // Helvetica's capitals are 0.7 of the size tall; a chosen font says its own cap height, centred the same way.
+        double cap = font is null || font.Font.CapHeight <= 0 ? 0.7 : font.Font.CapHeight;
+        double y = multiline ? height - 2 - size : (height - size * cap) / 2;
         c.Num(2).Sp().Num(y).Ascii(" Td ");
         for (int i = 0; i < lines.Length; i++)
         {
             if (i > 0) c.Num(0).Sp().Num(-leading).Ascii(" Td ");
-            PdfSerializer.WriteString(c, WinAnsi.Encode(lines[i]), hex: false);
+            Show(c, font, lines[i]);
             c.Ascii(" Tj ");
         }
         c.Ascii("ET Q EMC");
-        return Form(ctx, width, height, c, $"/Font << /Helv {ctx.Helvetica} 0 R >>");
+        return Form(ctx, width, height, c, $"/Font << {FontEntry(ctx, font)} >>");
     }
 
     /// <summary>
@@ -109,6 +136,7 @@ internal static class FieldAppearance
     {
         double size = fontSize > 0 ? fontSize : 10;
         double leading = size * 1.25;
+        AppearanceFont? font = ctx.FieldFont;
         var c = new ByteBuf(256);
         frame?.Write(c, width, height);
         c.Ascii("/Tx BMC q 1 1 ").Num(Math.Max(0, width - 2)).Sp().Num(Math.Max(0, height - 2)).Ascii(" re W n ");
@@ -118,17 +146,20 @@ internal static class FieldAppearance
                 c.Ascii("0.6 0.757 0.855 rg 1 ").Num(height - 1 - (i + 1) * leading).Sp().Num(Math.Max(0, width - 2)).Sp().Num(leading).Ascii(" re f ");
         if (visible > 0)
         {
-            // The baseline that centres a line of Helvetica (ascent 0.72, descent 0.21) in its row.
-            c.Ascii("BT /Helv ").Num(size).Ascii(" Tf 0 g ").Num(leading).Ascii(" TL 3 ").Num(height - 1 - size * 0.88).Ascii(" Td ");
+            // The baseline that centres a line of Helvetica (ascent 0.72, descent 0.21) in its row; a chosen font
+            // is centred by its own ascent and descent.
+            double drop = font is null ? 0.88 : 0.625 + (font.Font.Ascent + font.Font.Descent) / 2;
+            c.Ascii("BT /").Ascii(font is null ? "Helv" : AppearanceFont.ResourceName).Sp().Num(size).Ascii(" Tf 0 g ").Num(leading)
+                .Ascii(" TL 3 ").Num(height - 1 - size * drop).Ascii(" Td ");
             for (int i = 0; i < visible; i++)
             {
-                PdfSerializer.WriteString(c, WinAnsi.Encode(options[i].Replace('\r', ' ').Replace('\n', ' ')), hex: false);
+                Show(c, font, options[i].Replace('\r', ' ').Replace('\n', ' '));
                 c.Ascii(" Tj T* ");
             }
             c.Ascii("ET ");
         }
         c.Ascii("Q EMC");
-        return Form(ctx, width, height, c, $"/Font << /Helv {ctx.Helvetica} 0 R >>");
+        return Form(ctx, width, height, c, $"/Font << {FontEntry(ctx, font)} >>");
     }
 
     /// <summary>Writes an appearance that is the frame alone, for a field with nothing in it yet.</summary>
@@ -182,6 +213,15 @@ internal static class FieldAppearance
         void Curve(double x1, double y1, double x2, double y2, double x3, double y3) =>
             c.Num(x1).Sp().Num(y1).Sp().Num(x2).Sp().Num(y2).Sp().Num(x3).Sp().Num(y3).Ascii(" c ");
     }
+
+    /// <summary>Writes one line of text as a string operand: WinAnsi bytes for Helvetica, glyph ids for a chosen font.</summary>
+    private static void Show(ByteBuf c, AppearanceFont? font, string text)
+    {
+        if (font is null) PdfSerializer.WriteString(c, WinAnsi.Encode(text), hex: false);
+        else font.Font.Encode(text, c);
+    }
+
+    private static string FontEntry(IAppearanceTarget ctx, AppearanceFont? font) => font?.Entry ?? $"/Helv {ctx.Helvetica} 0 R";
 
     private static int Form(IAppearanceTarget ctx, double width, double height, ByteBuf content, string resources)
     {
