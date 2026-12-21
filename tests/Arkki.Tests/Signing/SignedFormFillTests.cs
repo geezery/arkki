@@ -213,7 +213,7 @@ internal static class SignedFormFillTests
     /// <paramref name="signature"/> the field is signed by a dictionary with these extra entries; <paramref name="fieldEntries"/>
     /// are extra entries of the signature field itself.
     /// </summary>
-    private static byte[] LockFile(string? signature, string? fieldEntries)
+    internal static byte[] LockFile(string? signature, string? fieldEntries)
     {
         string Text(string name, int y, string parent = "") =>
             $"<< /Type /Annot /Subtype /Widget /FT /Tx /T ({name}) {parent}/Rect [50 {y} 250 {y + 18}] /F 4 /P 3 0 R /DA (/Helv 10 Tf 0 g) >>";
@@ -338,7 +338,7 @@ internal static class SignedFormFillTests
     /// pyHanko's view of what happened after each signature: how much of the file it covers, what kind of change
     /// followed it, and whether that change is one the document's certification allows.
     /// </summary>
-    private static void PyHankoChanges(byte[] pdf, TestPki pki, string name, string[] expected)
+    internal static void PyHankoChanges(byte[] pdf, TestPki pki, string name, string[] expected)
     {
         if (!External.HasPythonModule(pdf, "pyhanko.sign.validation")) return;
         string rootPath = Path.Combine(Path.GetTempPath(), $"arkki-root-{Guid.NewGuid():N}.pem");

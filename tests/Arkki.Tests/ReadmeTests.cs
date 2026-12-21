@@ -221,6 +221,8 @@ internal static class ReadmeTests
         foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, issuerCertificates))
             _ = $"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}, trusted {s.ChainTrusted}, revocation {s.Revocation}";
         formPage.AddSignatureField("approval", 50, 300, 200, 60);
+        byte[] locked = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", FieldLock = PdfFieldLock.AllExcept("approval") });
+        Check("README: a signature that locks fields", PdfSignatureVerifier.Verify(locked)[0].IsIntact);
         byte[] inField = PdfSigner.Sign(formDoc.ToArray(), pki.Signer, new PdfSignatureOptions { FieldName = "approval", Certification = PdfCertificationLevel.FormFilling });
         byte[] filledSigned = PdfForm.Fill(inField, form =>
         {

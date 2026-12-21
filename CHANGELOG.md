@@ -28,6 +28,10 @@ project uses [semantic versioning](https://semver.org/).
 - A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps
   its label when pages are moved or removed; a name whose page is removed goes with it.
 
+- `PdfSignatureOptions.FieldLock`: a signature can lock all form fields, the named ones or all but the named
+  (`PdfFieldLock.All`, `Only`, `AllExcept`; FieldMDP), also together with a certification. `PdfForm.Fill` already
+  refused to change locked fields.
+
 ### Fixed
 
 - A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail

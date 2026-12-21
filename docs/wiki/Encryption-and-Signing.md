@@ -199,6 +199,40 @@ byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions
 `Fill` refuses a file certified with `NoChanges`, and fields that a signature
 has locked; see [[Forms]].
 
+## Lock fields when signing
+
+When several people fill and sign one form in turn, each signature can lock the
+fields its signer agreed to:
+
+```csharp
+// The seller signs and locks its own part.
+byte[] sold = PdfSigner.Sign(pdf, sellerCert, new PdfSignatureOptions
+{
+    FieldName = "seller.signature",
+    Certification = PdfCertificationLevel.FormFilling,
+    FieldLock = PdfFieldLock.Only("seller.name", "price"),
+});
+
+// The buyer fills the rest, signs last and locks everything.
+byte[] answered = PdfForm.Fill(sold, form => form.SetValue("buyer.name", "Maija Meikäläinen"));
+byte[] bought = PdfSigner.Sign(answered, buyerCert, new PdfSignatureOptions
+{
+    FieldName = "buyer.signature",
+    FieldLock = PdfFieldLock.All,
+});
+```
+
+| `PdfFieldLock` | Locks |
+|---|---|
+| `All` | Every field, empty signature fields included |
+| `Only(names)` | The named fields |
+| `AllExcept(names)` | Every field but the named; name the signature fields others will sign |
+
+A name is a field's full name, or a group's ("buyer" for `buyer.name` and
+`buyer.signature`). A name the document does not have is refused. `PdfForm.Fill`
+refuses to change a locked field, and so do other programs that follow the
+standard; anyone can still edit the bytes, which is why a receiver should verify.
+
 ## Keys held elsewhere
 
 When the private key is on a smart card or in a hardware security module, a
@@ -300,6 +334,7 @@ repeated.
 | `FieldName` | The signature field's name, `Signature1` by default. An empty signature field of that name is signed; otherwise a new field is added, and the name must be free, so give a second signature another name. |
 | `Appearance` | Draws the signature on the page. Without it a new field is invisible, and an existing field that has a box gets the default appearance. |
 | `Certification` | Makes this a certification signature |
+| `FieldLock` | The form fields nobody may change after this signature |
 | `Reason`, `Location`, `ContactInfo` | Shown by viewers |
 | `SignerName` | The signer's name; the certificate's common name when not set |
 | `SigningTime` | The claimed signing time; now when not set |
@@ -383,6 +418,5 @@ yourself gives a valid but untrusted signature.
 - Signature policies (PAdES-EPES) and checks of certificate policies
 - Judging how fresh revocation information is
 - VRI dictionaries in the document security store
-- Locking fields with a signature (FieldMDP); `PdfForm.Fill` obeys the locks a file has
 - Signing encrypted PDFs
 - Checking that changes made after a certification stay within what it allows

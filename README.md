@@ -448,6 +448,8 @@ SHA-256/384/512.
   the signature in its box.
 - **Certification.** `Certification = PdfCertificationLevel.FormFilling` makes the first signature the
   author's, and says which later changes keep the document valid.
+- **Locked fields.** `FieldLock = PdfFieldLock.Only("price")` (or `All`, `AllExcept`) locks what the signer agreed
+  to, while the next party fills the rest and signs in turn.
 - **Keys held elsewhere.** A smart card, an HSM, a cloud key vault or a signing service implements
   `IExternalSigner`: Arkki builds the signature and asks only for the signature of one hash.
   `PdfSigner.SignAsync(pdf, externalSigner, options)`.
@@ -463,7 +465,7 @@ SHA-256/384/512.
 A viewer shows a signature as trusted when the certificate comes from a CA it trusts (for Adobe, the AATL
 or EU trusted lists); a certificate you issued yourself gives a valid but untrusted signature. Not
 included: RSA-PSS with external signers, signature policies, judging how fresh revocation information is,
-locking fields with a signature, checking that changes after a certification stay within what it allows,
+checking that changes after a certification stay within what it allows,
 and signing encrypted files.
 
 ## Platforms and threads
