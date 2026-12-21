@@ -32,6 +32,7 @@ internal static class SignatureTrapTests
         LongLocks();
         ManySignatures(plain);
         RevokedInOneOfTwo(pki, roots, stamped);
+        PartialLists(pki, roots, stamped);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -275,9 +276,9 @@ internal static class SignatureTrapTests
         PdfRevocationStatus With(byte[] signed, string oid, byte[] value) => PdfSignatureVerifier.Verify(WithStore(signed, "", pki.PartialCrl(oid, value)), roots).Single().Revocation;
         Equal("a list of users' certificates", PdfRevocationStatus.Good, With(stamped, scope, Scope(w => w.WriteBoolean(true, Tag(1)))));
         Equal("a list of authorities' certificates only", PdfRevocationStatus.Unknown, With(stamped, scope, Scope(w => w.WriteBoolean(true, Tag(2)))));
-        Equal("a list for some reasons only", PdfRevocationStatus.Unknown, With(stamped, scope, Scope(w => w.WriteNamedBitList(X509KeyUsageFlags.CrlSign, Tag(3)))));
-        Equal("a list of other authorities' certificates", PdfRevocationStatus.Unknown, With(stamped, scope, Scope(w => w.WriteBoolean(true, Tag(4)))));
-        Equal("a list of changes to another", PdfRevocationStatus.Unknown, With(stamped, "2.5.29.27", [2, 1, 1]));
+        Equal("a list for some reasons only", PdfRevocationStatus.NotChecked, With(stamped, scope, Scope(w => w.WriteNamedBitList(X509KeyUsageFlags.CrlSign, Tag(3)))));
+        Equal("a list of other authorities' certificates", PdfRevocationStatus.NotChecked, With(stamped, scope, Scope(w => w.WriteBoolean(true, Tag(4)))));
+        Equal("a list of changes to another", PdfRevocationStatus.NotChecked, With(stamped, "2.5.29.27", [2, 1, 1]));
         Equal("the list the certificate names", PdfRevocationStatus.Good, With(addressed, scope, Point(TestPki.CrlUrl)));
         Equal("a part the certificate does not name", PdfRevocationStatus.Unknown, With(addressed, scope, Point("http://crl.arkki.test/other.crl")));
         Equal("partial list is no answer to the signer", "InvalidOperationException", Fails(() => Wait(PdfSigner.AddValidationDataAsync(stamped,

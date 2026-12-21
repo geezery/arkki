@@ -106,12 +106,19 @@ public sealed class HttpRevocationClient : IRevocationClient
     {
         ArgumentNullException.ThrowIfNull(certificate);
         var urls = new List<Uri>();
+        foreach (string text in CrlAddresses(certificate)) AddHttp(urls, text);
+        return urls;
+    }
+
+    /// <summary>The addresses of the revocation lists a certificate names, as it writes them.</summary>
+    internal static List<string> CrlAddresses(X509Certificate2 certificate)
+    {
+        var found = new List<string>();
         X509Extension? extension = certificate.Extensions["2.5.29.31"]; // cRLDistributionPoints
-        if (extension is null) return urls;
+        if (extension is null) return found;
         try
         {
             // SEQUENCE OF DistributionPoint { [0] { [0] fullName: GeneralNames { [6] URI … } } … }
-            var uri = new Asn1Tag(TagClass.ContextSpecific, 6);
             var first = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
             AsnReader points = new AsnReader(extension.RawData, AsnEncodingRules.BER).ReadSequence();
             while (points.HasData)
@@ -120,16 +127,24 @@ public sealed class HttpRevocationClient : IRevocationClient
                 if (!point.HasData || !point.PeekTag().HasSameClassAndValue(first)) continue;
                 AsnReader name = point.ReadSequence(first);
                 if (!name.HasData || !name.PeekTag().HasSameClassAndValue(first)) continue;
-                AsnReader names = name.ReadSequence(first);
-                while (names.HasData)
-                {
-                    if (names.PeekTag().HasSameClassAndValue(uri)) AddHttp(urls, names.ReadCharacterString(UniversalTagNumber.IA5String, uri));
-                    else names.ReadEncodedValue();
-                }
+                found.AddRange(Addresses(name.ReadSequence(first)));
             }
         }
         catch (AsnContentException) { }
-        return urls;
+        return found;
+    }
+
+    /// <summary>The addresses among the names of a distribution point.</summary>
+    internal static List<string> Addresses(AsnReader names)
+    {
+        var uri = new Asn1Tag(TagClass.ContextSpecific, 6);
+        var found = new List<string>();
+        while (names.HasData)
+        {
+            if (names.PeekTag().HasSameClassAndValue(uri)) found.Add(names.ReadCharacterString(UniversalTagNumber.IA5String, uri));
+            else names.ReadEncodedValue();
+        }
+        return found;
     }
 
     private static void AddHttp(List<Uri> urls, string text)
