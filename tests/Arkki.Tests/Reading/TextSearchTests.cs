@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Arkki.Pdf;
 using Arkki.Pdf.Reading;
@@ -186,6 +187,7 @@ internal static class TextSearchTests
         // Python's own table, for every character both know (a newer Unicode only adds characters).
         const string script = """
             import sys, unicodedata as u
+            print(u.unidata_version)
             for c in range(0x110000):
                 if 0xD800 <= c < 0xE000 or u.category(chr(c)) == 'Cn': continue
                 d = u.normalize('NFKD', chr(c))
@@ -193,12 +195,18 @@ internal static class TextSearchTests
             """;
         if (External.Run("python3", [], "-c", script) is { Exit: 0 } python)
         {
-            string? wrong = python.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(line =>
+            string[] lines = python.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            // The table is Unicode 16's. A Python with a newer Unicode also lists characters added since, which the
+            // table rightly does not know: those it leaves as they are (no decomposition, class 0) are passed over.
+            bool newer = int.Parse(lines[0].Split('.')[0], CultureInfo.InvariantCulture) > 16;
+            string? wrong = lines.Skip(1).FirstOrDefault(line =>
             {
                 string[] f = line.Split(' ');
                 int c = Convert.ToInt32(f[0], 16);
+                string own = char.ConvertFromUtf32(c);
+                if (newer && UnicodeFolding.CombiningClass(c) == 0 && Decomposed(own) == own) return false;
                 string expected = string.Concat(f[2..].Select(x => char.ConvertFromUtf32(Convert.ToInt32(x, 16))));
-                return UnicodeFolding.CombiningClass(c) != int.Parse(f[1]) || Decomposed(char.ConvertFromUtf32(c)) != expected;
+                return UnicodeFolding.CombiningClass(c) != int.Parse(f[1], CultureInfo.InvariantCulture) || Decomposed(own) != expected;
             });
             Check("the folding table agrees with Python's", wrong is null, wrong);
         }
