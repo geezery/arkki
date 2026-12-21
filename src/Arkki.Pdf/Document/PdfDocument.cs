@@ -403,7 +403,10 @@ public sealed partial class PdfDocument
     {
         ctx.WriteFieldTree();
         var imported = new List<string>();
-        string sourceFonts = "";
+        // The fonts the fields' /DA name. When two forms use a name for different fonts, the first form's is kept.
+        var sourceFonts = new ByteBuf(64);
+        var fontNames = new HashSet<string>(StringComparer.Ordinal) { "Helv", "ZaDb" };
+        if (ctx.UsedFieldFont) fontNames.Add(AppearanceFont.ResourceName);
         if (importer is not null)
         {
             foreach (PdfReader r in _readers)
@@ -412,14 +415,10 @@ public sealed partial class PdfDocument
                 if (r.Resolve(form.Get("Fields")) is PdfArray fields)
                     foreach (PdfValue f in fields.Items)
                         if (flattening?.IsGone(r, f) != true) imported.Add(importer.MapValue(r, f));
-                if (sourceFonts.Length == 0 && r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
-                {
-                    var fb = new ByteBuf(64);
+                if (r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
                     foreach (var e in fd.Entries)
-                        if (e.Key is not ("Helv" or "ZaDb") && !(e.Key == AppearanceFont.ResourceName && ctx.UsedFieldFont))
-                            fb.Ascii(" /").Ascii(e.Key).Sp().Ascii(importer.MapValue(r, e.Value));
-                    sourceFonts = Encoding.Latin1.GetString(fb.Span);
-                }
+                        if (fontNames.Add(e.Key))
+                            sourceFonts.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp().Ascii(importer.MapValue(r, e.Value));
             }
         }
         if (ctx.NewFields.Count == 0 && imported.Count == 0) return;
@@ -428,7 +427,7 @@ public sealed partial class PdfDocument
         foreach (string f in imported) b.Ascii(f).Sp();
         b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R");
         if (ctx.UsedFieldFont) b.Sp().Ascii(ctx.FieldFont!.Entry);
-        b.Ascii(sourceFonts)
+        b.Bytes(sourceFonts.Span)
             .Ascii(" >> >> /DA (/Helv 0 Tf 0 g)").Ascii(ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
     }
 
