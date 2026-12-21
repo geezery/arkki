@@ -34,7 +34,8 @@ internal sealed class Decryptor
         _revision = (resolve(enc.Get("R")) as PdfNumber)?.IntValue ?? 0;
         // 40 bits is the standard's default for the old ciphers; AES-128 (V 4) has one length, which not every program repeats.
         int lengthBits = (resolve(enc.Get("Length")) as PdfNumber)?.IntValue ?? (v == 4 ? 128 : 40);
-        Permissions = (resolve(enc.Get("P")) as PdfNumber)?.IntValue ?? 0;
+        // Thirty-two bits, which some programs write without a sign: 4294967292 is -4.
+        Permissions = unchecked((int)((resolve(enc.Get("P")) as PdfNumber)?.LongValue ?? 0));
         EncryptMetadata = resolve(enc.Get("EncryptMetadata")) is not PdfBool { Value: false };
         byte[] o = (resolve(enc.Get("O")) as PdfString)?.Bytes ?? [];
         byte[] u = (resolve(enc.Get("U")) as PdfString)?.Bytes ?? [];

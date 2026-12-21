@@ -70,7 +70,7 @@ internal static class EncryptionTests
         OldDictionaries();
     }
 
-    /// <summary>Encryption dictionaries of other programs: a length left out.</summary>
+    /// <summary>Encryption dictionaries of other programs: a length left out, and permissions without a sign.</summary>
     private static void OldDictionaries()
     {
         static byte[] Edited(string name, string from, string to)
@@ -80,6 +80,7 @@ internal static class EncryptionTests
             return Encoding.Latin1.GetBytes(text.Replace(from, to));
         }
         Check("AES-128 without /Length", PdfReader.Open(Edited("encrypted-aes-128", " /Length 128", "            "), "user").ExtractText(0).Contains("First page"));
+        Check("permissions as an unsigned number", PdfReader.Open(Edited("encrypted-rc4-128", "/P -4 ", "/P 4294967292 "), "user").ExtractText(0).Contains("First page"));
     }
 
     private static byte[] PdfDocumentFrom(byte[] file, string password) => PdfDocument.Open(file, password).ToArray();
