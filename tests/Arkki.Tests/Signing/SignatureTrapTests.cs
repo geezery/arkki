@@ -25,6 +25,7 @@ internal static class SignatureTrapTests
         byte[] stamped = Wait(PdfSigner.SignAsync(SigningTests.SampleDocument(), pki.Signer, new PdfSignatureOptions { Timestamp = pki.TimestampAuthority() }));
         Wrapped(plain);
         CarriesItsOwnContent(pki, plain);
+        UntrustedAuthority(pki, roots);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();

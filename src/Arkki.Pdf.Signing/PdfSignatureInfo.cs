@@ -102,7 +102,10 @@ public sealed record PdfSignatureInfo
 /// <summary>What <see cref="PdfSignatureVerifier.VerifyAsync"/> checks against.</summary>
 public sealed class PdfVerificationOptions
 {
-    /// <summary>Root certificates to build chains to; null skips the chain check.</summary>
+    /// <summary>
+    /// Root certificates to build chains to; null skips the chain check. Include the time-stamping authority's root: when
+    /// roots are given, a timestamp proves a time only if its authority chains to one of them too.
+    /// </summary>
     public X509Certificate2Collection? TrustedRoots { get; init; }
 
     /// <summary>
