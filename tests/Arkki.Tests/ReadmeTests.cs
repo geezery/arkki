@@ -47,6 +47,25 @@ internal static class ReadmeTests
             FlowDocument.RenderAll(doc, report, appendix);
             FlowMeasure measure = report.Measure();
             Check("README: a measured flow reports its pages and the room left", measure.PageCount == 1 && measure.LastPageFree > 0);
+            Check("README: a diagnosed flow reports its pages", report.Diagnose().ToString().StartsWith("Page 1:", StringComparison.Ordinal));
+
+            // 1.2: columns, decimals, groups.
+            _ = new TableColumn(Len.Auto());
+            _ = Len.Star() with { Min = Unit.Mm(40) };
+            _ = new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' };
+            var bold = body with { Bold = true };
+            var grouped = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)]);
+            grouped.AddGroup(bold, "Konepaja Oy", "Konepaja Oy (continued)");
+            grouped.AddRow(body, "Machining", "258,00");
+            grouped.EndGroup(bold, "Subtotal", "378,00");
+            Equal("README: a group adds its header and subtotal", 3, grouped.RowCount);
+
+            // 1.2: fonts and images.
+            Check("README: coverage checks", TestData.Regular.MissingCharacters("Matti").Count == 0 && fonts.Coverage("Matti").IsComplete && doc.FontUsage.Count > 0);
+            PdfImage photo = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath));
+            _ = new ImageBox(photo, 100, 100) { Fit = ImageFit.Cover };
+            _ = new ImageBox(photo, 100, 100) { Crop = new ImageCrop(0.1, 0, 0.1, 0) };
+            new PdfDocument().Form.FieldFont = TestData.Regular;
         }
         PdfFont symbols = doc.AddFont(TestData.Regular);
         _ = new FontFamily(fonts.Regular, fonts.Bold) { Fallbacks = [new FontFamily(symbols, symbols)] };

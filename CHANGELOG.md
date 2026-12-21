@@ -5,8 +5,39 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+The reader learns what received files hold (text across runs, annotations, page labels, destinations, page boxes and
+what they could make a viewer do) and takes limits of the application's own; signatures can lock fields and say
+whether later changes were allowed; form fields write any language; tables size columns to their content, line
+numbers up and keep groups of rows together; templates get themes and shared parts; a layout says why each page
+ended; and the documentation gains a generated API reference and examples that are compiled and run.
+Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.1.0.
+
 ### Added
 
+- `PdfForm.FieldFont`: text fields, combo boxes and list boxes draw their values in a TrueType font, embedded once
+  as a subset, instead of Helvetica's Western European characters, in new files, in opened files and in the
+  appearances `PdfForm.Fill` appends. Created fields also type in it; a fill leaves a field's typing font as it was,
+  so it stays within what form filling allows.
+- `TrueTypeFont.MissingCharacters`, `FontFamily.Coverage` (`FontCoverage`) and `PdfDocument.FontUsage`
+  (`PdfFontUsage`): which characters a font lacks, which a fallback family draws, and what each font of a document
+  drew and lacked.
+- `ImageBox.Fit = ImageFit.Cover` fills the box and cuts off the overflow; `ImageBox.Crop` (`ImageCrop`) cuts
+  fractions off each side first. Templates take `"fit"` and `"crop"`.
+- `Len.Auto` sizes a table column, or a `Row` cell, to its content, measured once over the whole table; `Len.Min`
+  and `Len.Max` hold a share or an automatic width between limits.
+- `TableColumn.DecimalSeparator` lines numbers up on ',' or '.' in the body, footer and opening rows.
+- `Table.AddGroup` and `Table.EndGroup`: groups of rows whose header stays with the first row and is repeated (or a
+  "continued" row) on the pages the group goes on to, and whose closing row, such as a subtotal, stays with the last.
+- Templates: `"auto"`, `"minWidth"`, `"maxWidth"` and `"decimal"` on table columns, and `{"group": {...}}` rows.
+- `TemplateTheme`: named colours and sizes a template uses as `"@name"` wherever a colour, a length or a number goes;
+  a template may give defaults under `"theme"`, and `TemplateResources.Theme` overrides them for each brand or tenant.
+- Template parts: an element kept once and used by name with `{"type": "part"}`, from the template's own `"parts"` or
+  the application's `TemplateResources.AddPart`, with `"with"` for values of its own. A part that uses itself is
+  refused, and parts count against the element limit.
+- `FlowDocument.Diagnose` (`LayoutReport`, `PageReport`, `PageBreakStep`, `PageBreakKind`): each page's room and use,
+  and why it ended: what split or moved, at which row or line, the height it needed and the room left.
 - `PdfReaderOptions`: limits stricter than the reader's own, for a service that takes files from anywhere. It
   limits the bytes one stream and all streams together may decode to, the objects, the pages, the nesting and the
   characters of a page, and carries the password. `PdfReader.Open` and `PdfDocument.Open` take it. A file over a
@@ -34,6 +65,15 @@ project uses [semantic versioning](https://semver.org/).
 - `PdfSignatureInfo.LaterChanges` tells whether what was added to a file after a signature is allowed by its
   signatures: `None`, `Permitted`, `NotPermitted` or `Unknown`, with the reasons in `LaterChangeProblems`. Every
   update is compared with the version before it, object by object, against a list of what is allowed.
+
+- Documentation: `docs/wiki/API-*.md`, an API reference of every public type and member generated from the code and
+  kept in step with it by a test; wiki examples that are compiled and run by the tests; new pages on tables,
+  diagnostics, reading files, the security model, a cookbook, concepts, performance, migrating from PDFsharp and
+  MigraDoc, and a glossary.
+
+### Changed
+
+- Positional records (`Color`, `TextStyle`, `TextSpan`, `FontFamily`, `Len`, `RowStyle`) document their parameters.
 
 ### Fixed
 
@@ -291,6 +331,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.2.0]: https://github.com/geezery/arkki/releases/tag/v1.2.0
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
 [1.0.0-rc.2]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2

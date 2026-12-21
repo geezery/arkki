@@ -29,6 +29,7 @@ The same packages are attached to every [GitHub release](https://github.com/geez
 with checksums and build provenance, for installing from a local folder.
 
 [Homepage](https://geezery.github.io/arkki/) · [Wiki](https://github.com/geezery/arkki/wiki) ·
+[API reference](https://github.com/geezery/arkki/wiki/API-Reference) · [Cookbook](https://github.com/geezery/arkki/wiki/Cookbook) ·
 [Changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) · [Contributing](https://github.com/geezery/arkki/blob/main/CONTRIBUTING.md) · [Security](https://github.com/geezery/arkki/blob/main/SECURITY.md)
 
 ## Why Arkki exists
@@ -103,11 +104,19 @@ Text and layout:
 - Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
   cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
   (`VerticalAlign`). A row taller than a page splits between its lines.
+- Columns sized to their content: `new TableColumn(Len.Auto())`, held between limits with
+  `Len.Star() with { Min = Unit.Mm(40) }`. Numbers lined up on the decimal comma:
+  `new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }`.
+- Groups of rows: `table.AddGroup(bold, "Konepaja Oy", "Konepaja Oy (continued)")`, the lines, then
+  `table.EndGroup(bold, "Subtotal", "378,00")`. The header never ends a page alone, is repeated on the pages the
+  group goes on to, and the subtotal stays with the group's last line. See [Tables](https://github.com/geezery/arkki/wiki/Tables).
 - A table's `Footer` and `Opening` add a row to the bottom and the top of each page's part, for a total
   carried forward: `table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)]`.
 - Sections: `FlowDocument.RenderAll(doc, report, appendix)` renders several flows, each with its own page size,
   margins, header and footer, as one document with one page numbering.
 - `flow.Measure()` paginates without drawing: `PageCount`, and `LastPageFree`, the room left on the last page.
+  `Console.WriteLine(flow.Diagnose())` tells why each page ended: what split or moved to the next page, at
+  which row or line, the height it needed and the room that was left.
 - What is asked to stay whole but is taller than a page breaks as a last resort instead of failing.
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
   `PageBreak`, images and barcodes in the flow.
@@ -184,6 +193,10 @@ template.Bind(resources, data).RenderTo(doc);
   when a tenant saves it.
 - `DocumentTemplate.From` writes a tree built in code as a template to start from. What is code, such as a
   `Custom` element, is refused with `NotSupportedException`.
+- One template, many brands: a theme names colours and sizes that the template uses as `"@primary"`,
+  `"@heading"`, and each tenant's `TemplateResources.Theme` supplies its own. Parts kept once and used by name
+  (`{"type": "part", "name": "address", "with": {...}}`, `TemplateResources.AddPart`) share a letterhead or an
+  address block between all your templates.
 
 The format is described in the wiki: [Templates](https://github.com/geezery/arkki/wiki/Templates).
 
@@ -194,10 +207,12 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
-  character and the font instead.
+  character and the font instead. `font.MissingCharacters(name)`, `family.Coverage(name)` and `doc.FontUsage`
+  tell before and after which letters a font lacks.
 - PNG (with transparency as a soft mask, interlaced or not) and JPEG. PNGs are stored in the cheapest lossless
   form; `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints. A JPEG photo is
-  drawn upright, the way its EXIF orientation says.
+  drawn upright, the way its EXIF orientation says. `new ImageBox(photo, w, h) { Fit = ImageFit.Cover }` fills a
+  frame and cuts off the overflow; `Crop = new ImageCrop(0.1, 0, 0.1, 0)` cuts the sides away first.
 - A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
   exists only as vector art. It is stored once per document and stays sharp at any size.
 - Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
@@ -387,7 +402,8 @@ Text fields, check boxes, radio buttons, combo boxes and list boxes are read, fi
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
 with the same group name form one field, on one page or several. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
-Western European characters. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
+Western European characters, unless `doc.Form.FieldFont` (or `form.FieldFont` in a fill) names a TrueType font:
+then values in any language the font covers. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
 
 - **Flattening.** `Form.Flatten()` paints what every field shows into its page and removes the field. Signature
   fields stay, so the flattened file can still be signed in its box; name one in `Flatten(names)` to flatten it
@@ -496,6 +512,16 @@ Bad arguments fail at once with `ArgumentException` and its kin. A file that can
 (a feature Arkki does not read), never with another exception or a hang. The test suite mutates every sample
 file thousands of times and tries hand-made traps: deep nesting, reference cycles, huge counts and lengths,
 and a decompression bomb (streams decoding past 256 MB are refused). A JSON template is read the same way.
+
+## Documentation
+
+- [The wiki](https://github.com/geezery/arkki/wiki): guides for layout, tables, templates, forms, reading,
+  editing, signing, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
+  a glossary, and a guide for moving from PDFsharp and MigraDoc. Its code examples are compiled and run by the
+  test suite, so they work with the version they describe.
+- [The API reference](https://github.com/geezery/arkki/wiki/API-Reference): every public type and member, generated
+  from the code and kept in step with it by a test. The same documentation ships in the packages for your IDE.
+- [`docs/DESIGN.md`](https://github.com/geezery/arkki/blob/main/docs/DESIGN.md): how the parts fit, for contributors.
 
 ## Not included
 
