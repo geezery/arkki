@@ -5,6 +5,34 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-22
+
+Completes the layout and template work of 1.2: striped rows, font roles in themes and themes stored as data, a decimal
+separator from the data, element positions and overflow in the layout report, and the picture's place in its frame.
+It adds API under a patch number on purpose and breaks nothing: a document or template that uses none of it is written
+byte for byte as by 1.1.0 and 1.2.0, which a corpus of documents in the tests now proves against the 1.1.0 source.
+
+### Added
+
+- `Table.Stripes` (`RowStripes`): backgrounds that alternate over the body rows, counted by the row's place in the
+  table so the colours hold across page breaks, and starting again in each group. Templates take `"stripes"`.
+- `TemplateTheme.SetFont` and `"font": "@role"`: a theme maps a font role to a font the application supplies; a
+  template's `"theme"` takes `"fonts"`. `TemplateTheme.Parse` and `ToJson` keep a theme as JSON, in the form of a
+  template's `"theme"` block, with the same checks and messages.
+- `"decimal": "{{separator}}"`: a column's decimal separator from the data, so one template serves languages that
+  write `,` and `.`.
+- `Arkki.Samples.Report`: an account statement of several pages from one template and a shared letterhead part, with
+  groups, automatic and decimal columns, stripes, carried totals and two companies' themes.
+- Documentation: the template format's version rule (it stays 1 while keys only add) and the release that first
+  reads each key; striped rows, numbers that wrap and the separator from the data; font roles, a theme stored as
+  data, and what a theme cannot change.
+
+### Changed
+
+- A mistake inside a part names the place the part is used as well as the place inside it; the element-limit message
+  names parts as well as repeats.
+
+
 ## [1.2.0] - 2026-12-22
 
 The reader learns what received files hold (text across runs, annotations, page labels, destinations, page boxes and
@@ -337,6 +365,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.2.1]: https://github.com/geezery/arkki/releases/tag/v1.2.1
 [1.2.0]: https://github.com/geezery/arkki/releases/tag/v1.2.0
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
