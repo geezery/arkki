@@ -113,6 +113,11 @@ public sealed partial class TrueTypeFont
             _loca = new uint[GlyphCount + 1];
             for (int g = 0; g <= GlyphCount; g++)
                 _loca[g] = locaFormat == 0 ? (uint)U16(loca + g * 2) * 2 : U32(loca + g * 4);
+            // Each glyph's data must lie inside the glyph table, in order: the subset copies these ranges as they are.
+            uint glyfLength = _tables.TryGetValue("glyf", out var glyfTable) ? (uint)glyfTable.Length : throw new InvalidDataException("The font has no glyph data (glyf table).");
+            for (int g = 0; g < GlyphCount; g++)
+                if (_loca[g + 1] < _loca[g] || _loca[g + 1] > glyfLength)
+                    throw new InvalidDataException($"The font's glyph {g} lies outside its glyph data (the loca table is damaged).");
         }
 
         ParseCmap(Table("cmap"));
@@ -251,8 +256,9 @@ public sealed partial class TrueTypeFont
             int g = stack.Pop();
             int start = glyf + (int)_loca[g], len = (int)(_loca[g + 1] - _loca[g]);
             if (len < 10 || I16(start) >= 0) continue; // empty or simple glyph
-            int p = start + 10;
-            while (true)
+            int p = start + 10, end = start + len;
+            // A composite glyph's parts are read within its own bytes: a damaged one ends where its data does.
+            while (p + 4 <= end)
             {
                 int flags = U16(p), component = U16(p + 2);
                 if ((uint)component < (uint)GlyphCount && !keep[component]) { keep[component] = true; stack.Push(component); }
