@@ -89,8 +89,9 @@ public sealed class Row : Element
             if (r.Status != LayoutStatus.Full && (cell is null || (r.Started && cell.Kind != PageBreakKind.Split)))
                 cell = new BreakNote(r.Started ? PageBreakKind.Split : PageBreakKind.MovedWhole, this, i, _cells.Count, height)
                     { Element = _cells[i].Child, Width = widths[i], Page = page, Inner = r.Note };
-            // A cell that is done leaves an empty one behind, so the others keep their places.
-            rest.Add(_cells[i].Width, r.Status == LayoutStatus.Full ? new Spacer(0) : r.Remainder ?? _cells[i].Child);
+            // A cell that is done leaves an empty one behind, so the others keep their places. One that started and has
+            // nothing left is done too: a page break, which would otherwise break every page after this one as well.
+            rest.Add(_cells[i].Width, r.Status == LayoutStatus.Full ? new Spacer(0) : r.Remainder ?? (r.Started ? new Spacer(0) : _cells[i].Child));
             x += widths[i] + Spacing;
         }
         // The parts of a broken row hang from its top, each where its text continues.
