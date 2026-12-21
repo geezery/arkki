@@ -21,19 +21,29 @@ internal sealed class TemplateNode
     private readonly TemplateNode? _parent;
     private readonly string? _key;
     private readonly int _index;
+    private readonly string _rootName = "$";
     private ulong _used;
 
     /// <summary>The root of a template.</summary>
     public TemplateNode(JsonElement root) => (_json, _index) = (root, -1);
 
+    /// <summary>The root of a part of a template, named in messages as <paramref name="rootName"/>, read with <paramref name="theme"/>.</summary>
+    public TemplateNode(JsonElement root, string rootName, TemplateTheme? theme) => (_json, _index, _rootName, Theme) = (root, -1, rootName, theme);
+
     private TemplateNode(JsonElement json, TemplateNode parent, string key, int index) =>
-        (_json, _parent, _key, _index) = (json, parent, key, index);
+        (_json, _parent, _key, _index, Theme) = (json, parent, key, index, parent.Theme);
+
+    /// <summary>
+    /// The colours and sizes <c>"@name"</c> stands for; set on the root before anything below it is read, and passed
+    /// on to every value below.
+    /// </summary>
+    public TemplateTheme? Theme { get; set; }
 
     /// <summary>A fresh view of the same value, for reading it again: a repeated row is read once for each item.</summary>
-    public TemplateNode Again() => _parent is null ? new TemplateNode(_json) : new TemplateNode(_json, _parent, _key!, _index);
+    public TemplateNode Again() => _parent is null ? new TemplateNode(_json, _rootName, Theme) : new TemplateNode(_json, _parent, _key!, _index);
 
     /// <summary>Where the value is, as a JSON path. Built only for a message, since most templates are fine.</summary>
-    public string Path => _parent is null ? "$" : _index < 0 ? $"{_parent.Path}.{_key}" : $"{_parent.Path}.{_key}[{_index}]";
+    public string Path => _parent is null ? _rootName : _index < 0 ? $"{_parent.Path}.{_key}" : $"{_parent.Path}.{_key}[{_index}]";
 
     /// <summary>A complaint about this value.</summary>
     public InvalidDataException Error(string message, Exception? inner = null) => new($"Template, at {Path}: {message}", inner);
@@ -42,6 +52,9 @@ internal sealed class TemplateNode
     public InvalidDataException Error(string key, string message) => new($"Template, at {Path}.{key}: {message}");
 
     private InvalidDataException ErrorAt(string? key, string message) => key is null ? Error(message) : Error(key, message);
+
+    /// <summary>The JSON value itself, to keep a part of the template for reading later.</summary>
+    public JsonElement Json => _json;
 
     /// <summary>True for a JSON string.</summary>
     public bool IsString => _json.ValueKind == JsonValueKind.String;
@@ -183,6 +196,9 @@ internal sealed class TemplateNode
     public Color? Color(string key)
     {
         if (!Find(key, out JsonElement v)) return null;
+        if (ThemeName(v) is { } name)
+            return Theme is not null && Theme.TryGetColor(name, out Color themed) ? themed
+                : throw Error(key, $"no colour is named '{name}'; {Theme?.Describe(colors: true) ?? "there is no theme"}.");
         if (v.ValueKind == JsonValueKind.String && v.GetString() is ['#', _, _, _, _, _, _] hex
             && int.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int rgb))
             return new Color(((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0);
@@ -215,8 +231,22 @@ internal sealed class TemplateNode
     private string ParseString(JsonElement v, string? key) =>
         v.ValueKind == JsonValueKind.String ? v.GetString()! : throw ErrorAt(key, "must be a text.");
 
+    /// <summary>The name after the '@' of a value that refers to the theme, such as "@primary"; null for any other value.</summary>
+    private static string? ThemeName(JsonElement v) =>
+        v.ValueKind == JsonValueKind.String && v.GetString() is ['@', .. var name] ? name : null;
+
+    private double ThemeSize(string name, string? key) =>
+        Theme is not null && Theme.TryGetSize(name, out double points) ? points
+            : throw ErrorAt(key, $"no size is named '{name}'; {Theme?.Describe(colors: false) ?? "there is no theme"}.");
+
     private double ParseNumber(JsonElement v, string? key, double min, double max)
     {
+        if (ThemeName(v) is { } name)
+        {
+            double themed = ThemeSize(name, key);
+            return themed >= min && themed <= max ? themed
+                : throw ErrorAt(key, $"the theme's '{name}' is {Invariant(themed)}; this must be a number from {Invariant(min)} to {Invariant(max)}.");
+        }
         if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out double n) || !(n >= min && n <= max))
             throw ErrorAt(key, $"must be a number from {Invariant(min)} to {Invariant(max)}.");
         return n;
@@ -225,7 +255,8 @@ internal sealed class TemplateNode
     private double ParseLength(JsonElement v, string? key)
     {
         double points = double.NaN;
-        if (v.ValueKind == JsonValueKind.Number) v.TryGetDouble(out points);
+        if (ThemeName(v) is { } name) points = ThemeSize(name, key);
+        else if (v.ValueKind == JsonValueKind.Number) v.TryGetDouble(out points);
         else if (v.ValueKind == JsonValueKind.String)
         {
             ReadOnlySpan<char> text = v.GetString();

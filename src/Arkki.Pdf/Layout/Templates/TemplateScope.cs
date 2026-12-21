@@ -42,8 +42,36 @@ internal sealed class TemplateScope
         Check = from.Check;
         _styles = from._styles;
         Page = from.Page;
+        Parts = from.Parts;
+        Theme = from.Theme;
         _data.AddRange(frames);
     }
+
+    /// <summary>The parts the template defines under <c>"parts"</c>, by name; they come before the application's.</summary>
+    public Dictionary<string, System.Text.Json.JsonElement> Parts { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>The theme in force: the template's own values with the application's laid on top.</summary>
+    public TemplateTheme? Theme { get; init; }
+
+    // The parts being read, innermost last: a part that uses itself, directly or through others, is refused.
+    private readonly List<string> _openParts = [];
+
+    /// <summary>Starts reading a part; pair with <see cref="LeavePart"/>.</summary>
+    public void EnterPart(TemplateNode use, string name)
+    {
+        if (_openParts.Contains(name))
+            throw use.Error("name", $"the part '{name}' uses itself: {string.Join(" → ", _openParts)} → {name}.");
+        _openParts.Add(name);
+    }
+
+    /// <summary>Ends reading the part <see cref="EnterPart"/> started.</summary>
+    public void LeavePart() => _openParts.RemoveAt(_openParts.Count - 1);
+
+    /// <summary>Puts values in front of the others while a part is read; pair with <see cref="PopData"/>.</summary>
+    public void PushData(TemplateData data) => _data.Add(data);
+
+    /// <summary>Takes away the values <see cref="PushData"/> put in front.</summary>
+    public void PopData() => _data.RemoveAt(_data.Count - 1);
 
     /// <summary>The data in view right now, outermost first: kept to read something later as if it stood here.</summary>
     public TemplateData[] Frames() => [.. _data];

@@ -30,20 +30,38 @@ internal static partial class TemplateCodec
         if (version > Version)
             throw new NotSupportedException($"The template is of format version {version}; this version of Arkki reads up to {Version}.");
 
+        // The theme comes first: anything below may refer to it with "@name".
+        TemplateTheme? theme = ReadTheme(root.Child("theme"))?.With(resources.Theme) ?? resources.Theme;
+        root.Theme = theme;
+        var parts = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (root.Child("parts") is { } defined)
+        {
+            foreach (var (name, value) in defined.Members())
+            {
+                if (!TemplateText.IsName(name)) throw defined.Error($"'{Shorten(name)}' cannot name a part: use letters, digits, '_', '.' or '-'.");
+                if (!value.IsObject) throw value.Error("a part is one element, written as a JSON object.");
+                if (!parts.TryAdd(name, value.Json)) throw value.Error("the part is defined twice.");
+            }
+        }
+
         var styles = new Dictionary<string, TextStyle>(StringComparer.Ordinal);
-        var scope = new TemplateScope(resources, data, styles, null);
-        if (root.Child("styles") is { } defined)
+        var scope = new TemplateScope(resources, data, styles, null) { Parts = parts, Theme = theme };
+        if (root.Child("styles") is { } definedStyles)
         {
             // In the order written: a style may build on one above it, or on one the application supplies.
             var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (name, value) in defined.Members())
+            foreach (var (name, value) in definedStyles.Members())
             {
-                if (!TemplateText.IsName(name)) throw defined.Error($"'{Shorten(name)}' cannot name a style: use letters, digits, '_', '.' or '-'.");
+                if (!TemplateText.IsName(name)) throw definedStyles.Error($"'{Shorten(name)}' cannot name a style: use letters, digits, '_', '.' or '-'.");
                 if (!names.Add(name)) throw value.Error("the style is defined twice.");
                 if (value.IsString) throw value.Error("a style is defined by an object with a \"font\" or a \"base\".");
                 scope.DefineStyle(name, ReadStyle(value, scope));
             }
         }
+
+        // A check reads every part the template defines, also those nothing uses yet.
+        if (scope.Check)
+            foreach (var (name, part) in parts) ReadPartBody(scope, root, name, part, $"$.parts.{name}");
 
         Element content = ReadOne(root.Required("content"), scope);
         var plain = new FlowDocument { Content = content };
@@ -91,8 +109,8 @@ internal static partial class TemplateCodec
         return new FlowDocument
         {
             PageWidth = width, PageHeight = height, Margins = margins,
-            Header = PageElement(header, resources, data, styles),
-            Footer = PageElement(footer, resources, data, styles),
+            Header = PageElement(header, scope, resources, data, styles),
+            Footer = PageElement(footer, scope, resources, data, styles),
             Content = content,
             HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
             PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
@@ -104,12 +122,83 @@ internal static partial class TemplateCodec
     /// <c>{{pages}}</c> differ from page to page. It is read once here too, so that a mistake in it stops
     /// the binding and not the rendering.
     /// </summary>
-    private static Func<PageContext, Element?>? PageElement(TemplateNode? node, TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles)
+    private static Func<PageContext, Element?>? PageElement(TemplateNode? node, TemplateScope content, TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles)
     {
         if (node is null) return null;
-        Element? Build(PageContext page) => Read(node.Again(), new TemplateScope(resources, data, styles, page));
+        Element? Build(PageContext page) => Read(node.Again(), new TemplateScope(resources, data, styles, page) { Parts = content.Parts, Theme = content.Theme });
         Build(new PageContext(1, 1));
         return Build;
+    }
+
+    // "theme": {"colors": {"primary": "#19416e"}, "sizes": {"heading": 18, "gap": "4mm"}}
+    private static TemplateTheme? ReadTheme(TemplateNode? n)
+    {
+        if (n is null) return null;
+        var theme = new TemplateTheme();
+        if (n.Child("colors") is { } colors)
+            foreach (var (name, _) in colors.Members())
+            {
+                if (!TemplateText.IsName(name)) throw colors.Error($"'{Shorten(name)}' cannot name a colour: use letters, digits, '_', '.' or '-'.");
+                theme.SetColor(name, colors.Color(name)!.Value);
+            }
+        if (n.Child("sizes") is { } sizes)
+            foreach (var (name, _) in sizes.Members())
+            {
+                if (!TemplateText.IsName(name)) throw sizes.Error($"'{Shorten(name)}' cannot name a size: use letters, digits, '_', '.' or '-'.");
+                theme.SetSize(name, sizes.Length(name)!.Value);
+            }
+        n.Done();
+        return theme;
+    }
+
+    // {"type": "part", "name": "address", "with": {"name": "{{buyerName}}", "street": "{{buyerStreet}}"}}
+    private static Element ReadPart(TemplateNode n, TemplateScope s)
+    {
+        string name = n.RequiredString("name");
+        if (!TemplateText.IsName(name)) throw n.Error("name", "must be the name of a part.");
+        JsonElement json;
+        string where;
+        if (s.Parts.TryGetValue(name, out json)) where = $"$.parts.{name}";
+        else if (s.Resources.TryGetPart(name, out json)) where = $"part '{name}'";
+        else
+        {
+            string own = s.Parts.Count == 0 ? "the template defines no parts" : $"the template defines: {string.Join(", ", s.Parts.Keys.Take(20))}";
+            throw n.Error("name", $"no part is named '{Shorten(name)}'; {own}, and {s.Resources.DescribeParts()}.");
+        }
+
+        // "with" gives the part values of its own, filled in where it is used: one address block for the seller and the buyer.
+        TemplateData? with = null;
+        if (n.Child("with") is { } given)
+        {
+            with = new TemplateData();
+            foreach (var (key, value) in given.Members())
+            {
+                if (!TemplateText.IsName(key)) throw given.Error($"'{Shorten(key)}' cannot name a value: use letters, digits, '_', '.' or '-'.");
+                with.Set(key, s.Expand(value));
+            }
+        }
+        if (with is not null) s.PushData(with);
+        try
+        {
+            return ReadPartBody(s, n, name, json, where);
+        }
+        finally
+        {
+            if (with is not null) s.PopData();
+        }
+    }
+
+    private static Element ReadPartBody(TemplateScope s, TemplateNode use, string name, JsonElement json, string where)
+    {
+        s.EnterPart(use, name);
+        try
+        {
+            return ReadOne(new TemplateNode(json, where, s.Theme), s);
+        }
+        finally
+        {
+            s.LeavePart();
+        }
     }
 
     /// <summary>Writes a document as a template. The header and footer come as elements, because the document's own are code.</summary>

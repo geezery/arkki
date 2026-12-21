@@ -33,6 +33,36 @@ public sealed class TemplateResources
     /// <summary>Supplies the hyphenation rules a template calls <paramref name="name"/>.</summary>
     public TemplateResources AddHyphenator(string name, IHyphenator hyphenator) { _hyphenators.Add(name, hyphenator); return this; }
 
+    /// <summary>
+    /// The colours and sizes that <c>"@name"</c> stands for in a template; they take the place of the template's own
+    /// <c>"theme"</c> values of the same name. Null (the default) leaves the template's own.
+    /// </summary>
+    public TemplateTheme? Theme { get; set; }
+
+    /// <summary>
+    /// Supplies a part that templates use by <paramref name="name"/> with <c>{"type": "part", "name": "…"}</c>: an
+    /// element kept once and shared by many templates, such as a letterhead, an address block or a footer with the
+    /// company's details. <paramref name="json"/> is one element as a template writes it, and may use placeholders,
+    /// repeats, <c>"when"</c>, theme values and other parts. A template's own <c>"parts"</c> of the same name take its
+    /// place. The part is checked when a template that uses it is validated or bound; only its JSON is checked here.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The text is not a JSON object, or is larger than 4 MiB.</exception>
+    public TemplateResources AddPart(string name, string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        TemplateText.CheckName(name, nameof(name));
+        if (_parts.ContainsKey(name)) throw new ArgumentException($"A part named '{name}' has been added already.", nameof(name));
+        _parts.Add(name, DocumentTemplate.ParseElement(json, $"part '{name}'"));
+        return this;
+    }
+
+    private readonly Dictionary<string, System.Text.Json.JsonElement> _parts = new(StringComparer.Ordinal);
+
+    internal bool TryGetPart(string name, out System.Text.Json.JsonElement part) => _parts.TryGetValue(name, out part);
+
+    internal string DescribeParts() =>
+        _parts.Count == 0 ? "the application supplies no parts" : $"the application supplies: {string.Join(", ", _parts.Keys.Order(StringComparer.Ordinal).Take(20))}";
+
     /// <summary>Becomes <see cref="FlowDocument.PageBackground"/> of the bound document: drawn on every page under its content, such as a letterhead.</summary>
     public Action<PdfCanvas, PageContext>? PageBackground { get; set; }
 

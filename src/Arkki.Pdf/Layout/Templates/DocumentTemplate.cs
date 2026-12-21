@@ -62,6 +62,25 @@ public sealed class DocumentTemplate
         }
     }
 
+    /// <summary>A JSON object kept apart from a template, such as a shared part, read with the same limits as a template.</summary>
+    internal static JsonElement ParseElement(string json, string what)
+    {
+        if (json.Length > MaxBytes) throw new InvalidDataException($"The {what} is larger than {MaxBytes} bytes.");
+        byte[] utf8 = Encoding.UTF8.GetBytes(json);
+        if (utf8.Length > MaxBytes) throw new InvalidDataException($"The {what} is larger than {MaxBytes} bytes.");
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(utf8, new JsonDocumentOptions { MaxDepth = MaxJsonDepth });
+            if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"The {what} is not a JSON object.");
+            CheckTexts(document.RootElement);
+            return document.RootElement.Clone();
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"The {what} is not valid JSON (line {e.LineNumber + 1}, byte {e.BytePositionInLine + 1}).", e);
+        }
+    }
+
     /// <summary>
     /// Decodes every key and text once. JSON can spell half of a surrogate pair with an escape, which is
     /// not text; finding it here means that nothing read later can fail on it.
