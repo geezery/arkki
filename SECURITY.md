@@ -1,7 +1,9 @@
 # Security
 
 Arkki reads files that come from anywhere and writes files that people sign and trust, so here is
-exactly what it does, what it does not do, and how to check both.
+exactly what it does, what it does not do, and how to check both. Every limit with its value, a recipe for
+files from the internet, and what a signature proves are on the wiki's
+[Security Model](https://github.com/geezery/arkki/wiki/Security-Model) page.
 
 ## The short version
 
