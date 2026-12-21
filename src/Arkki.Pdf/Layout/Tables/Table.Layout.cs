@@ -192,10 +192,38 @@ public sealed partial class Table
         AutoWidths cache = _auto;
         if (cache.Width == width && cache.Rows == _rows.Count && cache.Padding == CellPaddingX && ReferenceEquals(cache.Header, Header)
             && cache.Widths is { } known) return known;
+        double[] natural = NaturalColumns(c => c.Width.IsAuto);
+        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width, i => natural[i]);
+        (cache.Width, cache.Rows, cache.Padding, cache.Header, cache.Widths) = (width, _rows.Count, CellPaddingX, Header, widths);
+        return widths;
+    }
+
+    /// <summary>
+    /// The table as wide as its content wants, for an automatic column or cell it sits in: fixed columns at their width,
+    /// the others at their widest cell, held between their limits.
+    /// </summary>
+    internal override double NaturalWidth
+    {
+        get
+        {
+            double[] natural = NaturalColumns(_ => true);
+            double sum = 0;
+            for (int i = 0; i < Columns.Count; i++)
+            {
+                Len w = Columns[i].Width;
+                sum += w.IsStar || w.IsAuto ? Math.Clamp(natural[i], w.Min, Math.Max(w.Min, w.Max)) : w.Value;
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>The widest content of each column <paramref name="which"/> picks, padding included; zero for the others.</summary>
+    private double[] NaturalColumns(Func<TableColumn, bool> which)
+    {
         var natural = new double[Columns.Count];
         void Measure(Cell cell)
         {
-            if (cell.Columns != 1 || !Columns[cell.Column].Width.IsAuto) return;
+            if (cell.Columns != 1 || !which(Columns[cell.Column])) return;
             natural[cell.Column] = Math.Max(natural[cell.Column], cell.Content.NaturalWidth + 2 * CellPaddingX);
         }
         void MeasureRow(Element[]? cells)
@@ -216,9 +244,7 @@ public sealed partial class Table
         MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, false)));
         MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, true)));
         MeasureRow(Opening?.Invoke(new TablePart(_rows.Count, _rows.Count, false)));
-        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width, i => natural[i]);
-        (cache.Width, cache.Rows, cache.Padding, cache.Header, cache.Widths) = (width, _rows.Count, CellPaddingX, Header, widths);
-        return widths;
+        return natural;
     }
 
     /// <summary>The automatic column widths last worked out, shared by the parts of a table on later pages.</summary>

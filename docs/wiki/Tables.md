@@ -49,6 +49,10 @@ Each `TableColumn` has a width and an alignment for text added as strings:
 | `Len.Auto(min, max)` | The same, held between a smallest and a largest width |
 | `Len.Star() with { Min = …, Max = … }` | A share held between limits |
 
+A limit belongs to a share or an automatic width. On a fixed width it is an
+error, `ArgumentException` in code and `InvalidDataException` in a template:
+set the fixed width itself instead.
+
 <!-- snippet: tables-auto-columns -->
 ```csharp
 // The code column is as wide as its longest code, the amount column as wide as its widest amount,
@@ -77,8 +81,9 @@ How the widths are worked out, in order:
 
 An automatic column is measured once over every row, so it is the same width
 on every page of the table. Text, images, barcodes and the containers that
-hold them (`Box`, `Column`, `Row`, `ListBlock`) report their natural width;
-an element written outside the library counts as zero, so give its column a
+hold them (`Box`, `Column`, `Row`, `ListBlock`, and a nested `Table`) report
+their natural width; an element written outside the library counts as zero, so
+give its column a
 `Min`.
 
 `Row` takes the same widths for its cells: `new Row().Add(Len.Auto(), logo)`

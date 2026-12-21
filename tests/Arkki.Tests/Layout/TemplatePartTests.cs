@@ -67,6 +67,15 @@ internal static class TemplatePartTests
             Check("the message names the place and what the theme has", e.Message.Contains("$.content.children[1].color") && e.Message.Contains("muted, primary"), e.Message);
         }
 
+        // The page's own size takes no theme size; its margins do.
+        TemplateResources paged = Resources(new PdfDocument());
+        paged.Theme = new TemplateTheme().SetSize("side", 500).SetSize("margin", 30);
+        Throws<InvalidDataException>("a theme size as the page's width is refused", () => DocumentTemplate.Parse(
+            """{"version":1,"page":{"width":"@side","height":800},"content":{"type":"spacer","height":1}}""").Bind(paged, new TemplateData()));
+        FlowDocument margined = DocumentTemplate.Parse(
+            """{"version":1,"page":{"size":"A4","margins":"@margin"},"content":{"type":"spacer","height":1}}""").Bind(paged, new TemplateData());
+        Equal("a theme size as the margins is taken", 30.0, margined.Margins.Left);
+
         Throws<ArgumentException>("a theme name that is not a name", () => new TemplateTheme().SetColor("a b", Color.Black));
         Throws<ArgumentOutOfRangeException>("a negative theme size", () => new TemplateTheme().SetSize("x", -1));
         Throws<ArgumentOutOfRangeException>("a theme colour out of range", () => new TemplateTheme().SetColor("x", new Color(2, 0, 0)));

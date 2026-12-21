@@ -34,17 +34,25 @@ public readonly record struct Len(double Value, bool IsStar)
     /// <summary>True for a width taken from the content (<see cref="Auto"/>).</summary>
     public bool IsAuto { get; init; }
 
-    /// <summary>The smallest width in points a share or an automatic width may get; 0 by default. A fixed width ignores it.</summary>
+    /// <summary>
+    /// The smallest width in points a share or an automatic width may get; 0 by default. Setting one on a fixed width
+    /// throws <see cref="ArgumentException"/>: set the fixed width itself instead.
+    /// </summary>
     public double Min
     {
         get => _min;
-        init => _min = double.IsFinite(value) && value >= 0 ? value
-            : throw new ArgumentOutOfRangeException(nameof(Min), value, "The smallest width is zero or a positive number of points.");
+        init
+        {
+            if (!double.IsFinite(value) || value < 0)
+                throw new ArgumentOutOfRangeException(nameof(Min), value, "The smallest width is zero or a positive number of points.");
+            if (value != 0 && !IsStar && !IsAuto) throw FixedLimit(nameof(Min));
+            _min = value;
+        }
     }
 
     /// <summary>
     /// The largest width in points a share or an automatic width may get; positive infinity (the default) for no
-    /// limit. A fixed width ignores it.
+    /// limit. Setting one on a fixed width throws <see cref="ArgumentException"/>.
     /// </summary>
     public double Max
     {
@@ -52,9 +60,14 @@ public readonly record struct Len(double Value, bool IsStar)
         init
         {
             if (double.IsNaN(value) || value < 0) throw new ArgumentOutOfRangeException(nameof(Max), value, "The largest width is a positive number of points, or positive infinity.");
-            (_max, _hasMax) = (value, !double.IsPositiveInfinity(value));
+            if (!double.IsPositiveInfinity(value) && !IsStar && !IsAuto) throw FixedLimit(nameof(Max));
+            (_max, _hasMax) = double.IsPositiveInfinity(value) ? (0, false) : (value, true);
         }
     }
+
+    // A limit on a fixed width could only be ignored or fight the width; a template refuses it the same way.
+    private static ArgumentException FixedLimit(string name) =>
+        new("A smallest or largest width applies to a share (Len.Star) or an automatic width (Len.Auto), not to a fixed width.", name);
 
     /// <summary>True when the width has a smallest or largest width set.</summary>
     private bool IsLimited => _min > 0 || _hasMax;

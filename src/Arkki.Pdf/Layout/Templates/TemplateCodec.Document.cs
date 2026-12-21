@@ -84,6 +84,9 @@ internal static partial class TemplateCodec
             }
             else if (page.Has("width") || page.Has("height"))
             {
+                // A theme changes how a document looks, not the paper it is printed on: the margins take theme sizes, the page does not.
+                foreach (string side in (string[])["width", "height"])
+                    if (page.IsThemeValue(side)) throw page.Error(side, "the page's width and height take no theme size; the margins do.");
                 (width, height) = (page.RequiredLength("width"), page.RequiredLength("height"));
             }
             if (page.Bool("landscape", false)) (width, height) = PageSize.Landscape((width, height));

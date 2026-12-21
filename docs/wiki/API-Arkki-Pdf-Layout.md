@@ -1148,13 +1148,13 @@ True for a share of the remaining space.
 double Max { get; init; }
 ```
 
-The largest width in points a share or an automatic width may get; positive infinity (the default) for no limit. A fixed width ignores it.
+The largest width in points a share or an automatic width may get; positive infinity (the default) for no limit. Setting one on a fixed width throws `ArgumentException`.
 
 ```csharp
 double Min { get; init; }
 ```
 
-The smallest width in points a share or an automatic width may get; 0 by default. A fixed width ignores it.
+The smallest width in points a share or an automatic width may get; 0 by default. Setting one on a fixed width throws `ArgumentException`: set the fixed width itself instead.
 
 ```csharp
 double Value { get; init; }

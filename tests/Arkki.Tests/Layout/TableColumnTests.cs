@@ -15,6 +15,7 @@ internal static class TableColumnTests
         Decimals();
         Templates();
         ReviewedCases();
+        NestedTable();
         Arguments();
     }
 
@@ -33,7 +34,9 @@ internal static class TableColumnTests
         Equal("squeezed automatic columns fill the room", 200.0, Math.Round(squeezed.Sum(), 6));
         Check("each gives up in proportion to what it can spare", Math.Abs((300 - squeezed[0]) / 200 - (100 - squeezed[1]) / 50) < 1e-9, string.Join(",", squeezed));
         Equal("a share next to squeezed automatic columns keeps its minimum", 40.0, Widths(200, i => 300, Len.Auto(), Len.Star() with { Min = 40 })[1]);
-        Equal("fixed widths ignore limits", 30.0, Widths(100, null, Len.Pt(30) with { Min = 50 })[0]);
+        Throws<ArgumentException>("a smallest width on a fixed width is refused", () => _ = Len.Pt(30) with { Min = 50 });
+        Throws<ArgumentException>("a largest width on a fixed width is refused", () => _ = Len.Mm(30) with { Max = 50 });
+        Check("a fixed width may restate having no limits", (Len.Pt(30) with { Min = 0, Max = double.PositiveInfinity }) == Len.Pt(30));
     }
 
     private static (PdfDocument Doc, TextStyle Style) Doc()
@@ -170,6 +173,18 @@ internal static class TableColumnTests
         Check("a row's limits are written", json.Contains("\"width\":\"auto\",\"minWidth\":20,\"maxWidth\":50") && json.Contains("\"minWidth\":300"), json);
         var back = (Row)DocumentTemplate.Parse(json).Bind(resources, new TemplateData()).Content;
         Check("and read back", back.Cells[0].Width is { IsAuto: true, Min: 20, Max: 50 } && back.Cells[1].Width is { IsStar: true, Min: 300 });
+    }
+
+    private static void NestedTable()
+    {
+        var (_, style) = Doc();
+        var inner = new Table([new TableColumn(Len.Pt(40)), new TableColumn(Len.Auto()), new TableColumn(Len.Star() with { Max = 10 })]);
+        inner.AddRow(style, "a", "wide content here", "much too wide for ten points");
+        double expected = 40 + style.Font.Width("wide content here", 10) + 2 * 3 + 10;
+        Check("a nested table reports its natural width", Math.Abs(inner.NaturalWidth - expected) < 0.01, $"{inner.NaturalWidth} vs {expected}");
+        var outer = new Table([new TableColumn(Len.Auto()), new TableColumn(Len.Star())]);
+        outer.AddRow(inner, new TextBlock("x", style));
+        Check("an automatic column around a nested table is not zero wide", outer.NaturalWidth >= expected);
     }
 
     private static byte[] RenderBytes(PdfDocument doc, Element content)

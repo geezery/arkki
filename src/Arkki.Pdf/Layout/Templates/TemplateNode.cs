@@ -53,6 +53,9 @@ internal sealed class TemplateNode
 
     private InvalidDataException ErrorAt(string? key, string message) => key is null ? Error(message) : Error(key, message);
 
+    /// <summary>True when the key's value refers to the theme ("@name"), for a place that takes no theme value.</summary>
+    public bool IsThemeValue(string key) => Find(key, out JsonElement v) && ThemeName(v) is not null;
+
     /// <summary>The JSON value itself, to keep a part of the template for reading later.</summary>
     public JsonElement Json => _json;
 

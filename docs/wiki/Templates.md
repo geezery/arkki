@@ -259,7 +259,9 @@ them.
   fixed widths leave (`"*"`, `"2*"`), or `"auto"`, the width of the content.
   A table column's `"minWidth"` and `"maxWidth"` hold a share or `"auto"`
   between limits.
-- **Theme value:** `"@name"` wherever a colour, a length or a number goes.
+- **Theme value:** `"@name"` wherever a colour, a length or a number goes,
+  except the page's own `width` and `height`: a theme changes how a document
+  looks, not the paper. The margins take theme sizes.
 - **Colour:** `"#RRGGBB"`, or `[red, green, blue]` with numbers from 0 to 1.
 - **Alignment:** `"left"`, `"center"`, `"right"`, `"justify"`.
 - **Style:** the name of a style, or an object that defines one in place.
