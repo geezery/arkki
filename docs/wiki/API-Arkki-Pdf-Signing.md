@@ -11,6 +11,8 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [ITimestampClient](#itimestampclient-interface) | interface | Sends an RFC 3161 time-stamp request and returns the authority's response. |
 | [PadesLevel](#padeslevel-enum) | enum | The PAdES baseline level a signature meets, as far as this verifier checks it. |
 | [PdfCertificationLevel](#pdfcertificationlevel-enum) | enum | What a certification signature lets others do to the document afterwards without breaking it (DocMDP). |
+| [PdfFieldLock](#pdffieldlock-class) | class | The form fields a signature locks: once it is made, changing one of them breaks what the signer agreed to, and `PdfForm.Fill` and other programs refuse to. |
+| [PdfLaterChanges](#pdflaterchanges-enum) | enum | What was done to a file after a signature, judged against what its signatures allow: see `PdfSignatureInfo.LaterChanges`. |
 | [PdfRevocationStatus](#pdfrevocationstatus-enum) | enum | What revocation information says about the certificates a signature relies on. |
 | [PdfSignatureAppearance](#pdfsignatureappearance-class) | class | What a visible signature looks like on its page. |
 | [PdfSignatureInfo](#pdfsignatureinfo-record) | record | What `PdfSignatureVerifier` found about one signature or document timestamp. |
@@ -178,6 +180,57 @@ What a certification signature lets others do to the document afterwards without
 | `NoChanges` | No changes at all. |
 | `FormFilling` | Filling in form fields and signing. |
 | `FormFillingAndAnnotations` | Filling in form fields, signing, and adding, changing and removing annotations (comments). |
+
+## PdfFieldLock class
+
+```csharp
+public sealed class PdfFieldLock
+```
+
+The form fields a signature locks: once it is made, changing one of them breaks what the signer agreed to, and `PdfForm.Fill` and other programs refuse to. The rest can still be filled and signed. Set it in `PdfSignatureOptions.FieldLock`.
+
+A field is given by its full name ("buyer.name"). The name of a group ("buyer") stands for every field in it.
+
+### Properties
+
+```csharp
+static PdfFieldLock All { get; }
+```
+
+Locks every field, empty signature fields included. When others are to sign after this, use `PdfFieldLock.AllExcept` with their signature fields.
+
+### Methods
+
+```csharp
+static PdfFieldLock AllExcept(params string[] fieldNames)
+```
+
+Locks every field but these.
+
+**Throws** `ArgumentException`: No name is given, or one is empty.
+
+```csharp
+static PdfFieldLock Only(params string[] fieldNames)
+```
+
+Locks these fields only.
+
+**Throws** `ArgumentException`: No name is given, or one is empty.
+
+## PdfLaterChanges enum
+
+```csharp
+public enum PdfLaterChanges
+```
+
+What was done to a file after a signature, judged against what its signatures allow: see `PdfSignatureInfo.LaterChanges`.
+
+| Value | Meaning |
+|---|---|
+| `Unknown` | It could not be judged, so treat it as you would `PdfLaterChanges.NotPermitted`: the signature is not intact, or what follows it is not a plain update of the file that every reader reads the same way. |
+| `None` | Nothing was added after the signature. |
+| `Permitted` | There are changes, and each is of a kind the document's signatures allow: validation data and timestamps, fields filled in, further signatures, and where allowed, comments. |
+| `NotPermitted` | Something was changed that may not be: a page, a locked field, an earlier signature or anything else. |
 
 ## PdfRevocationStatus enum
 
@@ -349,6 +402,22 @@ bool IsVisible { get; init; }
 The signature has a box on a page; false for an invisible one.
 
 ```csharp
+IReadOnlyList<string> LaterChangeProblems { get; init; }
+```
+
+In words, what about the later changes is not permitted or could not be judged: "The form field 'price' was filled in, but the signature 'Seller' locked it." Empty when nothing is.
+
+```csharp
+int LaterChanges { get; init; }
+```
+
+What was done to the file after this signature: nothing, only what the document's signatures allow, something they do not, or something that cannot be judged. Everything that is not known to be allowed is not permitted.
+
+Always allowed are validation data and invisible document timestamps. Filling in fields that no signature has locked, and signing, are allowed unless a certification allows no changes. Comments are allowed when the document is not certified, or its certification allows them. A certification by a later signature, and its locks, count for what follows it.
+
+This is about the changes only: whether the signature itself holds is in `PdfSignatureInfo.IsIntact`. A permitted change can still be seen: a filled field shows its new value, and a new signature or comment may cover part of a page.
+
+```csharp
 int Level { get; init; }
 ```
 
@@ -435,6 +504,12 @@ X509Certificate2Collection? ExtraCertificates { get; init; }
 ```
 
 Intermediate certificates to embed so a verifier can build the chain to the root.
+
+```csharp
+PdfFieldLock? FieldLock { get; init; }
+```
+
+The form fields nobody may change after this signature, for a document several people fill and sign in turn; null locks none. It works for any signature, a certification included. The fields must be in the document. A signature field that was made with a lock of its own takes no other.
 
 ```csharp
 string FieldName { get; init; }

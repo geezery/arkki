@@ -808,6 +808,36 @@ void MovePage(int from, int to)
 Moves a page from one position to another (both zero-based).
 
 ```csharp
+static PdfDocument Open(Stream stream)
+```
+
+Opens an existing PDF from a stream for changes, as `PdfDocument.Open` does. The stream is read to its end and not kept; it stays open. A password goes into `PdfDocument.Open`.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, or is damaged beyond repair.
+
+**Throws** `PdfPasswordException`: The file is encrypted and needs a password.
+
+```csharp
+static PdfDocument Open(Stream stream, PdfReaderOptions options)
+```
+
+Opens an existing PDF from a stream for changes, with a password and limits of the application's own. The stream is read to its end and not kept; it stays open.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair, or goes over a limit.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+
+```csharp
+static PdfDocument Open(byte[] pdf, PdfReaderOptions options)
+```
+
+Opens an existing PDF for changes, as `PdfDocument.Open` does, with a password and limits of the application's own: see `PdfReaderOptions`.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair, or goes over a limit.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+
+```csharp
 static PdfDocument Open(byte[] pdf, string? password = null)
 ```
 
