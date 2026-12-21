@@ -308,6 +308,8 @@ public static partial class PdfSigner
         else
         {
             if (options.FieldName.Contains('.')) throw new ArgumentException("A new signature field's name cannot contain '.'.", nameof(options));
+            if (fields.Any(f => f.Name.StartsWith(options.FieldName + ".", StringComparison.Ordinal)))
+                throw new ArgumentException($"The document already has a group of fields named '{options.FieldName}'.", nameof(options));
             RefuseLocked();
             ReaderPage page = reader.Pages[options.PageIndex];
             PdfSignatureAppearance? look = docTimestamp ? null : options.Appearance;
