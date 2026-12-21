@@ -56,6 +56,12 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
   both find is reported once. Unicode compatibility folding uses a 13 kB table of Arkki's own (`UnicodeFolding`),
   since .NET's `Normalize` depends on the machine's ICU and does nothing in invariant mode.
+- **Changes after a signature.** `LaterChanges` opens the file as it was at the end of each update (`OpenRevision`: the
+  bytes up to there are that version). `RevisionChain` first requires the update to be plain: whole objects, a
+  cross-reference that lists exactly them, nothing in between, nothing two programs could read differently
+  (`PdfParser.IsIrregular`). `UpdateJudge` then compares the two versions and has each changed object explained by a
+  rule; what is left is not permitted. An object is explained by its role only if nothing used it in another role
+  before (`References`), so a file prepared before signing, with a page's picture that is also a field's, is caught.
 - **Active content.** `ActiveContentReader` visits the places the standard gives actions, to tell where each is and what
   sets it off, then walks every object for actions and embedded files it has not seen. The second pass is what makes
   the report trustworthy: a new or odd place is still found. Keys and names are compared decoded, damage sets

@@ -215,7 +215,9 @@ public static partial class PdfSigner
         if (options.Certification != PdfCertificationLevel.None && signedBefore)
             throw new InvalidOperationException("A certification signature must be the document's first signature, and this document is already signed.");
 
-        // The lock is written twice, as the standard asks: in the signature, where it is signed, and in its field.
+        // The lock is written twice, as the standard asks: in the signature, where it is signed, and in its field. A field
+        // of a file that is already signed is left as it is but for its value: to a strict verifier a new entry in it is
+        // a change the earlier signature did not allow, and the signature's own copy is the one that counts.
         PdfFieldLock? fieldLock = docTimestamp ? null : options.FieldLock;
         fieldLock?.Validate(fields, options.FieldName);
 
@@ -232,7 +234,10 @@ public static partial class PdfSigner
                 throw new ArgumentException($"The signature field '{options.FieldName}' is already signed.", nameof(options));
             if (fieldLock is not null)
             {
-                if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock) field = IncrementalUpdate.With(field, "Lock", PutLock(update, fieldLock));
+                if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock)
+                {
+                    if (!signedBefore) field = IncrementalUpdate.With(field, "Lock", PutLock(update, fieldLock));
+                }
                 else if (!fieldLock.Matches(reader, ownLock))
                     throw new ArgumentException($"The signature field '{options.FieldName}' was made with a lock of its own, which is not the one given.", nameof(options));
             }

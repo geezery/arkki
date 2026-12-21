@@ -47,10 +47,18 @@ whole file, its PAdES level, its timestamp and whether the certificate chains to
 It checks revocation with the OCSP responses and revocation lists the file carries, and `VerifyAsync`
 fetches what is missing when you give it a client. A list or response counts only when the certificate's
 issuer (or a responder the issuer delegated) signed it. What the verifier does **not** judge: how fresh
-revocation information is, certificate policies, and whether changes made after a certification signature
-stay within what it allows. A certificate revoked after a time that a valid timestamp proves is reported
+revocation information is, and certificate policies. A certificate revoked after a time that a valid timestamp proves is reported
 as good, because the signature was made while it was; without a timestamp the claimed time proves nothing,
 so a later revocation counts.
+
+A signature stays intact when a file is added to, so also read `LaterChanges`. It compares every update after a
+signature with the version before it and permits only what the certification and the locks in the file allow; what no
+rule explains is `NotPermitted`, and an update that programs may read in different ways is `Unknown`, never permitted.
+A permitted change can still be seen: a new signature's picture or a comment may cover text. A signature taken out of
+the form is not listed, so check that the signatures you expect are there.
+
+`GetActiveContent` reports scripts, launches, links and embedded files in a file. It is not a virus scanner, and an
+empty report does not make a file safe to open in a vulnerable viewer.
 
 `PdfForm.Fill` appends to a signed file and leaves the signed bytes alone. It refuses what the file's signature
 dictionaries forbid (a certification with no changes allowed, locked fields), but it does not verify those

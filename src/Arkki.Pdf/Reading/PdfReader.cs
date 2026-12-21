@@ -252,6 +252,8 @@ public sealed partial class PdfReader
         if (!ok)
         {
             // The cross-reference is missing or wrong: rebuild it by scanning the file.
+            WasRebuilt = true;
+            _sections.Clear();
             _xref.Clear(); _cache.Clear(); _objectStreams.Clear(); _objStmNumbers.Clear(); _pages.Clear();
             RebuildCrossReference();
             if (!LoadPages()) throw new InvalidDataException("The PDF file has no document catalog.");
@@ -294,6 +296,7 @@ public sealed partial class PdfReader
         while (offset > 0 && offset < s.Length && seen.Add(offset))
         {
             PdfDict trailer = ReadXrefSection((int)offset);
+            _sections.Add((offset, trailer));
             if (first) { _trailer = trailer; first = false; }
             // A hybrid file's table points to a cross-reference stream with the compressed objects.
             if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue);

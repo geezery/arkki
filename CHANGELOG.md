@@ -31,6 +31,9 @@ project uses [semantic versioning](https://semver.org/).
 - `PdfSignatureOptions.FieldLock`: a signature can lock all form fields, the named ones or all but the named
   (`PdfFieldLock.All`, `Only`, `AllExcept`; FieldMDP), also together with a certification. `PdfForm.Fill` already
   refused to change locked fields.
+- `PdfSignatureInfo.LaterChanges` tells whether what was added to a file after a signature is allowed by its
+  signatures: `None`, `Permitted`, `NotPermitted` or `Unknown`, with the reasons in `LaterChangeProblems`. Every
+  update is compared with the version before it, object by object, against a list of what is allowed.
 
 ### Fixed
 

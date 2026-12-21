@@ -461,11 +461,18 @@ SHA-256/384/512.
   timestamp, the chain to your roots, and revocation with the information in the file. `VerifyAsync`
   fetches what the file lacks. Document timestamps are reported next to the signatures.
   Unreadable issuer certificates cannot establish a revocation path.
+- **Later changes.** `LaterChanges` says whether everything added after a signature is allowed by the certification
+  and the locks in the file, and `LaterChangeProblems` says in words what is not:
+
+  ```csharp
+  foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received))
+      if (s.LaterChanges is PdfLaterChanges.NotPermitted or PdfLaterChanges.Unknown)
+          Console.WriteLine($"{s.FieldName}: {string.Join(" ", s.LaterChangeProblems)}");
+  ```
 
 A viewer shows a signature as trusted when the certificate comes from a CA it trusts (for Adobe, the AATL
 or EU trusted lists); a certificate you issued yourself gives a valid but untrusted signature. Not
 included: RSA-PSS with external signers, signature policies, judging how fresh revocation information is,
-checking that changes after a certification stay within what it allows,
 and signing encrypted files.
 
 ## Platforms and threads

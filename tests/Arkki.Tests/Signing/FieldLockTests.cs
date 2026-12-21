@@ -82,7 +82,7 @@ internal static class FieldLockTests
             FieldName = "seller.signature", Certification = PdfCertificationLevel.FormFilling, FieldLock = PdfFieldLock.Only("agree"),
         });
         byte[] named = PdfForm.Fill(agreed, f => f.SetValue("buyer.name", "Ostaja Ky"));
-        SignedFormFillTests.PyHankoChanges(PdfSigner.Sign(named, pki.EcSigner, new PdfSignatureOptions { FieldName = "buyer.signature" }), pki, "a locked check box",
+        SignedFormFillTests.PyHankoChanges(PdfSigner.Sign(named, pki.EcSigner, new PdfSignatureOptions { FieldName = "buyer.signature", FieldLock = PdfFieldLock.All }), pki, "a locked check box",
             ["seller.signature ENTIRE_REVISION FORM_FILLING True", "buyer.signature ENTIRE_FILE NONE True"]);
     }
 

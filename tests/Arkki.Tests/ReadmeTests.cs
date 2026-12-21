@@ -230,6 +230,10 @@ internal static class ReadmeTests
             form.SetChecked("newsletter", true);
         });
         Check("README: a certified file filled by appending keeps its signature", PdfSignatureVerifier.Verify(filledSigned)[0].IsIntact);
+        byte[] received = filledSigned;
+        foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received))
+            if (s.LaterChanges is PdfLaterChanges.NotPermitted or PdfLaterChanges.Unknown)
+                Check("README: filling is a permitted change", false, $"{s.FieldName}: {string.Join(" ", s.LaterChangeProblems)}");
         byte[] external = PdfSigner.SignAsync(pdf, pki.External(pki.Signer), new PdfSignatureOptions()).GetAwaiter().GetResult();
 
         Check("README examples run", reader.PageCount > 1 && signed.Length > pdf.Length && visible.Length > signed.Length
