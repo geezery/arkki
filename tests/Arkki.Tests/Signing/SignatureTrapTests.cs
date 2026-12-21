@@ -31,6 +31,7 @@ internal static class SignatureTrapTests
         ManyWidgets(pki);
         LongLocks();
         ManySignatures(plain);
+        NumberListedTwice(plain);
         RevokedInOneOfTwo(pki, roots, stamped);
         PartialLists(pki, roots, stamped);
         TimestampBeforeTheData(pki, roots, stamped);
@@ -212,12 +213,25 @@ internal static class SignatureTrapTests
         int page = r.Pages[0].Ref.Number;
         string body = Encoding.Latin1.GetString(Update(signed, u => u.Put(page, 0, r.Pages[0].Dict)).AsSpan(signed.Length));
         string dictionary = body[(body.IndexOf("obj\n", StringComparison.Ordinal) + 4)..body.IndexOf("\nendobj", StringComparison.Ordinal)];
-        string one = $"{page} 0 obj\n{dictionary}\nendobj\n", two = $"{page} 0 obj\n{dictionary.Replace("/MediaBox", "/Rotate 90 /MediaBox")}\nendobj\n";
-        int first = signed.Length, second = first + one.Length, xref = second + two.Length;
-        string Trailer(string entries) => $"<< /Size {((PdfNumber)r.Trailer.Get("Size")!).IntValue} {entries} /Root {((PdfRef)r.Trailer.Get("Root")!).Number} 0 R /Prev {IncrementalUpdate.StartXref(signed)} >>";
-        byte[] file = [.. signed, .. Encoding.Latin1.GetBytes($"{one}{two}xref\n{page} 1\n{first:D10} 00000 n \n{page} 1\n{second:D10} 00000 n \ntrailer\n{Trailer("")}\nstartxref\n{xref}\n%%EOF\n")];
-        PdfSignatureInfo s = PdfSignatureVerifier.Verify(file).Single();
-        Check("an update that lists an object twice is not judged", s.LaterChanges == PdfLaterChanges.Unknown && s.LaterChangeProblems.Any(p => p.Contains("twice")), $"{s.LaterChanges}: {string.Join(" ", s.LaterChangeProblems)}");
+        string one = $"{page} 0 obj\n{dictionary}\nendobj\n";
+        string more = $"/Size {((PdfNumber)r.Trailer.Get("Size")!).IntValue} /Root {((PdfRef)r.Trailer.Get("Root")!).Number} 0 R /Prev {IncrementalUpdate.StartXref(signed)} "
+            + string.Concat(r.Trailer.Entries.Where(e => e.Key is "Info" or "ID").Select(e =>
+            {
+                var b = new ByteBuf(64);
+                PdfSerializer.Write(b, e.Value, IncrementalUpdate.MapRef);
+                return $"/{e.Key} {Encoding.Latin1.GetString(b.Span)} ";
+            }));
+        // The second entry is an older version of the page, one from before the signature, or none at all.
+        string entry = $"{signed.Length:D10} 00000 n \n";
+        string table = $"xref\n{page} 1\n{entry}{page} 1\n0000000000 00001 f \ntrailer\n<< {more} >>\n";
+        string rows = Encoding.Latin1.GetString(Convert.FromHexString($"01{signed.Length:X8}00" + $"01{signed.Length + one.Length:X8}00" + "000000000000"));
+        string stream = $"{page + 1000} 0 obj\n<< /Type /XRef /Index [{page} 1 {page + 1000} 1 {page} 1] /W [1 4 1] {more} /Length {rows.Length} >>\nstream\n{rows}\nendstream\nendobj\n";
+        foreach (string section in new[] { table, stream })
+        {
+            byte[] file = [.. signed, .. Encoding.Latin1.GetBytes($"{one}{section}startxref\n{signed.Length + one.Length}\n%%EOF\n")];
+            PdfSignatureInfo s = PdfSignatureVerifier.Verify(file).Single();
+            Check("an update that lists an object twice is not judged", s.LaterChanges == PdfLaterChanges.Unknown && s.LaterChangeProblems.Any(p => p.Contains("twice")), $"{s.LaterChanges}: {string.Join(" ", s.LaterChangeProblems)}");
+        }
     }
 
     private static byte[] WithStore(byte[] signed, string more = "", params byte[][] lists) => Update(signed, u =>
