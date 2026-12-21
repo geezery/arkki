@@ -17,6 +17,7 @@ internal static class WriterTrapTests
     {
         OpenMetadata();
         PdfDocCharacters();
+        SmallSize();
     }
 
     private static string Fails(Action action)

@@ -13,7 +13,6 @@ internal sealed class IncrementalUpdate
 {
     private readonly byte[] _original;
     private readonly SortedDictionary<int, (int Generation, byte[] Body)> _changed = [];
-    private readonly int _size;
     private int _next;
 
     public IncrementalUpdate(PdfReader reader, byte[] original)
@@ -21,8 +20,10 @@ internal sealed class IncrementalUpdate
         Reader = reader;
         _original = original;
         PdfDict trailer = reader.Trailer;
-        _size = (trailer.Get("Size") as PdfNumber)?.IntValue ?? throw new InvalidDataException("The trailer has no /Size.");
-        _next = _size;
+        _next = (trailer.Get("Size") as PdfNumber)?.IntValue ?? throw new InvalidDataException("The trailer has no /Size.");
+        // Some files give a /Size that is too small: a new object with an old one's number would take its place.
+        foreach (var (number, _) in reader.Entries) _next = Math.Max(_next, number == int.MaxValue ? number : number + 1);
+        if (_next > int.MaxValue - ReaderLimits.Objects) throw new InvalidDataException("The file's object numbers are too large to add to.");
         RootRef = trailer.Get("Root") as PdfRef ?? throw new InvalidDataException("The trailer has no /Root reference.");
         Catalog = reader.Catalog ?? throw new InvalidDataException("The document catalog is missing.");
     }
