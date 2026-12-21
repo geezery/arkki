@@ -255,16 +255,55 @@ page.Canvas.Text(font, 10, 50, 96, "Email");
 page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
 ```
 
+### Field text in any language: a TrueType font
+
+By default the appearance of a field is drawn in Helvetica with the WinAnsi
+character set: Latin letters including å, ä, ö, é, ü and the euro sign, but
+not Ł, Č, Š (only Š and Ž of Central European letters), Greek, Cyrillic or the
+Sámi letters. Other characters are stored in the field's value but show as
+`?` in the appearance. Give the form a TrueType font, and text fields, combo
+boxes and list boxes draw their values in it:
+
+<!-- snippet: forms-field-font -->
+```csharp
+doc.Form.FieldFont = regular;   // a TrueTypeFont; Helvetica when it is not set
+PdfPage page = doc.AddPage();
+page.AddTextField("signer", 72, 100, 240, 20, "Łukasz Żółkiewski");
+```
+
+The font is embedded once, as a subset of the glyphs the values use, so the
+value looks the same in every viewer and in print. Fields created in the
+document also name it as the font a person types in. A viewer that lets a
+person type a letter the subset lacks draws that letter in a font of its own
+choosing; fill the form again with Arkki to embed it.
+
+Filling a file that is signed works the same way, inside the fill:
+
+<!-- snippet: forms-fill-field-font -->
+```csharp
+byte[] filled = PdfForm.Fill(contract, form =>
+{
+    form.FieldFont = regular;
+    form.SetValue("signer", "Šárka Dvořáková");
+});
+```
+
+A fill draws the new appearances in the font and leaves the field's typing
+font as the file had it, so the update holds nothing but values and their
+appearances: what a certification that allows form filling permits. Check
+boxes and radio buttons are not affected. A form without a `FieldFont` is
+written exactly as before.
+
 ## Limits
 
-- **Field text is Western European.** The appearance of a field is drawn in
-  Helvetica with the WinAnsi character set: Latin letters including å, ä, ö,
-  é, ü and the euro sign. Other characters are stored in the field's value but
-  show as `?` in the appearance Arkki draws. See [[Troubleshooting]].
+- **Field text is Western European unless you give a font.** Without
+  `Form.FieldFont`, appearances are drawn in Helvetica with the WinAnsi
+  character set, as above. See [[Troubleshooting]].
 - **Radio button values are plain ASCII names**, as above.
 - **Not included:** push buttons, JavaScript actions, calculated fields and
   XFA forms. Push buttons are read (their `Kind` says so) but have no value to
-  set. Arkki does not write field locks; it obeys the ones a file has.
+  set. Field locks are obeyed when filling; a signature can create them, see
+  [[Encryption and Signing]].
 - **Signature fields** are read, and an empty one is created with
   `page.AddSignatureField(name, x, y, width, height)`: a framed box that marks
   where a signature goes. It has no value to set; it is signed by its name with

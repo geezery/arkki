@@ -71,8 +71,11 @@ catch (ArgumentException e) { Console.WriteLine(e.Message); }   // names the cha
 ```
 
 In the layout engine the exception comes only for a character that neither the
-style's font nor any fallback family has. `TrueTypeFont.HasGlyph` tells you
-before you draw.
+style's font nor any fallback family has. `TrueTypeFont.HasGlyph` and
+`TrueTypeFont.MissingCharacters` tell you before you draw,
+`FontFamily.Coverage` which letters a fallback family would draw, and
+`PdfDocument.FontUsage` what each font drew and lacked afterwards. See
+[[Diagnostics]].
 
 ### Kerning and ligatures
 
@@ -103,6 +106,32 @@ page.Canvas.Image(logo, Unit.Mm(20), Unit.Mm(20), Unit.Mm(40), Unit.Mm(15));
 // In the flow, scaled to fit a box:
 var inFlow = new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20), HAlign.Right);
 ```
+
+### Fitting a picture into a frame
+
+An `ImageBox` keeps the picture's shape. By default it shows all of it, as
+large as fits in the box (`ImageFit.Contain`). `ImageFit.Cover` fills the
+box exactly instead, centred, and cuts off what reaches past it; `Crop` cuts
+fractions off each side of the picture first:
+
+<!-- snippet: images-fit -->
+```csharp
+// A passport-style portrait: the frame is filled exactly, the photo centred and cut to it.
+var portrait = new ImageBox(photo, Unit.Mm(30), Unit.Mm(40)) { Fit = ImageFit.Cover };
+
+// A product shot without its white margins: a tenth off each side, then fitted whole.
+var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center) { Crop = new ImageCrop(0.1, 0.1, 0.1, 0.1) };
+```
+
+- The crop fractions apply to the picture as it is shown, after a JPEG's
+  EXIF orientation has turned it upright, and leave part of it: left plus
+  right, and top plus bottom, stay below 1.
+- A cover box is as wide as the room allows, up to `maxWidth`, and exactly
+  `maxHeight` tall.
+- Nothing is re-encoded: the whole image is embedded once and clipped where it
+  is drawn. To make a file smaller, shrink the picture as you load it (below).
+- Both work for a page graphic (`PdfGraphic`) as well, and in templates
+  (`"fit": "cover"`, `"crop": [0.1, 0, 0.1, 0]`).
 
 A PNG that is larger than it prints can be shrunk as it is loaded. Pick the
 limits from the printed size: a 60 mm wide logo needs about 710 pixels at

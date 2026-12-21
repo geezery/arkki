@@ -6,6 +6,12 @@ if (args is ["--api-docs"])
     return 0;
 }
 
+if (args is ["--update-docs"])
+{
+    DocSnippets.Update();
+    return 0;
+}
+
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
@@ -54,6 +60,7 @@ ProductionTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
 ApiReference.Run();
+DocSnippets.Run();
 PdfDocumentTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();

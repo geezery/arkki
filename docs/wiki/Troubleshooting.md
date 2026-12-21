@@ -79,10 +79,17 @@ character and the font instead of an empty box. Check with
 
 ```csharp
 TrueTypeFont face = TrueTypeFont.Load(File.ReadAllBytes("Inter-Regular.ttf"));
-string text = "Łódź";
-foreach (char c in text)
-    if (!face.HasGlyph(c)) Console.WriteLine($"The font has no glyph for '{c}' (U+{(int)c:X4}).");
+foreach (System.Text.Rune r in face.MissingCharacters("Łódź"))
+    Console.WriteLine($"The font has no glyph for '{r}' (U+{r.Value:X4}).");
 ```
+
+After a document is laid out, `doc.FontUsage` lists what each font drew and
+the characters it lacked. See [[Diagnostics]].
+
+**A table, heading or block jumps to the next page and leaves white space.**
+Ask the layout why: `Console.WriteLine(flow.Diagnose())` names, for every
+page, the element that moved, the room it needed and the room that was left.
+See [[Diagnostics]].
 
 **Arabic, Hebrew or Indic text comes out wrong.**
 Right-to-left and complex-script shaping are not included.
@@ -105,12 +112,13 @@ CFF outlines are embedded whole; CFF subsetting is not included.
 
 ## Form problems
 
-**Non-Latin text in a form field shows as question marks.**
-The appearance Arkki draws for a field uses Helvetica with the WinAnsi
-character set, which covers Western European text. Other characters (Cyrillic,
-Greek, Chinese and so on) are kept in the field's value, so software that reads
-the form gets them right, but they show as `?` on the page. For such text, draw
-it on the page with the canvas and your own font, and leave the field out.
+**Text in a form field shows as question marks.**
+Without a font of your own, the appearance Arkki draws for a field uses
+Helvetica with the WinAnsi character set, which covers Western European text.
+Other characters (Polish, Czech, Baltic, Greek, Cyrillic, Sámi and so on) are
+kept in the field's value, so software that reads the form gets them right,
+but they show as `?` on the page. Set `doc.Form.FieldFont` to a TrueType font
+that has them, or `form.FieldFont` inside `PdfForm.Fill`; see [[Forms]].
 
 **`SetValue` throws on a combo box.**
 The value is not one of the field's `Options`, and the combo box is not
