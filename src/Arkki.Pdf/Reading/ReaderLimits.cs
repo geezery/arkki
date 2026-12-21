@@ -37,6 +37,9 @@ internal static class ReaderLimits
     /// <summary>How deep form fields nest.</summary>
     public const int FieldDepth = 32;
 
+    /// <summary>What the fields of a form may take over from one another: characters of names, widgets, and values.</summary>
+    public const long FieldWork = 100_000_000;
+
     /// <summary>More options than any real choice field has.</summary>
     public const int FieldOptions = 100_000;
 
