@@ -7,6 +7,12 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal static class ReaderLimits
 {
+    /// <summary>
+    /// More objects than a file lists: 8 388 607 is the most ISO 32000-1 (annex C) says to count on. An update keeps
+    /// this much room above the highest object number it adds after.
+    /// </summary>
+    public const int Objects = 10_000_000;
+
     /// <summary>The most one stream may decode to; more is treated as a decompression bomb.</summary>
     public const int DecodedStreamBytes = 256 * 1024 * 1024;
 

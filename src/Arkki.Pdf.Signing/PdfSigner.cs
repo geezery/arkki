@@ -98,10 +98,10 @@ public static partial class PdfSigner
         if (options.ReservedSize < 0) throw new ArgumentException("The reserved size cannot be negative.", nameof(options));
         if (!Enum.IsDefined(options.Certification)) throw new ArgumentException("Unknown certification level.", nameof(options));
 
-        PdfReader reader;
-        try { reader = PdfReader.Open(pdf); }
-        catch (PdfPasswordException e) { throw new NotSupportedException("Signing an encrypted PDF is not supported.", e); }
-        if (reader.IsEncrypted) throw new NotSupportedException("Signing an encrypted PDF is not supported.");
+        if (options.Appearance is { } box && !(double.IsFinite(box.X) && double.IsFinite(box.Y) && double.IsFinite(box.Width) && double.IsFinite(box.Height) && double.IsFinite(box.FontSize)))
+            throw new ArgumentException("The appearance's box and text size must be finite numbers.", nameof(options));
+
+        PdfReader reader = OpenPlain(pdf);
         if ((uint)options.PageIndex >= (uint)reader.PageCount) throw new ArgumentException($"The document has no page {options.PageIndex}.", nameof(options));
 
         DateTimeOffset signingTime = options.SigningTime ?? DateTimeOffset.Now;
@@ -115,6 +115,14 @@ public static partial class PdfSigner
                 throw new InvalidOperationException($"The signature needs {container.Length} bytes but {reserved} were reserved; raise ReservedSize.");
             reserved = container.Length + 2048;
         }
+    }
+
+    /// <summary>Opens a file to add to. What is added is not encrypted, so an encrypted file cannot take it.</summary>
+    private static PdfReader OpenPlain(byte[] pdf)
+    {
+        const string refusal = "Signing an encrypted PDF is not supported.";
+        try { return PdfReader.Open(pdf) is { IsEncrypted: false } reader ? reader : throw new NotSupportedException(refusal); }
+        catch (PdfPasswordException e) { throw new NotSupportedException(refusal, e); }
     }
 
     private static int EstimateSize(X509Certificate2 certificate, PdfSignatureOptions options)
@@ -292,17 +300,19 @@ public static partial class PdfSigner
                 changed = IncrementalUpdate.With(changed, "AP", new PdfDict([new("N", new PdfOutputRef(Appearance(look, width, height)))]));
             }
             changed = IncrementalUpdate.With(changed, "F", new PdfNumber("132")); // print, locked
-            if (widgetId == existing.ObjectNumber) update.Put(widgetId, 0, IncrementalUpdate.With(changed, "V", sigRef));
+            if (widgetId == existing.ObjectNumber) update.Put(widgetId, reader.GenerationOf(widgetId), IncrementalUpdate.With(changed, "V", sigRef));
             else
             {
-                update.Put(existing.ObjectNumber, 0, IncrementalUpdate.With(field, "V", sigRef));
-                update.Put(widgetId, 0, changed);
+                update.Put(existing.ObjectNumber, reader.GenerationOf(existing.ObjectNumber), IncrementalUpdate.With(field, "V", sigRef));
+                update.Put(widgetId, reader.GenerationOf(widgetId), changed);
             }
             SetForm(update, null);
         }
         else
         {
             if (options.FieldName.Contains('.')) throw new ArgumentException("A new signature field's name cannot contain '.'.", nameof(options));
+            if (fields.Any(f => f.Name.StartsWith(options.FieldName + ".", StringComparison.Ordinal)))
+                throw new ArgumentException($"The document already has a group of fields named '{options.FieldName}'.", nameof(options));
             RefuseLocked();
             ReaderPage page = reader.Pages[options.PageIndex];
             PdfSignatureAppearance? look = docTimestamp ? null : options.Appearance;
