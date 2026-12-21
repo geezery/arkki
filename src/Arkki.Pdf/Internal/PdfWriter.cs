@@ -61,7 +61,7 @@ internal sealed class PdfWriter : IObjectSink
     /// <summary>Writes a stream from its dictionary (opening "&lt;&lt;" and entries, no /Length and no closing) and its stored data.</summary>
     public void WriteRawStream(int id, ReadOnlySpan<byte> dictHead, ReadOnlySpan<byte> data)
     {
-        byte[]? encrypted = Encryptor?.EncryptData(data);
+        byte[]? encrypted = Encryptor is null || Encryptor.LeavesOpen(dictHead) ? null : Encryptor.EncryptData(data);
         ReadOnlySpan<byte> payload = encrypted ?? data;
         Begin(id);
         _head.Reset();
