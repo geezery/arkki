@@ -1,5 +1,3 @@
-using Arkki.Pdf.Internal;
-
 namespace Arkki.Pdf.Reading;
 
 /// <summary>
@@ -25,7 +23,7 @@ internal sealed class OutlineReader(PdfReader reader)
         while (next is PdfRef r && _count < ReaderLimits.OutlineItems && _visited.Add(r.Number) && reader.Resolve(r) is PdfDict item)
         {
             _count++;
-            string title = reader.Resolve(item.Get("Title")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : "";
+            string title = reader.Resolve(item.Get("Title")) is PdfString t ? reader.TextOf(t) : "";
             PdfArray? destination = Destination(item);
             int? page = reader.Destinations.PageOf(destination);
             double top = page is int p ? reader.Destinations.Position(destination!, reader.Pages[p]).Top ?? 0 : 0;

@@ -42,7 +42,7 @@ internal sealed class AnnotationReader(PdfReader reader, ReaderPage page)
 
     private PdfAnnotationInfo One(PdfDict d, int self, Dictionary<int, int> index)
     {
-        string subtype = reader.Resolve(d.Get("Subtype")) is PdfName n ? AttachmentReader.DecodeName(n.Encoded) : "";
+        string subtype = reader.Resolve(d.Get("Subtype")) is PdfName n ? n.Decoded : "";
         PdfAnnotationKind kind = subtype switch
         {
             "Text" => PdfAnnotationKind.Text,

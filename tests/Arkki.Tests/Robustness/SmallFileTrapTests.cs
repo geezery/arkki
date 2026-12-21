@@ -81,6 +81,14 @@ internal static class SmallFileTrapTests
         yield return ("a form of nothing painted 100 000 times", () => Text("/XObject << /F 5 0 R >>", string.Concat(Enumerable.Repeat("/F Do ", 100_000)),
             HandMadePdf.Stream("/Subtype /Form /Filter /FlateDecode", "\x78\x01" + string.Concat(Enumerable.Repeat("\0\0\0\xFF\xFF", 2_000_000)))));
 
+        // Lists of the document.
+        string Long(int n) => new('n', n);
+        yield return ("bookmarks that share a long title", () => PdfReader.Open(HandMadePdf.Build(["<< /Type /Catalog /Pages 2 0 R /Outlines << /First 5 0 R >> >>", HandMadePdf.Pages(3), Page,
+            $"({Long(1_000_000)})", .. Enumerable.Range(6, 20_000).Select(n => $"<</Title 4 0 R/Next {n} 0 R>>")])).GetBookmarks());
+        yield return ("attachments that share a long description", () => PdfReader.Open(HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names 5 0 R >> >> >>", HandMadePdf.Pages(3), Page,
+            HandMadePdf.Stream("/Subtype /a#20" + Long(200_000), "x"), "[" + string.Concat(Enumerable.Repeat("(a) 6 0 R ", 20_000)) + "]",
+            $"<< /Desc ({Long(1_000_000)}) /EF << /F 4 0 R >> >>")).GetAttachments());
+
     }
 
     private static string Deflated(string data)
