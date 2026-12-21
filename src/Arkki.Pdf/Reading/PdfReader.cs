@@ -424,8 +424,9 @@ public sealed partial class PdfReader
             CheckObjectCount();
         }
 
-        // Objects inside object streams, and the trailer: take the last ones found.
-        foreach (int num in _xref.Keys.ToList())
+        // Objects inside object streams, and the trailer. What is written later in the file is newer, so a stream's
+        // version of an object replaces one that stands before the stream.
+        foreach (var (num, place) in _xref.Select(e => (e.Key, e.Value.Offset)).OrderBy(e => e.Offset).ToList())
         {
             PdfValue? obj;
             try { obj = GetObject(num); } catch (Exception e) when (IsDamage(e)) { continue; }
@@ -436,7 +437,10 @@ public sealed partial class PdfReader
                     var (_, offsets, _) = OpenObjectStream(num);
                     for (int k = 0; k < offsets.Length; k++)
                     {
-                        _xref.TryAdd(ObjectStreamNumber(num, k), new XrefEntry(2, num, k));
+                        int inner = ObjectStreamNumber(num, k);
+                        if (inner == num || (_xref.TryGetValue(inner, out XrefEntry known) && known.Type == 1 && known.Offset > place)) continue;
+                        _xref[inner] = new XrefEntry(2, num, k);
+                        _cache.Remove(inner);
                         CheckObjectCount();
                     }
                 }
