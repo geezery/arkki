@@ -37,6 +37,7 @@ internal static class SignatureTrapTests
         PartialLists(pki, roots, stamped);
         TimestampBeforeTheData(pki, roots, stamped);
         UnknownToTheResponder(pki, roots, stamped);
+        EncryptedFile(pki, roots);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();

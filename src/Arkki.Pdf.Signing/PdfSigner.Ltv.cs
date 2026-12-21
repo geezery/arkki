@@ -27,12 +27,13 @@ public static partial class PdfSigner
     /// The file has no signature, an issuer certificate is missing, or neither an OCSP response nor a revocation list
     /// could be had for a certificate.
     /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static async Task<byte[]> AddValidationDataAsync(byte[] pdf, IRevocationClient revocation,
         X509Certificate2Collection? certificates = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(revocation);
-        PdfReader reader = PdfReader.Open(pdf);
+        PdfReader reader = OpenPlain(pdf);
         var signatures = SignatureFields.Find(reader);
         if (signatures.Count == 0) throw new InvalidOperationException("The document has no signature to add validation data for.");
 
@@ -130,13 +131,14 @@ public static partial class PdfSigner
     /// <param name="timestamp">The time-stamping authority.</param>
     /// <param name="fieldName">The timestamp field's name; null picks the first free one of Timestamp1, Timestamp2, …</param>
     /// <param name="cancellationToken">Cancels the call to the authority.</param>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> AddDocumentTimestampAsync(byte[] pdf, ITimestampClient timestamp, string? fieldName = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(timestamp);
         if (fieldName is null)
         {
-            var taken = new HashSet<string>(PdfReader.Open(pdf).GetFormFields().Select(f => f.Name));
+            var taken = new HashSet<string>(OpenPlain(pdf).GetFormFields().Select(f => f.Name));
             for (int n = 1; fieldName is null; n++)
                 if (!taken.Contains($"Timestamp{n}")) fieldName = $"Timestamp{n}";
         }
