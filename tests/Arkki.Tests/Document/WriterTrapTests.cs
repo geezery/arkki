@@ -22,6 +22,7 @@ internal static class WriterTrapTests
         ManyAttachments();
         ManyGroups();
         MetadataCharacters();
+        PageNotANumber();
     }
 
     private static string Fails(Action action)
