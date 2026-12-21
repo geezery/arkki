@@ -19,13 +19,17 @@ internal static class SmallFileTrapTests
     {
         var traps = Traps().ToList();
         var outcomes = new string?[traps.Count];
-        Parallel.For(0, traps.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => outcomes[i] = Exercise(traps[i].Read));
+        // No more traps at once than cores: on a CI runner of two cores, four at once took three times as long each.
+        int cores = Math.Clamp(Environment.ProcessorCount, 1, 4);
+        Parallel.For(0, traps.Count, new ParallelOptions { MaxDegreeOfParallelism = cores }, i => outcomes[i] = Exercise(traps[i].Read));
         for (int i = 0; i < traps.Count; i++) Check($"small trap: {traps[i].Name}", outcomes[i] is null, outcomes[i]);
     }
 
     private static string? Exercise(Action read)
     {
-        string? outcome = "no result in 10 s";
+        // The worst trap takes about 4 s on a desktop; before its fix it took minutes. 30 s is room for a slow runner,
+        // and still a hang.
+        string? outcome = "no result in 30 s";
         var thread = new Thread(() =>
         {
             try { read(); outcome = null; }
@@ -35,7 +39,7 @@ internal static class SmallFileTrapTests
             if (outcome is null && allocated > 2500) outcome = $"{allocated} MB allocated";
         }, 16 << 20) { IsBackground = true };
         thread.Start();
-        thread.Join(TimeSpan.FromSeconds(10));
+        thread.Join(TimeSpan.FromSeconds(30));
         return outcome;
     }
 
