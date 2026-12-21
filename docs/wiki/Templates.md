@@ -291,7 +291,7 @@ classes on [[Layout]].
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign` |
+| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
 | `columnSpan` | `columns`, `content` |
 | `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |

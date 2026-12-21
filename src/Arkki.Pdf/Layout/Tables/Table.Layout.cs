@@ -67,6 +67,7 @@ public sealed partial class Table
                 RowLayout? row = FitRow(CellsOf(index), StyleOf(index), widths, room - y, bodyPage, group, AlignOf(index));
                 if (row is not null)
                 {
+                    row.Stripe = StripeOf(index);
                     lastBand = (rows.Count, y, index);
                     row.Y = y;
                     row.BandStart = index;
@@ -256,6 +257,25 @@ public sealed partial class Table
         public double[]? Widths;
     }
 
+    /// <summary>The stripe colour of body row <paramref name="row"/>; null when the table has no stripes or the row is not counted.</summary>
+    private Color? StripeOf(int row)
+    {
+        if (Stripes is not { } stripes) return null;
+        int[]? of = _stripeIndex.Of;
+        if (of is null || of.Length != _rows.Count)
+        {
+            of = new int[_rows.Count];
+            int n = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].IsGroupHeader) n = 0;
+                of[i] = _rows[i].IsGroupHeader || _rows[i].IsGroupFooter ? -1 : n++;
+            }
+            _stripeIndex.Of = of;
+        }
+        return of[row] < 0 ? null : of[row] % 2 == 0 ? stripes.First : stripes.Second;
+    }
+
     private Cell[] CellsOf(int row) => row == _start && _head is not null ? _head : _rows[row].Cells;
 
     private RowStyle StyleOf(int row) => EffectiveStyle(_rows[row].Style);
@@ -335,6 +355,8 @@ public sealed partial class Table
         public int Group { get; } = group;
         /// <summary>The index of the first body row of this row's band.</summary>
         public int BandStart { get; set; }
+        /// <summary>The row's stripe (<see cref="Table.Stripes"/>), drawn under its own background; null for none.</summary>
+        public Color? Stripe { get; set; }
     }
 
     /// <summary>

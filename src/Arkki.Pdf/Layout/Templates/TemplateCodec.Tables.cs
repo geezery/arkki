@@ -36,6 +36,7 @@ internal static partial class TemplateCodec
             RowRule = n.Color("rowRule"),
             RuleWidth = n.Length("ruleWidth", 0.4),
             VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns),
+            Stripes = ReadStripes(n),
         };
         if (n.Child("header") is { } header)
         {
@@ -160,6 +161,15 @@ internal static partial class TemplateCodec
         return row => Build(row).Cells;
     }
 
+    // "stripes": {"first": null, "second": "#f2f2f2"}: either colour may be left out for no fill.
+    private static RowStripes? ReadStripes(TemplateNode n)
+    {
+        if (n.Child("stripes") is not { } stripes) return null;
+        var read = new RowStripes(stripes.Color("first"), stripes.Color("second"));
+        stripes.Done();
+        return read;
+    }
+
     // "width": "*", "auto" or a length, with "minWidth" and "maxWidth" for a share or "auto": a table column or a row cell.
     private static Len ReadWidth(TemplateNode n)
     {
@@ -209,6 +219,13 @@ internal static partial class TemplateCodec
         w.Color("rowRule", e.RowRule);
         w.Number("ruleWidth", e.RuleWidth, 0.4);
         w.Choice("verticalAlign", e.VerticalAlign, VAlign.Top, VAligns);
+        if (e.Stripes is { } stripes)
+        {
+            w.Json.WriteStartObject("stripes");
+            w.Color("first", stripes.First);
+            w.Color("second", stripes.Second);
+            w.Json.WriteEndObject();
+        }
         if (e.Header is not null)
         {
             w.Json.WritePropertyName("header");

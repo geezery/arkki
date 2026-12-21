@@ -39,6 +39,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PageReport](#pagereport-class) | class | One page of a `LayoutReport`. |
 | [Row](#row-class) | class | Lays children side by side. |
 | [RowSpan](#rowspan-class) | class | A table cell that covers several rows: its own and the ones below it. |
+| [RowStripes](#rowstripes-record) | record | Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. |
 | [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. |
 | [Rule](#rule-class) | class | A horizontal rule across the available width. |
 | [Spacer](#spacer-class) | class | Vertical white space. |
@@ -1594,6 +1595,42 @@ How many rows the cell covers.
 LayoutResult Layout(double width, double height)
 ```
 
+## RowStripes record
+
+```csharp
+public sealed record RowStripes
+```
+
+Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. Either may be null for no fill, as in `new RowStripes(First: null, Second: Color.Gray(0.95))`.
+
+- `First`: The background of the first body row and every second one after it; null for none.
+- `Second`: The background of the second body row and every second one after it; null for none.
+
+### Constructors
+
+```csharp
+RowStripes(Color? First, Color? Second)
+```
+
+Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. Either may be null for no fill, as in `new RowStripes(First: null, Second: Color.Gray(0.95))`.
+
+- `First`: The background of the first body row and every second one after it; null for none.
+- `Second`: The background of the second body row and every second one after it; null for none.
+
+### Properties
+
+```csharp
+Color? First { get; init; }
+```
+
+The background of the first body row and every second one after it; null for none.
+
+```csharp
+Color? Second { get; init; }
+```
+
+The background of the second body row and every second one after it; null for none.
+
 ## RowStyle record
 
 ```csharp
@@ -1882,6 +1919,12 @@ double RuleWidth { get; set; }
 ```
 
 Width of rules in points.
+
+```csharp
+RowStripes? Stripes { get; set; }
+```
+
+Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with `RowStripes.First`. The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own `RowStyle.Background` and a cell's `CellFill` are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
 
 ```csharp
 VAlign VerticalAlign { get; set; }

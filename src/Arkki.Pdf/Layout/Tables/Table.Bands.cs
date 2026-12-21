@@ -99,7 +99,7 @@ public sealed partial class Table
             {
                 for (int i = 0; i < placed.Length; i++)
                     if (results[i].Fragment is { } fragment) placed[i] = Settle(placed[i] with { Fragment = fragment }, height, top, bottom, align);
-                band.Rows.Add(new RowLayout(style, height, placed, group) { Y = y, BandStart = first });
+                band.Rows.Add(new RowLayout(style, height, placed, group) { Y = y, BandStart = first, Stripe = StripeOf(r) });
                 for (int s = open.Count - 1; s >= 0; s--)
                 {
                     if (open[s].Last != r) continue;
@@ -172,7 +172,7 @@ public sealed partial class Table
                 placed[i] = (started ? placed[i] with { Fragment = results[i].Fragment } : placed[i]) with { Height = reach };
                 head.Add(cells[i] with { Content = done ? new Spacer(0) : results[i].Remainder ?? (started ? new Spacer(0) : cells[i].Content), Rows = 1 });
             }
-            band.Rows.Add(new RowLayout(style, reach, placed, group) { Y = y, BandStart = first });
+            band.Rows.Add(new RowLayout(style, reach, placed, group) { Y = y, BandStart = first, Stripe = StripeOf(r) });
             foreach (OpenSpan span in open)
             {
                 bool done = span.Result.Status == LayoutStatus.Full, started = done || span.Result.Started;

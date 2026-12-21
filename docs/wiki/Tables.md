@@ -13,6 +13,7 @@ compiled and run by the test suite.
 - [Columns: fixed, shares and automatic widths](#columns-fixed-shares-and-automatic-widths)
 - [Numbers lined up on the decimal separator](#numbers-lined-up-on-the-decimal-separator)
 - [Header, rows and cells](#header-rows-and-cells)
+- [Striped rows](#striped-rows)
 - [Groups of rows: headers that follow, subtotals that stay](#groups-of-rows-headers-that-follow-subtotals-that-stay)
 - [Totals carried from page to page](#totals-carried-from-page-to-page)
 - [Rows taller than a page](#rows-taller-than-a-page)
@@ -143,6 +144,43 @@ A `RowStyle` gives one row a background, rules above and below, its own
 padding, a minimum height, a vertical alignment and `KeepWithNext`. The
 table's `VerticalAlign` places cells shorter than their row: at the top (the
 default), in the middle or at the bottom.
+
+## Striped rows
+
+`Stripes` gives the body rows two backgrounds that alternate. Either may be
+null for no fill:
+
+<!-- snippet: tables-stripes -->
+```csharp
+// Every second line on a light grey, counted by the line's place in the table, so the colours do not jump
+// where a page breaks; each group starts again with the first colour.
+var lines = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)])
+{
+    Stripes = new RowStripes(First: null, Second: Color.Gray(0.94)),
+};
+for (int i = 1; i <= 40; i++) lines.AddRow(body, $"Line {i}", $"{i},00");
+```
+
+The rules:
+
+- **Which rows count.** Body rows only. The header, the footer and opening
+  rows, and a group's header and closing rows keep their own style and are not
+  counted.
+- **Over pages.** A row is counted by its place in the table, not on the page,
+  so it keeps its colour wherever the page breaks, and a row split over two
+  pages has one colour on both.
+- **Groups.** Counting starts again after each group's header, so every group
+  opens with `First`.
+- **What wins.** A `CellFill` background, then the row's own
+  `RowStyle.Background`, then the stripe. A row with a background of its own
+  still counts, so the rows after it keep their colours.
+- **Cells spanning rows.** The cell keeps the stripe of its first row over its
+  whole height.
+- **Templates.** `"stripes": { "first": …, "second": … }` on the table. Rows a
+  `"when"` leaves out are not counted; repeated rows are counted as they come.
+
+Stripes are plain fills, so PDF/A-3b documents may have them. A table without
+`Stripes` is drawn exactly as before.
 
 ## Groups of rows: headers that follow, subtotals that stay
 
