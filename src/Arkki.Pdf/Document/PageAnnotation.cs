@@ -138,6 +138,11 @@ internal abstract class PageAnnotation(PdfPage page, double x, double y, double 
 {
     public PdfPage Page { get; } = page;
 
+    private readonly double x = Finite(x, nameof(x)), y = Finite(y, nameof(y)), width = Finite(width, nameof(width)), height = Finite(height, nameof(height));
+
+    private static double Finite(double value, string name) =>
+        double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(name, value, "Coordinates and sizes must be finite numbers.");
+
     /// <summary>Writes the annotation and returns its object number, or 0 when it has nothing to write.</summary>
     public abstract int Write(SaveContext ctx, int pageId);
 
