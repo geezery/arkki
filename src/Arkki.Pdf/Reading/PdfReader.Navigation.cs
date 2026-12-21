@@ -22,6 +22,19 @@ public sealed partial class PdfReader
     public IReadOnlyList<PdfDestination> GetNamedDestinations() => Destinations.All();
 
     /// <summary>
+    /// The annotations of a page (zero-based), in the order the file lists them, which is the order they are drawn in:
+    /// reviewers' comments and marked text, links, and the places of form fields. One that is damaged is listed as
+    /// <see cref="PdfAnnotationKind.Other"/> with nothing in it. At most 100 000 are listed.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The page's list is damaged.</exception>
+    public IReadOnlyList<PdfAnnotationInfo> GetAnnotations(int pageIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, PageCount);
+        return new AnnotationReader(this, _pages[pageIndex]).Read();
+    }
+
+    /// <summary>
     /// The boxes of a page (zero-based): the sheet, the visible page, and what a printer cuts and keeps. A box that is
     /// missing or damaged has the value the standard gives a missing one.
     /// </summary>

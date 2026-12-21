@@ -96,6 +96,7 @@ internal static class FuzzTests
                 reader.FindText(p, "a", ignoreCase: true);
                 reader.SearchText(p, "a b", new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true, WholeWords = true });
                 reader.GetTextLines(p);
+                reader.GetAnnotations(p);
                 reader.ExtractText(p, new PdfBox(0, 0, 300, 400));
             }
             foreach (PdfAttachment a in reader.GetAttachments().Take(8))

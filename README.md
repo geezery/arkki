@@ -279,6 +279,13 @@ foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text
 string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
 ```
 
+`GetAnnotations` lists reviewers' comments, marked text and links:
+
+```csharp
+foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
+    Console.WriteLine($"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}");
+```
+
 A page is also known by its label, a place by its name and a sheet by its boxes:
 
 ```csharp

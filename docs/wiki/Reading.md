@@ -62,6 +62,37 @@ together. Two columns of prose side by side therefore give lines across both: re
 each column with its own box. Text in another direction, such as a watermark, comes
 last.
 
+## Comments, marked text and links
+
+`GetAnnotations` lists what has been put on a page, in the file's order:
+
+```csharp
+for (int page = 0; page < reader.PageCount; page++)
+{
+    IReadOnlyList<PdfAnnotationInfo> notes = reader.GetAnnotations(page);
+    foreach (PdfAnnotationInfo a in notes)
+    {
+        if (a.Kind == PdfAnnotationKind.Link)
+            Console.WriteLine($"link to {a.Uri ?? $"page index {a.Destination?.PageIndex}"}");
+        if (a.Kind is PdfAnnotationKind.Highlight or PdfAnnotationKind.StrikeOut)
+            Console.WriteLine($"{a.Author} marked \"{string.Join(" ", a.Boxes.Select(b => reader.ExtractText(page, b)))}\": {a.Contents}");
+        if (a.ReplyTo is int to)
+            Console.WriteLine($"{a.Author} answered {notes[to].Author}: {a.Contents}");
+    }
+}
+```
+
+- `Kind` names the usual kinds; `Subtype` is the file's own word, also for the others
+  ("Stamp", "Ink").
+- `Bounds` is the annotation's rectangle and `Boxes` what it marks, one box for each
+  line of marked text, both in canvas coordinates.
+- `Flags` says whether it is hidden or printed, `ModifiedText` the date as written and
+  `Modified` the same as a date when it can be read.
+- `Uri` is what the file says, whatever the scheme: check it before you open it or
+  show it as a link. A link that does something else than open an address or a place
+  has neither `Uri` nor `Destination`.
+- Annotations are read only: Arkki does not add or delete comments.
+
 ## Page labels, named places and page boxes
 
 ```csharp

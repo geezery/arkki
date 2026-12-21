@@ -2,7 +2,7 @@ namespace Arkki.Pdf.Reading;
 
 /// <summary>
 /// A place in the document that a link leads to, or that a name stands for: a page and where on it.
-/// See <see cref="PdfReader.GetNamedDestinations"/>.
+/// See <see cref="PdfReader.GetNamedDestinations"/> and <see cref="PdfAnnotationInfo.Destination"/>.
 /// </summary>
 public sealed class PdfDestination
 {

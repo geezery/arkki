@@ -17,6 +17,8 @@ project uses [semantic versioning](https://semver.org/).
   character forms (ligatures, full-width digits) and asks for whole words. `FindText` stays as it was.
 - `PdfReader.GetTextLines`: a page's text as lines in reading order. `ExtractText(pageIndex, PdfBox)`: the text
   inside a rectangle of the page.
+- `PdfReader.GetAnnotations`: a page's comments, marked text, links and form field places, with their text, author,
+  date, colour, flags, the boxes they mark, the comment they reply to, and the address or place a link opens.
 - `PdfReader.GetPageLabels` ("iv", "A-1"), `GetNamedDestinations` (the places links name, with page and position) and
   `GetPageBoxes` (media, crop, bleed, trim and art box, with the standard's defaults).
 - A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps

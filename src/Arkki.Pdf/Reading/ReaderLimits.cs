@@ -31,6 +31,9 @@ internal static class ReaderLimits
     /// <summary>How deep bookmarks nest.</summary>
     public const int OutlineDepth = 64;
 
+    /// <summary>Annotations listed for one page.</summary>
+    public const int AnnotationsPerPage = 100_000;
+
     /// <summary>How deep form fields nest.</summary>
     public const int FieldDepth = 32;
 
