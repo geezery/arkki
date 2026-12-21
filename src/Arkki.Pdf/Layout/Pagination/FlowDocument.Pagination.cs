@@ -9,6 +9,8 @@ public sealed partial class FlowDocument
         public Element? Next { get; init; }
         /// <summary>Why the page ended, when the pagination itself decided it rather than the content.</summary>
         public PageBreakKind? Reason { get; init; }
+        /// <summary>Why the page ended, as noted by the content; null when it has nothing to tell.</summary>
+        public BreakNote? Note { get; init; }
     }
 
     /// <summary>Where a page's content starts and how much height it has, between the header and the footer.</summary>
@@ -17,11 +19,27 @@ public sealed partial class FlowDocument
     private Room RoomOf(int pageNumber, double contentWidth)
     {
         var probe = new PageContext(pageNumber, 0);
-        double headerHeight = HeightOf(Header?.Invoke(probe), contentWidth);
-        double footerHeight = HeightOf(Footer?.Invoke(probe), contentWidth);
+        double headerHeight = LayRunning(Header, probe, contentWidth)?.Height ?? 0;
+        double footerHeight = LayRunning(Footer, probe, contentWidth)?.Height ?? 0;
         double top = Margins.Top + headerHeight + (headerHeight > 0 ? HeaderGap : 0);
         double available = PageHeight - Margins.Bottom - footerHeight - (footerHeight > 0 ? FooterGap ?? HeaderGap : 0) - top;
         return new Room(top, available);
+    }
+
+    /// <summary>Paginates several flows as the sections of one document, with page numbers that run over all of them.</summary>
+    private static List<PagePlan>[] PaginateAll(IReadOnlyList<FlowDocument> sections, out int total)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        if (sections.Count == 0) throw new ArgumentException("Pass at least one flow.", nameof(sections));
+        var plans = new List<PagePlan>[sections.Count];
+        total = 0;
+        for (int i = 0; i < sections.Count; i++)
+        {
+            if (sections[i] is null) throw new ArgumentException($"Section {i} is null.", nameof(sections));
+            plans[i] = sections[i].Paginate(total + 1);
+            total += plans[i].Count;
+        }
+        return plans;
     }
 
     /// <summary>Lays the content out page by page; the first page has the number <paramref name="firstNumber"/>.</summary>
@@ -68,7 +86,7 @@ public sealed partial class FlowDocument
             }
             else if (r.Status == LayoutStatus.None)
             {
-                throw new InvalidOperationException("Content does not fit on an empty page; an unbreakable element is taller than the page.");
+                throw new InvalidOperationException(TooTall(pending, contentWidth, available, firstNumber + plans.Count));
             }
 
             if (r is { Status: LayoutStatus.Partial, Fragment.IsBlank: true, Remainder: not null })
@@ -79,7 +97,7 @@ public sealed partial class FlowDocument
                 continue;
             }
 
-            plans.Add(new PagePlan(r.Fragment, room.Top, available) { Next = r.Status == LayoutStatus.Full ? null : r.Remainder, Reason = reason });
+            plans.Add(new PagePlan(r.Fragment, room.Top, available) { Next = r.Status == LayoutStatus.Full ? null : r.Remainder, Reason = reason, Note = r.Note });
             waited = r.Fragment is null;
             pending = r.Status == LayoutStatus.Full ? null : r.Remainder;
             (current, next) = (next, null);

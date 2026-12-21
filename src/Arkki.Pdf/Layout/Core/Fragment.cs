@@ -12,4 +12,13 @@ public abstract class Fragment
 
     /// <summary>True when the fragment draws nothing, only takes up space: an element that placed only this has not really started on the page.</summary>
     internal virtual bool IsBlank => false;
+
+    /// <summary>The element this is a piece of, to name it in a layout report; null when nobody said.</summary>
+    internal Element? Source { get; set; }
+
+    /// <summary>
+    /// Tells <paramref name="walk"/> where the fragment and those inside it lie when it is drawn at (x, y). A fragment
+    /// written outside the library is one box.
+    /// </summary>
+    internal virtual void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x, y, Width, Height);
 }

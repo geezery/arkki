@@ -50,6 +50,8 @@ TableGroupTests.Run();
 TableStripeTests.Run();
 SectionTests.Run();
 LayoutDiagnosticsTests.Run();
+BreakNoteTests.Run();
+LayoutPlacesTests.Run();
 TemplateTests.Run();
 TemplatePartTests.Run();
 ImageFitTests.Run();

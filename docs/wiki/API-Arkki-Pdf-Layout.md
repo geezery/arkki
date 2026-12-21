@@ -12,6 +12,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Custom](#custom-class) | class | Escape hatch: a fixed-height area drawn by a callback with direct canvas access. |
 | [DocumentTemplate](#documenttemplate-class) | class | A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. |
 | [Element](#element-class) | class | A node of the document tree. |
+| [ElementBox](#elementbox-class) | class | Where one element, or the part of it that is on this page, landed (`PageReport.Elements`). |
 | [ElementExtensions](#elementextensions-static-class) | static class | Chainable modifiers: wrap an element instead of nesting builder lambdas. |
 | [FlowDocument](#flowdocument-class) | class | Paginates an element tree. |
 | [FlowMeasure](#flowmeasure-record-struct) | record struct | What `FlowDocument.Measure` found: how many pages a flow takes and how full the last one is. |
@@ -25,13 +26,15 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [ImageFit](#imagefit-enum) | enum | How an `ImageBox` fits its picture into its box. |
 | [KeepTogether](#keeptogether-class) | class | Keeps its child on one page: it either fits completely or moves to the next page. |
 | [KeepWithNext](#keepwithnext-class) | class | Keeps its child on the same page as the start of the next element with content in a `Column`, so a heading never ends a page alone. |
-| [LayoutReport](#layoutreport-class) | class | How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. |
+| [LayoutOverflow](#layoutoverflow-class) | class | An element that is wider than the room it had (`PageReport.Overflows`): a table or a row whose fixed and smallest widths add up to more than its own width, a letter wider than its column, or a number in a decimal column that had to wrap (`LayoutOverflow.IsWrapped`). |
+| [LayoutReport](#layoutreport-class) | class | How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, why it ended where it did, where every element landed and which ones are too wide. |
 | [LayoutResult](#layoutresult-record-struct) | record struct | The outcome of laying out an element in the space offered. |
 | [LayoutStatus](#layoutstatus-enum) | enum | Outcome of asking an element to lay itself out in a given space. |
 | [Len](#len-record-struct) | record struct | A column width: a fixed size in points (`Len.Pt`, `Len.Mm`), a share of the remaining space (`Len.Star`), or the width of the content (`Len.Auto`). |
 | [ListBlock](#listblock-class) | class | A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text wraps under itself, not under the marker. |
 | [ListMarker](#listmarker-enum) | enum | How a `ListBlock` marks its items. |
 | [Margins](#margins-record-struct) | record struct | Space between the page edges and the content, in points. |
+| [PageArea](#pagearea-enum) | enum | The part of a page an element of a `LayoutReport` stands in. |
 | [PageBreak](#pagebreak-class) | class | Ends the current page: whatever follows starts on a new page. |
 | [PageBreakKind](#pagebreakkind-enum) | enum | Why one step of a page break happened, in a `LayoutReport`. |
 | [PageBreakStep](#pagebreakstep-class) | class | One step of the explanation of a page break: which element, what happened to it, and the room there was. |
@@ -433,6 +436,66 @@ LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## ElementBox class
+
+```csharp
+public sealed class ElementBox
+```
+
+Where one element, or the part of it that is on this page, landed (`PageReport.Elements`). Places are in points from the page's top-left corner, y down, as on a `PdfCanvas`.
+
+### Properties
+
+```csharp
+PageArea Area { get; }
+```
+
+Whether it stands in the page's content, its header or its footer.
+
+```csharp
+int Depth { get; }
+```
+
+How many elements it is inside of: 0 for the outermost.
+
+```csharp
+string Element { get; }
+```
+
+The element, named by its kind and the start of its text, such as `text "Terms of payment"`.
+
+```csharp
+double Height { get; }
+```
+
+The height on this page, in points.
+
+```csharp
+double Width { get; }
+```
+
+The width in points: the drawn frame of an image or a barcode, and for other elements the width they were given.
+
+```csharp
+double X { get; }
+```
+
+The distance from the page's left edge to the element's, in points.
+
+```csharp
+double Y { get; }
+```
+
+The distance from the page's top edge to the element's, in points.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The box as one line of text.
+
 ## ElementExtensions static class
 
 ```csharp
@@ -599,7 +662,15 @@ Page width in points (A4 by default).
 LayoutReport Diagnose()
 ```
 
-Paginates the content as `FlowDocument.Measure` does and reports, page by page, the room there was, how much was used, and why each page ended where it did: which element split or moved to the next page, at which row or line, and how much room it needed and had. Nothing is drawn. `Console.WriteLine(flow.Diagnose())` prints it all.
+Paginates the content as `FlowDocument.Measure` does and reports, page by page, the room there was, how much was used, and why each page ended where it did: which element split or moved to the next page, at which row or line, and how much room it needed and had. The report also says where every element landed (`PageReport.Elements`) and which are wider than their room (`PageReport.Overflows`). Nothing is drawn. `Console.WriteLine(flow.Diagnose())` prints it all but the places.
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+```csharp
+static LayoutReport DiagnoseAll(params IReadOnlyList<FlowDocument> sections)
+```
+
+Reports on several flows as `FlowDocument.RenderAll` renders them, the sections of one document: one report, whose page numbers run over all of them. See `FlowDocument.Diagnose`.
 
 **Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
 
@@ -1007,13 +1078,73 @@ The element kept with the one after it.
 LayoutResult Layout(double width, double height)
 ```
 
+## LayoutOverflow class
+
+```csharp
+public sealed class LayoutOverflow
+```
+
+An element that is wider than the room it had (`PageReport.Overflows`): a table or a row whose fixed and smallest widths add up to more than its own width, a letter wider than its column, or a number in a decimal column that had to wrap (`LayoutOverflow.IsWrapped`). Layout never fails for these; what does not fit reaches past the right edge.
+
+### Properties
+
+```csharp
+PageArea Area { get; }
+```
+
+Whether it stands in the page's content, its header or its footer.
+
+```csharp
+string Element { get; }
+```
+
+The element, named by its kind and the start of its text.
+
+```csharp
+double Excess { get; }
+```
+
+How much more than `LayoutOverflow.Room` it takes, in points.
+
+```csharp
+bool IsWrapped { get; }
+```
+
+True for a cell of a column with a `TableColumn.DecimalSeparator` that was wrapped for want of width: nothing reaches past the edge, but the number is broken over lines and off the column's separator. Make the column wider, or automatic (`Len.Auto`).
+
+```csharp
+double Room { get; }
+```
+
+The width it had, in points.
+
+```csharp
+double X { get; }
+```
+
+The distance from the page's left edge to the element's, in points.
+
+```csharp
+double Y { get; }
+```
+
+The distance from the page's top edge to the element's, in points.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The overflow as one line of text.
+
 ## LayoutReport class
 
 ```csharp
 public sealed class LayoutReport
 ```
 
-How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. For finding out why a table moved to the next page, why a page ends with white space, or how close a one-page invoice is to a second page. `LayoutReport.ToString` gives the whole report as text for a log.
+How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, why it ended where it did, where every element landed and which ones are too wide. For finding out why a table moved to the next page, why a page ends with white space, or how close a one-page invoice is to a second page. `LayoutReport.ToString` gives the report as text for a log, without the elements' places.
 
 ### Properties
 
@@ -1035,7 +1166,7 @@ The pages, first to last.
 string ToString()
 ```
 
-The report as lines of text, one block per page.
+The report as lines of text, one block per page: the room, why the page ended, and what is too wide.
 
 ## LayoutResult record struct
 
@@ -1358,6 +1489,20 @@ static Margins Mm(double left, double top, double right, double bottom)
 
 Margins given in millimetres.
 
+## PageArea enum
+
+```csharp
+public enum PageArea
+```
+
+The part of a page an element of a `LayoutReport` stands in.
+
+| Value | Meaning |
+|---|---|
+| `Content` | The content that flows over the pages (`FlowDocument.Content`). |
+| `Header` | The page's header (`FlowDocument.Header`). |
+| `Footer` | The page's footer (`FlowDocument.Footer`). |
+
 ## PageBreak class
 
 ```csharp
@@ -1388,6 +1533,8 @@ Why one step of a page break happened, in a `LayoutReport`.
 | `ForcedBreak` | A `PageBreak` ended the page. |
 | `ReservedArea` | The content fitted, but not together with `FlowDocument.LastPageReserve`, so its end moved to one more page. |
 | `WaitedForRoom` | The page stayed empty because what comes next fits whole only on the next page, which has more room. |
+| `KeepGivenUp` | Something that was to stay on one page could not, because a page is too short for it: a `KeepTogether`, a `Row` or a table row that split as a last resort, or an element, a table row or a group's header that was to stay with what follows it and does not. |
+| `KeptLines` | Lines of a paragraph that would have fitted moved to the next page so that at least `TextBlock.MinLinesAtBreak` lines stand together on each side of the break. |
 
 ## PageBreakStep class
 
@@ -1418,10 +1565,22 @@ PageBreakKind Kind { get; }
 What happened.
 
 ```csharp
+bool LeavesOrphan { get; }
+```
+
+True when a paragraph split after its first line, which stands alone at the bottom of the page (an orphan). `TextBlock.MinLinesAtBreak` prevents it.
+
+```csharp
+bool LeavesWidow { get; }
+```
+
+True when a paragraph split before its last line, which stands alone at the top of the next page (a widow). `TextBlock.MinLinesAtBreak` prevents it.
+
+```csharp
 double? Needed { get; }
 ```
 
-For an element that moved whole: the height it takes on an empty page, in points; null otherwise.
+For an element that moved whole, the height it takes on an empty page, in points; for one that was to stay whole and could not (`PageBreakKind.KeepGivenUp`), the height all of it takes. Null otherwise.
 
 ```csharp
 double RoomLeft { get; }
@@ -1508,16 +1667,28 @@ IReadOnlyList<PageBreakStep> Break { get; }
 Why the page ended, from the outermost element in to the one where the break fell: "the column's third element, a table, split; its row 41 moved whole: it needs 28.4 points and 12.1 were left". Empty on the last page.
 
 ```csharp
+IReadOnlyList<ElementBox> Elements { get; }
+```
+
+Where each element landed on the page: the header's elements, then the content's, then the footer's, each container before what it holds. White space and page breaks are left out. What `FlowDocument`'s callbacks draw straight on the canvas is not an element and is not here.
+
+```csharp
 double Free { get; }
 ```
 
 The height left below the content, in points.
 
 ```csharp
+IReadOnlyList<LayoutOverflow> Overflows { get; }
+```
+
+The elements that are wider than the room they had; empty on a page where everything fits.
+
+```csharp
 int PageNumber { get; }
 ```
 
-The page's number in the flow, from 1.
+The page's number, from 1; over all the sections in a report from `FlowDocument.DiagnoseAll`.
 
 ```csharp
 double Used { get; }

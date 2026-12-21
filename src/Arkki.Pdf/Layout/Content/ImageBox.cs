@@ -101,9 +101,13 @@ public sealed class ImageBox : Element
             _box = box; _w = w; Width = width; Height = h; _scale = scale;
         }
 
+        private double Dx => _box._align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx, y, _w, Height);
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            double dx = _box._align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+            double dx = Dx;
             if (_box._fit == ImageFit.Contain && _box._crop.IsNone)
             {
                 Place(canvas, x + dx, y, _w, Height);

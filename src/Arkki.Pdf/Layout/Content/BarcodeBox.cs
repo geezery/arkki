@@ -44,9 +44,13 @@ public sealed class BarcodeBox(BarcodeMatrix matrix, double width, double height
             _m = m; _w = Math.Min(w, width); _align = align; Width = width; Height = h;
         }
 
+        private double Dx => _align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx, y, _w, Height);
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            double dx = _align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+            double dx = Dx;
             int q = _m.QuietZone;
             double mw = _w / (_m.Columns + 2 * q);
             if (_m.Rows == 1)

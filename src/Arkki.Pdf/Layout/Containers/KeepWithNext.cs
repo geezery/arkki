@@ -18,9 +18,11 @@ public sealed class KeepWithNext(Element child) : Element
     {
         LayoutResult r = Child.Layout(width, height, page);
         // What continues on the next page still keeps with the next element.
-        if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
+        if (r.Status == LayoutStatus.None) return LayoutResult.None(this) with { Note = r.Note };
         return r.Remainder is null ? r : r with { Remainder = new KeepWithNext(r.Remainder) };
     }
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page) => [(Child, width, page)];
 
     internal override double NaturalWidth => Child.NaturalWidth;
 

@@ -43,15 +43,18 @@ public sealed class Box : Element
     internal override LayoutResult Layout(double width, double height, double page)
     {
         LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom, page - Top - Bottom);
-        if (r.Status == LayoutStatus.None) return LayoutResult.None(this);
-        var fragment = new BoxFragment(this, r.Fragment!, width);
+        if (r.Status == LayoutStatus.None) return LayoutResult.None(this) with { Note = r.Note };
+        var fragment = new BoxFragment(this, r.Fragment!, width) { Source = this };
         Element? rest = r.Remainder is null ? null : new Box(r.Remainder)
         {
             Left = Left, Top = Top, Right = Right, Bottom = Bottom,
             Background = Background, BorderColor = BorderColor, BorderWidth = BorderWidth, CornerRadius = CornerRadius,
         };
-        return new LayoutResult(r.Status, fragment, rest);
+        return new LayoutResult(r.Status, fragment, rest) { Note = r.Note };
     }
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page) =>
+        [(Child, width - Left - Right, page - Top - Bottom)];
 
     private sealed class BoxFragment : Fragment
     {
@@ -82,6 +85,14 @@ public sealed class Box : Element
                 else canvas.StrokeRect(x, y, Width, Height);
             }
             _child.Draw(canvas, x + _box.Left, y + _box.Top);
+        }
+
+        internal override void Walk(LayoutWalk walk, double x, double y)
+        {
+            walk.Add(this, x, y, Width, Height);
+            walk.Enter();
+            walk.Visit(_child, x + _box.Left, y + _box.Top, Width - _box.Left - _box.Right);
+            walk.Leave();
         }
     }
 }

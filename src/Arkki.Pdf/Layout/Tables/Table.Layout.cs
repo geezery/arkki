@@ -118,6 +118,8 @@ public sealed partial class Table
 
         Cell[]? head = null;
         bool headStarted = false, keptBack = false;
+        int keepGivenUp = -1;
+        BreakNote? splitCell = null;
         double roomAtBreak = room - y;
         if (index < _rows.Count)
         {
@@ -135,6 +137,7 @@ public sealed partial class Table
                 index = band.Next;
                 head = band.Head;
                 headStarted = band.HeadStarted;
+                splitCell = band.Cell;
             }
             else
             {
@@ -152,6 +155,7 @@ public sealed partial class Table
                     keptBack = true;
                     y = rows.Count > 0 ? rows[^1].Y + rows[^1].Height : 0;
                 }
+                else if (keep < index) keepGivenUp = keep;
             }
         }
 
@@ -172,15 +176,13 @@ public sealed partial class Table
             y += foot.Height;
         }
 
-        var fragment = new TableFragment(this, rows, width, y);
+        var fragment = new TableFragment(this, rows, width, y) { Source = this };
         if (last) return LayoutResult.Full(fragment);
         var next = new Table(this, index, head, headStarted);
-        PageBreakKind kind = head is not null ? PageBreakKind.Split : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
-        double? needed = kind == PageBreakKind.MovedWhole && !HasSpans(index)
-            ? FitRow(CellsOf(index), StyleOf(index), widths, double.PositiveInfinity, bodyPage, 0, AlignOf(index))?.Height : null;
-        next.Note = new BreakNote(kind, $"in {BreakNote.Describe(this)}", this, Math.Max(0, roomAtBreak), width, page)
-            { Name = $"row {index + 1} of {_rows.Count}", Needed = needed };
-        return new LayoutResult(LayoutStatus.Partial, fragment, next);
+        PageBreakKind kind = head is not null ? PageBreakKind.KeepGivenUp : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
+        var note = new BreakNote(kind, this, index, _rows.Count, Math.Max(0, roomAtBreak)) { Width = width, Page = bodyPage, Inner = splitCell };
+        if (keepGivenUp >= 0) note = new BreakNote(PageBreakKind.KeepGivenUp, this, keepGivenUp, _rows.Count, note.RoomLeft) { WithNext = true, Inner = note };
+        return new LayoutResult(LayoutStatus.Partial, fragment, next) { Note = note };
     }
 
     /// <summary>
