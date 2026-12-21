@@ -138,8 +138,8 @@ internal static partial class TemplateCodec
         return Build;
     }
 
-    // "theme": {"colors": {"primary": "#19416e"}, "sizes": {"heading": 18, "gap": "4mm"}}
-    private static TemplateTheme? ReadTheme(TemplateNode? n)
+    // "theme": {"colors": {"primary": "#19416e"}, "sizes": {"heading": 18, "gap": "4mm"}, "fonts": {"heading": "serif"}}
+    internal static TemplateTheme? ReadTheme(TemplateNode? n)
     {
         if (n is null) return null;
         var theme = new TemplateTheme();
@@ -154,6 +154,14 @@ internal static partial class TemplateCodec
             {
                 if (!TemplateText.IsName(name)) throw sizes.Error($"'{Shorten(name)}' cannot name a size: use letters, digits, '_', '.' or '-'.");
                 theme.SetSize(name, sizes.Length(name)!.Value);
+            }
+        if (n.Child("fonts") is { } fonts)
+            foreach (var (role, value) in fonts.Members())
+            {
+                if (!TemplateText.IsName(role)) throw fonts.Error($"'{Shorten(role)}' cannot name a font role: use letters, digits, '_', '.' or '-'.");
+                string font = fonts.RequiredString(role);
+                if (!TemplateText.IsName(font)) throw value.Error("must be the name of a font the application supplies.");
+                theme.SetFont(role, font);
             }
         n.Done();
         return theme;

@@ -50,7 +50,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [TablePart](#tablepart-record-struct) | record struct | One page's part of a table, as `Table.Footer` and `Table.Opening` see it. |
 | [TemplateData](#templatedata-class) | class | The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. |
 | [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
-| [TemplateTheme](#templatetheme-class) | class | Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. |
+| [TemplateTheme](#templatetheme-class) | class | Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. |
 | [TextBlock](#textblock-class) | class | A paragraph of text in one style or several (`TextSpan`). |
 | [TextPosition](#textposition-enum) | enum | Where text sits on its line: on the baseline, or smaller and raised or lowered. |
 | [TextSpan](#textspan-record) | record | A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`. |
@@ -2228,7 +2228,11 @@ Supplies a ready text style a template may use by `name`. A template can also de
 public sealed class TemplateTheme
 ```
 
-Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. One template then serves several brands, or every tenant of a system, with each one's colours and sizes supplied by the application through `TemplateResources.Theme`. A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. Fonts are themed the same way already: a template names a font family, and the application decides which family that name is (`TemplateResources.AddFont`).
+Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. One template then serves several brands, or every tenant of a system, with each one's look supplied by the application through `TemplateResources.Theme`. A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. A font role names a font family the application supplies (`TemplateResources.AddFont`), never a file.
+
+A theme can be stored as data beside the templates: `TemplateTheme.Parse` reads the JSON of a template's own `"theme"` block and `TemplateTheme.ToJson` writes it.
+
+Fill a theme once and then share it: any number of documents may bind with it at the same time, as long as nothing changes it meanwhile.
 
 ```csharp
 var theme = new TemplateTheme().SetColor("primary", new Color(0.1, 0.25, 0.43)).SetSize("heading", 18);
@@ -2244,6 +2248,12 @@ IReadOnlyList<KeyValuePair<string, Color>> Colors { get; }
 The colours named so far, in name order.
 
 ```csharp
+IReadOnlyList<KeyValuePair<string, string>> Fonts { get; }
+```
+
+The font roles named so far and the fonts they stand for, in role order.
+
+```csharp
 IReadOnlyList<KeyValuePair<string, double>> Sizes { get; }
 ```
 
@@ -2252,16 +2262,36 @@ The sizes named so far, in name order.
 ### Methods
 
 ```csharp
+static TemplateTheme Parse(string json)
+```
+
+Reads a theme stored as JSON, in the form of a template's `"theme"` block: `{"colors": {"primary": "#19416e"}, "sizes": {"heading": 18, "gap": "4mm"}, "fonts": {"heading": "serif"}}`. A theme is untrusted input like a template: a mistake ends in `InvalidDataException` with its place as a JSON path.
+
+**Throws** `InvalidDataException`: The text is not such a theme, or is larger than 4 MiB.
+
+```csharp
 TemplateTheme SetColor(string name, Color color)
 ```
 
 Names a colour, used in a template as `"@name"` wherever a colour goes. A second call with the name replaces it.
 
 ```csharp
+TemplateTheme SetFont(string role, string font)
+```
+
+Names a font role, used in a template's style as `"font": "@role"`: the role stands for the font family the application supplied as `font`, as in `SetFont("heading", "serif")`. A second call with the role replaces it.
+
+```csharp
 TemplateTheme SetSize(string name, double points)
 ```
 
 Names a size in points, used in a template as `"@name"` wherever a length or a number goes: a font size, a spacing, a column width, a margin. A second call with the name replaces it.
+
+```csharp
+string ToJson()
+```
+
+The theme as indented JSON, in the form `TemplateTheme.Parse` reads, with names in order.
 
 ## TextBlock class
 

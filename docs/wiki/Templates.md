@@ -178,9 +178,45 @@ theme takes their place where it names the same value:
     { "type": "rule", "color": "@muted" } ] } }
 ```
 
-A name the theme does not have is an error that lists the names it has. Fonts
-need no theme: a template names a font family (`"font": "sans"`) and the
-application decides which family that name is.
+A name the theme does not have is an error that lists the names it has. A
+value the theme has and the template does not use is ignored, so one theme
+serves many templates. The application's theme is looked up first, then the
+template's own `"theme"`.
+
+### Fonts by role
+
+A theme can also name font roles: `theme.SetFont("heading", "serif")`, or
+`"fonts": { "heading": "serif" }` in a `"theme"` block, and a style uses the
+role as `"font": "@heading"`. The role stands for a font family the application
+supplied with `AddFont`, never for a file. One tenant's headings can then be in
+a serif and another's in a sans-serif, from the same template.
+
+### A theme stored as data
+
+A system that keeps a template for each tenant usually keeps the tenant's theme
+beside it. `TemplateTheme.Parse(json)` reads a theme in the form of a template's
+`"theme"` block, and `theme.ToJson()` writes it back, names in order and sizes in
+points:
+
+```json
+{ "colors": { "primary": "#19416e", "muted": [0.45, 0.45, 0.45] },
+  "sizes": { "heading": 18, "gap": "4mm" },
+  "fonts": { "heading": "serif" } }
+```
+
+A stored theme is untrusted input like a template: a mistake ends in
+`InvalidDataException` with its place, such as `$.sizes.gap`.
+
+### What a theme cannot change
+
+- **Structure.** Whole numbers, such as a span's `columns`, a list's `start`
+  and a row's `keepWithNext`, take no `"@name"`: a theme changes how a document
+  looks, not how it is built.
+- **The paper.** The page's `width` and `height` take no theme size; its
+  margins do.
+
+A theme is filled once and then shared: any number of documents may bind with
+it at the same time, as long as nothing changes it meanwhile.
 
 ## Parts: elements shared by many templates
 
