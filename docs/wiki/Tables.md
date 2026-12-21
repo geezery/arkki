@@ -118,6 +118,17 @@ amounts.AddRow(body, "Materials", "312,125");
 - Arkki formats nothing: pass the numbers as finished text, with the
   separator your readers expect. A total in the footer with more decimals than
   the body rows reaches past the others' right edge.
+- The separator is the **last** occurrence of the character. Signs, brackets,
+  grouping and units need no rule of their own: `-1 234,50`, `(12,5)`,
+  `12,50 €` and `1,5 %` line up, since only the widths on either side of the
+  separator count. A number without one ends where the separators stand.
+- **A number wider than its column wraps** like any text and loses the
+  alignment. Give number columns `Len.Auto()` (with a `Min` if you like), so
+  they are as wide as their widest number; `Diagnose` reports what overflows.
+- Cells spanning several columns are not aligned.
+- In a template the separator may come from the data, so one template serves
+  languages that write `,` and `.`: `"decimal": "{{separator}}"`. The value is
+  checked to be one visible character when the template is bound.
 
 ## Header, rows and cells
 

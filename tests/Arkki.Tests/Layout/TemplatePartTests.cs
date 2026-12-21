@@ -222,7 +222,11 @@ internal static class TemplatePartTests
                 "p6": { "type": "column", "children": [ {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"} ] } },
               "content": { "type": "part", "name": "p6" } }
             """;
-        Refused("parts that multiply past the element limit are refused", bomb, "elements");
+        Refused("parts that multiply past the element limit are refused", bomb, "a part used in a part");
+
+        // A mistake in an application's part says where the part is used.
+        TemplateResources shared = Resources(new PdfDocument()).AddPart("company", """{ "type": "text", "text": "x", "style": "nope" }""");
+        Refused("a mistake in an application's part names where it is used", Letter, "The part is used at $.footer", shared);
 
         // A part used in its own table's carried-forward row: read in a scope of its own, which once forgot what it was in.
         string carried = """

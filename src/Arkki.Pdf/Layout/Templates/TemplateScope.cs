@@ -107,7 +107,7 @@ internal sealed class TemplateScope
     /// <summary>Counts one element, row or repeated item against the limit.</summary>
     public void Count(TemplateNode node)
     {
-        if (++_budget.Elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat multiplies.");
+        if (++_budget.Elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat, or a part used in a part, multiplies.");
     }
 
     // ---- styles ----

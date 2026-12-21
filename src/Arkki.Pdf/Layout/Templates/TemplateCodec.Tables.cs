@@ -17,7 +17,8 @@ internal static partial class TemplateCodec
         {
             Len width = ReadWidth(column);
             char? separator = null;
-            if (column.String("decimal") is { } d)
+            // The separator may come from the data, "{{separator}}", so one template serves "," and "." languages.
+            if (column.Child("decimal") is { } given && s.Expand(given) is var d && !(s.Check && d.Length == 0))
                 separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
                     : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\".");
             columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator });

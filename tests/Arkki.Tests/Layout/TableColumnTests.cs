@@ -16,6 +16,7 @@ internal static class TableColumnTests
         Templates();
         ReviewedCases();
         NestedTable();
+        DecimalCases();
         Arguments();
     }
 
@@ -173,6 +174,37 @@ internal static class TableColumnTests
         Check("a row's limits are written", json.Contains("\"width\":\"auto\",\"minWidth\":20,\"maxWidth\":50") && json.Contains("\"minWidth\":300"), json);
         var back = (Row)DocumentTemplate.Parse(json).Bind(resources, new TemplateData()).Content;
         Check("and read back", back.Cells[0].Width is { IsAuto: true, Min: 20, Max: 50 } && back.Cells[1].Width is { IsStar: true, Min: 300 });
+    }
+
+    private static void DecimalCases()
+    {
+        var (doc, style) = Doc();
+        var bold = style with { Bold = true };
+        var table = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(45), HAlign.Right) { DecimalSeparator = ',' }]);
+        string[] numbers = ["-1 234,50", "(12,5)", "12,50 €", "1,5 %", "7", ""];
+        foreach (string n in numbers) table.AddRow(style, "x", n);
+        table.AddRow(new TextBlock("x", style), new TextBlock("99,125", bold));
+        IReadOnlyList<PdfTextRun> runs = Render(doc, table);
+        double At(string text, TextStyle s)
+        {
+            PdfTextRun run = runs.First(r => r.Text == text);
+            int at = text.LastIndexOf(',');
+            return Math.Round(run.X + s.Font.Width(at < 0 ? text : text[..at], 10), 2);
+        }
+        double line = At("-1 234,50", style);
+        foreach (string n in numbers.Where(n => n.Length > 0)) Equal($"'{n}' stands on the separator", line, At(n, style));
+        Equal("a row in another style stands on the separator too", line, At("99,125", bold));
+
+        // From the data: one template for "," and ".".
+        var resources = new TemplateResources().AddStyle("body", style);
+        string json = """
+            {"version":1,"content":{"type":"table","textStyle":"body","columns":[{"width":"*"},{"width":"30mm","decimal":"{{separator}}"}],"rows":[{"cells":["a","1.5"]}]}}
+            """;
+        DocumentTemplate template = DocumentTemplate.Parse(json);
+        template.Validate(resources);
+        Equal("the separator comes from the data", '.', ((Table)template.Bind(resources, new TemplateData().Set("separator", ".")).Content).Columns[1].DecimalSeparator);
+        Equal("and another language's", ',', ((Table)template.Bind(resources, new TemplateData().Set("separator", ",")).Content).Columns[1].DecimalSeparator);
+        Throws<InvalidDataException>("data that is not one visible character is refused", () => template.Bind(resources, new TemplateData().Set("separator", ", ")));
     }
 
     private static void NestedTable()

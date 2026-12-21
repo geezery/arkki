@@ -256,9 +256,13 @@ data around it, so the same address block shows the seller and the buyer:
   values of its `"with"` in front.
 - A part that uses itself, directly or through others, is refused with the
   chain: `the part 'a' uses itself: a → b → a`.
-- A mistake inside a part is reported at its place in the part:
-  `$.parts.address.children[1].style`, or `part 'address'.children[1].style`
-  for the application's.
+- A mistake inside a part is reported at its place in the part, and with the
+  place it is used: `$.parts.address.children[1].style … The part is used at
+  $.content.children[0]`, or `part 'address'.children[1].style …` for the
+  application's.
+- `"with"` passes texts only. A part that repeats over a list finds the list by
+  its own name, so one table part cannot serve both `lines` and `creditLines`;
+  give each its own part, or the same name in the data.
 - `Validate` reads every part the template defines, also one nothing uses yet.
 - Parts count against the element limit like repeats, so parts that use parts
   that use parts cannot multiply without end.

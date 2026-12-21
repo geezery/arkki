@@ -211,6 +211,11 @@ internal static partial class TemplateCodec
         {
             return ReadOne(new TemplateNode(json, where, s.Theme), s);
         }
+        catch (InvalidDataException e) when (!e.Message.Contains(" The part is used at ", StringComparison.Ordinal))
+        {
+            // A part shared by many templates: the place inside it is not enough to find which use went wrong.
+            throw new InvalidDataException($"{e.Message} The part is used at {use.Path}.", e);
+        }
         finally
         {
             s.LeavePart();
