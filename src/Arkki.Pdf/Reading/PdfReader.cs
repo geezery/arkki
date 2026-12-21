@@ -24,6 +24,7 @@ public sealed partial class PdfReader
         _data = data;
         Options = options;
         _password = options.Password;
+        _parseLeft = 4L * data.Length + (16 << 20);
     }
 
     /// <summary>The version from the file header, for example "1.7".</summary>
@@ -52,6 +53,7 @@ public sealed partial class PdfReader
     /// The text of a page (zero-based), in drawing order, with a line break where the baseline
     /// moves. Meant for tests and search, not for layout reconstruction.
     /// </summary>
+    /// <exception cref="InvalidDataException">The page holds more text than any real page does, or is damaged.</exception>
     public string ExtractText(int pageIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
@@ -98,142 +100,9 @@ public sealed partial class PdfReader
     internal ReadOnlyMemory<byte> Data => _data;
     internal double[]? ReadRect(PdfValue? value) => ReadBox(value);
 
-    /// <summary>The document information: title, author and the rest, as the file states them.</summary>
-    public PdfInfo Info
-    {
-        get
-        {
-            var info = new PdfInfo();
-            if (Resolve(_trailer.Get("Info")) is not PdfDict d) return info;
-            string? Text(string key) => Resolve(d.Get(key)) is PdfString str ? Internal.PdfSerializer.DecodeText(str.Bytes) : null;
-            info.Title = Text("Title"); info.Author = Text("Author"); info.Subject = Text("Subject");
-            info.Keywords = Text("Keywords"); info.Creator = Text("Creator"); info.Producer = Text("Producer");
-            info.CreationDate = ParseDate(Text("CreationDate"));
-            info.ModificationDate = ParseDate(Text("ModDate"));
-            return info;
-        }
-    }
-
-    /// <summary>The natural language the catalog declares, such as "fi-FI"; null when none.</summary>
-    public string? Language => Resolve(Catalog?.Get("Lang")) is PdfString s ? Internal.PdfSerializer.DecodeText(s.Bytes) : null;
-
-    /// <summary>Parses a PDF date (D:YYYYMMDDHHmmSSOHH'mm'); null when absent or malformed.</summary>
-    internal static DateTimeOffset? ParseDate(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return null;
-        string t = text.StartsWith("D:", StringComparison.Ordinal) ? text[2..] : text;
-        int Part(int at, int len, int fallback) => t.Length >= at + len && int.TryParse(t.AsSpan(at, len), out int v) ? v : fallback;
-        try
-        {
-            int year = Part(0, 4, -1);
-            if (year < 1) return null;
-            var offset = TimeSpan.Zero;
-            if (t.Length > 14 && t[14] is '+' or '-')
-            {
-                int oh = Part(15, 2, 0), om = t.Length >= 20 ? Part(18, 2, 0) : 0;
-                offset = new TimeSpan(oh, om, 0) * (t[14] == '-' ? -1 : 1);
-            }
-            return new DateTimeOffset(year, Part(4, 2, 1), Part(6, 2, 1), Part(8, 2, 0), Part(10, 2, 0), Part(12, 2, 0), offset);
-        }
-        catch (ArgumentException) { return null; }
-    }
-
     /// <summary>The form fields (AcroForm) of the document, by their fully qualified names.</summary>
-    public IReadOnlyList<PdfFormField> GetFormFields()
-    {
-        var fields = new List<PdfFormField>();
-        if (AcroForm is { } form && Resolve(form.Get("Fields")) is PdfArray top)
-        {
-            var visited = new HashSet<int>();
-            foreach (PdfValue f in top.Items) CollectField(f, null, null, null, null, fields, visited, 0);
-        }
-        return fields;
-    }
-
-    private void CollectField(PdfValue node, string? parentName, string? ft, PdfValue? ff, PdfValue? v, List<PdfFormField> fields, HashSet<int> visited, int depth)
-    {
-        if (depth > ReaderLimits.FieldDepth || node is not PdfRef nr || !visited.Add(nr.Number) || Resolve(nr) is not PdfDict d) return;
-        string? partial = Resolve(d.Get("T")) is PdfString t ? Internal.PdfSerializer.DecodeText(t.Bytes) : null;
-        string? name = partial is null ? parentName : parentName is null ? partial : parentName + "." + partial;
-        ft = (Resolve(d.Get("FT")) as PdfName)?.Encoded ?? ft;
-        ff = d.Get("Ff") ?? ff;
-        v = d.Get("V") ?? v;
-
-        var kids = (Resolve(d.Get("Kids")) as PdfArray)?.Items ?? [];
-        var fieldKids = kids.Where(k => Resolve(k) is PdfDict kd && kd.Get("T") is not null).ToList();
-        if (fieldKids.Count > 0)
-        {
-            foreach (PdfValue k in fieldKids) CollectField(k, name, ft, ff, v, fields, visited, depth + 1);
-            return;
-        }
-        if (name is null) return;
-
-        // A terminal field: its widgets are its kids without names, or the field itself.
-        var widgets = kids.OfType<PdfRef>().Select(k => k.Number).ToList();
-        if (widgets.Count == 0) widgets.Add(nr.Number);
-
-        int flags = (Resolve(ff) as PdfNumber)?.IntValue ?? 0;
-        PdfFieldKind kind = ft switch
-        {
-            "Tx" => PdfFieldKind.Text,
-            "Ch" => PdfFieldKind.Choice,
-            "Sig" => PdfFieldKind.Signature,
-            "Btn" => (flags & (1 << 16)) != 0 ? PdfFieldKind.PushButton : (flags & (1 << 15)) != 0 ? PdfFieldKind.RadioButton : PdfFieldKind.CheckBox,
-            _ => PdfFieldKind.Unknown,
-        };
-        string? value = Resolve(v) switch
-        {
-            PdfString s => Internal.PdfSerializer.DecodeText(s.Bytes),
-            PdfName n => n.Encoded,
-            PdfArray a when a.Items.Count > 0 && Resolve(a.Items[0]) is PdfString s0 => Internal.PdfSerializer.DecodeText(s0.Bytes),
-            _ => null,
-        };
-
-        // Every chosen option of a list box: /V is then an array of strings.
-        List<string>? selected = kind == PdfFieldKind.Choice && Resolve(v) is PdfArray chosen
-            ? [.. chosen.Items.Take(ReaderLimits.FieldOptions).Select(Resolve).OfType<PdfString>().Select(s => Internal.PdfSerializer.DecodeText(s.Bytes))]
-            : null;
-
-        var options = new List<string>();
-        List<string>? exports = null;
-        if (kind is PdfFieldKind.CheckBox or PdfFieldKind.RadioButton)
-        {
-            foreach (int w in widgets)
-                if (Resolve(GetObject(w)) is PdfDict wd && Resolve(wd.Get("AP")) is PdfDict ap && Resolve(ap.Get("N")) is PdfDict n)
-                    foreach (var e in n.Entries) if (e.Key != "Off" && !options.Contains(e.Key)) options.Add(e.Key);
-        }
-        else if (kind == PdfFieldKind.Choice && Resolve(d.Get("Opt")) is PdfArray opt)
-        {
-            // An option is the text the reader sees, or a pair: the value the form stores, then the text.
-            exports = [];
-            foreach (PdfValue o in opt.Items.Take(ReaderLimits.FieldOptions))
-            {
-                PdfValue? export = Resolve(o), item = export;
-                if (export is PdfArray pair && pair.Items.Count == 2) (export, item) = (Resolve(pair.Items[0]), Resolve(pair.Items[1]));
-                if (item is not PdfString os) continue;
-                options.Add(Internal.PdfSerializer.DecodeText(os.Bytes));
-                exports.Add(Internal.PdfSerializer.DecodeText((export as PdfString ?? os).Bytes));
-            }
-            if (exports.SequenceEqual(options)) exports = null;
-        }
-
-        double fontSize = 0;
-        if (Resolve(d.Get("DA")) is PdfString da)
-        {
-            string[] parts = Encoding.Latin1.GetString(da.Bytes).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            int tf = Array.IndexOf(parts, "Tf");
-            if (tf >= 1) double.TryParse(parts[tf - 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fontSize);
-        }
-
-        fields.Add(new PdfFormField(name, kind, value, (flags & 1) != 0, options)
-        {
-            Reader = this, ObjectNumber = nr.Number, Widgets = widgets, FontSize = fontSize, Multiline = (flags & (1 << 12)) != 0,
-            IsComboBox = kind == PdfFieldKind.Choice && (flags & (1 << 17)) != 0,
-            IsEditable = kind == PdfFieldKind.Choice && (flags & (1 << 17)) != 0 && (flags & (1 << 18)) != 0,
-            IsMultiSelect = kind == PdfFieldKind.Choice && (flags & (1 << 21)) != 0,
-            Exports = exports, Selected = selected,
-        });
-    }
+    /// <exception cref="InvalidDataException">The form is damaged.</exception>
+    public IReadOnlyList<PdfFormField> GetFormFields() => new FormFieldReader(this).Read();
 
     // ---- Loading -----------------------------------------------------------------------------
 
@@ -277,7 +146,7 @@ public sealed partial class PdfReader
             _objectStreams.Clear();
         }
         if (Resolve(_trailer.Get("Root")) is not PdfDict root || root.Get("Pages") is not PdfRef pagesRef) return false;
-        CollectPages(pagesRef, new Inherited(null, null, null, null), new HashSet<int>(), 0);
+        CollectPages(pagesRef, new Inherited(null, null, null, null), [], new(ReferenceEqualityComparer.Instance), 0);
         return true;
     }
 
@@ -295,19 +164,27 @@ public sealed partial class PdfReader
         bool first = true;
         while (offset > 0 && offset < s.Length && seen.Add(offset))
         {
-            PdfDict trailer = ReadXrefSection((int)offset);
+            var free = new List<int>();
+            PdfDict trailer = ReadXrefSection((int)offset, free);
             _sections.Add((offset, trailer));
             if (first) { _trailer = trailer; first = false; }
-            // A hybrid file's table points to a cross-reference stream with the compressed objects.
-            if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue);
+            // A hybrid file's table points to a cross-reference stream with the compressed objects, and calls them free
+            // for programs that cannot read them: what the table says is free counts only after that stream.
+            if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue, free);
+            foreach (int number in free) _xref.TryAdd(number, new XrefEntry(0, 0, 0));
+            CheckObjectCount();
             offset = trailer.Get("Prev") is PdfNumber prev ? prev.LongValue : 0;
         }
         return !first;
     }
 
-    /// <summary>Reads one cross-reference section (table or stream) and returns its trailer dictionary.</summary>
-    private PdfDict ReadXrefSection(int offset)
+    /// <summary>
+    /// Reads one cross-reference section (table or stream) and returns its trailer dictionary. The numbers a table lists as
+    /// free go to <paramref name="free"/>.
+    /// </summary>
+    private PdfDict ReadXrefSection(int offset, List<int> free)
     {
+        CheckOverlap();
         var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = offset };
         if (p.TryReadKeyword("xref"))
         {
@@ -335,11 +212,13 @@ public sealed partial class PdfReader
                     if (kind == "n" && long.TryParse(off, out long o) && o > 0)
                         _xref[num] = new XrefEntry(1, o, int.Parse(gen));
                     else
-                        _xref[num] = new XrefEntry(0, 0, 0);
+                        free.Add(num);
                     CheckObjectCount();
                 }
             }
-            return p.ReadObject() as PdfDict ?? throw new InvalidDataException("Malformed trailer.");
+            PdfValue trailer = p.ReadObject();
+            _parseLeft -= p.Position - offset;
+            return trailer as PdfDict ?? throw new InvalidDataException("Malformed trailer.");
         }
 
         // A cross-reference stream (PDF 1.5).
@@ -347,6 +226,7 @@ public sealed partial class PdfReader
         p.ReadObjectHeader();
         if (p.ReadObject(allowStream: true) is not PdfStream xs || !xs.IsType("XRef"))
             throw new InvalidDataException("startxref does not point to a cross-reference section.");
+        _parseLeft -= p.Position - offset;
         byte[] data = Decode(xs);
         int[] w = (xs.Get("W") as PdfArray)?.Items.Select(i => (i as PdfNumber)?.IntValue ?? 0).ToArray() ?? [];
         if (w.Length < 3) throw new InvalidDataException("Cross-reference stream has no valid /W.");
@@ -412,8 +292,9 @@ public sealed partial class PdfReader
             CheckObjectCount();
         }
 
-        // Objects inside object streams, and the trailer: take the last ones found.
-        foreach (int num in _xref.Keys.ToList())
+        // Objects inside object streams, and the trailer. What is written later in the file is newer, so a stream's
+        // version of an object replaces one that stands before the stream.
+        foreach (var (num, place) in _xref.Select(e => (e.Key, e.Value.Offset)).OrderBy(e => e.Offset).ToList())
         {
             PdfValue? obj;
             try { obj = GetObject(num); } catch (Exception e) when (IsDamage(e)) { continue; }
@@ -424,7 +305,10 @@ public sealed partial class PdfReader
                     var (_, offsets, _) = OpenObjectStream(num);
                     for (int k = 0; k < offsets.Length; k++)
                     {
-                        _xref.TryAdd(ObjectStreamNumber(num, k), new XrefEntry(2, num, k));
+                        int inner = ObjectStreamNumber(num, k);
+                        if (inner == num || (_xref.TryGetValue(inner, out XrefEntry known) && known.Type == 1 && known.Offset > place)) continue;
+                        _xref[inner] = new XrefEntry(2, num, k);
+                        _cache.Remove(inner);
                         CheckObjectCount();
                     }
                 }
@@ -478,14 +362,18 @@ public sealed partial class PdfReader
         // read depth first: refused as damage while there is still stack left to throw on.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new InvalidDataException("Objects reference each other too deeply.");
+        CheckOverlap();
         if (!_resolving.Add(number)) return null; // a /Length that refers back to its own stream
+        PdfParser? p = null;
+        int start = 0;
         try
         {
             PdfValue value;
             if (e.Type == 1)
             {
                 if (e.Offset < 0 || e.Offset >= _data.Length) throw new InvalidDataException($"Object {number} has an offset outside the file.");
-                var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = (int)e.Offset, ResolveLength = r => Resolve(r) };
+                start = (int)e.Offset;
+                p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = start, ResolveLength = r => Resolve(r) };
                 var (num, gen) = p.ReadObjectHeader();
                 if (num != number) throw new InvalidDataException($"Object {number} is not at its cross-reference offset.");
                 value = p.ReadObject(allowStream: true);
@@ -495,8 +383,9 @@ public sealed partial class PdfReader
             {
                 var (parser, offsets, first) = OpenObjectStream((int)e.Offset);
                 if (e.Index >= offsets.Length) return null;
-                parser.Position = first + offsets[e.Index];
-                value = parser.ReadObject();
+                p = parser;
+                p.Position = start = first + offsets[e.Index];
+                value = p.ReadObject();
             }
             _cache[number] = value;
             return value;
@@ -505,7 +394,11 @@ public sealed partial class PdfReader
         {
             throw new InvalidDataException($"Object {number} is damaged: {ex.Message}", ex);
         }
-        finally { _resolving.Remove(number); }
+        finally
+        {
+            _resolving.Remove(number);
+            if (p is not null) _parseLeft -= p.Position - start;
+        }
     }
 
     private PdfValue Decrypt(PdfValue value, int num, int gen, int depth)
@@ -535,6 +428,7 @@ public sealed partial class PdfReader
         if (_objectStreams.TryGetValue(number, out var open)) return open;
         if (GetObject(number) is not PdfStream st) throw new InvalidDataException($"Object stream {number} is missing.");
         byte[] data = Decode(st);
+        _parseLeft += 4L * data.Length;
         int n = (Resolve(st.Get("N")) as PdfNumber)?.IntValue ?? 0;
         int first = (Resolve(st.Get("First")) as PdfNumber)?.IntValue ?? 0;
         var p = new PdfParser(data) { MaxDepth = Options.MaxNestingDepth };
@@ -557,7 +451,8 @@ public sealed partial class PdfReader
 
     private sealed record Inherited(PdfValue? Resources, PdfValue? MediaBox, PdfValue? CropBox, PdfValue? Rotate);
 
-    private void CollectPages(PdfRef nodeRef, Inherited inherited, HashSet<int> visited, int depth)
+    // The kids walked are remembered too: thousands of nodes can share one long list of them.
+    private void CollectPages(PdfRef nodeRef, Inherited inherited, HashSet<int> visited, HashSet<PdfArray> walked, int depth)
     {
         if (depth > ReaderLimits.PageTreeDepth || !visited.Add(nodeRef.Number)) return;
         if (Resolve(nodeRef) is not PdfDict node) return;
@@ -568,8 +463,9 @@ public sealed partial class PdfReader
             node.Get("Rotate") ?? inherited.Rotate);
         if (Resolve(node.Get("Kids")) is PdfArray kids && !node.IsType("Page"))
         {
+            if (!walked.Add(kids)) return;
             foreach (PdfValue kid in kids.Items)
-                if (kid is PdfRef kr) CollectPages(kr, here, visited, depth + 1);
+                if (kid is PdfRef kr) CollectPages(kr, here, visited, walked, depth + 1);
             return;
         }
         if (_pages.Count >= Options.MaxPages)

@@ -115,6 +115,10 @@ changes on purpose: signing a field that an earlier signature locked now fails i
 
 ### Changed
 
+- Links, form fields and barcodes refuse NaN and infinite numbers at the call, and barcodes refuse null, instead of
+  writing them into the file.
+- With `PdfVerificationOptions.TrustedRoots` given, include the time-stamping authority's root: a timestamp proves a
+  time only when its authority chains to one of the roots.
 - Positional records (`Color`, `TextStyle`, `TextSpan`, `FontFamily`, `Len`, `RowStyle`) document their parameters.
 - `PdfSigner` refuses with `InvalidOperationException` to sign a field an earlier signature locked, and to sign a
   document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
@@ -142,8 +146,23 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   signature field with thousands of widgets, a lock that names many fields; at most 500 signatures of a file are
   checked, and the rest are reported as not intact, with the reason.
 
+- Small crafted files can no longer keep the reader busy for minutes or fill the memory: overlapping objects, huge
+  dictionaries, shared page and name tree nodes, shared streams, character maps, texts and form fields. A
+  cross-reference of more than 10 000 000 objects is refused.
+- Saving many attachments or dotted field names takes linear time; 40 000 attachments took 11 seconds.
+
 ### Fixed
 
+- A damaged file that is rebuilt gives the newest version of its compressed objects, and the compressed objects of
+  hybrid files are found.
+- Text extraction follows the font's code length and character ranges longer than 256, and keeps the documented
+  limit of 4 000 000 characters on a page.
+- A number too large for an object number no longer ends in `OverflowException`.
+- AES-128 files without `/Length`, and files with permissions written as an unsigned number, open with the right
+  password.
+- A title with control characters no longer stops saving with XMP metadata or PDF/A.
+- Merged forms keep the fonts of every file, not only the first one's.
+- A repeated attachment name never gets a key already in use.
 - Filling a form or signing a file whose trailer `/Size` is too small gave new objects the numbers of old ones, which
   replaced them (a page's content, for example). New objects now come after the highest number in the file.
 - With `EncryptMetadata` off, the metadata stream was written encrypted while the file said it was plain, so readers

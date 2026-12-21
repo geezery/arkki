@@ -78,6 +78,7 @@ FieldLockTests.Run();
 LaterChangesTests.Run();
 SecurityClaimTests.Run();
 FuzzTests.Run();
+SmallFileTrapTests.Run();
 TemplateFuzzTests.Run();
 ProductionTests.Run();
 PerformanceTests.Run();

@@ -137,7 +137,7 @@ internal sealed partial class ActiveContentReader
 
     private PdfDict? Dict(PdfValue? value) => reader.Resolve(value) as PdfDict;
 
-    private string? NameOf(PdfValue? value) => reader.Resolve(value) is PdfName n ? AttachmentReader.DecodeName(n.Encoded) : null;
+    private string? NameOf(PdfValue? value) => reader.Resolve(value) is PdfName n ? n.Decoded : null;
 
     private static string Cut(string text) => text.Length <= MaxText ? text : text[..MaxText] + "...";
 }

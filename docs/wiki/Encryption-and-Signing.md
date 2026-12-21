@@ -560,6 +560,10 @@ A certificate revoked *after* a time that a timestamp proves was still good
 when it signed, so the signature counts as good. Without a timestamp the
 claimed signing time proves nothing, so a later revocation counts.
 
+Give the root of the time-stamping authority among the trusted roots too. When
+roots are given, a timestamp proves a time only if its authority chains to one of
+them: otherwise anyone could make a timestamp with any time in it.
+
 ## What "trusted" means in a viewer
 
 A viewer shows a signature as trusted when the certificate comes from a CA it

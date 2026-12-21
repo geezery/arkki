@@ -136,10 +136,16 @@ internal static class NavigationTests
 
     private static void OpenKeepsThem()
     {
-        byte[] saved = PdfDocument.Open(Book()).ToArray();
+        static byte[] Saved()
+        {
+            PdfDocument doc = PdfDocument.Open(Book());
+            doc.Info.CreationDate = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero); // unset, it takes the clock
+            return doc.ToArray();
+        }
+        byte[] saved = Saved();
         Equal("open and save: labels survive", "i|ii|1|2|A-7", Labels(saved));
         Equal("open and save: names survive", Named(Book()), Named(saved));
-        Check("open and save: the same bytes each time", saved.AsSpan().SequenceEqual(PdfDocument.Open(Book()).ToArray()));
+        Check("open and save: the same bytes each time", saved.AsSpan().SequenceEqual(Saved()));
         Equal("open and save twice", (Labels(saved), Named(saved)), (Labels(PdfDocument.Open(saved).ToArray()), Named(PdfDocument.Open(saved).ToArray())));
         External.QpdfClean("opened and saved with labels and names", saved);
 
