@@ -285,25 +285,27 @@ internal sealed class RevocationData
 
     /// <summary>
     /// The status of a certificate at a moment. A certificate revoked after a moment that a timestamp proves was still
-    /// good when it signed; without that proof a later revocation counts, because the claimed time could be a lie.
+    /// good when it signed; without that proof a later revocation counts, because the claimed time could be a lie. A file
+    /// may hold a list from before the revocation beside the one that tells of it: one that says revoked is enough.
     /// </summary>
     public (CertificateStatus Status, DateTimeOffset? RevokedAt) Check(X509Certificate2 certificate, X509Certificate2 issuer, DateTimeOffset at, bool timeProven)
     {
+        bool good = false;
         foreach (OcspResponse ocsp in Ocsps)
         {
             if (ocsp.Find(certificate, issuer) is not { } answer || !ocsp.IsFrom(issuer)) continue;
-            if (answer.Status == 0) return (CertificateStatus.Good, null);
-            if (answer.Status == 1) return Revoked(answer.RevokedAt ?? at);
+            if (answer.Status == 1 && Counts(answer.RevokedAt ?? at)) return (CertificateStatus.Revoked, answer.RevokedAt ?? at);
+            good |= answer.Status is 0 or 1;
         }
         BigInteger serial = X509Signature.Serial(certificate);
         foreach (Crl crl in Crls)
         {
             if (!crl.IsFrom(issuer)) continue;
-            return crl.Revoked.TryGetValue(serial, out DateTimeOffset when) ? Revoked(when) : (CertificateStatus.Good, null);
+            if (crl.Revoked.TryGetValue(serial, out DateTimeOffset when) && Counts(when)) return (CertificateStatus.Revoked, when);
+            good = true;
         }
-        return (CertificateStatus.Unknown, null);
+        return (good ? CertificateStatus.Good : CertificateStatus.Unknown, null);
 
-        (CertificateStatus, DateTimeOffset?) Revoked(DateTimeOffset when) =>
-            timeProven && when > at ? (CertificateStatus.Good, null) : (CertificateStatus.Revoked, when);
+        bool Counts(DateTimeOffset when) => !timeProven || when <= at;
     }
 }

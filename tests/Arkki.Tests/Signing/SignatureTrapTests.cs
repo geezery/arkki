@@ -31,6 +31,7 @@ internal static class SignatureTrapTests
         ManyWidgets(pki);
         LongLocks();
         ManySignatures(plain);
+        RevokedInOneOfTwo(pki, roots, stamped);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
