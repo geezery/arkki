@@ -162,30 +162,13 @@ public static class PdfSignatureVerifier
             return Fail("The signature does not match the signed bytes: " + e.Message, end);
         }
 
-        DateTimeOffset at = info.TimestampTime ?? info.ClaimedSigningTime ?? DateTimeOffset.UtcNow;
-        bool proven = info.TimestampTime is not null;
+        // Anyone can make an authority that gives any time: with roots to check against, only a trusted one's time is proof.
+        bool proven = info.TimestampTime is { } stampedAt && (docTimestamp ? cert : authority) is { } stamper
+            && (options.TrustedRoots is null || IsTrusted(stamper, options.TrustedRoots, pool, stampedAt, out _));
+        DateTimeOffset at = (proven || docTimestamp ? info.TimestampTime : null) ?? info.ClaimedSigningTime ?? DateTimeOffset.UtcNow;
         if (options.TrustedRoots is not null && cert is not null)
         {
-            using var chain = new X509Chain();
-            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-            chain.ChainPolicy.CustomTrustStore.AddRange(options.TrustedRoots);
-            foreach (X509Certificate2 extra in pool) chain.ChainPolicy.ExtraStore.Add(extra);
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // revocation is checked below, with the file's own data
-            chain.ChainPolicy.DisableCertificateDownloads = true;
-            chain.ChainPolicy.VerificationTime = at.UtcDateTime;
-            // A damaged certificate in the file can make the platform's chain builder throw instead of answering.
-            bool trusted;
-            string reason;
-            try
-            {
-                trusted = chain.Build(cert);
-                reason = string.Join("; ", chain.ChainStatus.Select(s => s.StatusInformation.Trim()));
-            }
-            catch (Exception e) when (e is CryptographicException or ArgumentException)
-            {
-                trusted = false;
-                reason = e.Message;
-            }
+            bool trusted = IsTrusted(cert, options.TrustedRoots, pool, at, out string reason);
             info = info with { ChainTrusted = trusted };
             if (!trusted) info = info with { Problem = "The certificate does not chain to a trusted root: " + reason };
         }
@@ -232,6 +215,30 @@ public static class PdfSignatureVerifier
             digits++;
         }
         return (digits + 1) / 2 == value.Length;
+    }
+
+    /// <summary>Whether a certificate chains to one of the roots at a moment, and why not. Revocation is checked apart, with the file's own data.</summary>
+    private static bool IsTrusted(X509Certificate2 certificate, X509Certificate2Collection roots, List<X509Certificate2> pool, DateTimeOffset at, out string reason)
+    {
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.CustomTrustStore.AddRange(roots);
+        foreach (X509Certificate2 extra in pool) chain.ChainPolicy.ExtraStore.Add(extra);
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.ChainPolicy.VerificationTime = at.UtcDateTime;
+        // A damaged certificate in the file can make the platform's chain builder throw instead of answering.
+        try
+        {
+            bool trusted = chain.Build(certificate);
+            reason = string.Join("; ", chain.ChainStatus.Select(s => s.StatusInformation.Trim()));
+            return trusted;
+        }
+        catch (Exception e) when (e is CryptographicException or ArgumentException)
+        {
+            reason = e.Message;
+            return false;
+        }
     }
 
     /// <summary>The status of every certificate on the paths below their roots, as one answer.</summary>
