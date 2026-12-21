@@ -91,6 +91,7 @@ internal static class TemplateFuzzTests
           "header": { "type": "part", "name": "address", "with": { "who": "{{seller}}" } },
           "content": { "type": "column", "spacing": "@gap", "children": [
             { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "15mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0.2] },
+            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "40mm", "fit": "cover", "aspectRatio": 1.5, "anchor": ["center", "top"] },
             { "type": "row", "cells": [ { "width": "auto", "minWidth": 20, "maxWidth": 120, "content": { "type": "part", "name": "address", "with": { "who": "{{number}}" } } },
                                         { "width": "*", "minWidth": 50, "content": { "type": "spacer", "height": 4 } } ] },
             { "type": "table", "textStyle": "body", "stripes": { "second": "@zebra" },
@@ -128,6 +129,7 @@ internal static class TemplateFuzzTests
             }
             try
             {
+                flow.Diagnose().ToString();
                 flow.RenderTo(document);
             }
             catch (InvalidOperationException e) when (e.Message.StartsWith("Content does not fit", StringComparison.Ordinal))

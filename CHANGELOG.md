@@ -21,6 +21,15 @@ byte for byte as by 1.1.0 and 1.2.0, which a corpus of documents in the tests no
   template's `"theme"` block, with the same checks and messages.
 - `"decimal": "{{separator}}"`: a column's decimal separator from the data, so one template serves languages that
   write `,` and `.`.
+- `FlowDocument.Diagnose` reports where every element landed (`PageReport.Elements`: `ElementBox` with page area,
+  depth, place and size) and what is wider than its room, in points (`PageReport.Overflows`: `LayoutOverflow`),
+  including decimal numbers that had to wrap. It follows a page break through rows, boxes, keeps, lists and table
+  cells, and tells of keeps given up (`PageBreakKind.KeepGivenUp`), lines moved by `MinLinesAtBreak`
+  (`KeptLines`), and widows and orphans (`PageBreakStep.LeavesWidow`, `LeavesOrphan`).
+- `FlowDocument.DiagnoseAll` reports on the sections of `RenderAll`, with page numbers over the whole document.
+- `ImageBox.AspectRatio` and `ImageBox.Anchor` (`ImageAnchor`; `"aspectRatio"`, `"anchor"` in templates): a frame that
+  keeps its shape in a column of any width, and which part of the picture it shows.
+- A performance suite of six large layouts in the tests; `--perf` runs it alone at full size.
 - `Arkki.Samples.Report`: an account statement of several pages from one template and a shared letterhead part, with
   groups, automatic and decimal columns, stripes, carried totals and two companies' themes.
 - Documentation: the template format's version rule (it stays 1 while keys only add) and the release that first
@@ -31,6 +40,10 @@ byte for byte as by 1.1.0 and 1.2.0, which a corpus of documents in the tests no
 
 - A mistake inside a part names the place the part is used as well as the place inside it; the element-limit message
   names parts as well as repeats.
+- The exception for something that cannot break and is taller than a page names the element, its height and the page.
+- In a layout report, a table row that splits is `KeepGivenUp` instead of `Split`; the step after it names the cell.
+- A long paragraph no longer reads its whole text at every page break: the words of a break note are made only by
+  `Diagnose`, which cut the memory of a 1 000 000-character paragraph's layout by more than half.
 
 
 ## [1.2.0] - 2026-12-22
