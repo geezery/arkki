@@ -115,8 +115,11 @@ internal sealed class Crl
     private string _algorithm = "";
     private byte[] _signature = [];
 
+    // What the list says it covers: everything the issuer issued, unless an extension narrows it.
+    private bool _onlyUsers, _onlyAuthorities;
+    private List<string>? _addresses;
+
     public byte[] Issuer { get; private set; } = [];
-    public DateTimeOffset ThisUpdate { get; private set; }
     public Dictionary<BigInteger, DateTimeOffset> Revoked { get; } = [];
 
     public static Crl? TryParse(byte[] der)
@@ -129,7 +132,7 @@ internal sealed class Crl
             if (tbs.PeekTag().HasSameClassAndValue(Asn1Tag.Integer)) tbs.ReadInteger(); // version
             tbs.ReadSequence(); // signature algorithm
             crl.Issuer = tbs.ReadEncodedValue().ToArray();
-            crl.ThisUpdate = X509Signature.ReadTime(tbs);
+            X509Signature.ReadTime(tbs); // thisUpdate
             if (tbs.HasData && (tbs.PeekTag().HasSameClassAndValue(Asn1Tag.UtcTime) || tbs.PeekTag().HasSameClassAndValue(Asn1Tag.GeneralizedTime)))
                 X509Signature.ReadTime(tbs); // nextUpdate
             if (tbs.HasData && tbs.PeekTag().HasSameClassAndValue(Asn1Tag.Sequence))
@@ -142,9 +145,60 @@ internal sealed class Crl
                     crl.Revoked[serial] = X509Signature.ReadTime(entry);
                 }
             }
-            return crl;
+            return tbs.HasData && !crl.ReadScope(tbs.ReadSequence(Extensions).ReadSequence()) ? null : crl;
         }
         catch (AsnContentException) { return null; }
+    }
+
+    private static readonly Asn1Tag Extensions = new(TagClass.ContextSpecific, 0, isConstructed: true);
+
+    /// <summary>
+    /// Reads which certificates the list is about. False when it cannot be used: it holds only changes to another list,
+    /// other authorities' certificates or some of the reasons, or says something critical that is not understood.
+    /// </summary>
+    private bool ReadScope(AsnReader extensions)
+    {
+        while (extensions.HasData)
+        {
+            AsnReader extension = extensions.ReadSequence();
+            string oid = extension.ReadObjectIdentifier();
+            bool critical = extension.PeekTag().HasSameClassAndValue(Asn1Tag.Boolean) && extension.ReadBoolean();
+            if (oid != "2.5.29.28")
+            {
+                if (critical) return false;
+                continue;
+            }
+            AsnReader scope = new AsnReader(extension.ReadOctetString(), AsnEncodingRules.BER).ReadSequence(); // issuingDistributionPoint
+            while (scope.HasData)
+            {
+                Asn1Tag tag = scope.PeekTag();
+                switch (tag.TagValue)
+                {
+                    case 0:
+                        AsnReader name = scope.ReadSequence(Extensions);
+                        _addresses = name.PeekTag().HasSameClassAndValue(Extensions) ? HttpRevocationClient.Addresses(name.ReadSequence(Extensions)) : [];
+                        break;
+                    case 1: _onlyUsers = scope.ReadBoolean(tag); break;
+                    case 2: _onlyAuthorities = scope.ReadBoolean(tag); break;
+                    case 4 when !scope.ReadBoolean(tag): break;
+                    default: return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// True when the certificate would be on this list if it were revoked. A part of an authority's list names the
+    /// addresses it is at, and a certificate the address of its part.
+    /// </summary>
+    public bool Covers(X509Certificate2 certificate)
+    {
+        bool authority = certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(e => e.CertificateAuthority);
+        if (authority ? _onlyUsers : _onlyAuthorities) return false;
+        if (_addresses is not { Count: > 0 }) return true;
+        List<string> own = HttpRevocationClient.CrlAddresses(certificate);
+        return own.Count == 0 || own.Exists(_addresses.Contains);
     }
 
     public bool IsFrom(X509Certificate2 issuer) =>
@@ -300,7 +354,7 @@ internal sealed class RevocationData
         BigInteger serial = X509Signature.Serial(certificate);
         foreach (Crl crl in Crls)
         {
-            if (!crl.IsFrom(issuer)) continue;
+            if (!crl.Covers(certificate) || !crl.IsFrom(issuer)) continue;
             if (crl.Revoked.TryGetValue(serial, out DateTimeOffset when) && Counts(when)) return (CertificateStatus.Revoked, when);
             good = true;
         }
