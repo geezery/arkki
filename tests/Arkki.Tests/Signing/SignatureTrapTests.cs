@@ -41,6 +41,7 @@ internal static class SignatureTrapTests
         StoreKeepsItsEntries(pki, roots, stamped);
         Generations(pki);
         GroupName(pki);
+        BoxNotANumber(pki);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
