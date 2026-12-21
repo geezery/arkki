@@ -120,6 +120,28 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
   Document timestamps and validation data can still be added.
 
+### Security
+
+- **`PdfSignatureVerifier` accepted a forged file as intact, covering the whole document.** It checked only that the
+  gap the `/ByteRange` leaves unsigned begins with `<` and ends with `>`. Anyone holding a signed file could widen the
+  gap in a new signature dictionary and put new pages, that dictionary and a cross-reference inside it: the signed
+  bytes did not change and the signed `startxref` pointed at the new cross-reference, so the file showed other
+  content while `IsIntact` and `CoversWholeDocument` were true. The gap must now hold exactly the hex string of the
+  signature's `/Contents` and nothing else. Versions 1.0.0 to 1.1.0 are affected; signing is not.
+- With `PdfVerificationOptions.TrustedRoots` given, a timestamp counts as proof of time only when its authority
+  chains to one of them. A timestamp from an authority anyone could make proved a time before a revocation, so a
+  certificate revoked before the signing passed. A caller who gives only the signer's root no longer gets a proven
+  time from another authority; a revocation after signing then counts as `Revoked`.
+- One revocation answer that says revoked is enough: the first list or OCSP answer in the file used to decide, so an
+  older "good" list could hide a revocation. A list that covers only part of the certificates (a delta list, one for
+  authorities only, some reasons only, another part's address) no longer makes a certificate not on it `Good`.
+- `PadesLevel.BaselineLTA` is reported only when the document timestamp covers the validation data.
+- `LaterChanges` is `Unknown`, not `Permitted`, for an update that lists an object twice, which readers may take
+  either way.
+- Small hostile files no longer keep the verifier or a form fill busy: a field list that contains itself, a
+  signature field with thousands of widgets, a lock that names many fields; at most 500 signatures of a file are
+  checked, and the rest are reported as not intact, with the reason.
+
 ### Fixed
 
 - A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail

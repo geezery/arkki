@@ -11,6 +11,7 @@ internal sealed partial class UpdateJudge
 
     private readonly Dictionary<int, Field> _fields = [];
     private readonly HashSet<string> _names = [];
+    private HashSet<string>? _signedNow;
     // Widgets of signature fields this update brought, and whether each is an invisible document timestamp.
     private readonly Dictionary<int, bool> _newFields = [];
 
@@ -26,6 +27,7 @@ internal sealed partial class UpdateJudge
                 Step();
                 if (_before.Resolve(item) is not PdfDict d || (item is PdfRef seen && _fields.ContainsKey(seen.Number))) continue;
                 string? partial = _before.Resolve(d.Get("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+                if ((_steps += partial is null ? 0 : (prefix.Length + partial.Length) / 32) > MaxSteps) throw new CannotJudgeException("the form's names are too long to judge");
                 string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
                 string? type = _before.Resolve(d.Get("FT")) is PdfName ft ? ft.Encoded : inheritedType;
                 bool signed = signedAbove || (type == "Sig" && _before.Resolve(d.Get("V")) is not (null or PdfNull));
@@ -191,7 +193,7 @@ internal sealed partial class UpdateJudge
             if (!(signature && key == "V") && keys.Contains(key) | now.Get(key) is PdfRef or PdfDict) Explain(now.Get(key), (owner, _) => owner == number);
     }
 
-    private bool IsSignedNow(string name) => SignatureFields.Find(_after).Any(s => s.Name == name);
+    private bool IsSignedNow(string name) => (_signedNow ??= [.. SignatureFields.Find(_after).Select(s => s.Name)]).Contains(name);
 
     /// <summary>
     /// True when every use of an object is under one of these keys, also when that is through a list that is an object

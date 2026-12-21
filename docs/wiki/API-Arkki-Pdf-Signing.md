@@ -727,4 +727,4 @@ Fetches revocation information the file does not carry. Null checks with the fil
 X509Certificate2Collection? TrustedRoots { get; init; }
 ```
 
-Root certificates to build chains to; null skips the chain check.
+Root certificates to build chains to; null skips the chain check. Include the time-stamping authority's root: when roots are given, a timestamp proves a time only if its authority chains to one of them too.
