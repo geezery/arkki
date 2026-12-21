@@ -127,6 +127,9 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   are treated as damage.
 - A page break inside a cell of a `Row` made pagination add pages without end, so a template could hang `RenderTo`.
   The break now ends one page, as elsewhere. The bug was as old as rows that break.
+- A coordinate of 1e36 or more, which the canvas takes as finite, made saving fail with `IndexOutOfRangeException`.
+- A font whose glyph locations were out of order or past its glyph data loaded, and then made saving fail with
+  `ArgumentOutOfRangeException` while it was subset. `TrueTypeFont.Load` refuses it with `InvalidDataException`.
 - AES-256 files of revision 5 (Adobe's extension level 3 to PDF 1.7) open with their password; they were checked
   with revision 6's password hash and the right password was refused.
 
