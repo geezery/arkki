@@ -144,6 +144,18 @@ changes on purpose: signing a field that an earlier signature locked now fails i
 
 ### Fixed
 
+- Filling a form or signing a file whose trailer `/Size` is too small gave new objects the numbers of old ones, which
+  replaced them (a page's content, for example). New objects now come after the highest number in the file.
+- With `EncryptMetadata` off, the metadata stream was written encrypted while the file said it was plain, so readers
+  got unreadable metadata.
+- Text strings are read in PDFDocEncoding: dashes, quotes, the euro sign and some letters in titles, bookmarks and
+  field values came out as control characters.
+- Adding validation data to a store another program made dropped its `/VRI` entries. Validation data for an encrypted
+  file is refused with `NotSupportedException`, as signing is, instead of being written unencrypted.
+- An OCSP responder that does not know the certificate no longer counts as an answer, so the revocation list is
+  asked for and the file reaches B-LT.
+- A signature field keeps its object's generation; a new field cannot take the name of a field group; a signature box
+  that is not a number is refused; a limit passed while reading validation data is reported.
 - A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
   with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
   are treated as damage.

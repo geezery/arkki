@@ -32,9 +32,16 @@ internal static class SignatureTrapTests
         LongLocks();
         ManySignatures(plain);
         NumberListedTwice(plain);
+        StoreOverTheLimit(pki, roots, stamped);
         RevokedInOneOfTwo(pki, roots, stamped);
         PartialLists(pki, roots, stamped);
         TimestampBeforeTheData(pki, roots, stamped);
+        UnknownToTheResponder(pki, roots, stamped);
+        EncryptedFile(pki, roots);
+        StoreKeepsItsEntries(pki, roots, stamped);
+        Generations(pki);
+        GroupName(pki);
+        BoxNotANumber(pki);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();

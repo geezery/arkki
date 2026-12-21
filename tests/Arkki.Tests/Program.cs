@@ -103,6 +103,7 @@ FormChoiceTests.Run();
 FormFlattenTests.Run();
 FormFontTests.Run();
 EncryptionTests.Run();
+WriterTrapTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();

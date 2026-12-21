@@ -5,9 +5,16 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Security;
 
 /// <summary>AES-256 encryption of the strings and streams of a document being written (one key for every object, as in revision 6).</summary>
-internal sealed class Encryptor(byte[] fileKey, byte[] dictionary)
+internal sealed class Encryptor(byte[] fileKey, byte[] dictionary, bool encryptMetadata)
 {
     public byte[] Dictionary { get; } = dictionary;
+
+    /// <summary>
+    /// True for a stream whose data stays readable without the password: metadata, when the document leaves it open.
+    /// <paramref name="dictHead"/> is the stream's dictionary without its end.
+    /// </summary>
+    public bool LeavesOpen(ReadOnlySpan<byte> dictHead) => !encryptMetadata && dictHead.IndexOf("/Metadata"u8) >= 0
+        && new PdfParser((byte[])[.. dictHead, .. " >>"u8]).ReadObject() is PdfDict d && d.IsType("Metadata");
 
     public byte[] EncryptData(ReadOnlySpan<byte> data)
     {

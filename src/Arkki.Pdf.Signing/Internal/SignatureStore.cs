@@ -77,13 +77,15 @@ internal sealed class Dss
     private static IEnumerable<(byte[] Data, long Offset)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
     {
         if (reader.Resolve(dss.Get(key)) is not PdfArray array) yield break;
+        var seen = new HashSet<int>();
         foreach (PdfValue item in array.Items.Take(MaxItems))
         {
+            if (item is PdfRef named && !seen.Add(named.Number)) continue;
             refs.Add(item);
             if (reader.Resolve(item) is not PdfStream stream) continue;
             byte[]? data = null;
             try { data = reader.Decode(stream); }
-            catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
+            catch (Exception e) when (e is InvalidDataException or NotSupportedException && !ReaderLimit.IsLimit(e)) { }
             if (data is not null) yield return (data, item is PdfRef r ? reader.EntryOf(r.Number).Offset : 0);
         }
     }

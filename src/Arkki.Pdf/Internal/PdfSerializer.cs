@@ -99,11 +99,20 @@ internal static class PdfSerializer
         return bytes;
     }
 
-    /// <summary>Decodes a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding read as Latin-1).</summary>
+    // PDFDocEncoding (ISO 32000-1, annex D) is Latin-1 but for these; the bytes it leaves undefined are kept as they are.
+    private const string From18 = "\u02D8\u02C7\u02C6\u02D9\u02DD\u02DB\u02DA\u02DC";
+    private const string From80 = "\u2022\u2020\u2021\u2026\u2014\u2013\u0192\u2044\u2039\u203A\u2212\u2030\u201E\u201C\u201D\u2018\u2019\u201A\u2122\uFB01\uFB02"
+        + "\u0141\u0152\u0160\u0178\u017D\u0131\u0142\u0153\u0161\u017E\u009F\u20AC";
+
+    /// <summary>Decodes a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding).</summary>
     public static string DecodeText(byte[] bytes)
     {
         if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        return Encoding.Latin1.GetString(bytes);
+        return string.Create(bytes.Length, bytes, (text, from) =>
+        {
+            for (int i = 0; i < text.Length; i++)
+                text[i] = from[i] switch { >= 0x18 and <= 0x1F and var b => From18[b - 0x18], >= 0x80 and <= 0xA0 and var b => From80[b - 0x80], var b => (char)b };
+        });
     }
 }
