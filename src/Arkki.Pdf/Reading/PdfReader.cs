@@ -101,6 +101,7 @@ public sealed partial class PdfReader
     internal double[]? ReadRect(PdfValue? value) => ReadBox(value);
 
     /// <summary>The form fields (AcroForm) of the document, by their fully qualified names.</summary>
+    /// <exception cref="InvalidDataException">The form is damaged.</exception>
     public IReadOnlyList<PdfFormField> GetFormFields() => new FormFieldReader(this).Read();
 
     // ---- Loading -----------------------------------------------------------------------------

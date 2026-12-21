@@ -89,6 +89,18 @@ internal static class SmallFileTrapTests
             HandMadePdf.Stream("/Subtype /a#20" + Long(200_000), "x"), "[" + string.Concat(Enumerable.Repeat("(a) 6 0 R ", 20_000)) + "]",
             $"<< /Desc ({Long(1_000_000)}) /EF << /F 4 0 R >> >>")).GetAttachments());
 
+        byte[] Form(params string[] more) => HandMadePdf.Build(["<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields 4 0 R >> >>", HandMadePdf.Pages(3), Page, .. more]);
+        string Refs(int from, int count) => "[" + string.Concat(Enumerable.Range(from, count).Select(n => $"{n} 0 R ")) + "]";
+        yield return ("fields that share their widgets", () => PdfReader.Open(Form([Refs(6, 20_000), "[" + string.Concat(Enumerable.Repeat("3 0 R ", 100_000)) + "]",
+            .. Enumerable.Repeat("<</T(a)/Kids 5 0 R>>", 20_000)])).GetFormFields());
+        yield return ("fields under a parent with a long name", () => PdfReader.Open(Form(["[5 0 R]", $"<< /T ({Long(500_000)}) /Kids {Refs(6, 20_000)} >>",
+            .. Enumerable.Repeat("<</T(a)>>", 20_000)])).GetFormFields());
+        yield return ("fields that share their options", () => PdfReader.Open(Form([Refs(6, 5_000), "[" + string.Concat(Enumerable.Repeat("(x)", 100_000)) + "]",
+            .. Enumerable.Repeat("<</T(a)/FT/Ch/Opt 5 0 R>>", 5_000)])).GetFormFields());
+        yield return ("fields that inherit a long list of values", () => PdfReader.Open(Form(["[5 0 R]", $"<< /T (p) /FT /Ch /V [{string.Concat(Enumerable.Repeat("(x)", 100_000))}] /Kids {Refs(6, 5_000)} >>",
+            .. Enumerable.Repeat("<</T(a)>>", 5_000)])).GetFormFields());
+        yield return ("a check box of 200 000 states", () => PdfReader.Open(Form("[5 0 R]",
+            "<< /T (a) /FT /Btn /AP << /N << " + string.Concat(Enumerable.Range(0, 200_000).Select(n => $"/s{n} 0 ")) + ">> >> >>")).GetFormFields());
     }
 
     private static string Deflated(string data)
