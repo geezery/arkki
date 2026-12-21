@@ -27,5 +27,20 @@ internal static class TextExtractionTests
                 table),
         }.RenderTo(doc);
         Equal("table row and rich text read back", "Due today.\nMachining 258,00", PdfReader.Open(doc.ToArray()).ExtractText(0));
+        CharacterCodes();
+    }
+
+    /// <summary>The text of a page that shows codes (in hexadecimal) in one font with this character map.</summary>
+    private static string Shown(string font, string map, string codes) => PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+        $"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 << {font} /ToUnicode 5 0 R >> >> >> /Contents 4 0 R >>",
+        HandMadePdf.Stream("", $"BT /F1 10 Tf <{codes}> Tj ET"), HandMadePdf.Stream("", map))).ExtractText(0);
+
+    /// <summary>How many bytes make a code is the font's to say. Many programs write the same codespace range for every font.</summary>
+    private static void CharacterCodes()
+    {
+        Equal("a simple font's codes are one byte", "AB", Shown("/Subtype /TrueType",
+            "1 begincodespacerange <0000> <FFFF> endcodespacerange 2 beginbfchar <01> <0041> <02> <0042> endbfchar", "0102"));
+        Equal("Identity-H's codes are two bytes", "AB", Shown("/Subtype /Type0 /Encoding /Identity-H",
+            "1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfchar <0001> <0041> <0002> <0042> endbfchar", "00010002"));
     }
 }
