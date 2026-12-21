@@ -1,4 +1,4 @@
-# What's new in 1.2
+# What's new in 1.2 and 1.2.1
 
 Arkki 1.2.0 is about the whole life of a document: reading what others send,
 signing in turns, writing any language into forms, laying out reports, and
@@ -6,6 +6,21 @@ keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
 grew. One behaviour changes on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
+
+## 1.2.1: completing 1.2
+
+1.2.1 adds API under a patch number on purpose: it completes the layout and
+template work of 1.2.0 and breaks nothing. A corpus of documents in the test
+suite, compiled against the 1.1.0 source as well, proves that a document or
+template using nothing new is written byte for byte as before.
+
+| New in 1.2.1 | What it does | Guide |
+|---|---|---|
+| `Table.Stripes`, `RowStripes` | Alternating row backgrounds, counted over pages and in each group | [[Tables]] |
+| `TemplateTheme.SetFont`, `"font": "@role"` | Font roles in a theme | [[Templates]] |
+| `TemplateTheme.Parse`, `ToJson` | A theme stored as JSON beside the templates | [[Templates]] |
+| `"decimal": "{{separator}}"` | The decimal separator from the data | [[Tables]] |
+| `Arkki.Samples.Report` | A statement from one template in two companies' themes | [[Cookbook]] |
 
 ## Reading files from others
 
