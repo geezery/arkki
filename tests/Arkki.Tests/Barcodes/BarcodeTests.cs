@@ -49,6 +49,7 @@ internal static class BarcodeTests
         Equal("barcode box takes its size", LayoutStatus.None, new BarcodeBox(new Ean13(), "400638133393", 120, 40).Layout(200, 30).Status);
         Pinned();
         Indexer();
+        LongQrText();
     }
 
     /// <summary>
@@ -90,6 +91,18 @@ internal static class BarcodeTests
         Throws<ArgumentOutOfRangeException>("a negative row", () => _ = m[0, -1]);
         Throws<ArgumentOutOfRangeException>("setting a column past the edge", () => m[3, 0] = true);
         Check("the refused write did not set the next row", !m[0, 1]);
+    }
+
+    /// <summary>A text longer than any QR code holds is refused by its length, before it is encoded.</summary>
+    private static void LongQrText()
+    {
+        Equal("7 089 digits fit", 177, new QrCode(QrErrorCorrection.L).Encode(new string('7', 7089)).Columns);
+        Throws<ArgumentException>("7 090 digits do not", () => new QrCode(QrErrorCorrection.L).Encode(new string('7', 7090)));
+        string huge = new('x', 10_000_000);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Throws<ArgumentException>("ten million letters are refused", () => new QrCode().Encode(huge));
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Check("without being turned into bits first", allocated < 1_000_000, $"{allocated} bytes allocated");
     }
 
     private static string Row(BarcodeMatrix m)

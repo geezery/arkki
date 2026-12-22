@@ -11,6 +11,7 @@ namespace Arkki.Pdf.Barcodes;
 public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBarcodeSymbology
 {
     private const string Alphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+    private const int MaxCharacters = 7089;
 
     // The field x⁸+x⁴+x³+x²+1, with roots α⁰ … αⁿ⁻¹.
     private static readonly ReedSolomon Correction = new(0x11D, firstRoot: 1);
@@ -39,6 +40,9 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
     public BarcodeMatrix Encode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // The largest symbol holds 7 089 digits, and no mode packs characters tighter, so a longer text cannot fit:
+        // it is refused before millions of characters are turned into bits.
+        if (text.Length > MaxCharacters) throw new ArgumentException("Text is too long for a QR code at any error correction level.", nameof(text));
         var (mode, data, count) = Segment(text);
         int lvl = (int)Level;
         int version = 1;
