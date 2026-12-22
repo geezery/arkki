@@ -27,6 +27,8 @@ internal static class RedactionLeakTests
         Unreadable();
         GlyphsWithoutResources();
         Watermark();
+        StateFonts();
+        Names();
     }
 
     /// <summary>Everything the file holds: decoded streams, and every object as text.</summary>
@@ -105,6 +107,33 @@ internal static class RedactionLeakTests
         string left = Everything(RedactLine(pdf).Pdf);
         Check("a Type 3 font that draws with the page's resources keeps them", left.Contains("/Dot ") && left.Contains("/Dot Do"));
         Check("and what nothing names goes", !left.Contains("NOT USED"));
+    }
+
+    private static void StateFonts()
+    {
+        // A graphics state can choose the font: F2 is known only to the state.
+        static string Named(string name) => Widths().Replace("/Helvetica", "/" + name);
+        byte[] Pdf(string content) => Build(Catalog, Pages(3),
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 {Named("FirstFace")} >> /ExtGState << /GS1 << /Font [5 0 R 10] >> >> >> /Contents 4 0 R >>",
+            Stream("", content), Named("StateFace"));
+        Check("(the fonts have the names looked for)", Named("FirstFace").Contains("/FirstFace"));
+        string first = Everything(RedactLine(Pdf(Line + " /GS1 gs BT 100 600 Td (stays) Tj ET")).Pdf);
+        Check("a font goes though later text has one from a graphics state", !first.Contains("FirstFace") && first.Contains("StateFace") && first.Contains("stays"));
+        PdfRedactionResult state = RedactLine(Pdf($"/GS1 gs BT 100 700 Td ({Secret}) Tj ET BT /F1 10 Tf 100 600 Td (stays) Tj ET"));
+        string second = Everything(state.Pdf);
+        Check("a graphics state's font goes with its text", !second.Contains("StateFace") && second.Contains("FirstFace") && !second.Contains(Secret));
+        byte[] both = Pdf($"/GS1 gs BT 100 700 Td ({Secret}) Tj 0 -100 Td (stays) Tj ET");
+        Check("and stays with text that stays, in its place", Math.Abs(PdfReader.Open(PdfRedactor.Redact(both, p => p.Text(Secret)).Pdf).FindText(0, "stays")[0].X - PdfReader.Open(both).FindText(0, "stays")[0].X) < 0.01);
+    }
+
+    private static void Names()
+    {
+        // A careless producer writes a text as a name.
+        byte[] subject = Annotated($"<< /Type /Annot /Subtype /Square /Rect [400 100 450 150] /Subj /{Secret} /Contents (A square) >>", "null");
+        PdfRedactionResult gone = PdfRedactor.Redact(subject, plan => plan.Text(Secret));
+        Check("an annotation that holds the text as a name goes", !Everything(gone.Pdf).Contains(Secret) && gone.AnnotationsWithText == 1, gone.AnnotationsWithText.ToString());
+        byte[] state = Annotated($"<< /Type /Annot /Subtype /Widget /FT /Btn /T (choice) /Rect [400 100 450 150] /AS /Off /AP << /N << /{Secret} 8 0 R >> >> >>", Stream("/Type /XObject /Subtype /Form /BBox [0 0 9 9]", "0 0 1 1 re f"));
+        Check("so does one with a state of that name", !Everything(PdfRedactor.Redact(state, plan => plan.Text(Secret)).Pdf).Contains(Secret));
     }
 
     private static void Watermark()

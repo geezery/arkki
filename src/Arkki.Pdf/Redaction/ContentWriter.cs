@@ -23,8 +23,10 @@ internal sealed class ContentWriter
     }
 
     /// <summary>A font chosen for text: it stays with the choice only if text shown in it stays.</summary>
-    internal sealed class FontChoice(string name, PdfNumber size)
+    internal sealed class FontChoice(string name, PdfNumber size, PdfValue? font = null)
     {
+        /// <summary>The font itself when a graphics state chose it, so that no resource has a name for it.</summary>
+        public PdfValue? Font { get; } = font;
         public string Name { get; } = name;
         public PdfNumber Size { get; } = size;
         public bool Used { get; set; }

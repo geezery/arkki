@@ -16,6 +16,9 @@ internal sealed class CopyFilter
     // Strings that are not words: a short marked text may stand in them by chance, and the file needs them as they are.
     private static readonly HashSet<string> NotWords = ["DA", "Registry", "Ordering", "Panose", "CharSet", "CIDSet", "ID", "M", "CreationDate", "ModDate"];
 
+    // Entries that hold text. A damaged or careless file may write the text as a name; names elsewhere are the file's own.
+    private static readonly HashSet<string> Words = ["Name", "Title", "Contents", "Subj", "Subject", "Author", "Keywords", "T", "TU", "TM", "Alt", "ActualText", "E", "CA", "RC", "AC", "NM", "Desc", "Info", "URI", "JS"];
+
     private readonly PdfReader _reader;
     private readonly PdfRedactionPlan _plan;
     private readonly TextMatcher _texts;
@@ -40,6 +43,8 @@ internal sealed class CopyFilter
         {
             case PdfString s:
                 return _texts.Any && !NotWords.Contains(key) && _texts.Holds(PdfSerializer.DecodeText(s.Bytes)) ? new PdfString([], false) : s;
+            case PdfName n:
+                return _texts.Any && Words.Contains(key) && _texts.Holds(n.Decoded) ? new PdfString([], false) : n;
             case PdfArray { Items: [PdfName { Encoded: "Indexed" or "I" }, ..] }:
                 return value; // its string is a table of colours
             case PdfArray a:

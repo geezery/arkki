@@ -147,7 +147,8 @@ internal sealed partial class ContentRewriter
 
     /// <summary>
     /// A graphics state may set the font, and its soft mask is a form whose content shapes what shows through: that
-    /// content is redacted as a form painted with the current matrix, in a copy of the state.
+    /// content is redacted as a form painted with the current matrix, in a copy of the state. The font is chosen by an
+    /// operation of its own instead, so that it goes when all its text went, as any other font does.
     /// </summary>
     private void GraphicsState(ContentOp op)
     {
@@ -158,7 +159,18 @@ internal sealed partial class ContentRewriter
             return;
         }
         if (_ctx.Reader.Resolve(state.Get("Font")) is PdfArray { Items.Count: 2 } font && _ctx.Reader.Resolve(font.Items[1]) is PdfNumber size)
-            _g = _g with { Font = _ctx.Reader.Resolve(font.Items[0]) is PdfDict fd ? _ctx.Fonts.Get(fd) : RedactionFont.Missing, Size = size.Value };
+        {
+            state = new PdfDict([.. state.Entries.Where(e => e.Key != "Font")]);
+            if (_out is not null)
+            {
+                name = _res.Add("ExtGState", state);
+                op = op with { Operands = [new PdfName(name)] };
+                Changed = true;
+            }
+            var choice = new ContentWriter.FontChoice("", size, font.Items[0]);
+            _out?.ChooseFont(choice);
+            _g = _g with { Choice = choice, Font = _ctx.Reader.Resolve(font.Items[0]) is PdfDict fd ? _ctx.Fonts.Get(fd) : RedactionFont.Missing, Size = size.Value };
+        }
         if (_ctx.Reader.Resolve(state.Get("SMask")) is PdfDict mask && _ctx.Reader.Resolve(mask.Get("G")) is PdfStream group
             && RewriteForm(group, _g.Ctm) is { } copy)
         {

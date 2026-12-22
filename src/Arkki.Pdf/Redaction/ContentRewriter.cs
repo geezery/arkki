@@ -64,6 +64,7 @@ internal sealed partial class ContentRewriter
     public byte[] ToArray() => _out!.ToArray(Opening, _painted.Contains, FontOf);
 
     private string? _standIn;
+    private readonly Dictionary<PdfValue, string> _stateFonts = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// The font a choice is written with. A font all of whose text went leaves the file, since a subset made for the
@@ -73,6 +74,7 @@ internal sealed partial class ContentRewriter
     {
         if (!choice.Used)
             return _standIn ??= _res.Add("Font", new PdfDict([new("Type", new PdfName("Font")), new("Subtype", new PdfName("Type1")), new("BaseFont", new PdfName("Helvetica"))]));
+        if (choice.Font is { } font) return _stateFonts.TryGetValue(font, out string? name) ? name : _stateFonts[font] = _res.Add("Font", font);
         _res.Use("Font", choice.Name);
         return choice.Name;
     }

@@ -161,8 +161,11 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
     // Links to what is looked at by itself or is not the annotation's own, and strings that are not words.
     private static readonly HashSet<string> NotOwn = ["P", "Parent", "Kids", "Popup", "IRT", "AP", "DA", "EF", "M", "CreationDate"];
 
+    // Names that say what kind of thing something is, and are never the author's words.
+    private static readonly HashSet<string> Kinds = ["Type", "Subtype", "S", "FT", "H", "Filter", "BaseFont", "Encoding", "ColorSpace"];
+
     /// <summary>
-    /// True when a string anywhere in the annotation or field holds a marked text: its contents, its caption, an address
+    /// True when a string or a name anywhere in the annotation or field holds a marked text: its contents, its caption, an address
     /// or script it opens. One too large to look through counts as holding it.
     /// </summary>
     private bool HoldsText(PdfDict annotation)
@@ -181,6 +184,8 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
                 PdfDict d => d.Entries.Where(e => !NotOwn.Contains(e.Key)).Select(e => e.Value),
                 _ => [],
             };
+            if (value is PdfDict named && named.Entries.Any(e => !NotOwn.Contains(e.Key) && !Kinds.Contains(e.Key) && reader.Resolve(e.Value) is PdfName n && texts.Holds(n.Decoded))) return true;
+            if (value is PdfArray list && list.Items.Any(v => reader.Resolve(v) is PdfName n && texts.Holds(n.Decoded))) return true;
             foreach (PdfValue part in parts)
                 if (reader.Resolve(part) is { } next and (PdfString or PdfArray or PdfDict) && seen.Add(next)) left.Push(next);
         }
@@ -194,6 +199,8 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
         foreach (var kind in appearances.Entries)
         {
             PdfValue? look = reader.Resolve(kind.Value);
+            // The names of a check box's or radio button's states are the values it can have.
+            if (look is not PdfStream && look is PdfDict states && states.Entries.Any(e => texts.Holds(AttachmentReader.DecodeName(e.Key)))) return true;
             IEnumerable<PdfValue?> looks = look is PdfStream ? [look] : (look as PdfDict)?.Entries.Select(e => reader.Resolve(e.Value)) ?? [];
             foreach (PdfStream form in looks.OfType<PdfStream>())
             {
