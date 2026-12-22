@@ -11,6 +11,7 @@ internal static class RevocationTests
     {
         var pki = new TestPki();
         DelegatedResponders(pki);
+        LiftedHolds(pki);
     }
 
     /// <summary>The status of the test signer that the lists and answers give, now, with no time proven.</summary>
@@ -37,5 +38,29 @@ internal static class RevocationTests
             Status(pki, [pki.OcspAbout(pki.Signer, thisUpdate: then, producedAt: then, responder: expired)]));
         Equal("a revocation told by an expired responder is not believed either", CertificateStatus.Unknown,
             Status(pki, [pki.OcspAbout(pki.Signer, status: 1, responder: expired)]));
+    }
+
+    /// <summary>A hold can be lifted, so a newer answer that says good wins over it; a revocation for any other reason stays.</summary>
+    private static void LiftedHolds(TestPki pki)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow, before = now.AddDays(-1);
+        byte[] oldHold = pki.CrlAt(before, X509RevocationReason.CertificateHold, pki.Signer);
+        byte[] newHold = pki.CrlAt(now.AddMinutes(-1), X509RevocationReason.CertificateHold, pki.Signer);
+        byte[] oldCompromise = pki.CrlAt(before, X509RevocationReason.KeyCompromise, pki.Signer);
+        byte[] newEmpty = pki.CrlAt(now.AddMinutes(-1), null), oldEmpty = pki.CrlAt(before, null);
+        byte[] newGood = pki.OcspAbout(pki.Signer), oldGood = pki.OcspAbout(pki.Signer, thisUpdate: before, producedAt: before);
+        byte[][] none = [];
+
+        Equal("a hold on an old list, good in a newer answer", CertificateStatus.Good, Status(pki, [newGood], oldHold));
+        Equal("a hold on an old list, not on a newer list", CertificateStatus.Good, Status(pki, none, oldHold, newEmpty));
+        Equal("a hold on an old list, not on a newer list, either order", CertificateStatus.Good, Status(pki, none, newEmpty, oldHold));
+        Equal("a hold on the newest list stays", CertificateStatus.Revoked, Status(pki, [oldGood], newHold, oldEmpty));
+        Equal("a hold on the only list stays", CertificateStatus.Revoked, Status(pki, none, oldHold));
+        Equal("a compromised key stays revoked whatever is newer", CertificateStatus.Revoked, Status(pki, [newGood], oldCompromise, newEmpty));
+        Equal("a revocation with no reason stays revoked whatever is newer", CertificateStatus.Revoked, Status(pki, [newGood], pki.CrlAt(before, null, pki.Signer)));
+        Equal("a hold told by the responder, lifted on a newer list", CertificateStatus.Good,
+            Status(pki, [pki.OcspAbout(pki.Signer, status: 1, reason: X509RevocationReason.CertificateHold, thisUpdate: before, producedAt: before)], newEmpty));
+        Equal("a hold told by the responder, newer than the list", CertificateStatus.Revoked,
+            Status(pki, [pki.OcspAbout(pki.Signer, status: 1, reason: X509RevocationReason.CertificateHold)], oldEmpty));
     }
 }
