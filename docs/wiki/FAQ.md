@@ -53,8 +53,8 @@ elements; see [[Layout]]. A layout that has to live in a database and not in
 code is a JSON template; see [[Templates]].
 
 **What is not included?**
-Tagged PDF / PDF/UA, PDF/A level A, right-to-left and complex-script shaping (Arabic,
-Indic), rendering pages to images, and SVG. In forms: push
+Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an
+opened tagged PDF, rendering pages to images, and SVG. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS with an
 external signer, signature policies, and signing encrypted PDFs; the full list
 is on [[Encryption and Signing]]. Annotations other than links and form fields
@@ -66,10 +66,15 @@ with `PdfGraphic.Load`; it is drawn like an image and stays vector. A
 letterhead goes under every page the same way. SVG files themselves are not
 read. See [[Fonts Images Barcodes]].
 
+**Can it make accessible documents (tagged PDF, PDF/UA)?**
+Yes, new ones. Set `PdfDocument.PdfUA1` before drawing, mark the headings and
+describe the pictures; the rest of the structure comes from the layout, and
+saving refuses what PDF/UA-1 does not allow. See [[Accessibility]].
+
 **Can I archive invoices with their XML?**
 Yes, for new documents. Set `PdfDocument.PdfA` to `PdfAProfile.A3b` or `A3u`
 before saving and attach the XML as `application/xml`. An archive without
-attachments can be `A2b` or `A2u`. See the [PDF/A example](https://github.com/geezery/arkki#archive-new-documents-as-pdfa)
+attachments can be `A2b` or `A2u`, and a tagged one `A2a` or `A3a`. See the [PDF/A example](https://github.com/geezery/arkki#archive-new-documents-as-pdfa)
 for the supported content and how to run veraPDF.
 
 **Can it make a Factur-X or ZUGFeRD invoice?**

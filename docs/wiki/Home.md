@@ -49,6 +49,7 @@ ended. See [[What's New in 1.2|Whats-New-in-1-2]].
 | [[Templates]] | A layout stored as JSON and filled with data, with themes and shared parts for many tenants |
 | [[Fonts Images Barcodes]] | Fonts and fallbacks, pictures fitted and cropped, vector graphics, six barcodes |
 | [[Forms]] | Create, fill and flatten forms, in any language; fill a signed file |
+| [[Accessibility]] | Tagged PDF and PDF/UA-1: documents a screen reader can read |
 
 ## Existing files
 

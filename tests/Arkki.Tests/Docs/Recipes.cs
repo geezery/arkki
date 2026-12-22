@@ -30,6 +30,7 @@ internal static partial class Recipes
         TemplatesTheme();
         TemplatesParts();
         TemplatesGroups();
+        RunAccessibilityRecipes();
         RunCookbook();
         RunReadingRecipes();
         RunSigningRecipes();

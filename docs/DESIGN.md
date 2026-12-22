@@ -142,6 +142,16 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   every appearance land in one subset that is written after the last appearance (new files) or as objects of
   the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
   update implement.
+- **Tags.** In a tagged document a fragment opens its element on the canvas before it draws and closes it after
+  (`PdfCanvas.Tags.cs`). The canvas begins a marked-content sequence only at the next painting operator (`Mark`), so
+  elements that draw nothing leave no trace, and what is painted with no element open, or straight into one that only
+  groups others (a table, a row, a list), is an artifact: borders and stripes need no code of their own. An element
+  that breaks over pages hands its remainder a token (an `object` made only at the break), and `StructureTree` gives
+  equal tokens the same `StructureElement`; the token is never the layout element itself, because one may be used
+  twice. A table's rows and cells are known by the table's token with their row and column, and each laid-out row
+  says whether it is repeated. At save `StructureView` drops what is empty or on removed pages and follows the order
+  of the pages, `TaggingRules` refuses what cannot be written, and `StructureWriter` writes the elements and the
+  parent tree that leads back from each page. In a document that is not tagged `Mark` is one test of a null.
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
@@ -256,6 +266,6 @@ Library:
 1. Extend PDF/A beyond new, unsigned documents without form fields.
 2. Hyphenation.
 3. A lambda-style builder on top of the element tree.
-4. Tagged PDF / PDF/UA.
+4. Keeping the structure of opened tagged files.
 
 Finvoice sample: Swedish and English texts.

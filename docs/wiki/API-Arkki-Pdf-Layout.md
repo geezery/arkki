@@ -84,6 +84,24 @@ BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height
 
 A box that encodes `text` with `symbology` and fits it, quiet zone included, into width × height points.
 
+### Properties
+
+```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says for the barcode in a tagged document (`PdfDocument.Tagged`): what it holds, such as "Payment barcode". The numbers a reader needs belong in the text too. Null (the default) for none.
+
+**Throws** `ArgumentException`: The box is marked `BarcodeBox.Decorative`, or the description is blank.
+
+```csharp
+bool Decorative { get; init; }
+```
+
+True when the barcode tells nothing that the text does not, so that a screen reader passes over it in a tagged document; false by default.
+
+**Throws** `ArgumentException`: The box has a description, `BarcodeBox.Alt`.
+
 ### Methods
 
 ```csharp
@@ -318,7 +336,7 @@ LayoutResult Layout(double width, double height)
 public sealed class Custom : Element
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document (`PdfDocument.Tagged`) what it draws is decoration unless the callback tags it with `PdfCanvas.BeginTag`.
 
 ### Constructors
 
@@ -326,7 +344,7 @@ Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
 Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw)
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document (`PdfDocument.Tagged`) what it draws is decoration unless the callback tags it with `PdfCanvas.BeginTag`.
 
 ### Methods
 
@@ -644,7 +662,7 @@ Gap between header and content, and between content and footer unless `FlowDocum
 Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 ```
 
-Draws directly on the last page after its content, e.g. a pre-printed style form.
+Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document (`PdfDocument.Tagged`) tag what it writes with `PdfCanvas.BeginTag`, or a screen reader passes over it; the header, the footer, `FlowDocument.PageBackground` and `FlowDocument.PageOverlay` are always decoration.
 
 ```csharp
 double LastPageReserve { get; init; }
@@ -1000,6 +1018,14 @@ Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
 ### Properties
 
 ```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says for the picture in a tagged document (`PdfDocument.Tagged`): what it shows. Null (the default) for none.
+
+**Throws** `ArgumentException`: The box is marked `ImageBox.Decorative`, or the description is blank.
+
+```csharp
 ImageAnchor Anchor { get; init; }
 ```
 
@@ -1016,6 +1042,14 @@ ImageCrop Crop { get; init; }
 ```
 
 The sides cut away from the picture before it is fitted; `ImageCrop.None` by default.
+
+```csharp
+bool Decorative { get; init; }
+```
+
+True when the picture tells nothing that the text does not, so that a screen reader passes over it in a tagged document; false by default.
+
+**Throws** `ArgumentException`: The box has a description, `ImageBox.Alt`.
 
 ```csharp
 ImageFit Fit { get; init; }
@@ -2346,6 +2380,12 @@ char? DecimalSeparator { get; init; }
 Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the separators of every row stand one above the other, and a number without one ends where the separators are. Applies to the body rows, the `Table.Footer` and the `Table.Opening` rows, for cells that are one line of text in one style (a `TextBlock` of one span, as `Table.AddRow` makes them); the header and other cells keep `TableColumn.Align`. The column's numbers end where the widest fraction of the body rows needs them to, at the right edge. Null (the default) aligns as `TableColumn.Align` says.
 
 ```csharp
+bool RowHeader { get; init; }
+```
+
+True when the column's cells name their rows, such as a list of products: in a tagged document (`PdfDocument.Tagged`) a screen reader then says the cell with the others of its row. It changes nothing in how the table looks. False by default.
+
+```csharp
 Len Width { get; init; }
 ```
 
@@ -2617,6 +2657,12 @@ HAlign Align { get; }
 Horizontal alignment of the lines.
 
 ```csharp
+int? HeadingLevel { get; init; }
+```
+
+The level of the heading the text is, 1 to 6, or null (the default) for an ordinary paragraph. It changes nothing in how the text looks: it tells a screen reader, in a tagged document (`PdfDocument.Tagged`), what the size and weight of the letters tell the eye. Start with 1 and do not skip a level on the way down.
+
+```csharp
 IHyphenator? Hyphenator { get; init; }
 ```
 
@@ -2627,6 +2673,12 @@ bool KeepSpaces { get; init; }
 ```
 
 Keeps every space as it is written, also at the start of a line, for text laid out in columns with spaces such as a card terminal's receipt. A run of spaces stays with the word before it and a line may wrap after the run; spaces that would reach past the right edge there are left out. False by default: a run of spaces is one space, and a line starts with none.
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the text as a BCP 47 tag such as "sv-FI", when it is not the document's (`PdfDocument.Language`); null (the default) for the document's. A screen reader pronounces the paragraph by it. Used in a tagged document (`PdfDocument.Tagged`).
 
 ```csharp
 int MinLinesAtBreak { get; init; }
@@ -2719,6 +2771,12 @@ Uri? Link { get; init; }
 ```
 
 The address the text opens when clicked, e.g. `new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") }`. The link covers exactly the span's text, on every line it wraps to. It must be an absolute URI.
+
+```csharp
+string? LinkDescription { get; init; }
+```
+
+What a screen reader says of the link instead of its text, for a text that says little by itself such as "here"; null (the default) for the text. Used in a tagged document (`PdfDocument.Tagged`) and only with a `TextSpan.Link`.
 
 ```csharp
 TextStyle Style { get; init; }

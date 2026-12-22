@@ -12,6 +12,7 @@
 - [[Templates]]
 - [[Fonts Images Barcodes]]
 - [[Forms]]
+- [[Accessibility]]
 - [[Cookbook]]
 
 **Existing files**

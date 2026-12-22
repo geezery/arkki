@@ -116,6 +116,8 @@ doc.Form.Flatten("customer.name", "agree");
   the picture of the signature, which is then only a picture: saving an opened
   file writes a new file, and no signature made on the old one is valid in it.
 - An unknown name throws `KeyNotFoundException` and flattens nothing.
+- The fields of a tagged document (see [[Accessibility]]) cannot be flattened;
+  saving it throws `InvalidOperationException`.
 - In a file merged from several forms, a name flattens the field in every one
   of them.
 
@@ -253,6 +255,17 @@ PdfPage page = doc.AddPage();
 
 page.Canvas.Text(font, 10, 50, 96, "Email");
 page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
+```
+
+### Descriptions for screen readers
+
+`Description` is what a screen reader says for a field, and a viewer shows it
+when the pointer rests on it. The fields of an opened file have it too, when
+the file gives one. An accessible form needs one for every field; see
+[[Accessibility]].
+
+```csharp
+page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
 ```
 
 ### Field text in any language: a TrueType font

@@ -1,0 +1,90 @@
+using Arkki.Pdf;
+using Arkki.Pdf.Fonts;
+using Arkki.Pdf.Layout;
+using static Arkki.Tests.Assert;
+
+namespace Arkki.Tests;
+
+// The examples of docs/wiki/Accessibility.md.
+internal static partial class Recipes
+{
+    private static void RunAccessibilityRecipes()
+    {
+        AccessibilityBasics();
+        AccessibilityCanvas();
+        AccessibilityForm();
+    }
+
+    private static string Structure(string name, PdfDocument doc)
+    {
+        var dump = new StructureDump(doc.ToArray());
+        Equal($"recipe {name}: the structure and the pages agree", "", string.Join("; ", dump.Problems));
+        return dump.Text;
+    }
+
+    private static void AccessibilityBasics()
+    {
+        TrueTypeFont regular = TestData.Regular, boldFace = TestData.Bold;
+        PdfImage chart = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath));
+        #region accessibility-basics
+        var doc = new PdfDocument { PdfUA1 = true, Language = "en" };    // before drawing
+        doc.Info.Title = "Annual report 2026";
+        var fonts = new FontFamily(doc.AddFont(regular), doc.AddFont(boldFace));
+        var body = new TextStyle(fonts, 10);
+        var bold = body with { Bold = true };
+
+        new FlowDocument
+        {
+            Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body),   // not read aloud
+            Content = new Column(
+                new TextBlock("Annual report 2026", bold with { Size = 18 }) { HeadingLevel = 1 },
+                new TextBlock("Sales grew in every region.", body),
+                new ImageBox(chart, 300, 150) { Alt = "Sales by region: north 40 %, south 35 %, west 25 %" },
+                new TextBlock("Regions", bold) { HeadingLevel = 2 },
+                new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Star(), HAlign.Right)])
+                    .SetHeader(bold, "Region", "Sales").AddRow(body, "North", "400").AddRow(body, "South", "350")),
+        }.RenderTo(doc);
+        #endregion
+        doc.Info.CreationDate = TestData.Date;
+        Check("recipe accessibility-basics", Structure("accessibility-basics", doc).StartsWith("H1'Annual report 2026' P'Sales grew in every region.' Figure"));
+    }
+
+    private static void AccessibilityCanvas()
+    {
+        var (doc, fonts, _) = Given();
+        doc.Tagged = true;
+        PdfFont font = fonts.Regular;
+        #region accessibility-canvas
+        PdfCanvas canvas = doc.AddPage().Canvas;
+        canvas.Line(50, 60, 300, 60);                        // decoration
+
+        canvas.BeginTag(PdfTag.P);
+        canvas.Text(font, 7, 50, 70, "Amount ");             // the label and the value are one paragraph
+        canvas.Text(font, 10, 50, 82, "126,00 €");
+        canvas.EndTag();
+
+        canvas.BeginTag(PdfTag.Figure, "Share paid: three quarters");
+        canvas.FillRect(50, 100, 150, 10);
+        canvas.StrokeRect(50, 100, 200, 10);
+        canvas.EndTag();
+        #endregion
+        Equal("recipe accessibility-canvas", "P'Amount 126,00 €' Figure''[Alt Share paid: three quarters]", Structure("accessibility-canvas", doc));
+    }
+
+    private static void AccessibilityForm()
+    {
+        TrueTypeFont regular = TestData.Regular;
+        var doc = new PdfDocument { PdfUA1 = true, Language = "en", Info = { Title = "Order form", CreationDate = TestData.Date } };
+        PdfFont font = doc.AddFont(regular);
+        #region accessibility-form
+        doc.Form.FieldFont = regular;                        // PDF/UA needs every font embedded
+        PdfPage page = doc.AddPage();
+
+        page.Canvas.BeginTag(PdfTag.P);
+        page.Canvas.Text(font, 10, 50, 96, "Email");
+        page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
+        page.Canvas.EndTag();
+        #endregion
+        Equal("recipe accessibility-form", "P'Email'(Form@Widget)", Structure("accessibility-form", doc));
+    }
+}

@@ -13,7 +13,7 @@ hang.
 | `PdfPasswordException` | The file is encrypted and the password does not open it. | Ask for the password, then pass it to `Open`. |
 | `NotSupportedException` | The file, font or image uses a feature Arkki does not read. The message names the feature. | See the cases below. |
 | `KeyNotFoundException` | A form has no field with the name you gave. | List `doc.Form.Fields` to see the names. |
-| `InvalidOperationException` | The field is not of the kind the call is for, or a signature in the file has locked it. | See [[Forms]]. |
+| `InvalidOperationException` | The field is not of the kind the call is for, or a signature in the file has locked it; or a PDF/A or PDF/UA document has something the standard does not allow. | See [[Forms]] and [[Accessibility]]; the message says what to set. |
 
 Catching the three reading failures apart:
 

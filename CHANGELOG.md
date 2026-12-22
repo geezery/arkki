@@ -19,8 +19,25 @@ project uses [semantic versioning](https://semver.org/).
   so files are written as before; PDF/A always subsets.
 - `PdfDocument.PdfA` with the profiles `PdfAProfile.A2b`, `A2u`, `A3b` and `A3u`. `PdfA3b` stays and means `A3b`.
 - PDF/A documents may have links, in the text and on the page, and fonts with CFF outlines.
+- Tagged PDF. `PdfDocument.Tagged` writes a structure tree from the layout, so that a screen reader can read the
+  document: paragraphs, headings (`TextBlock.HeadingLevel`), lists, tables with their header cells
+  (`TableColumn.RowHeader` for row headings), links (`TextSpan.LinkDescription`), pictures and barcodes (`Alt`, or
+  `Decorative`), form fields and a paragraph's own language (`TextBlock.Language`). What goes on over pages is one
+  element, and repeated headers, page headers and footers, rules and backgrounds are decoration.
+- `PdfDocument.PdfUA1`: a tagged document checked against PDF/UA-1 (ISO 14289-1) at save. What the standard does not
+  allow and Arkki can see is refused with a message that says what to set.
+- `PdfAProfile.A2a` and `A3a`: PDF/A of level A, alone or together with `PdfUA1`.
+- `PdfCanvas.BeginTag`, `EndTag`, `BeginArtifact` and `EndArtifact` with `PdfTag`: tags for what is drawn by hand.
+- `PdfFormField.Description`: what a screen reader says for a field; read from existing files too.
+- Templates take `"heading"`, `"language"`, `"linkDescription"`, `"alt"`, `"decorative"` and `"rowHeader"`.
+- The invoice sample makes an accessible invoice with `--accessible`: PDF/UA-1 and PDF/A-3a at once, with its credit
+  transfer form tagged field by field.
 - `THIRD-PARTY-NOTICES.md`, also in the package: the PDF417 codeword patterns come from ZXing and Barcode4J
   (Apache License 2.0), the sRGB profile from Compact ICC Profiles (CC0 1.0).
+
+### Changed
+
+- Binding a template takes about a third less time: a text looks no further once all its keys are read.
 
 ### Fixed
 

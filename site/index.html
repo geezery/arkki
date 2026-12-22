@@ -341,9 +341,14 @@ footer .right{margin-left:auto}
         <p>A file that cannot be read fails with a clear exception, never a hang. The test suite mutates every sample file thousands of times and refuses streams that decode past 256 MB; a service can set tighter limits and a total budget of its own.</p>
       </li>
       <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3M5 9l7 1.5L19 9M12 10.5V14l-3 6.5M12 14l3 6.5"/></svg>
+        <h3>Read by a screen reader</h3>
+        <p>Set <code>PdfUA1</code> and the layout writes the tags an accessible PDF needs: paragraphs, lists, tables, links and form fields. You mark the headings and describe the pictures. What PDF/UA-1 does not allow is refused with a message that says what to set, and the output is checked with veraPDF.</p>
+      </li>
+      <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>
         <h3>Archive as PDF/A</h3>
-        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
       </li>
     </ul>
   </section>
@@ -525,8 +530,8 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
     <h2>What Arkki does not do.</h2>
     <p class="intro">Better to know before you start than after.</p>
     <ul class="limits">
-      <li>Tagged PDF and PDF/UA</li>
-      <li>PDF/A for imported pages, forms, encrypted or signed files, and level A</li>
+      <li>Keeping the tags of an opened tagged PDF, and PDF/UA-2</li>
+      <li>PDF/A for imported pages, forms, encrypted or signed files</li>
       <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
       <li>Rendering pages to images</li>
       <li>SVG files (vector art goes in as a PDF page)</li>

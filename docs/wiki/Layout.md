@@ -197,7 +197,8 @@ var footer = new TextBlock([
     new TextSpan("info@example.com", link) { Link = new Uri("mailto:info@example.com") }]);
 ```
 
-Links are allowed in PDF/A documents too.
+Links are allowed in PDF/A documents too. In a tagged document a link says its
+text, or its `LinkDescription`; see [[Accessibility]].
 
 ### Tab stops and leaders
 

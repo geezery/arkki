@@ -27,6 +27,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfPage](#pdfpage-class) | class | One page of a `PdfDocument`: a new page drawn with `PdfPage.Canvas`, or a page imported from another PDF, which can be drawn on too (stamping: whatever the canvas draws lies on top of the page's own content). |
 | [PdfPasswordException](#pdfpasswordexception-class) | class | The password given does not open the encrypted document. |
 | [PdfPermissions](#pdfpermissions-enum) | enum | What a reader of an encrypted document may do without the owner password. |
+| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for `PdfCanvas.BeginTag`: the standard structure types of a tagged PDF that Arkki writes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a `PdfXmpSchema`: a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
 | [TextAnchor](#textanchor-enum) | enum | Which line of the text a `PdfCanvas` text call's y coordinate gives. |
@@ -283,8 +284,10 @@ The kind of archival file `PdfDocument.PdfA` asks for: a part of the PDF/A stand
 | `None` | An ordinary PDF. |
 | `A2b` | PDF/A-2b: the pages look the same for ever. No attachments. |
 | `A2u` | PDF/A-2u: as `PdfAProfile.A2b`, and every drawn character can be searched and copied. No attachments. |
+| `A2a` | PDF/A-2a: as `PdfAProfile.A2u`, and the document is tagged (`PdfDocument.Tagged`). No attachments. |
 | `A3b` | PDF/A-3b: the pages look the same for ever. XML attachments are allowed. |
 | `A3u` | PDF/A-3u: as `PdfAProfile.A3b`, and every drawn character can be searched and copied. |
+| `A3a` | PDF/A-3a: as `PdfAProfile.A3u`, and the document is tagged (`PdfDocument.Tagged`). |
 
 ## PdfAttachment class
 
@@ -421,6 +424,23 @@ void Bars(ReadOnlySpan<byte> modules, double x, double y, double moduleWidth, do
 Fills a run of bars. `modules` holds alternating bar/space widths in modules, starting with a bar. All bars are emitted as one path and filled once.
 
 ```csharp
+void BeginArtifact()
+```
+
+Says that what is drawn until `PdfCanvas.EndArtifact` is decoration, not content, also inside a tag: a page number, a watermark, a row of dots. Tags begun meanwhile are ignored.
+
+```csharp
+void BeginTag(PdfTag tag, string? alt = null)
+```
+
+Says that what is drawn until `PdfCanvas.EndTag` is a `tag`: a paragraph, a heading, a cell. A tag begun inside another becomes a part of it. In a tagged document (`PdfDocument.Tagged`) what is drawn with no tag open is decoration, which a screen reader passes over, so text drawn on the canvas needs one. In any other document, and between `PdfCanvas.BeginArtifact` and `PdfCanvas.EndArtifact`, tags do nothing.
+
+- `tag`: What it is.
+- `alt`: What a screen reader says instead of the content: the description of a `PdfTag.Figure`, which needs one, or of a `PdfTag.Link`.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun: a table holds rows and rows hold cells, a list holds items and an item holds its label and body.
+
+```csharp
 void ClipRect(double x, double y, double width, double height)
 ```
 
@@ -437,6 +457,22 @@ void CurveTo(double x1, double y1, double x2, double y2, double x, double y)
 ```
 
 Adds a cubic Bezier curve from the current point to (x, y). The curve leaves towards the first control point (x1, y1) and arrives from the second (x2, y2).
+
+```csharp
+void EndArtifact()
+```
+
+Ends the artifact scope begun last.
+
+**Throws** `InvalidOperationException`: No artifact scope is open, or a tag begun after it still is.
+
+```csharp
+void EndTag()
+```
+
+Ends the tag begun last.
+
+**Throws** `InvalidOperationException`: No tag is open, or an artifact scope begun after it still is.
 
 ```csharp
 void Fill()
@@ -710,13 +746,21 @@ The pages in order.
 PdfAProfile PdfA { get; set; }
 ```
 
-Writes a new document as an archival file of this profile, with an sRGB output intent; `PdfAProfile.None` (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML attachments. Saving throws `InvalidOperationException` when the document has something the profile does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character the font has no glyph for. A CFF font is embedded as a subset, whatever `PdfDocument.SubsetCffFonts` says.
+Writes a new document as an archival file of this profile, with an sRGB output intent; `PdfAProfile.None` (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML attachments. Saving throws `InvalidOperationException` when the document has something the profile does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character the font has no glyph for. A CFF font is embedded as a subset, whatever `PdfDocument.SubsetCffFonts` says. Level A makes the document `PdfDocument.Tagged`, so set it before drawing.
 
 ```csharp
 bool PdfA3b { get; set; }
 ```
 
 True when `PdfDocument.PdfA` is `PdfAProfile.A3b`. Setting it to false ends that profile and leaves any other.
+
+```csharp
+bool PdfUA1 { get; set; }
+```
+
+Writes an accessible document of the standard PDF/UA-1 (ISO 14289-1): a tagged one (`PdfDocument.Tagged`) that is checked when it is saved. Saving throws `InvalidOperationException`, saying what to set, when the document has no `PdfInfo.Title` or `PdfDocument.Language`, a picture or barcode has neither a description nor the mark of a decoration, heading levels skip one, a form field has no `PdfFormField.Description`, field text has no embedded font (`PdfForm.FieldFont`), a font lacks a drawn character, the encryption forbids reading the text aloud, or a page or graphic comes from another file. It cannot know whether a description says what the picture shows: that is the author's part. Can be combined with `PdfDocument.PdfA`. Set it before drawing.
+
+**Throws** `InvalidOperationException`: Something is drawn already and the document is not tagged.
 
 ```csharp
 bool PrintAtActualSize { get; set; }
@@ -729,6 +773,16 @@ bool SubsetCffFonts { get; set; }
 ```
 
 When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way. PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since viewers would draw wrong glyphs from the whole one.
+
+```csharp
+bool Tagged { get; set; }
+```
+
+Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with `TextBlock.HeadingLevel`, `ImageBox.Alt` and the like for what the layout cannot know, and what is drawn by hand is tagged with `PdfCanvas.BeginTag`. False by default, and always true with `PdfDocument.PdfUA1` or level A of `PdfDocument.PdfA`. By itself it claims no conformance.
+
+Set it before drawing: the tags are written with the drawing. A tagged document has new pages only, and its form fields cannot be flattened.
+
+**Throws** `InvalidOperationException`: Something is drawn already, and this would change whether the document is tagged.
 
 ```csharp
 bool ThrowOnMissingGlyph { get; set; }
@@ -1161,6 +1215,14 @@ A form field (AcroForm) by its fully qualified name, such as "customer.name".
 ### Properties
 
 ```csharp
+string? Description { get; set; }
+```
+
+What a screen reader says for the field, such as "Your e-mail address", and most viewers show when the pointer rests on it; null (the default) for none. A radio group has one description for all its buttons. A field of an opened file tells the description it has, which cannot be changed.
+
+**Throws** `InvalidOperationException`: The field came with an opened file.
+
+```csharp
 bool IsChecked { get; }
 ```
 
@@ -1518,6 +1580,38 @@ What a reader of an encrypted document may do without the owner password.
 | `Assemble` | Insert, rotate and delete pages. |
 | `PrintHighQuality` | Print at full quality. |
 | `All` | Everything. |
+
+## PdfTag enum
+
+```csharp
+public enum PdfTag
+```
+
+What a piece of a page is to someone who cannot see it, for `PdfCanvas.BeginTag`: the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
+
+| Value | Meaning |
+|---|---|
+| `P` | A paragraph. |
+| `H1` | A heading of the first level: the document's title or a chapter. |
+| `H2` | A heading of the second level. |
+| `H3` | A heading of the third level. |
+| `H4` | A heading of the fourth level. |
+| `H5` | A heading of the fifth level. |
+| `H6` | A heading of the sixth level. |
+| `Span` | A part of a paragraph. |
+| `Link` | A link: its text and the area made with `PdfCanvas.Link`. |
+| `Figure` | A picture, a chart or a barcode, described by its alternative text. |
+| `Caption` | The caption of a picture or a table. |
+| `Sect` | A section: it groups other tags and holds nothing drawn itself. |
+| `Div` | A group with no meaning of its own; it holds nothing drawn itself. |
+| `L` | A list, of `PdfTag.LI`; it holds nothing drawn itself. |
+| `LI` | A list item, of an `PdfTag.Lbl` and an `PdfTag.LBody`; it holds nothing drawn itself. |
+| `Lbl` | A list item's bullet or number. |
+| `LBody` | A list item's content. |
+| `Table` | A table, of `PdfTag.TR`; it holds nothing drawn itself. |
+| `TR` | A table row, of `PdfTag.TH` and `PdfTag.TD`; it holds nothing drawn itself. |
+| `TH` | A cell that heads its column. |
+| `TD` | A table cell. |
 
 ## PdfXmpProperty class
 

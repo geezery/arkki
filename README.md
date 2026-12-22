@@ -333,6 +333,29 @@ PdfReader upload = PdfReader.Open(stream, strict);
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
 its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 
+## Accessible documents: tagged PDF and PDF/UA-1
+
+Set `doc.PdfUA1` before drawing, and Arkki writes the structure a screen reader needs: paragraphs, lists, tables,
+links and form fields come from the layout, and you say which texts are headings and what the pictures show. Saving
+refuses what PDF/UA-1 does not allow and says what to set.
+
+```csharp
+var doc = new PdfDocument { PdfUA1 = true, Language = "en" };
+doc.Info.Title = "Annual report";
+var body = new TextStyle(new FontFamily(doc.AddFont(regular), doc.AddFont(bold)), 10);
+new FlowDocument
+{
+    Content = new Column(
+        new TextBlock("Annual report", body with { Size = 18 }) { HeadingLevel = 1 },
+        new ImageBox(logo, 200, 60) { Alt = "The company's logo" },
+        new TextBlock("Sales grew in every region.", body)),
+}.RenderTo(doc);
+```
+
+`doc.Tagged` writes the same structure without the checks, `PdfAProfile.A2a` and `A3a` are PDF/A with it, and
+`PdfCanvas.BeginTag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
+in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
+
 ## Archive new documents as PDF/A
 
 Set `doc.PdfA` to a profile on a newly generated invoice or report before saving. Arkki embeds an sRGB
@@ -344,6 +367,7 @@ output profile and XMP metadata.
 | `PdfAProfile.A2u` | The same, and all text can be searched and copied | None |
 | `PdfAProfile.A3b` (also `doc.PdfA3b = true`) | As `A2b` | XML |
 | `PdfAProfile.A3u` | As `A2u` | XML |
+| `PdfAProfile.A2a`, `A3a` | As `A2u` and `A3u`, and the document is tagged; set it before drawing | None, XML |
 
 For example, to archive a rendered invoice with its source data:
 
@@ -540,7 +564,7 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Tagged PDF / PDF/UA, PDF/A level A, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
+Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an opened tagged PDF, rendering pages to
 images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
 
 ## Build and test
