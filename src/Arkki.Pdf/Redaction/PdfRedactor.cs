@@ -61,18 +61,20 @@ public static class PdfRedactor
             if (page >= reader.PageCount) throw new ArgumentOutOfRangeException(nameof(plan), $"An area names page {page}, and the file has {reader.PageCount} pages.");
             Mark(page, box, color, null);
         }
-        var search = new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true };
         foreach (var (text, color) in marks.Texts)
-            foreach (PdfTextMatch match in reader.SearchText(text, search))
+            foreach (PdfTextMatch match in reader.SearchText(text, Search))
                 foreach (PdfBox box in match.Boxes)
                     if (box.Width > 0 && box.Height > 0) Mark(match.PageIndex, box, color, text);
 
         var matcher = new TextMatcher(marks.Texts.Select(t => t.Text));
-        var writer = new RedactionWriter(reader, marks, areas, matcher, pdf);
+        var writer = new RedactionWriter(reader, marks, areas, matcher);
         byte[] result = writer.Write();
         RedactionCheck.Verify(result, areas, canvas, [.. marks.Texts.Select(t => t.Text)], matcher);
         return new PdfRedactionResult(result, reports, writer.Removed, writer.AnnotationsWithText, writer.FieldsWithText);
     }
+
+    /// <summary>How a marked text is looked for, on pages and in appearances, before and after.</summary>
+    internal static readonly PdfTextSearchOptions Search = new() { IgnoreCase = true, IgnoreCharacterForms = true };
 
     /// <summary>A box on the page's canvas (from the crop box's top-left corner, y down) in the page's default space.</summary>
     private static Rect ToDefaultSpace(ReaderPage page, PdfBox box)

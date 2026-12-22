@@ -246,6 +246,8 @@ words are absent unless kept, and nothing of an earlier revision is in the file.
 | Remove whole what it cannot place: text without exact widths when its line can reach an area, images it cannot blank in part | Hide the length of what was removed: the gap and the box show it |
 | Rewrite a form or image shared with other pages in a copy for the redacted page | Remove the same words from other pages, or from a page you did not mark |
 | Drop metadata, information, bookmarks, named destinations, attachments, signatures, the structure tree | Redact inside attachments you keep |
+| Keep for each page and form only the resources its content names, and drop a font whose text all went | Take the removed letters out of a font that other text still uses: the font holds their shapes, not their places |
+| Refuse a `plan.Text` when a page is coded so that it cannot be read | Find text whose font does not say which letters its glyphs are; text extraction does not find it either |
 | Read the new file back: interpret each page again, extract its text, search every marked text again | Say anything about what the rest of the page gives away by context |
 
 Redaction is never an incremental update: an update keeps the old bytes, so the redacted file is always

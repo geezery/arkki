@@ -84,6 +84,13 @@ internal sealed partial class ContentRewriter
 
         // A check allows the cut's own ends on the edge, a rounding away from it.
         var hits = _ctx.Areas.Where(a => PathGeometry.AnyInside(_path, _ctx.Checking ? a.Rect.Shrunk(Geom.Margin) : a.Rect)).ToList();
+        // A tiling pattern's cells may hold words, also where the path goes all round the area and has no edge in it.
+        if (_path.Count > 0 && Tiled(fill, stroke))
+        {
+            Rect bounds = PathGeometry.Bounds(_path);
+            if (_g.Clip is { } inForce) bounds = bounds.Intersect(inForce);
+            hits = [.. _ctx.Areas.Where(a => hits.Contains(a) || bounds.Meets(a.Rect.Shrunk(Geom.Margin)))];
+        }
         if (hits.Count == 0)
         {
             foreach (ContentOp part in _pathOps) Emit(part);
@@ -135,6 +142,13 @@ internal sealed partial class ContentRewriter
         _path.Clear();
         _pathOps.Clear();
         _afterClose = false;
+    }
+
+    /// <summary>True when the current fill or stroke colour is a tiling pattern, or one that cannot be told to be a shading.</summary>
+    private bool Tiled(bool fill, bool stroke)
+    {
+        bool Tiling(string? name) => name is not null && !(_res.Lookup("Pattern", name) is PdfDict p && _ctx.Reader.Resolve(p.Get("PatternType")) is PdfNumber { Value: 2 });
+        return fill && _g.FillPattern && Tiling(_g.FillPatternName) || stroke && _g.StrokePattern && Tiling(_g.StrokePatternName);
     }
 
     private static readonly PdfNumber Zero = new("0");

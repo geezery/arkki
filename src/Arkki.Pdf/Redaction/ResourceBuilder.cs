@@ -9,8 +9,6 @@ namespace Arkki.Pdf.Redaction;
 /// </summary>
 internal sealed class ResourceBuilder(PdfReader reader, PdfDict? source)
 {
-    private static readonly string[] Kinds = ["Font", "XObject", "ExtGState", "Pattern", "Shading", "Properties", "ColorSpace"];
-
     private readonly HashSet<(string Kind, string Name)> _used = [];
     private readonly List<(string Kind, string Name, PdfValue Value)> _added = [];
     private int _next;
@@ -37,19 +35,25 @@ internal sealed class ResourceBuilder(PdfReader reader, PdfDict? source)
     }
 
     /// <summary>The new resource dictionary; references are still the source file's, for the importer to copy.</summary>
-    public PdfDict Build()
+    public PdfDict Build(ResourceNames names)
     {
+        // A Type 3 font without resources draws with the page's.
+        var fonts = new HashSet<string>(_used.Where(u => u.Kind == "Font").Select(u => AttachmentReader.DecodeName(u.Name)));
+        var ofGlyphs = new HashSet<string>(fonts);
+        if (source is not null && fonts.Count > 0 && !names.AddUnowned(new PdfDict([.. source.Entries.Where(e => e.Key == "Font")]), ofGlyphs))
+            throw new NotSupportedException("A font's glyphs are coded with a filter Arkki does not decode, so what they draw with is not known.");
+        ofGlyphs.ExceptWith(fonts);
         var entries = new List<KeyValuePair<string, PdfValue>>();
         foreach (var e in source?.Entries ?? [])
         {
-            if (!Kinds.Contains(e.Key)) { entries.Add(e); continue; }
+            if (!ResourceNames.Kinds.Contains(e.Key)) { entries.Add(e); continue; }
         }
-        foreach (string kind in Kinds)
+        foreach (string kind in ResourceNames.Kinds)
         {
             var items = new List<KeyValuePair<string, PdfValue>>();
             if (Category(kind) is { } dict)
                 foreach (var e in dict.Entries)
-                    if (_used.Contains((kind, e.Key))) items.Add(e);
+                    if (_used.Contains((kind, e.Key)) || ofGlyphs.Contains(AttachmentReader.DecodeName(e.Key))) items.Add(e);
             foreach (var a in _added) if (a.Kind == kind) items.Add(new(a.Name, a.Value));
             if (items.Count > 0) entries.Add(new(kind, new PdfDict(items)));
         }

@@ -8,7 +8,7 @@ namespace Arkki.Pdf.Redaction;
 /// goes with its value when a widget of it touches an area or its value holds a marked text; signature fields always
 /// go, because a redacted file is a new file. An annotation that cannot be read goes too.
 /// </summary>
-internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts)
+internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts, bool keepAttachments)
 {
     /// <summary>Annotation dictionaries that go, by identity (direct ones have no number).</summary>
     public HashSet<PdfDict> Dropped { get; } = new(ReferenceEqualityComparer.Instance);
@@ -19,6 +19,7 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
     public int AnnotationsWithText { get; private set; }
     public int FieldsWithText { get; private set; }
     public bool HadSignatures { get; private set; }
+    public bool HadAttachments { get; private set; }
 
     public void Decide()
     {
@@ -30,7 +31,7 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
                 HadSignatures = true;
                 DroppedFields.Add(field);
             }
-            else if (FieldText(field).Any(texts.Holds))
+            else if (FieldText(field).Any(texts.Holds) || HoldsText(field))
             {
                 FieldsWithText++;
                 DroppedFields.Add(field);
@@ -50,7 +51,13 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
                     area.Report.Annotations++;
                     if (Field(annotation) is { } field && DroppedFields.Add(field)) area.Report.Fields++;
                 }
-                else if (AnnotationText(annotation).Any(texts.Holds))
+                else if (!keepAttachments && reader.Resolve(annotation.Get("Subtype")) is PdfName { Decoded: "FileAttachment" })
+                {
+                    HadAttachments = true;
+                    Dropped.Add(annotation);
+                }
+                else if (Field(annotation) is { } its && DroppedFields.Contains(its)) { } // it goes with its field, below
+                else if (HoldsText(annotation) || ShowsText(annotation))
                 {
                     Dropped.Add(annotation);
                     AnnotationsWithText++;
@@ -151,12 +158,54 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
         foreach (string s in Strings(Inherited(field, "Opt"), 0)) yield return s;
     }
 
-    private IEnumerable<string> AnnotationText(PdfDict annotation)
+    // Links to what is looked at by itself or is not the annotation's own, and strings that are not words.
+    private static readonly HashSet<string> NotOwn = ["P", "Parent", "Kids", "Popup", "IRT", "AP", "DA", "EF", "M", "CreationDate"];
+
+    /// <summary>
+    /// True when a string anywhere in the annotation or field holds a marked text: its contents, its caption, an address
+    /// or script it opens. One too large to look through counts as holding it.
+    /// </summary>
+    private bool HoldsText(PdfDict annotation)
     {
-        foreach (string key in new[] { "Contents", "RC", "T", "Subj", "NM" })
-            foreach (string s in Strings(reader.Resolve(annotation.Get(key)), 0)) yield return s;
-        if (reader.Resolve(annotation.Get("A")) is PdfDict action)
-            foreach (string s in Strings(reader.Resolve(action.Get("URI")), 0)) yield return s;
+        if (!texts.Any) return false;
+        var seen = new HashSet<PdfValue>(ReferenceEqualityComparer.Instance) { annotation };
+        var left = new Stack<PdfValue>([annotation]);
+        while (left.TryPop(out PdfValue? value))
+        {
+            if (seen.Count > 100_000) return true;
+            if (value is PdfString or PdfStream && Strings(value, 0).Any(texts.Holds)) return true;
+            IEnumerable<PdfValue> parts = value switch
+            {
+                PdfArray a => a.Items,
+                PdfDict d when d.IsType("Page") || d.IsType("Pages") || d.IsType("Catalog") => [],
+                PdfDict d => d.Entries.Where(e => !NotOwn.Contains(e.Key)).Select(e => e.Value),
+                _ => [],
+            };
+            foreach (PdfValue part in parts)
+                if (reader.Resolve(part) is { } next and (PdfString or PdfArray or PdfDict) && seen.Add(next)) left.Push(next);
+        }
+        return false;
+    }
+
+    /// <summary>True when an appearance of the annotation shows a marked text, or cannot be read.</summary>
+    private bool ShowsText(PdfDict annotation)
+    {
+        if (!texts.Any || reader.Resolve(annotation.Get("AP")) is not PdfDict appearances) return false;
+        foreach (var kind in appearances.Entries)
+        {
+            PdfValue? look = reader.Resolve(kind.Value);
+            IEnumerable<PdfValue?> looks = look is PdfStream ? [look] : (look as PdfDict)?.Entries.Select(e => reader.Resolve(e.Value)) ?? [];
+            foreach (PdfStream form in looks.OfType<PdfStream>())
+            {
+                if (new ResourceNames(reader).Of(form) is null) return true;
+                // A page that paints nothing but the appearance, searched as any page is.
+                var resources = new PdfDict([new("XObject", new PdfDict([new("A", form)]))]);
+                var page = new PdfDict([new("Contents", new PdfStream([], "/A Do"u8.ToArray()))]);
+                List<PdfTextRun> runs = new TextExtractor(reader).ExtractRuns(new ReaderPage(new PdfRef(0, 0), page, resources, null, null, null, [0, 0, 612, 792]));
+                if (texts.Searched.Any(t => new TextSearch(t, PdfRedactor.Search).Find(0, runs).Count > 0)) return true;
+            }
+        }
+        return false;
     }
 
     private IEnumerable<string> Strings(PdfValue? value, int depth)
@@ -186,6 +235,9 @@ internal sealed class AnnotationFilter(PdfReader reader, IReadOnlyList<Redaction
 /// </summary>
 internal sealed class TextMatcher(IEnumerable<string> texts)
 {
+    /// <summary>The marked texts as they were given.</summary>
+    public IReadOnlyList<string> Searched { get; } = [.. texts];
+
     private readonly List<string> _folded = [.. texts.Select(Fold).Where(t => t.Length > 0)];
 
     public bool Any => _folded.Count > 0;

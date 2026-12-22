@@ -11,11 +11,13 @@ namespace Arkki.Pdf.Redaction;
 /// </summary>
 internal sealed class RedactionOutput
 {
-    public RedactionOutput(PdfWriter writer, PageImporter importer, PdfReader reader)
+    public RedactionOutput(PdfWriter writer, PageImporter importer, PdfReader reader, CopyFilter filter)
     {
         Writer = writer;
         Importer = importer;
         Reader = reader;
+        Filter = filter;
+        importer.Filter = filter.Clean;
         Images = new ImageBlanker(this);
     }
 
@@ -23,11 +25,14 @@ internal sealed class RedactionOutput
     public PageImporter Importer { get; }
     public PdfReader Reader { get; }
 
+    /// <summary>What every object of the source goes through on its way.</summary>
+    public CopyFilter Filter { get; }
+
     /// <summary>Blanks images where areas cover them.</summary>
     public ImageBlanker Images { get; }
 
     /// <summary>Serializes a value that may hold references of the source file and of the new file.</summary>
-    public string Map(PdfValue value) => Importer.MapValue(Reader, value);
+    public string Map(PdfValue value) => Importer.MapValue(Reader, Filter.Clean(value));
 
     /// <summary>
     /// Writes a stream with the entries of <paramref name="dict"/> and new data, coded with <paramref name="filter"/>
@@ -38,7 +43,7 @@ internal sealed class RedactionOutput
     {
         var b = new ByteBuf(128);
         b.Ascii("<<");
-        foreach (var e in dict.Entries)
+        foreach (var e in ((PdfDict)Filter.Clean(new PdfDict(dict.Entries))).Entries)
         {
             if (e.Key is "Length" or "Filter" or "F" or "FFilter" or "FDecodeParms" or "DL") continue;
             b.Ascii(" /").Ascii(e.Key).Sp().Ascii(Map(e.Value));

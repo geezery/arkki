@@ -95,6 +95,10 @@ throw-away certificates.
   bookmarks, named destinations, attachments, signatures, the structure tree and document actions, unless the plan
   keeps the information, the bookmarks or the attachments by name. A kept entry or bookmark that holds a marked text
   is still left out; kept attachments are not redacted.
+- **Nothing removed comes along through something else.** A page or form keeps only the resources its own content names,
+  so a picture taken from one page does not stay in the file because another page shares its list of resources. A font
+  whose text all went goes too, as does a tiling pattern painted over an area, and the file's identifier is made of what is left, not of
+  the source.
 - **Nothing of an earlier revision is in the file.** The new file is written from scratch with only the objects its
   pages reference; redaction is never an incremental update, which would keep the old bytes.
 
@@ -105,7 +109,9 @@ to its end or followed exactly, or a limit that is reached, ends the call with a
 
 It does **not** claim that the same words are gone elsewhere (the caller marks them, and `plan.Text` finds text, not
 pictures of text or text drawn as outlines), that the length of the removed text is hidden (the gap and the box show
-it), or anything about what the rest of the page gives away by context.
+it), or anything about what the rest of the page gives away by context. A font that other text still uses keeps the
+glyphs of the removed letters among its own, without saying where they stood; and `plan.Text` cannot find text whose font does not say which letters
+its glyphs are, which text extraction does not find either.
 
 ## Check it yourself
 

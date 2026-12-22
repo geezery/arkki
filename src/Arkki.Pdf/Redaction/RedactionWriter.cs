@@ -12,7 +12,7 @@ namespace Arkki.Pdf.Redaction;
 /// objects they reference, so earlier revisions and unreferenced objects never reach it. The document-level items
 /// that could repeat removed words are left out unless the plan keeps them (decision 14).
 /// </summary>
-internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts, byte[] source)
+internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts)
 {
     // Page entries that come along. Everything else (page metadata, piece info, thumbnails, actions, structure parents,
     // beads, transitions) is left out: a page carries nothing it does not need to show itself.
@@ -27,9 +27,9 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         using var ms = new MemoryStream();
         var writer = new PdfWriter(ms) { Compression = CompressionLevel.Optimal };
         var importer = new PageImporter(writer, CompressionLevel.Optimal);
-        var output = new RedactionOutput(writer, importer, reader);
+        var output = new RedactionOutput(writer, importer, reader, new CopyFilter(reader, plan, areas, texts));
 
-        var filter = new AnnotationFilter(reader, areas, texts);
+        var filter = new AnnotationFilter(reader, areas, texts, plan.KeepAttachments);
         filter.Decide();
         AnnotationsWithText = filter.AnnotationsWithText;
         FieldsWithText = filter.FieldsWithText;
@@ -63,7 +63,9 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         writer.WriteObject(rootId, Encoding.Latin1.GetBytes(Catalog(output, treeId, pageIds, acroForm, filter)));
         int infoId = writer.Reserve();
         writer.WriteObject(infoId, Encoding.Latin1.GetBytes(Info(output)));
-        writer.Finish(rootId, infoId, DocumentId());
+        // The file's identifier is made of what is left, so the same redaction writes the same bytes. Made of the source,
+        // it would let someone who can guess the removed words try each guess against it.
+        writer.Finish(rootId, infoId, SHA256.HashData(ms.GetBuffer().AsSpan(0, (int)ms.Length)).AsSpan(0, 16));
         return ms.ToArray();
     }
 
@@ -92,12 +94,12 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
             // What the page saved and never restored is restored before the boxes, so its matrix cannot move them.
             for (int i = 0; i <= rewriter.OpenStates; i++) all.Write("Q\n"u8);
             all.Write(Encoding.ASCII.GetBytes(Boxes(areas[index])));
-            entries.Add(new("Resources", rewriter.Resources.Build()));
+            entries.Add(new("Resources", rewriter.Resources.Build(output.Filter.Names)));
             entries.Add(new("Contents", new PdfOutputRef(output.WriteStream(new PdfDict([]), all.ToArray(), "FlateDecode"))));
         }
         else
         {
-            entries.Add(new("Resources", page.Resources ?? new PdfDict([])));
+            entries.Add(new("Resources", output.Filter.PageResources(page)));
             if (page.Dict.Get("Contents") is { } contents) entries.Add(new("Contents", contents));
         }
 
@@ -186,7 +188,9 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         }
         PdfArray fields = Filtered(form.Get("Fields"), 0) ?? new PdfArray([]);
         if (fields.Items.Count == 0) return null;
-        return new PdfDict([.. form.Entries.Where(e => e.Key is not ("Fields" or "XFA" or "SigFlags")), new("Fields", fields)]);
+        // Of the form's own resources fields need the fonts to type in; the rest may be shared with a redacted page.
+        var resources = new PdfDict([.. ((reader.Resolve(form.Get("DR")) as PdfDict)?.Entries ?? []).Where(e => e.Key is "Font" or "Encoding")]);
+        return new PdfDict([.. form.Entries.Where(e => e.Key is not ("Fields" or "XFA" or "SigFlags" or "DR")), new("DR", resources), new("Fields", fields)]);
     }
 
     private string Catalog(RedactionOutput output, int treeId, int[] pageIds, PdfValue? acroForm, AnnotationFilter filter)
@@ -214,7 +218,7 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         }
         else if (hasOutline) Removed.Add("Bookmarks");
 
-        bool hasFiles = names?.Get("EmbeddedFiles") is not null || catalog.Get("AF") is not null;
+        bool hasFiles = names?.Get("EmbeddedFiles") is not null || catalog.Get("AF") is not null || filter.HadAttachments;
         if (hasFiles && plan.KeepAttachments)
         {
             if (names?.Get("EmbeddedFiles") is { } files) entries.Add(new("Names", new PdfDict([new("EmbeddedFiles", files)])));
@@ -239,18 +243,5 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
             .Select(e => new KeyValuePair<string, PdfValue>(e.Key, reader.Resolve(e.Value) is PdfString or PdfName or PdfNumber or PdfBool ? reader.Resolve(e.Value)! : PdfNull.Instance))
             .Where(e => e.Value is not PdfNull);
         return output.Map(new PdfDict([.. kept]));
-    }
-
-    /// <summary>The file identifier: from the source and the plan, so the same redaction writes the same bytes.</summary>
-    private byte[] DocumentId()
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(source);
-        var b = new StringBuilder();
-        for (int i = 0; i < areas.Length; i++)
-            foreach (RedactionArea a in areas[i]) b.Append($"{i}:{a.Rect}:{a.Color};");
-        b.Append($"{plan.KeepDocumentInfo}{plan.KeepBookmarks}{plan.KeepAttachments}");
-        hash.AppendData(Encoding.UTF8.GetBytes(b.ToString()));
-        return hash.GetHashAndReset()[..16];
     }
 }

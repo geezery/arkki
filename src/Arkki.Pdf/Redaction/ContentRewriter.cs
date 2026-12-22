@@ -15,7 +15,8 @@ internal sealed partial class ContentRewriter
 {
     /// <summary>The graphics state the rewriting follows; text state parameters belong to it, as q and Q save them.</summary>
     private sealed record GState(Affine Ctm, RedactionFont? Font, double Size, double CharSpace, double WordSpace, double Scale,
-        double Leading, double Rise, bool FillPattern, bool StrokePattern, Rect? Clip, string? FillPatternName = null, string? StrokePatternName = null);
+        double Leading, double Rise, bool FillPattern, bool StrokePattern, Rect? Clip, string? FillPatternName = null, string? StrokePatternName = null,
+        ContentWriter.FontChoice? Choice = null);
 
     /// <summary>Patterns something was painted with; a pattern chosen and never painted with leaves the file.</summary>
     private readonly HashSet<string> _painted = [];
@@ -60,7 +61,21 @@ internal sealed partial class ContentRewriter
     /// The new stream; the marked-content sequences that lost content open without their text. Call it before
     /// <see cref="ResourceBuilder.Build"/>: only then is it known which properties and patterns are used.
     /// </summary>
-    public byte[] ToArray() => _out!.ToArray(Opening, _painted.Contains);
+    public byte[] ToArray() => _out!.ToArray(Opening, _painted.Contains, FontOf);
+
+    private string? _standIn;
+
+    /// <summary>
+    /// The font a choice is written with. A font all of whose text went leaves the file, since a subset made for the
+    /// removed words tells their letters; its size still counts for the gap they leave, so Helvetica stands in for it.
+    /// </summary>
+    private string FontOf(ContentWriter.FontChoice choice)
+    {
+        if (!choice.Used)
+            return _standIn ??= _res.Add("Font", new PdfDict([new("Type", new PdfName("Font")), new("Subtype", new PdfName("Type1")), new("BaseFont", new PdfName("Helvetica"))]));
+        _res.Use("Font", choice.Name);
+        return choice.Name;
+    }
 
     /// <summary>Notes that something was painted with the current fill or stroke pattern.</summary>
     private void Painted(bool fill, bool stroke)
@@ -138,9 +153,9 @@ internal sealed partial class ContentRewriter
                 break;
             case "Tf":
                 string fontName = ((PdfName)o[0]).Encoded;
-                _res.Use("Font", fontName);
-                _g = _g with { Font = _res.Lookup("Font", fontName) is PdfDict fd ? _ctx.Fonts.Get(fd) : RedactionFont.Missing, Size = N(1) };
-                Emit(op);
+                var choice = new ContentWriter.FontChoice(fontName, (PdfNumber)o[1]);
+                _out?.ChooseFont(choice);
+                _g = _g with { Choice = choice, Font = _res.Lookup("Font", fontName) is PdfDict fd ? _ctx.Fonts.Get(fd) : RedactionFont.Missing, Size = N(1) };
                 break;
             case "Tc": _g = _g with { CharSpace = N(0) }; Emit(op); break;
             case "Tw": _g = _g with { WordSpace = N(0) }; Emit(op); break;
@@ -193,8 +208,7 @@ internal sealed partial class ContentRewriter
                 Emit(op);
                 break;
             case "DP":
-                if (o[1] is PdfName point) _res.Use("Properties", point.Encoded);
-                Emit(op);
+                Changed = true; // a marked point draws nothing, and its properties could repeat what was removed
                 break;
             default:
                 Emit(op); // line style, colour, rendering intent, flatness, compatibility sections, Type 3 glyph metrics
@@ -224,7 +238,8 @@ internal sealed partial class ContentRewriter
     /// </summary>
     private PdfValue Opening(ContentWriter.Opening o)
     {
-        if (!o.Lost || o.Tag.Encoded == "OC")
+        bool lost = o.Lost || o.Properties is PdfDict d && !ReferenceEquals(_ctx.Output!.Filter.Clean(d), d);
+        if (!lost || o.Tag.Encoded == "OC")
         {
             if (o.Properties is PdfName used) _res.Use("Properties", used.Encoded);
             return o.Properties;

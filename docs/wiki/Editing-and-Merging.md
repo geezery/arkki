@@ -180,7 +180,7 @@ What goes from each page:
 | Text | Every glyph whose box reaches into an area leaves its string, in the page and in every form it paints, seen or not; the glyphs after it keep their places. Text whose place cannot be known exactly (a font without a width table, a Type 3 font, vertical writing) goes whole when its line can reach an area. |
 | Images | Samples stored unfiltered or with Flate are set to zero where an area covers them, and so are their masks. A sequential JPEG has the 8 × 8 blocks the area touches set flat, so the pixels around them stay exact, and loses its EXIF data. Progressive JPEG, JPEG 2000, fax and JBIG2 images, and inline images, go whole. |
 | Drawings | A path is cut at the area's edge: what lies outside is painted as before, so a long rule keeps both ends. A paint with a pattern that reaches the area, and a shading whose clip does, go whole. |
-| Annotations and fields | An annotation whose box touches an area goes; a form field goes with its value and all its widgets. Annotations and fields whose text holds a text given to `plan.Text` go anywhere in the document. |
+| Annotations and fields | An annotation whose box touches an area goes; a form field goes with its value and all its widgets. Annotations and fields whose text, caption, address, script or appearance holds a text given to `plan.Text` go anywhere in the document. |
 
 The document loses its XMP metadata, information, bookmarks, named
 destinations, attachments, signatures and structure tree. The plan can keep

@@ -11,8 +11,6 @@ internal sealed partial class ContentRewriter
     private void XObject(ContentOp op)
     {
         string name = ((PdfName)op.Operands[0]).Encoded;
-        // A stencil mask paints with the fill colour, and a form paints with what the state holds.
-        Painted(fill: true, stroke: true);
         if (_res.Lookup("XObject", name) is not PdfStream xobject)
         {
             Changed = true; // paints nothing
@@ -21,7 +19,10 @@ internal sealed partial class ContentRewriter
         switch (_ctx.Reader.Resolve(xobject.Get("Subtype")) is PdfName s ? s.Encoded : "")
         {
             case "Image": Image(op, name, xobject); break;
-            case "Form": Form(op, name, xobject); break;
+            case "Form":
+                Painted(fill: true, stroke: true); // it may paint with what the state holds
+                Form(op, name, xobject);
+                break;
             default: Changed = true; break; // a PostScript XObject or worse: viewers paint nothing, and it goes
         }
     }
@@ -29,21 +30,25 @@ internal sealed partial class ContentRewriter
     private void Image(ContentOp op, string name, PdfStream image)
     {
         Pt[] place = UnitSquare();
+        // A stencil mask paints with the fill colour; with a pattern over an area the cells could hold what lies there.
+        bool stencil = _ctx.Reader.Resolve(image.Get("ImageMask")) is PdfBool { Value: true }, tiled = stencil && Tiled(fill: true, stroke: false);
         var hits = _ctx.Areas.Where(a => Geom.Overlaps(place, a.Rect)).ToList();
         // A blanked image still lies under its area; the check reads it as blanked by the area's own count.
         if (hits.Count == 0 || _ctx.Checking)
         {
+            if (stencil) Painted(fill: true, stroke: false);
             _res.Use("XObject", name);
             Emit(op);
             return;
         }
         Remove();
-        int? blanked = hits.Any(a => Geom.CoversWholly(place, a.Rect)) ? null : _ctx.Output!.Images.Blank(image, _g.Ctm, hits);
+        int? blanked = tiled || hits.Any(a => Geom.CoversWholly(place, a.Rect)) ? null : _ctx.Output!.Images.Blank(image, _g.Ctm, hits);
         if (blanked is not { } id)
         {
             hits[0].Report.ImagesRemoved++;
             return;
         }
+        if (stencil) Painted(fill: true, stroke: false);
         hits[0].Report.ImagesBlanked++;
         Emit("Do", new PdfName(_res.Add("XObject", new PdfOutputRef(id))));
     }
@@ -89,13 +94,15 @@ internal sealed partial class ContentRewriter
             }
             var child = new ContentRewriter(_ctx, resources, _g with { Ctm = inner, Clip = clip });
             child.Run(content);
-            if (_ctx.Checking || !child.Changed) return null;
+            // An old form without resources takes the page's, which keep only what the page itself uses: it gets its own.
+            bool owned = _ctx.Reader.Resolve(form.Get("Resources")) is PdfDict;
+            if (_ctx.Checking || !child.Changed && owned) return null;
             if (child.Lost) Remove();
             else Changed = true;
             // What a form saved and did not restore is restored when its painting ends, so nothing needs closing.
             byte[] data = child.ToArray(); // before the resources: writing settles which are used
             var copy = new PdfDict([.. form.Entries.Where(e => e.Key is not ("Resources" or "DecodeParms" or "Metadata" or "PieceInfo" or "StructParents")),
-                new("Resources", child.Resources.Build())]);
+                new("Resources", child.Resources.Build(_ctx.Output!.Filter.Names))]);
             return _ctx.Output!.WriteStream(copy, data, "FlateDecode");
         }
         finally

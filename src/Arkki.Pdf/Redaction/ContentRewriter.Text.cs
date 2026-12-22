@@ -67,6 +67,7 @@ internal sealed partial class ContentRewriter
             }
         }
         Painted(fill: true, stroke: true); // text fills or strokes as its rendering mode says
+        if (_g.Choice is { } choice && shown.HoldsText) choice.Used = true;
         if (!changed)
         {
             Emit(op);
@@ -226,6 +227,7 @@ internal sealed partial class ContentRewriter
             FlushGap();
             if (_chunk.Count > 0 && _chunkHex != hex) FlushChunk();
             _chunkHex = hex;
+            HoldsText = true;
             _chunk.AddRange(code);
         }
 
@@ -233,10 +235,14 @@ internal sealed partial class ContentRewriter
         {
             FlushGap();
             FlushChunk();
+            HoldsText = true;
             _items.Add(s);
         }
 
         public void DropWhole() { }
+
+        /// <summary>True when text was left in the operation.</summary>
+        public bool HoldsText { get; private set; }
 
         public List<PdfValue> Finish()
         {

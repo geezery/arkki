@@ -26,6 +26,9 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
     /// <summary>Objects to write in place of the source's: a filled form field with its new value and appearance.</summary>
     public Dictionary<(PdfReader, int), PdfValue> Overrides { get; set; } = [];
 
+    /// <summary>Changes each object on its way into the output, for a file that must not hold all of it; null copies objects as they are.</summary>
+    public Func<PdfValue, PdfValue>? Filter { get; set; }
+
     /// <summary>Annotations of the source pages to leave out: the widgets of flattened form fields.</summary>
     public HashSet<(PdfReader, int)> DroppedAnnotations { get; set; } = [];
 
@@ -160,6 +163,7 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
             throw new InvalidDataException("Objects reference each other too deeply to copy.");
 
         PdfValue value = Source(reader, number) ?? PdfNull.Instance;
+        if (Filter is not null) value = Filter(value);
         _inProgress.Add(key);
         var b = new ByteBuf(256);
         byte[]? streamData = null;

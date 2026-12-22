@@ -30,17 +30,19 @@ internal static class RedactionCheck
                 for (int k = 0; k < run.Text.Length; k++)
                 {
                     if (char.IsWhiteSpace(run.Text[k])) continue; // a gap the extractor fills with a space
-                    PdfBox box = run.Slice(k, 1).Box;
+                    Pt[] corners = [.. run.CornersOf(k).Select(c => new Pt(c.X, c.Y))];
                     foreach (PdfBox area in canvasAreas[i])
-                        if (Meets(box, area)) throw Failed($"on page {i + 1}, text extraction still finds '{run.Text[k]}' in a redacted area");
+                        if (Geom.Overlaps(corners, new Rect(area.X, area.Y, area.Right, area.Bottom))) throw Failed($"on page {i + 1}, text extraction still finds '{run.Text[k]}' in a redacted area");
                 }
         }
 
-        var options = new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true };
         foreach (string text in texts)
-            if (reader.SearchText(text, options).Count > 0) throw Failed($"a marked text is still found on a page");
+            if (reader.SearchText(text, PdfRedactor.Search).Count > 0) throw Failed($"a marked text is still found on a page");
 
         if (!matcher.Any) return;
+        var left = new AnnotationFilter(reader, [.. areas.Select(_ => (IReadOnlyList<RedactionArea>)[])], matcher, keepAttachments: true);
+        left.Decide();
+        if (left.AnnotationsWithText + left.FieldsWithText > 0) throw Failed("an annotation or form field still holds a marked text");
         foreach (PdfAnnotationInfo annotation in Enumerable.Range(0, reader.PageCount).SelectMany(reader.GetAnnotations))
             foreach (string? t in new[] { annotation.Contents, annotation.Author, annotation.Subject, annotation.Uri })
                 if (t is not null && matcher.Holds(t)) throw Failed("an annotation still holds a marked text");
@@ -55,15 +57,6 @@ internal static class RedactionCheck
 
     private static IEnumerable<PdfBookmarkInfo> Flatten(IReadOnlyList<PdfBookmarkInfo> list) =>
         list.SelectMany(b => new[] { b }.Concat(Flatten(b.Children)));
-
-    /// <summary>True when the character's box reaches into the area by more than the margin.</summary>
-    private static bool Meets(PdfBox box, PdfBox area)
-    {
-        double m = Geom.Margin;
-        double ax0 = Math.Min(area.X + m, area.X + area.Width / 2), ax1 = Math.Max(area.Right - m, area.X + area.Width / 2);
-        double ay0 = Math.Min(area.Y + m, area.Y + area.Height / 2), ay1 = Math.Max(area.Bottom - m, area.Y + area.Height / 2);
-        return box.X <= ax1 && box.Right >= ax0 && box.Y <= ay1 && box.Bottom >= ay0;
-    }
 
     private static byte[] Content(PdfReader reader, RedactionContext context, ReaderPage page)
     {
