@@ -50,6 +50,12 @@ internal sealed class Dss
 {
     private const int MaxItems = 2000;
 
+    /// <summary>Why a check may lack what the store holds, once the store has gone over the limit.</summary>
+    public const string CutProblem = "The file's document security store lists more than 2000 certificates, revocation lists or OCSP responses of one kind; only the first 2000 were read.";
+
+    /// <summary>True when a list of the store held more than is read, so what is after the limit was left out.</summary>
+    public bool IsCut { get; private set; }
+
     public List<X509Certificate2> Certificates { get; } = [];
     public List<(byte[] Data, long Offset)> Crls { get; } = [];
     public List<(byte[] Data, long Offset)> Ocsps { get; } = [];
@@ -63,20 +69,21 @@ internal sealed class Dss
     {
         var dss = new Dss();
         if (reader.Resolve(reader.Catalog?.Get("DSS")) is not PdfDict dict) return dss;
-        foreach (var (data, _) in Streams(reader, dict, "Certs", dss.CertificateRefs))
+        foreach (var (data, _) in dss.Streams(reader, dict, "Certs", dss.CertificateRefs))
         {
             try { dss.Certificates.Add(X509CertificateLoader.LoadCertificate(data)); }
             catch (CryptographicException) { }
         }
-        dss.Crls.AddRange(Streams(reader, dict, "CRLs", dss.CrlRefs));
-        dss.Ocsps.AddRange(Streams(reader, dict, "OCSPs", dss.OcspRefs));
+        dss.Crls.AddRange(dss.Streams(reader, dict, "CRLs", dss.CrlRefs));
+        dss.Ocsps.AddRange(dss.Streams(reader, dict, "OCSPs", dss.OcspRefs));
         return dss;
     }
 
     /// <summary>The streams a list of the store names, and where in the file each one is.</summary>
-    private static IEnumerable<(byte[] Data, long Offset)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
+    private IEnumerable<(byte[] Data, long Offset)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
     {
         if (reader.Resolve(dss.Get(key)) is not PdfArray array) yield break;
+        IsCut |= array.Items.Count > MaxItems;
         var seen = new HashSet<int>();
         foreach (PdfValue item in array.Items.Take(MaxItems))
         {

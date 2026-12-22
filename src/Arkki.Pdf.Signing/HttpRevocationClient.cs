@@ -9,9 +9,16 @@ namespace Arkki.Pdf.Signing;
 /// Fetches OCSP responses and revocation lists over HTTP from the addresses a certificate carries (its authority
 /// information access and CRL distribution point extensions). An address that fails gives null, so the caller can try
 /// the other kind.
+/// <para>The addresses are written by whoever made the certificate. An answer longer than 32 MB, or than the client's
+/// <see cref="HttpClient.MaxResponseContentBufferSize"/> when that is less, is treated as no answer, so an address
+/// that sends without end cannot fill memory. How long a call may take is the client's
+/// <see cref="HttpClient.Timeout"/>, or the cancellation token's.</para>
 /// </summary>
 public sealed class HttpRevocationClient : IRevocationClient
 {
+    /// <summary>The most bytes one answer may have, unless the client allows fewer. A large authority's revocation list has some megabytes.</summary>
+    internal const int MaxResponseBytes = 32 * 1024 * 1024;
+
     private readonly HttpClient _http;
 
     /// <param name="http">The client to send with; its lifetime, timeout and proxy stay the caller's.</param>
@@ -40,10 +47,11 @@ public sealed class HttpRevocationClient : IRevocationClient
             {
                 using var content = new ByteArrayContent(request);
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/ocsp-request");
-                using HttpResponseMessage response = await _http.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+                using var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+                using HttpResponseMessage response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode && await ReadAsync(response, cancellationToken).ConfigureAwait(false) is { } body) return body;
             }
-            catch (HttpRequestException) { }
+            catch (Exception e) when (e is HttpRequestException or IOException) { }
         }
         return null;
     }
@@ -62,14 +70,31 @@ public sealed class HttpRevocationClient : IRevocationClient
         {
             try
             {
-                using HttpResponseMessage response = await _http.GetAsync(url, cancellationToken).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode) continue;
-                byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-                return FromPem(body);
+                using HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode && await ReadAsync(response, cancellationToken).ConfigureAwait(false) is { } body) return FromPem(body);
             }
-            catch (HttpRequestException) { }
+            catch (Exception e) when (e is HttpRequestException or IOException) { }
         }
         return null;
+    }
+
+    /// <summary>
+    /// The body of an answer; null when it is longer than <see cref="MaxResponseBytes"/>, which no real answer is, or
+    /// than the client takes in. The body is read as it comes, so the client's own limit is kept here.
+    /// </summary>
+    private async Task<byte[]?> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        long most = Math.Min(MaxResponseBytes, _http.MaxResponseContentBufferSize);
+        if (response.Content.Headers.ContentLength > most) return null;
+        using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var body = new MemoryStream();
+        byte[] chunk = new byte[81920];
+        for (int n; (n = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0;)
+        {
+            if (body.Length + n > most) return null;
+            body.Write(chunk, 0, n);
+        }
+        return body.ToArray();
     }
 
     /// <summary>The HTTP and HTTPS addresses of the OCSP responders a certificate names. They are what the certificate says: check them before calling them from a server that can reach more than the internet.</summary>

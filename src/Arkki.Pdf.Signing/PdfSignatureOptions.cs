@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Arkki.Pdf.Reading;
 
 namespace Arkki.Pdf.Signing;
 
@@ -61,4 +62,11 @@ public sealed class PdfSignatureOptions
 
     /// <summary>Bytes reserved for the signature container; 0 picks a size from the certificates (and timestamp).</summary>
     public int ReservedSize { get; init; }
+
+    /// <summary>
+    /// How the file to sign is opened: limits stricter than the reader's own, for a file from a stranger. Null opens it
+    /// with the built-in limits. A file over a limit is refused with <see cref="InvalidDataException"/>. A password does
+    /// not help: an encrypted file cannot be signed, because what the signature adds would not be encrypted.
+    /// </summary>
+    public PdfReaderOptions? ReaderOptions { get; init; }
 }

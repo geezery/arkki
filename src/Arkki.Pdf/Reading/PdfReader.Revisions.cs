@@ -9,8 +9,11 @@ public sealed partial class PdfReader
 
     private readonly List<(long Offset, PdfDict Trailer)> _sections = [];
 
-    /// <summary>Opens the first bytes of a file as the file they were, sharing the memory.</summary>
-    internal static PdfReader OpenRevision(ReadOnlyMemory<byte> data) => OpenCore(data, PdfReaderOptions.Default);
+    /// <summary>
+    /// Opens the first bytes of a file as the file they were, sharing the memory, with the password and limits the
+    /// whole file was opened with.
+    /// </summary>
+    internal static PdfReader OpenRevision(ReadOnlyMemory<byte> data, PdfReaderOptions options) => OpenCore(data, options);
 
     /// <summary>True when the cross-reference was unusable and the objects were found by scanning: what the file says is then a guess.</summary>
     internal bool WasRebuilt { get; private set; }

@@ -33,14 +33,20 @@ public static class PdfSignatureVerifier
     /// set. What it finds wrong with a signature is in the result, not an exception.
     /// </summary>
     /// <param name="pdf">The signed file.</param>
-    /// <param name="options">The trusted roots, more issuer certificates, and where revocation information comes from.</param>
+    /// <param name="options">
+    /// The trusted roots, more issuer certificates, where revocation information comes from, and how the file is opened.
+    /// </param>
     /// <param name="cancellationToken">Cancels the fetching.</param>
     /// <returns>One result for each signature and document timestamp; empty when the file has none.</returns>
+    /// <exception cref="InvalidDataException">
+    /// The data is not a PDF file, is damaged beyond repair, or goes over a limit set in <see cref="PdfVerificationOptions.ReaderOptions"/>.
+    /// </exception>
+    /// <exception cref="PdfPasswordException">The file is encrypted and the password does not open it.</exception>
     public static async Task<IReadOnlyList<PdfSignatureInfo>> VerifyAsync(byte[] pdf, PdfVerificationOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(options);
-        var reader = PdfReader.Open(pdf);
+        var reader = PdfReader.Open(pdf, options.ReaderOptions ?? PdfReaderOptions.Default);
         Dss dss = Dss.Read(reader);
         var checkedSignatures = new List<Checked>();
         var dictionaries = new List<PdfDict>();
@@ -204,6 +210,9 @@ public static class PdfSignatureVerifier
             info = info with { Revocation = status };
             if (status == PdfRevocationStatus.Revoked) info = info with { Problem = problem };
         }
+        // What the store held past its limit was not read: without a word a result would be unknown or untrusted for no reason.
+        if (dss.IsCut && info.Revocation != PdfRevocationStatus.Revoked && (info.Revocation != PdfRevocationStatus.Good || info.ChainTrusted == false))
+            info = info with { Problem = info.Problem is null ? Dss.CutProblem : $"{info.Problem.TrimEnd('.')}. {Dss.CutProblem}" };
 
         if (docTimestamp) return new Checked(info, end);
         bool baseline = info.SubFilter == "ETSI.CAdES.detached" && info.HasSigningCertificateV2 && !info.HasSigningTimeAttribute;

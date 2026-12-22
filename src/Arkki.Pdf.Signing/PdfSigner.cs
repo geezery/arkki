@@ -31,6 +31,9 @@ public static partial class PdfSigner
     /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
     /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The PDF is damaged beyond repair, or goes over a limit set in <see cref="PdfSignatureOptions.ReaderOptions"/>.
+    /// </exception>
     public static byte[] Sign(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null)
     {
         options ??= new PdfSignatureOptions();
@@ -50,6 +53,9 @@ public static partial class PdfSigner
     /// field), or the timestamp authority's answer was refused.
     /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The PDF is damaged beyond repair, or goes over a limit set in <see cref="PdfSignatureOptions.ReaderOptions"/>.
+    /// </exception>
     public static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -71,6 +77,9 @@ public static partial class PdfSigner
     /// this one, or the timestamp authority's answer was refused.
     /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The PDF is damaged beyond repair, or goes over a limit set in <see cref="PdfSignatureOptions.ReaderOptions"/>.
+    /// </exception>
     public static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -101,7 +110,7 @@ public static partial class PdfSigner
         if (options.Appearance is { } box && !(double.IsFinite(box.X) && double.IsFinite(box.Y) && double.IsFinite(box.Width) && double.IsFinite(box.Height) && double.IsFinite(box.FontSize)))
             throw new ArgumentException("The appearance's box and text size must be finite numbers.", nameof(options));
 
-        PdfReader reader = OpenPlain(pdf);
+        PdfReader reader = OpenPlain(pdf, options.ReaderOptions);
         if ((uint)options.PageIndex >= (uint)reader.PageCount) throw new ArgumentException($"The document has no page {options.PageIndex}.", nameof(options));
 
         DateTimeOffset signingTime = options.SigningTime ?? DateTimeOffset.Now;
@@ -118,10 +127,10 @@ public static partial class PdfSigner
     }
 
     /// <summary>Opens a file to add to. What is added is not encrypted, so an encrypted file cannot take it.</summary>
-    private static PdfReader OpenPlain(byte[] pdf)
+    private static PdfReader OpenPlain(byte[] pdf, PdfReaderOptions? options = null)
     {
         const string refusal = "Signing an encrypted PDF is not supported.";
-        try { return PdfReader.Open(pdf) is { IsEncrypted: false } reader ? reader : throw new NotSupportedException(refusal); }
+        try { return PdfReader.Open(pdf, options ?? PdfReaderOptions.Default) is { IsEncrypted: false } reader ? reader : throw new NotSupportedException(refusal); }
         catch (PdfPasswordException e) { throw new NotSupportedException(refusal, e); }
     }
 

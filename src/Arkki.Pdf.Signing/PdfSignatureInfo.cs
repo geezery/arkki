@@ -64,6 +64,9 @@ public sealed record PdfSignatureInfo
     /// in, but the signature 'Seller' locked it." Empty when nothing is.
     /// </summary>
     public IReadOnlyList<string> LaterChangeProblems { get; init; } = [];
-    /// <summary>Why the signature is not intact, not trusted or revoked, when it is.</summary>
+    /// <summary>
+    /// Why the signature is not intact, not trusted or revoked, when it is; also why its revocation could not be known
+    /// when the file's document security store holds more than is read.
+    /// </summary>
     public string? Problem { get; init; }
 }

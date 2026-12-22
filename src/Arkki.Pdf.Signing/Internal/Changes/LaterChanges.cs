@@ -77,7 +77,7 @@ internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
     {
         if (_versions.TryGetValue(end, out PdfReader? open)) return open;
         if (_versions.Count >= 4) _versions.Clear(); // updates are judged in order: the last few are enough to keep
-        return _versions[end] = PdfReader.OpenRevision(pdf.AsMemory(0, end));
+        return _versions[end] = PdfReader.OpenRevision(pdf.AsMemory(0, end), reader.Options);
     }
 
     private static void Try(Action action, out string? problem)
@@ -85,7 +85,9 @@ internal sealed class LaterChanges(PdfReader reader, byte[] pdf)
         problem = null;
         try { action(); }
         catch (CannotJudgeException e) { problem = e.Message; }
-        catch (Exception e) when (e is InvalidDataException or NotSupportedException or PdfPasswordException or FormatException or OverflowException or ArgumentException or IndexOutOfRangeException)
+        // A limit the application set is not damage: it refuses the whole file, as it does where the file is opened.
+        catch (Exception e) when (e is InvalidDataException or NotSupportedException or PdfPasswordException or FormatException or OverflowException or ArgumentException or IndexOutOfRangeException
+            && !ReaderLimit.IsLimit(e))
         {
             problem = "a version of the file cannot be read (" + e.Message.TrimEnd('.') + ")";
         }
