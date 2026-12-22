@@ -275,6 +275,19 @@ internal static class SignatureTrapTests
             PdfValue list = ((PdfArray)store.Get("CRLs")!).Items[0];
             u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", IncrementalUpdate.With(store, "CRLs", new PdfArray([.. Enumerable.Repeat(list, 2000)]))));
         }))).ToRevocationData().Crls.Count);
+
+        // The signer's list after two thousand names of something else: what is left out is said, not only missed.
+        byte[] two = WithStore(stamped, "", "not a list"u8.ToArray(), pki.Crl());
+        byte[] cut = Update(two, u =>
+        {
+            var store = (PdfDict)u.Reader.Resolve(u.Catalog.Get("DSS"))!;
+            var lists = ((PdfArray)store.Get("CRLs")!).Items;
+            u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", IncrementalUpdate.With(store, "CRLs", new PdfArray([.. Enumerable.Repeat(lists[0], 2000), lists[1]]))));
+        });
+        PdfSignatureInfo told = PdfSignatureVerifier.Verify(cut, roots).Single();
+        Check("a store over the limit is told in the result", told.Revocation != PdfRevocationStatus.Good && told.Problem == Arkki.Pdf.Signing.Internal.Dss.CutProblem, told.Problem);
+        PdfSignatureInfo whole = PdfSignatureVerifier.Verify(two, roots).Single();
+        Check("a store within the limit tells nothing", whole.Revocation == PdfRevocationStatus.Good && whole.Problem is null, whole.Problem);
     }
 
     /// <summary>An old list, from before the certificate was revoked, beside the one that tells of it.</summary>

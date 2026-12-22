@@ -455,7 +455,7 @@ Where the signer says the document was signed (/Location).
 string? Problem { get; init; }
 ```
 
-Why the signature is not intact, not trusted or revoked, when it is.
+Why the signature is not intact, not trusted or revoked, when it is; also why its revocation could not be known when the file's document security store holds more than is read.
 
 ```csharp
 string? Reason { get; init; }

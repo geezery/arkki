@@ -210,6 +210,9 @@ public static class PdfSignatureVerifier
             info = info with { Revocation = status };
             if (status == PdfRevocationStatus.Revoked) info = info with { Problem = problem };
         }
+        // What the store held past its limit was not read: without a word a result would be unknown or untrusted for no reason.
+        if (dss.IsCut && info.Revocation != PdfRevocationStatus.Revoked && (info.Revocation != PdfRevocationStatus.Good || info.ChainTrusted == false))
+            info = info with { Problem = info.Problem is null ? Dss.CutProblem : $"{info.Problem.TrimEnd('.')}. {Dss.CutProblem}" };
 
         if (docTimestamp) return new Checked(info, end);
         bool baseline = info.SubFilter == "ETSI.CAdES.detached" && info.HasSigningCertificateV2 && !info.HasSigningTimeAttribute;
