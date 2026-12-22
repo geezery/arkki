@@ -104,6 +104,30 @@ internal static class PdfSerializer
     private const string From80 = "\u2022\u2020\u2021\u2026\u2014\u2013\u0192\u2044\u2039\u203A\u2212\u2030\u201E\u201C\u201D\u2018\u2019\u201A\u2122\uFB01\uFB02"
         + "\u0141\u0152\u0160\u0178\u017D\u0131\u0142\u0153\u0161\u017E\u009F\u20AC";
 
+    /// <summary>
+    /// Encodes text in PDFDocEncoding, as the passwords of the old encryption revisions are. A character the encoding
+    /// has no byte for is written as Latin-1 writes it (its own byte up to U+00FF, else one '?', also for a character
+    /// outside the basic plane), so passwords that opened files before still do.
+    /// </summary>
+    public static byte[] PdfDocBytes(string s)
+    {
+        var bytes = new List<byte>(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            int high = c < 0x80 ? -1 : From80.IndexOf(c, StringComparison.Ordinal), low = c < 0x100 ? -1 : From18.IndexOf(c, StringComparison.Ordinal);
+            if (high >= 0) bytes.Add((byte)(0x80 + high));
+            else if (low >= 0) bytes.Add((byte)(0x18 + low));
+            else if (c <= 0xFF) bytes.Add((byte)c);
+            else
+            {
+                if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) i++;
+                bytes.Add((byte)'?');
+            }
+        }
+        return [.. bytes];
+    }
+
     /// <summary>Decodes a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding).</summary>
     public static string DecodeText(byte[] bytes)
     {

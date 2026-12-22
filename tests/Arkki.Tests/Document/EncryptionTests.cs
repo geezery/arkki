@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Arkki.Pdf;
 using Arkki.Pdf.Reading;
@@ -68,6 +69,7 @@ internal static class EncryptionTests
         nordic.AddPage();
         Check("non-ASCII password round-trips", PdfReader.Open(nordic.ToArray(), "sälasana€").PageCount == 1);
         OldDictionaries();
+        OldPasswords();
     }
 
     /// <summary>Encryption dictionaries of other programs: a length left out, and permissions without a sign.</summary>
@@ -81,6 +83,33 @@ internal static class EncryptionTests
         }
         Check("AES-128 without /Length", PdfReader.Open(Edited("encrypted-aes-128", " /Length 128", "            "), "user").ExtractText(0).Contains("First page"));
         Check("permissions as an unsigned number", PdfReader.Open(Edited("encrypted-rc4-128", "/P -4 ", "/P 4294967292 "), "user").ExtractText(0).Contains("First page"));
+    }
+
+    /// <summary>
+    /// Revisions 2 to 4 take the password in PDFDocEncoding, where the euro sign is 0xA0 and the en dash 0x85. A
+    /// character it has no byte for is encoded as before: its Latin-1 byte, or one '?'.
+    /// </summary>
+    private static void OldPasswords()
+    {
+        // Revision 2 (RC4, 40 bits) with 32 zeros for /O and no /ID: the key is MD5 of the padded password, /O and /P.
+        static byte[] Rc4File(byte[] password)
+        {
+            byte[] padding = Convert.FromHexString("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A");
+            byte[] key = MD5.HashData([.. password, .. padding[..(32 - password.Length)], .. new byte[32], 0, 0, 0, 0])[..5];
+            string u = Convert.ToHexString(Arkki.Pdf.Security.Rc4.Apply(key, padding));
+            string file = Encoding.Latin1.GetString(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"));
+            return Encoding.Latin1.GetBytes(file.Replace("/Root 1 0 R >>", $"/Root 1 0 R /Encrypt << /Filter /Standard /V 1 /R 2 /P 0 /O <{new string('0', 64)}> /U <{u}> >> >>"));
+        }
+        static bool Opens(byte[] file, string password)
+        {
+            try { return PdfReader.Open(file, password).PageCount == 1; }
+            catch (PdfPasswordException) { return false; }
+        }
+        byte[] dashed = Rc4File([0xA0, 0x85, (byte)'x']);
+        Check("a euro sign and a dash in an old password", Opens(dashed, "\u20AC\u2013x"));
+        Throws<PdfPasswordException>("what Latin-1 made of them does not open it", () => PdfReader.Open(dashed, "??x"));
+        Check("a letter of Latin-1 is its own byte", Opens(Rc4File([0xE9]), "\u00E9"));
+        Check("a character without a byte is one '?', as before", Opens(Rc4File([(byte)'?', (byte)'y']), "\U0001F600y"));
     }
 
     private static byte[] PdfDocumentFrom(byte[] file, string password) => PdfDocument.Open(file, password).ToArray();
