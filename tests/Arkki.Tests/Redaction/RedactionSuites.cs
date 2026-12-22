@@ -9,5 +9,6 @@ internal static class RedactionSuites
         RedactionPathTests.Run();
         RedactionImageTests.Run();
         RedactionHostileTests.Run();
+        RedactionCorpusTests.Run();
     }
 }

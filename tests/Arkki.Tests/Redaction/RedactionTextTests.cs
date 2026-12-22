@@ -83,9 +83,34 @@ internal static class RedactionTextTests
         Check("text: poppler does not find it", External.PopplerText(result.Pdf) is not { } pt || !pt.Contains("789A"));
         External.QpdfClean("redaction: by text", result.Pdf);
 
+        // Arkki writes text as glyph codes of its subset font: the codes of the secret are not in the bytes either.
+        var alone = new PdfDocument();
+        alone.AddPage().Canvas.Text(alone.AddFont(TestData.Regular), 12, 72, 100, Secret);
+        byte[] aloneSource = alone.ToArray();
+        byte[] codes = GlyphCodes(aloneSource);
+        string aloneStreams = DecodedStreams(PdfRedactor.Redact(aloneSource, plan => plan.Text(Secret)).Pdf);
+        Check("text: the secret's glyph codes are found in the source", codes.Length == 22);
+        Check("text: and not in the redacted file, raw or as hexadecimal", !aloneStreams.Contains(Encoding.Latin1.GetString(codes))
+            && !aloneStreams.Contains(Convert.ToHexString(codes), StringComparison.OrdinalIgnoreCase));
+
         // The same redaction writes the same bytes.
         Check("text: deterministic", PdfRedactor.Redact(source, plan => plan.Text(Secret)).Pdf.AsSpan().SequenceEqual(result.Pdf));
         Check("text: case is ignored when marking", !AllText(PdfRedactor.Redact(source, plan => plan.Text("123456-789a")).Pdf).Contains("789A"));
+    }
+
+    /// <summary>The bytes of the strings a one-line page shows, joined: the glyph codes its font writes the line with.</summary>
+    private static byte[] GlyphCodes(byte[] pdf)
+    {
+        PdfReader reader = PdfReader.Open(pdf);
+        var contents = reader.Resolve(reader.Pages[0].Dict.Get("Contents"));
+        var stream = (PdfStream)reader.Resolve(contents is PdfArray a ? a.Items[0] : contents)!;
+        var tokens = new Arkki.Pdf.Redaction.ContentTokenizer(reader.Decode(stream), 64, _ => null);
+        var codes = new List<byte>();
+        while (tokens.Next(out var op))
+            if (op.Name is "Tj" or "TJ")
+                foreach (PdfValue v in op.Operands.SelectMany(o => o is PdfArray arr ? arr.Items : [o]))
+                    if (v is PdfString s) codes.AddRange(s.Bytes);
+        return [.. codes];
     }
 
     private static void ByArea()

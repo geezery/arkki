@@ -4,7 +4,7 @@ Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the do
 
 | Namespace | Package | Types | What it holds |
 |---|---|---|---|
-| [[Arkki.Pdf|API-Arkki-Pdf]] | `Arkki.Pdf` | 26 | Documents and pages, the canvas, colours, images, page graphics, forms, encryption |
+| [[Arkki.Pdf|API-Arkki-Pdf]] | `Arkki.Pdf` | 30 | Documents and pages, the canvas, colours, images, page graphics, forms, encryption |
 | [[Arkki.Pdf.Barcodes|API-Arkki-Pdf-Barcodes]] | `Arkki.Pdf` | 9 | Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417 |
 | [[Arkki.Pdf.Fonts|API-Arkki-Pdf-Fonts]] | `Arkki.Pdf` | 1 | TrueType and OpenType fonts |
 | [[Arkki.Pdf.Layout|API-Arkki-Pdf-Layout]] | `Arkki.Pdf` | 56 | The layout engine: text, tables, containers, pagination, templates |
