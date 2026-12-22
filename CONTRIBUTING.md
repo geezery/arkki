@@ -25,7 +25,8 @@ the parts fit and why.
 3. **The same on Windows, Linux and macOS.** No system fonts, no culture-dependent formatting, no
    file-system or network access from the library: it works on the bytes it is given.
 4. **Deterministic output.** The same input gives the same bytes, so no clocks, random numbers or
-   dictionary order may leak into a file.
+   dictionary order may leak into a file. One exception stays through 1.x: a document whose `Info.CreationDate`
+   is not set takes the clock's time. It goes away in 2.0. Tests that compare bytes set the date.
 5. **A bad file is an exception, never a hang.** The reader fails with `InvalidDataException`,
    `PdfPasswordException` or `NotSupportedException`. Anything that loops over a file's data has a limit.
 6. **A bad argument fails at once**, with `ArgumentException` or one of its kin and a message that says
