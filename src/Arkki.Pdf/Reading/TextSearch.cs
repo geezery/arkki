@@ -53,7 +53,7 @@ internal sealed class TextSearch
     private void Search(PageText page, int pageIndex, SortedDictionary<(int, int, int, int), PdfTextMatch> found)
     {
         var origins = new List<int>();
-        string text = Fold(page.Text.ToString(), origins);
+        string text = Fold(page.Text, origins);
         for (int at = text.IndexOf(_query, StringComparison.Ordinal); at >= 0;)
         {
             int end = at + _query.Length;
@@ -78,11 +78,13 @@ internal sealed class TextSearch
         // Case is mapped one character to one, by Unicode's simple mapping, so indexes stay true.
         if (_options.IgnoreCase) s = s.ToUpperInvariant();
         var folded = new StringBuilder(s.Length);
+        bool afterSpace = false;
         for (int i = 0; i < s.Length; i++)
         {
             bool white = char.IsWhiteSpace(s[i]);
-            if (white && folded.Length > 0 && folded[^1] == ' ') continue;
+            if (white && afterSpace) continue;
             folded.Append(white ? ' ' : s[i]);
+            afterSpace = white;
             origins.Add(_options.IgnoreCharacterForms ? from[i] : i);
         }
         return folded.ToString();
@@ -107,22 +109,30 @@ internal sealed class TextSearch
     /// <summary>Lines of runs as one text, remembering which run and line each character came from.</summary>
     private sealed class PageText
     {
-        public StringBuilder Text { get; } = new();
+        private readonly StringBuilder _text = new();
+        private string? _done;
+
+        /// <summary>
+        /// The text so far, made once: a matched character is then found at once, where a builder of many chunks
+        /// walks them for each one.
+        /// </summary>
+        public string Text => _done ??= _text.ToString();
         // For each stretch of the text that is a run: where it starts, the run, its number in reading order, and its line's.
         private readonly List<(int Start, PdfTextRun Run, int Number, int Line)> _runs = [];
         private int _line = -1;
 
-        public void Break(char with) => Text.Append(with);
+        public void Break(char with) { _done = null; _text.Append(with); }
 
         public void Add(TextLines.Line line, int from, int to)
         {
+            _done = null;
             _line++;
             for (int i = from; i < to; i++)
             {
-                if (i > from && TextLines.SpaceBefore(line, i)) Text.Append(' ');
-                _runs.Add((Text.Length, line.Runs[i].Run, line.First + i, _line));
+                if (i > from && TextLines.SpaceBefore(line, i)) _text.Append(' ');
+                _runs.Add((_text.Length, line.Runs[i].Run, line.First + i, _line));
                 // The mark that keeps texts apart must not come from the page.
-                Text.Append(line.Runs[i].Run.Text.Replace(Apart, '\uFFFD'));
+                _text.Append(line.Runs[i].Run.Text.Replace(Apart, '\uFFFD'));
             }
         }
 
@@ -130,7 +140,8 @@ internal sealed class TextSearch
         public void Report(int first, int last, int pageIndex, SortedDictionary<(int, int, int, int), PdfTextMatch> found)
         {
             // A character outside the basic plane is two; the match's last one is given by its first half.
-            if (char.IsHighSurrogate(Text[last]) && last + 1 < Text.Length && char.IsLowSurrogate(Text[last + 1])) last++;
+            string text = Text;
+            if (char.IsHighSurrogate(text[last]) && last + 1 < text.Length && char.IsLowSurrogate(text[last + 1])) last++;
             int from = At(first), to = At(last);
             var key = (_runs[from].Number, first - _runs[from].Start, _runs[to].Number, last - _runs[to].Start);
             if (found.ContainsKey(key)) return;
@@ -145,7 +156,7 @@ internal sealed class TextSearch
                 else boxes.Add(box);
                 line = itsLine;
             }
-            found.Add(key, new PdfTextMatch(pageIndex, Text.ToString(first, last + 1 - first), boxes));
+            found.Add(key, new PdfTextMatch(pageIndex, text.Substring(first, last + 1 - first), boxes));
         }
 
         /// <summary>The run a character lies in: a match starts and ends with a visible character, so there is one.</summary>
