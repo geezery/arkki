@@ -76,5 +76,21 @@ internal static class ReportSampleTests
         byte[] pdfa = archived.ToArray();
         Check("report sample: saves as PDF/A-3b", pdfa.Length > 0);
         if (validate) PdfA3bTests.Validate("report sample", pdfa);
+
+        // As an accessible one, archived too: PDF/UA-1 with PDF/A-2a and 3a.
+        foreach (PdfAProfile profile in (PdfAProfile[])[PdfAProfile.A2a, PdfAProfile.A3a])
+        {
+            byte[] tagged = StatementRenderer.Render(Sample(), Finnish(), TestData.Date, accessible: true, profile).ToArray();
+            var dump = new StructureDump(tagged);
+            Equal("report sample: the structure and the pages agree", "", string.Join("; ", dump.Problems));
+            Check("report sample: a title, one table over the pages, a list and a picture", dump.Text.StartsWith("H1'Account statement 2026-11' P'Maija")
+                && TaggedPdfTests.Count(dump, "Table") == 1 && TaggedPdfTests.Count(dump, "LI") == 3 && dump.Text.EndsWith("Figure''[Alt Logo of Arkki Pankki Oy]"), dump.Text);
+            Check("report sample: a total carried over is no part of the table", !dump.Text.Contains("Carried forward") && !dump.Text.Contains("(continued)"));
+            Check("report sample: looks as it does without tags", External.Render(tagged) is not { } a || External.Render(StatementRenderer.Render(Sample(), Finnish(), TestData.Date).ToArray()) is not { } b || a.Rgb.AsSpan().SequenceEqual(b.Rgb));
+            External.QpdfClean("accessible report sample " + profile, tagged);
+            if (!validate) continue;
+            PdfA3bTests.Validate("accessible report sample", tagged, "ua1");
+            PdfA3bTests.Validate("accessible report sample", tagged, profile == PdfAProfile.A2a ? "2a" : "3a");
+        }
     }
 }

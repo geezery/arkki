@@ -18,5 +18,7 @@
     "villkoren för betalningsförmedling och",
     "endast till det kontonummer som betalaren",
     "angivit."
-  ]
+  ],
+  "barcodeAlt": "Pankkiviivakoodi. Streckkod.",
+  "qrAlt": "Maksun QR-koodi. QR-kod för betalningen."
 }

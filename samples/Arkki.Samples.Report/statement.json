@@ -15,7 +15,7 @@
   "header": { "type": "part", "name": "letterhead" },
   "footer": { "type": "text", "text": "{{company}} · Statement {{number}} · page {{page}} of {{pages}}", "style": "muted", "align": "center" },
   "content": { "type": "column", "spacing": "@gap", "children": [
-    { "type": "text", "text": "Account statement {{number}}", "style": "title" },
+    { "type": "text", "text": "Account statement {{number}}", "style": "title", "heading": 1 },
     { "type": "row", "spacing": 20, "cells": [
       { "width": "*", "content": { "type": "text", "text": "{{customer}}\n{{street}}\n{{city}}", "style": "body" } },
       { "width": "auto", "content": { "type": "text", "text": "Period {{period}}\nCustomer number {{customerNumber}}", "style": "muted", "align": "right" } } ] },
@@ -37,5 +37,12 @@
       "broughtForward": { "textStyle": "muted", "cells": [ "", "Brought forward", "{{running}}" ] } },
     { "type": "keepTogether", "child": { "type": "column", "spacing": 4, "children": [
       { "type": "rule", "color": "@brand", "thickness": 1 },
-      { "type": "text", "text": "Total of all accounts: {{total}}", "style": "bold", "align": "right" } ] } } ] }
+      { "type": "text", "text": "Total of all accounts: {{total}}", "style": "bold", "align": "right" } ] } },
+    { "type": "keepTogether", "child": { "type": "column", "spacing": 4, "children": [
+      { "type": "text", "text": "Reading this statement", "style": "bold", "heading": 2 },
+      { "type": "list", "style": "body", "marker": "bullet", "items": [
+        "Amounts taken from an account have a minus sign.",
+        "A balance is the sum of the account's entries in the period.",
+        "Tell us within two months of an entry that is not yours." ] },
+      { "type": "image", "image": "logo", "maxWidth": "35mm", "maxHeight": "12mm", "alt": "Logo of {{company}}" } ] } } ] }
 }

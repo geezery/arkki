@@ -11,7 +11,7 @@ public static class FinvoiceRenderer
     public static PdfDocument Render(FinvoiceInvoice inv, InvoiceTheme theme)
     {
         InvoiceTexts t = theme.Texts;
-        var doc = new PdfDocument { Language = t.Language, Compression = theme.Compression };
+        var doc = new PdfDocument { Language = t.Language, Compression = theme.Compression, PdfUA1 = theme.Accessible, PdfA = theme.PdfA };
         doc.Info.Title = $"{inv.InvoiceTypeText} {inv.InvoiceNumber}".Trim();
         doc.Info.Author = inv.Seller.Name;
         doc.Info.Creator = "Arkki.Samples.Finvoice";
@@ -33,18 +33,29 @@ public static class FinvoiceRenderer
         string? barcode = inv.PaymentIban is { } iban ? BankBarcode.TryBuild(iban, inv.PaymentAmount, reference, inv.PaymentDueDate) : null;
 
         // ---- Header: logo and title on every page, addresses and details on the first ---------
-        Element? Header(PageContext page)
+        Column Head(PageContext page)
         {
             Element left = logo is not null
-                ? new ImageBox(logo, Unit.Mm(theme.LogoMaxWidthMm), Unit.Mm(theme.LogoMaxHeightMm))
+                ? new ImageBox(logo, Unit.Mm(theme.LogoMaxWidthMm), Unit.Mm(theme.LogoMaxHeightMm)) { Alt = inv.Seller.Name }
                 : new TextBlock(inv.Seller.Name, new TextStyle(fonts, 14, Bold: true, Ink: theme.Accent));
-            string pageText = page.PageCount > 0 ? InvoiceTexts.Format(t.PageNumber, page.PageNumber, page.PageCount) : t.PageNumberUnknownCount;
+            // On the first page of an accessible invoice this is a part of the text, and the page number stays in the header.
+            bool numbered = !(theme.Accessible && page.IsFirst);
+            string pageText = !numbered ? "" : "   ·   " + PageText(page);
             var right = new Column(
-                new TextBlock(inv.InvoiceTypeText.ToUpperInvariant(), title, HAlign.Right),
-                new TextBlock($"{InvoiceTexts.Format(t.InvoiceNumberShort, inv.InvoiceNumber)}   ·   {pageText}", small, HAlign.Right));
-            var head = new Column(new Row().Add(Len.Mm(95), left).Add(Len.Star(), right));
-            if (!page.IsFirst) return head.Add(new Spacer(Unit.Mm(2))).Add(new Rule(theme.RuleColor));
+                new TextBlock(inv.InvoiceTypeText.ToUpperInvariant(), title, HAlign.Right) { HeadingLevel = 1 },
+                new TextBlock(InvoiceTexts.Format(t.InvoiceNumberShort, inv.InvoiceNumber) + pageText, small, HAlign.Right));
+            return new Column(new Row().Add(Len.Mm(95), left).Add(Len.Star(), right));
+        }
 
+        string PageText(PageContext page) => page.PageCount > 0 ? InvoiceTexts.Format(t.PageNumber, page.PageNumber, page.PageCount) : t.PageNumberUnknownCount;
+
+        Element Header(PageContext page) =>
+            !page.IsFirst ? Head(page).Add(new Spacer(Unit.Mm(2))).Add(new Rule(theme.RuleColor))
+            : theme.Accessible ? new TextBlock(PageText(page), small, HAlign.Right)
+            : FirstPage(page);
+
+        Column FirstPage(PageContext page)
+        {
             var recipient = new Column(
                 new TextBlock(string.Join(", ", new[] { inv.Seller.Name }.Concat(inv.Seller.AddressLines())), small),
                 new Spacer(Unit.Mm(2.5)),
@@ -52,7 +63,7 @@ public static class FinvoiceRenderer
             foreach (string line in inv.Buyer.AddressLines()) recipient.Add(new TextBlock(line, address));
             if (inv.Buyer.ContactPerson is { } contact) recipient.Add(new TextBlock(contact, address));
 
-            var details = new Table([new TableColumn(Len.Mm(30)), new TableColumn(Len.Star())]) { CellPaddingX = 0, CellPaddingY = 1.1 };
+            var details = new Table([new TableColumn(Len.Mm(30)) { RowHeader = true }, new TableColumn(Len.Star())]) { CellPaddingX = 0, CellPaddingY = 1.1 };
             void Detail(string name, string? value, bool strong = false)
             {
                 if (!string.IsNullOrWhiteSpace(value))
@@ -70,7 +81,7 @@ public static class FinvoiceRenderer
             Detail(t.AgreementNumber, inv.AgreementIdentifier);
             Detail(t.SellerContact, inv.Seller.ContactPerson);
 
-            return head
+            return Head(page)
                 .Add(new Spacer(Unit.Mm(11)))
                 .Add(new Row().Add(Len.Mm(95), recipient).Add(Len.Star(), details))
                 .Add(new Spacer(Unit.Mm(4)));
@@ -139,7 +150,7 @@ public static class FinvoiceRenderer
         foreach (FinvoiceVatSpecification s in inv.VatSpecifications)
             vat.AddRow(body, FiFormat.Number(s.RatePercent, 0, 2), FiFormat.Money(s.BaseAmount), FiFormat.Money(s.VatAmount), FiFormat.Money(s.BaseAmount + s.VatAmount));
 
-        var totals = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)]) { CellPaddingY = 1.6 };
+        var totals = new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Mm(30), HAlign.Right)]) { CellPaddingY = 1.6 };
         if (inv.TotalVatExcluded is { } excl) totals.AddRow(body, t.TotalVatExcluded, FiFormat.Money(excl));
         if (inv.TotalVat is { } vatTotal) totals.AddRow(body, t.TotalVat, FiFormat.Money(vatTotal));
         var grand = new TextStyle(fonts, 11, Bold: true, Ink: theme.Accent);
@@ -150,6 +161,16 @@ public static class FinvoiceRenderer
             new Row { Spacing = Unit.Mm(8) }.Add(Len.Mm(84), vat).Add(Len.Star(), totals).KeepTogether());
         if (inv.FreeTexts.Count > 0)
             content.Add(new Spacer(Unit.Mm(5))).Add(new TextBlock(string.Join("\n", inv.FreeTexts), body));
+        if (theme.Accessible)
+        {
+            // The footer is on every page and so read on none: what an invoice must say of its seller is in the text too.
+            string seller = string.Join(" · ", new[]
+            {
+                inv.Seller.Name, inv.Seller.BusinessId is { } y ? InvoiceTexts.Format(t.SellerBusinessId, y) : null,
+                inv.Seller.VatNumber is { } vatNumber ? InvoiceTexts.Format(t.SellerVatNumber, vatNumber) : null, inv.SellerPhone, inv.SellerEmail, inv.SellerWeb,
+            }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            content = new Column(FirstPage(new PageContext(1, 0)), content, new TextBlock(seller, small).Space(before: Unit.Mm(5)));
+        }
 
         // ---- Credit transfer form on the last page ---------------------------------------------
         const double virtualBarcodeBandMm = 9;
@@ -179,10 +200,12 @@ public static class FinvoiceRenderer
                 double slipTop = PageSize.A4.Height - Unit.Mm(GiroSlip.HeightMm);
                 if (barcode is not null)
                 {
+                    canvas.BeginTag(PdfTag.P);
                     canvas.SetFillColor(theme.Muted);
-                    canvas.Text(fonts.Regular, 7.5, margins.Left, slipTop - Unit.Mm(3.2), t.VirtualBarcode);
+                    canvas.Text(fonts.Regular, 7.5, margins.Left, slipTop - Unit.Mm(3.2), t.VirtualBarcode + " ");
                     canvas.SetFillColor(Color.Black);
                     canvas.Text(fonts.Regular, 8.5, margins.Left + Unit.Mm(26), slipTop - Unit.Mm(3.2), barcode);
+                    canvas.EndTag();
                 }
                 GiroSlip.Draw(canvas, PageSize.A4.Height, giro, giroStyle);
             };

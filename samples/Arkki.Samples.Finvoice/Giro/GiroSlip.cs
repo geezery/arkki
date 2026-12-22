@@ -8,6 +8,8 @@ namespace Arkki.Samples.Finvoice;
 /// "Tilisiirto-opas", section 2.16. The form is 210 mm × 4 inches and sits at the bottom of the
 /// page. Its grid is defined in tenths of an inch horizontally and twelfths of an inch
 /// vertically; those values are used here exactly as given in the guide.
+/// <para>In a tagged document each field is a paragraph of its label and its value, in the order a payer needs them, and
+/// the form's lines are decoration.</para>
 /// </summary>
 public static class GiroSlip
 {
@@ -35,6 +37,8 @@ public static class GiroSlip
     private const double LabelSize = 7, LegalSize = 6, TitleSize = 8, DataSize = 10;
     private const double QrGapMm = 2;
 
+    /// <summary>The parts of the form in the order they are read.</summary>
+    private enum Part { Title, PayeeAccount, Payee, Message, Payer, Reference, FromAccount, DueDate, Amount, Signature, Barcode, Qr, LegalText }
 
     /// <summary>Draws the form at the bottom of a page of the given height (points).</summary>
     public static void Draw(PdfCanvas c, double pageHeight, GiroData data, GiroStyle style)
@@ -63,58 +67,78 @@ public static class GiroSlip
         c.Line(X(XReferenceValue), Y(YReferenceTop), X(XReferenceValue), Y(YFormEnd));
         c.Line(X(XEuro), Y(YPayerEnd), X(XEuro), Y(YFormEnd));
 
-        c.SetFillColor(style.FormColor);
+        // What the form says is collected by its part, the label before the value, and drawn part by part.
+        var parts = new SortedDictionary<Part, List<Action>>();
+        void Add(Part part, Action draw)
+        {
+            if (!parts.TryGetValue(part, out List<Action>? list)) parts.Add(part, list = []);
+            list.Add(draw);
+        }
+        // The space after each line is for a screen reader, which would else join the last word to the next line's first.
+        void Write(Part part, PdfFont font, double size, Color color, double x, double y, string text) => Add(part, () =>
+        {
+            c.SetFillColor(color);
+            c.Text(font, size, x, y, text + " ");
+        });
+        void Label(Part part, double x, double y, string text) => Write(part, regular, LabelSize, style.FormColor, x, y, text);
         double labelRight = X(XLabel - 1.2);
-        void Labels(double firstBaselineMm, string[] lines)
+        void Labels(Part part, double firstBaselineMm, string[] lines, double step = 2.8)
         {
             for (int i = 0; i < lines.Length; i++)
-                c.TextRight(regular, LabelSize, labelRight, Y(firstBaselineMm + i * 2.8), lines[i]);
+                Label(part, labelRight - regular.Width(lines[i], LabelSize), Y(firstBaselineMm + i * step), lines[i]);
         }
-        Labels(4.6, t.PayeeAccount);
-        Labels(YAccount + 6.2, t.Payee);
-        Labels(YPayee + 4.2, t.Payer);
-        c.TextRight(regular, LabelSize, labelRight, Y(YSignature - 0.7), t.Signature[0]);
-        c.TextRight(regular, LabelSize, labelRight, Y(YSignature + 2.5), t.Signature[1]);
-        Labels(YPayerEnd + 3.4, t.FromAccount);
+        Labels(Part.PayeeAccount, 4.6, t.PayeeAccount);
+        Labels(Part.Payee, YAccount + 6.2, t.Payee);
+        Labels(Part.Payer, YPayee + 4.2, t.Payer);
+        Labels(Part.Signature, YSignature - 0.7, t.Signature, step: 3.2);
+        Labels(Part.FromAccount, YPayerEnd + 3.4, t.FromAccount);
 
-        c.Text(regular, LabelSize, X(XLabel + 1.5), Y(3.2), t.Iban);
-        c.Text(regular, LabelSize, X(XCentre + 1.3), Y(YReferenceTop + 3.2), t.Reference[0]);
-        c.Text(regular, LabelSize, X(XCentre + 1.3), Y(YReferenceTop + 6.0), t.Reference[1]);
-        c.Text(regular, LabelSize, X(XCentre + 1.3), Y(YPayerEnd + 3.2), t.DueDate[0]);
-        c.Text(regular, LabelSize, X(XCentre + 1.3), Y(YPayerEnd + 6.0), t.DueDate[1]);
-        c.Text(regular, LabelSize, X(XEuro + 1.3), Y(YPayerEnd + 3.2), t.Euro);
+        Label(Part.PayeeAccount, X(XLabel + 1.5), Y(3.2), t.Iban);
+        Label(Part.Reference, X(XCentre + 1.3), Y(YReferenceTop + 3.2), t.Reference[0]);
+        Label(Part.Reference, X(XCentre + 1.3), Y(YReferenceTop + 6.0), t.Reference[1]);
+        Label(Part.DueDate, X(XCentre + 1.3), Y(YPayerEnd + 3.2), t.DueDate[0]);
+        Label(Part.DueDate, X(XCentre + 1.3), Y(YPayerEnd + 6.0), t.DueDate[1]);
+        Label(Part.Amount, X(XEuro + 1.3), Y(YPayerEnd + 3.2), t.Euro);
 
         // Form title, reading upwards beside the payer block.
         string title = t.Title;
         double titleWidth = bold.Width(title, TitleSize);
-        c.TextRotated(bold, TitleSize, X(4.6), Y((YPayee + YPayerEnd) / 2) + titleWidth / 2, 90, title);
+        Add(Part.Title, () =>
+        {
+            c.SetFillColor(style.FormColor);
+            c.TextRotated(bold, TitleSize, X(4.6), Y((YPayee + YPayerEnd) / 2) + titleWidth / 2, 90, title);
+        });
 
         for (int i = 0; i < t.LegalText.Length; i++)
-            c.Text(regular, LegalSize, X(XLabel + 105 + 21.2), Y(YFormEnd + 4.8 + i * 2.45), t.LegalText[i]);
+            Write(Part.LegalText, regular, LegalSize, style.FormColor, X(XLabel + 105 + 21.2), Y(YFormEnd + 4.8 + i * 2.45), t.LegalText[i]);
 
         // ---- Variable data -------------------------------------------------------------------
-        c.SetFillColor(Color.Black);
+        void Data(Part part, double x, double y, string text) => Write(part, regular, DataSize, Color.Black, x, y, text);
+        void Lines(Part part, List<string> lines, double x, double firstBaseline, int maxLines)
+        {
+            for (int i = 0; i < Math.Min(maxLines, lines.Count); i++) Data(part, x, firstBaseline + i * Unit.Mm(4.3), lines[i]);
+        }
         double dataLeft = X(XLabel + 2.5);
 
         double accountBaseline = data.Accounts.Count <= 1 ? 9.8 : 7.0;
         for (int i = 0; i < Math.Min(3, data.Accounts.Count); i++)
         {
             FinvoiceAccount account = data.Accounts[i];
-            c.Text(regular, DataSize, dataLeft, Y(accountBaseline + i * 4.2), Iban.Format(account.Iban));
+            Data(Part.PayeeAccount, dataLeft, Y(accountBaseline + i * 4.2), Iban.Format(account.Iban));
             if (!string.IsNullOrWhiteSpace(account.Bic))
-                c.Text(regular, DataSize, X(XLabel + 56), Y(accountBaseline + i * 4.2), account.Bic);
+                Data(Part.PayeeAccount, X(XLabel + 56), Y(accountBaseline + i * 4.2), account.Bic);
         }
 
-        Lines(c, regular, data.PayeeLines, dataLeft, Y(YAccount + 5.6), maxLines: 2);
-        Lines(c, regular, data.PayerLines, dataLeft, Y(YPayee + 5.6), maxLines: 6);
-        Lines(c, regular, data.MessageLines, X(XCentre + 3), Y(6.0), maxLines: 12);
+        Lines(Part.Payee, data.PayeeLines, dataLeft, Y(YAccount + 5.6), maxLines: 2);
+        Lines(Part.Payer, data.PayerLines, dataLeft, Y(YPayee + 5.6), maxLines: 6);
+        Lines(Part.Message, data.MessageLines, X(XCentre + 3), Y(6.0), maxLines: 12);
 
         if (!string.IsNullOrWhiteSpace(data.Reference))
-            c.Text(regular, DataSize, X(XReferenceValue + 3), Y(YReferenceTop + 5.7), PaymentReference.Format(data.Reference));
+            Data(Part.Reference, X(XReferenceValue + 3), Y(YReferenceTop + 5.7), PaymentReference.Format(data.Reference));
         if (data.DueDate is { } due)
-            c.Text(regular, DataSize, X(XReferenceValue + 3), Y(YPayerEnd + 5.7), FiFormat.Date(due));
+            Data(Part.DueDate, X(XReferenceValue + 3), Y(YPayerEnd + 5.7), FiFormat.Date(due));
         if (data.Amount is { } amount)
-            c.TextRight(regular, DataSize, X(XRight - 4), Y(YPayerEnd + 5.7), FiFormat.Money(amount));
+            Data(Part.Amount, X(XRight - 4) - regular.Width(FiFormat.Money(amount), DataSize), Y(YPayerEnd + 5.7), FiFormat.Money(amount));
 
         // ---- Bank barcode --------------------------------------------------------------------
         // Starts 8/10" from the left edge, which doubles as the 20 mm quiet zone; the legal text
@@ -123,7 +147,11 @@ public static class GiroSlip
         {
             byte[] modules = Code128.ToModules(Code128.EncodeSetC(digits));
             double moduleWidth = Unit.Mm(style.BarcodeWidthMm) / Code128.TotalModules(modules);
-            c.Bars(modules, X(XLabel), Y(YFormEnd + 2.2), moduleWidth, Unit.Mm(style.BarcodeHeightMm));
+            Add(Part.Barcode, () =>
+            {
+                c.SetFillColor(Color.Black);
+                c.Bars(modules, X(XLabel), Y(YFormEnd + 2.2), moduleWidth, Unit.Mm(style.BarcodeHeightMm));
+            });
         }
 
         // ---- Payment QR code -----------------------------------------------------------------
@@ -136,13 +164,21 @@ public static class GiroSlip
             BarcodeMatrix qr = new QrCode(QrErrorCorrection.M).Encode(data.PaymentQr);
             double side = Unit.Mm(qr.Columns * style.QrModuleMm);
             double margin = Unit.Mm(Math.Max(QrGapMm, qr.QuietZone * style.QrModuleMm));
-            c.Barcode(qr, X(XRight) - margin - side, Y(0) + margin, side, side);
+            Add(Part.Qr, () =>
+            {
+                c.SetFillColor(Color.Black);
+                c.Barcode(qr, X(XRight) - margin - side, Y(0) + margin, side, side);
+            });
         }
-    }
 
-    private static void Lines(PdfCanvas c, PdfFont font, List<string> lines, double x, double firstBaseline, int maxLines)
-    {
-        for (int i = 0; i < Math.Min(maxLines, lines.Count); i++)
-            c.Text(font, DataSize, x, firstBaseline + i * Unit.Mm(4.3), lines[i]);
+        c.BeginTag(PdfTag.Sect);
+        foreach (var (part, draws) in parts)
+        {
+            c.BeginTag(part switch { Part.Title => PdfTag.H2, Part.Barcode or Part.Qr => PdfTag.Figure, _ => PdfTag.P },
+                part switch { Part.Barcode => t.BarcodeAlt, Part.Qr => t.QrAlt, _ => null });
+            foreach (Action draw in draws) draw();
+            c.EndTag();
+        }
+        c.EndTag();
     }
 }
