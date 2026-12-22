@@ -26,6 +26,8 @@ jobs:
             exit 0
           fi
           rsync -a --delete --exclude .git docs/wiki/ wiki/
+          # GitHub shows the file name as the page's title, so a title on the first line would appear twice.
+          sed -i -s '1{/^# /d}' wiki/*.md
           cd wiki
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
