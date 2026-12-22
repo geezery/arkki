@@ -18,6 +18,7 @@ internal static class TextSearchTests
         Area();
         TurnedText();
         Folding();
+        ManyMatches();
         Arguments();
         BadPages();
     }
@@ -210,6 +211,16 @@ internal static class TextSearchTests
             });
             Check("the folding table agrees with Python's", wrong is null, wrong);
         }
+    }
+
+    /// <summary>A page full of matches: each is found once, with its own text and box, however many there are.</summary>
+    private static void ManyMatches()
+    {
+        var lines = Enumerable.Range(0, 70).Select(i => (50.0, 40.0 + i * 10, string.Join(" ", Enumerable.Repeat("abc", 40)))).ToArray();
+        IReadOnlyList<PdfTextMatch> found = Page(lines).SearchText(0, "abc");
+        Equal("every match on a full page", 70 * 40, found.Count);
+        Check("each is the word, in one box", found.All(m => m.Text == "abc" && m.Boxes.Count == 1));
+        Check("in reading order", found.Select(m => (m.Boxes[0].Y, m.Boxes[0].X)).SequenceEqual(found.Select(m => (m.Boxes[0].Y, m.Boxes[0].X)).OrderBy(p => p.Y).ThenBy(p => p.X)));
     }
 
     private static void Arguments()

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Arkki.Pdf.Internal;
 using Arkki.Pdf.Reading;
 
 namespace Arkki.Pdf.Security;
@@ -54,7 +55,7 @@ internal sealed class Decryptor
             _identityStreams = stm == "Identity"; _identityStrings = str == "Identity";
         }
 
-        byte[] pw = password is null ? [] : _revision >= 5 ? PasswordR6.Prepare(password) : System.Text.Encoding.Latin1.GetBytes(password);
+        byte[] pw = password is null ? [] : _revision >= 5 ? PasswordR6.Prepare(password) : PdfSerializer.PdfDocBytes(password);
         if (_revision >= 5)
         {
             if (o.Length < 48 || u.Length < 48) throw new InvalidDataException("The encryption dictionary is malformed.");

@@ -25,6 +25,7 @@ internal static class WriterTrapTests
         PageNotANumber();
         BarcodeArguments();
         MergedForms();
+        LongChain();
     }
 
     private static string Fails(Action action)
@@ -225,5 +226,29 @@ internal static class WriterTrapTests
         var (same, sameFonts) = Merged(Form("F1", "Courier", "a"), Form("F1", "Courier", "b"));
         Check("one name, one font: kept once", sameFonts.Get("F1") is not null && sameFonts.Get("F12") is null);
         Equal("one name, one font: the field is unchanged", "/F1 10 Tf 0 g", Appearance(same, "b"));
+    }
+
+    /// <summary>
+    /// An update copies a chain of objects that each refer to the next, however long: it once followed them by calling
+    /// itself and refused a chain deeper than 256.
+    /// </summary>
+    private static void LongChain()
+    {
+        const int length = 2000;
+        var objects = new List<string> { HandMadePdf.Catalog, HandMadePdf.Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>" };
+        for (int i = 0; i < length; i++) objects.Add(i + 1 < length ? $"<< /Next {i + 5} 0 R >>" : "<< /Last true >>");
+        PdfReader source = PdfReader.Open(HandMadePdf.Build([.. objects]));
+        byte[] target = TestData.Pdf("arkki-2pages");
+        var update = new IncrementalUpdate(PdfReader.Open(target), target);
+        int holder = update.Reserve();
+        string outcome = Fails(() => update.Put(holder, 0, update.Import(source, new PdfDict([new("Chain", new PdfRef(4, 0))]), [])));
+        Equal("a chain of 2000 objects is copied", "nothing thrown", outcome);
+        if (outcome != "nothing thrown") return;
+
+        PdfReader back = PdfReader.Open(update.Write(out _));
+        PdfDict? link = back.Resolve((back.GetObject(holder) as PdfDict)?.Get("Chain")) as PdfDict;
+        int count = 0;
+        for (; link?.Get("Next") is { } next; count++) link = back.Resolve(next) as PdfDict;
+        Check("every link is in the update, and the last one ends it", count == length - 1 && link?.Get("Last") is PdfBool { Value: true }, $"{count} links");
     }
 }
