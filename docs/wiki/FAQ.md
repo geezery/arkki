@@ -52,6 +52,10 @@ No. There is no browser engine in Arkki. You build the document from layout
 elements; see [[Layout]]. A layout that has to live in a database and not in
 code is a JSON template; see [[Templates]].
 
+**Can it redact?**
+Yes: `PdfRedactor.Redact` removes text, images and drawings from marked areas of
+an existing file, not only from view. See [[Editing and Merging]].
+
 **What is not included?**
 Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an
 opened tagged PDF, rendering pages to images, and SVG. In forms: push

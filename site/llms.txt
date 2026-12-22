@@ -1,6 +1,6 @@
 # Arkki
 
-> Arkki is an open-source PDF library for .NET 10, written in C# as pure managed code. It creates documents with a paginating layout engine, opens and edits existing PDFs, fills and creates forms, encrypts with AES-256 and signs with PAdES. The core package has no dependencies and no native binaries, and runs the same on Windows, Linux and macOS. License: MPL-2.0.
+> Arkki is an open-source PDF library for .NET 10, written in C# as pure managed code. It creates documents with a paginating layout engine, opens, edits and redacts existing PDFs, writes accessible PDF/UA-1 and archival PDF/A, fills and creates forms, encrypts with AES-256 and signs with PAdES. The core package has no dependencies and no native binaries, and runs the same on Windows, Linux and macOS. License: MPL-2.0.
 
 ## Why it exists
 
@@ -8,12 +8,12 @@ The complete PDF libraries for .NET are commercial, or free only under the AGPL 
 
 ## Version
 
-- Current release: 1.2.2, 2026-12-22
+- Current release: 1.3.0, 2026-12-22
 - Requires .NET 10
 
 ## Packages
 
-- `Arkki.Pdf`: writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, encryption. No dependencies.
+- `Arkki.Pdf`: writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption. No dependencies.
 - `Arkki.Pdf.Signing`: PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking. Depends only on Microsoft's `System.Security.Cryptography.Pkcs`.
 
 Install: `dotnet add package Arkki.Pdf` (and `dotnet add package Arkki.Pdf.Signing` for signatures)
@@ -29,6 +29,7 @@ Install: `dotnet add package Arkki.Pdf` (and `dotnet add package Arkki.Pdf.Signi
 - Barcodes as vectors: `Code128`, `Ean13`, `Itf14` (GTIN-14 with bearer bars), `QrCode`, `DataMatrix` (ECC 200, square sizes 10 to 144 chosen from the data, `Gs1 = true` for GS1 element strings such as `(01)09506000134352(10)A1B2`) and `Pdf417` (text, byte and numeric compaction; `ErrorCorrectionLevel` and `Columns` chosen from the data unless set). Data Matrix and PDF417 hold ISO 8859-1 text. Others plug in through `IBarcodeSymbology`.
 - Reading: `PdfReader` handles cross-reference tables and streams, object streams, incremental updates, damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256). It extracts text, as plain text or as runs with their boxes on the page (`ExtractTextRuns`, `FindText`, in the canvas's coordinates), and reads metadata, form fields, attachments (`GetAttachments`: name, description, MIME type, relationship, bytes on demand) and bookmarks (`GetBookmarks`: a tree of titles and target pages). `SearchText` finds text drawn in pieces or wrapped onto the next line (`PdfTextSearchOptions`: case, character forms, whole words); `GetTextLines` gives lines in reading order and `ExtractText(page, PdfBox)` the text of an area. `GetAnnotations` reads comments, marked text and links; `GetPageLabels`, `GetNamedDestinations` and `GetPageBoxes` the page labels, named places and the five page boxes. `GetActiveContent` reports what a file could make a viewer do (scripts, programs, addresses, form submission, media, embedded files, XFA) without running any of it. `PdfReaderOptions` tightens the limits and sets a total decoding budget for files from the internet.
 - Editing: `PdfDocument.Open` then stamp over pages, insert, remove, move and rotate pages, add bookmarks and attachments; `PdfDocument.Merge` and `PdfDocument.ExtractPages`. An opened file keeps its own bookmarks, attachments, page labels and named destinations when saved.
+- Redaction: `PdfRedactor.Redact(pdf, plan => { plan.Text("131052-308T"); plan.Area(pageIndex, x, y, width, height); })` returns a new file without the glyphs, image samples and path segments in the marked areas; it is not a box drawn on top. Metadata, information, bookmarks, attachments, signatures and earlier revisions are dropped (`KeepDocumentInfo`, `KeepBookmarks`, `KeepAttachments` keep three of them). The result is read back and checked before it is returned (`PdfRedactionResult.Pdf`, `Areas`, `RemovedFromDocument`); page content that cannot be followed exactly fails with `NotSupportedException` or `InvalidDataException` and no file. The output is not encrypted. `plan.Text` finds text, not pictures of text.
 - Accessibility: `PdfDocument.PdfUA1 = true` (before drawing) writes a tagged PDF/UA-1 document; `Tagged` writes the tags without the checks. The structure comes from the layout, with `TextBlock.HeadingLevel` and `Language`, `ImageBox.Alt` or `Decorative` (also on `BarcodeBox`), `TableColumn.RowHeader`, `TextSpan.LinkDescription` and `PdfFormField.Description`; `PdfCanvas.BeginTag(PdfTag, alt)`, `EndTag`, `BeginArtifact` and `EndArtifact` tag what is drawn by hand. Headers, footers and page overlays are not read aloud. Saving throws `InvalidOperationException` saying what to set. Tested with veraPDF.
 - Archival: `PdfDocument.PdfA` (`PdfAProfile.A2b`, `A2u`, `A3b`, `A3u`, and the tagged `A2a` and `A3a`; `PdfA3b = true` means `A3b`) saves new, unsigned documents with XMP metadata and an sRGB output intent, and in part 3 optional XML attachments; tested with veraPDF. Links are allowed. No imported pages, page graphics, form fields or encryption in these modes.
 - Hybrid invoices (Factur-X, ZUGFeRD): general hooks, not invoice code. `PdfAttachment.Relationship` sets an attachment's relationship (source, data, alternative, supplement, unspecified), and `PdfDocument.AddXmpSchema` adds custom XMP properties, with the PDF/A extension schema description in PDF/A. `samples/Arkki.Samples.FacturX` shows a complete Factur-X invoice; Arkki does not write or validate the invoice XML.

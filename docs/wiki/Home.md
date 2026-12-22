@@ -23,13 +23,12 @@ a part of the job. Arkki is one library for all of it.
 
 Arkki is Finnish for a sheet of paper.
 
-## New in 1.2
+## New in 1.3
 
-Reading received files in depth (search across lines, annotations, page
-labels, active content), signatures that lock fields and judge later changes,
-form fields in any language, tables with automatic columns, decimal alignment
-and groups, template themes and shared parts, and a report of why each page
-ended. See [[What's New in 1.2|Whats-New-in-1-2]].
+Documents a screen reader can read (tagged PDF and PDF/UA-1), secure redaction
+of existing files, PDF/A in parts 2 and 3 at every level, subsets of OpenType
+CFF fonts, and space around any element. See
+[[What's New in 1.3|Whats-New-in-1-3]], and [[1.2|Whats-New-in-1-2]] before it.
 
 ## Start here
 
@@ -56,7 +55,7 @@ ended. See [[What's New in 1.2|Whats-New-in-1-2]].
 | | |
 |---|---|
 | [[Reading]] | Text, search, annotations, page labels, destinations, boxes, attachments, bookmarks, active content |
-| [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach |
+| [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach, redact |
 | [[Encryption and Signing]] | AES-256, and PAdES signatures from B-B to B-LTA: visible, locking fields, verified with later changes judged |
 | [[Cookbook Existing Files]] | Recipes for received invoices, contracts to fill and sign, files to check |
 

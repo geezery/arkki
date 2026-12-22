@@ -3,7 +3,11 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-22
+
+Documents that a screen reader can read and an archive can take, and redaction that removes instead of covering.
+Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.2.2, apart from the font
+repaired under Fixed, and the public API only grew.
 
 ### Added
 
@@ -29,6 +33,14 @@ project uses [semantic versioning](https://semver.org/).
 - `PdfAProfile.A2a` and `A3a`: PDF/A of level A, alone or together with `PdfUA1`.
 - `PdfCanvas.BeginTag`, `EndTag`, `BeginArtifact` and `EndArtifact` with `PdfTag`: tags for what is drawn by hand.
 - `PdfFormField.Description`: what a screen reader says for a field; read from existing files too.
+- `PdfRedactor.Redact` removes what lies in marked areas of an existing file from the file itself: glyphs leave their
+  strings (text no one sees too, and text in forms), images in samples or sequential JPEG are blanked block by block
+  with their masks and others removed whole, paths are cut at the area's edge, and annotations and form fields go with
+  their values. `PdfRedactionPlan` marks areas by place, or every place a text is written (`Text`), and keeps the
+  document information, bookmarks or attachments by name; everything else that could repeat removed words (XMP metadata,
+  named destinations, signatures, the structure tree, earlier revisions, resources no content names) is absent. The new
+  file is read back and checked before it is returned, and a page that cannot be read exactly fails the call.
+  `PdfRedactionResult` reports what went from each area.
 - Templates take `"heading"`, `"language"`, `"linkDescription"`, `"alt"`, `"decorative"` and `"rowHeader"`.
 - The invoice sample makes an accessible invoice with `--accessible`: PDF/UA-1 and PDF/A-3a at once, with its credit
   transfer form tagged field by field.
@@ -519,6 +531,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0

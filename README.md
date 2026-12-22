@@ -15,7 +15,7 @@ License 2.0.
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
 
 Requires .NET 10.
@@ -332,6 +332,28 @@ PdfReader upload = PdfReader.Open(stream, strict);
 
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
 its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
+
+## Redact existing files
+
+A black box drawn over a page hides words from view and leaves them in the file. `PdfRedactor.Redact` removes them:
+text, images and drawings in marked areas leave the page's content, and each area is painted over.
+
+```csharp
+PdfRedactionResult redacted = PdfRedactor.Redact(File.ReadAllBytes("in.pdf"), plan =>
+{
+    plan.Text("131052-308T");              // every place it is written, on every page
+    plan.Area(0, 72, 108, 200, 16);        // and an area of the first page, in points from its top left corner
+});
+File.WriteAllBytes("redacted.pdf", redacted.Pdf);
+```
+
+- Metadata, document information, bookmarks, attachments, signatures and earlier revisions, which could repeat the
+  removed words, are not in the new file; the plan can keep the information, bookmarks and attachments.
+- The new file is read back and checked before it is returned. A page Arkki cannot follow exactly ends the call with
+  an exception and no file.
+- Scans in sequential JPEG are blanked in the area only; pictures in codings Arkki does not write are removed whole.
+
+What it claims and what it does not: [Security model](https://github.com/geezery/arkki/wiki/Security-Model).
 
 ## Accessible documents: tagged PDF and PDF/UA-1
 

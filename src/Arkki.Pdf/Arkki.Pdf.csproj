@@ -4,7 +4,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnablePackageValidation>true</EnablePackageValidation>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>PDF for .NET in pure managed code with no dependencies: a paginating layout engine, TrueType/OpenType fonts, images, barcodes, reading, merging, stamping, forms, links, bookmarks, attachments and AES-256 encryption. Windows, Linux and macOS.</Description>
+    <Description>PDF for .NET in pure managed code with no dependencies: a paginating layout engine, TrueType/OpenType fonts, images, barcodes, tagged PDF and PDF/UA, PDF/A, reading, merging, stamping, redaction, forms, links, bookmarks, attachments and AES-256 encryption. Windows, Linux and macOS.</Description>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="/" Visible="false" />
