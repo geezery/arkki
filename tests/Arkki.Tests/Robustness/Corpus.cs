@@ -8,8 +8,8 @@ namespace Arkki.Tests;
 /// <summary>
 /// Documents and templates whose bytes must never change: <see cref="CorpusTests"/> keeps their SHA-256. The part
 /// marked 1.1.0 uses only what Arkki 1.1.0 had, so it compiles against that release too, which is how its hashes were
-/// shown to be 1.1.0's own (with ARKKI_110 defined, the rest is left out). The 1.2.0 part uses what 1.2.0 added, with
-/// nothing from later releases. Every document sets its creation date, since an unset one takes the clock.
+/// shown to be 1.1.0's own (with ARKKI_110 defined, the rest is left out). The parts after it use what
+/// the release they name had, with nothing from later ones. Every document sets its creation date, since an unset one takes the clock.
 /// </summary>
 internal static class Corpus
 {
@@ -171,6 +171,28 @@ internal static class Corpus
             page.AddTextField("name", 72, 72, 200, 18, "Łukasz Čapek Šarūnas");
             page.AddComboBox("city", 72, 100, 120, 18, ["Łódź", "Kraków"], "Łódź");
             yield return ("1.2.0 field font", doc.ToArray());
+        }
+
+        // ---- 1.2.2 ----
+
+        {
+            var (doc, _, body) = New();
+            doc.PdfA3b = true;
+            doc.Info.Author = "Arkki Oy";
+            doc.Language = "en";
+            doc.AddXmpSchema("http://example.com/ns/orders/1.0/", "ord", "Order data").Set("Number", "1187", "The order number");
+            doc.Attach("data.xml", "<data/>"u8.ToArray(), "application/xml", "The data");
+            new FlowDocument { Content = new Column(new TextBlock("Archived", body), new ImageBox(logo, 120, 40)) }.RenderTo(doc);
+            doc.Pages[0].Canvas.SetOpacity(0.5);
+            doc.Pages[0].Canvas.FillRect(50, 300, 40, 40);
+            doc.Outline.Add("The page", doc.Pages[0]);
+            yield return ("1.2.2 PDF/A-3b", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { Info = { CreationDate = Date, Title = "Corpus" } };
+            PdfFont cff = doc.AddFont(TrueTypeFont.Load(File.ReadAllBytes(Path.Combine(root, "tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"))));
+            doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "The whole CFF font");
+            yield return ("1.2.2 CFF font", doc.ToArray());
         }
 #endif
     }

@@ -5,7 +5,8 @@ namespace Arkki.Tests;
 
 /// <summary>
 /// The bytes of the documents in <see cref="Corpus"/> never change. The 1.1.0 hashes were made by compiling the same
-/// corpus against the v1.1.0 source; the 1.2.0 ones by the 1.2.0 code. A change that moves one of them breaks the promise
+/// corpus against the v1.1.0 source; the 1.2.0 ones by the 1.2.0 code, and
+/// the 1.2.2 ones by compiling the corpus against the v1.2.2 source. A change that moves one of them breaks the promise
 /// that a document using nothing new is written as before: find the cause, do not update the hash.
 /// </summary>
 internal static class CorpusTests
@@ -20,6 +21,8 @@ internal static class CorpusTests
         ["1.1.0 merged"] = "e01fd9193aa255947c99f3747f780c025d4a5a3af6a772f1b83a9265c5f26fd2",
         ["1.2.0 template"] = "4a09995e489a259d7da01d8e62b4b5f2565000519d11f46cd0e0ea2de4ce6375",
         ["1.2.0 field font"] = "8ad27018ea65d27caee3761bf5700910638858faa97a61ad9d8d7d6cbe4030dc",
+        ["1.2.2 PDF/A-3b"] = "6a9fe6fae13c1a013fcc6134ecc398c4cee800538ad799d70168e420b634868f",
+        ["1.2.2 CFF font"] = "4db6e531e7864bfeea488bd7d94067623644b268d42ac39a4be44c8dad0de05c",
     };
 
     public static void Run()
