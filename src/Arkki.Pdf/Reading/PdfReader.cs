@@ -131,9 +131,25 @@ public sealed partial class PdfReader
             WasRebuilt = true;
             _sections.Clear();
             _xref.Clear(); _cache.Clear(); _objectStreams.Clear(); _objStmNumbers.Clear(); _pages.Clear();
+            // Decryption set up from the damaged sections is set up again from the trailer the scan finds.
+            _decryptor = null; _encryptNumber = -1;
             _trailer = new CrossReferenceLoader(this, _xref, _sections).Rebuild();
             if (!LoadPages()) throw new InvalidDataException("The PDF file has no document catalog.");
         }
+    }
+
+    /// <summary>Sets up decryption from the /Encrypt of <paramref name="trailer"/>, once; nothing for a file without one.</summary>
+    /// <exception cref="PdfPasswordException">The password does not open the file.</exception>
+    internal void StartDecryption(PdfDict trailer)
+    {
+        if (trailer.Get("Encrypt") is null or PdfNull || _decryptor is not null) return;
+        if (trailer.Get("Encrypt") is PdfRef er) _encryptNumber = er.Number;
+        if (Resolve(trailer.Get("Encrypt")) is not PdfDict enc) throw new InvalidDataException("The encryption dictionary is missing.");
+        byte[] id0 = Resolve(trailer.Get("ID")) is PdfArray ids && ids.Items.Count > 0 && Resolve(ids.Items[0]) is PdfString s0 ? s0.Bytes : [];
+        _decryptor = new Security.Decryptor(enc, id0, _password, Resolve);
+        // Objects read so far were read encrypted; read them again.
+        _cache.Clear();
+        _objectStreams.Clear();
     }
 
     /// <summary>Damage the reader may work around. A limit the application set is not: it has to reach the application.</summary>
@@ -142,16 +158,7 @@ public sealed partial class PdfReader
 
     private bool LoadPages()
     {
-        if (_trailer.Get("Encrypt") is not (null or PdfNull) && _decryptor is null)
-        {
-            if (_trailer.Get("Encrypt") is PdfRef er) _encryptNumber = er.Number;
-            if (Resolve(_trailer.Get("Encrypt")) is not PdfDict enc) throw new InvalidDataException("The encryption dictionary is missing.");
-            byte[] id0 = Resolve(_trailer.Get("ID")) is PdfArray ids && ids.Items.Count > 0 && Resolve(ids.Items[0]) is PdfString s0 ? s0.Bytes : [];
-            _decryptor = new Security.Decryptor(enc, id0, _password, Resolve);
-            // Objects read so far were read encrypted; read them again.
-            _cache.Clear();
-            _objectStreams.Clear();
-        }
+        StartDecryption(_trailer);
         if (Resolve(_trailer.Get("Root")) is not PdfDict root || root.Get("Pages") is not PdfRef pagesRef) return false;
         CollectPages(pagesRef, new Inherited(null, null, null, null), [], new(ReferenceEqualityComparer.Instance), 0);
         return true;

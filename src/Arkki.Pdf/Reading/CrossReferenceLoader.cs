@@ -158,29 +158,13 @@ internal sealed class CrossReferenceLoader(PdfReader reader, Dictionary<int, Ent
             reader.CheckObjectCount();
         }
 
-        // Objects inside object streams, and the trailer. What is written later in the file is newer, so a stream's
-        // version of an object replaces one that stands before the stream.
-        foreach (var (num, place) in entries.Select(e => (e.Key, e.Value.Offset)).OrderBy(e => e.Offset).ToList())
+        // The trailer first: the last cross-reference stream that names a catalog, or the last "trailer" keyword. An
+        // encrypted file's object streams can be read only once decryption is set up from it; cross-reference streams
+        // and the trailer are never encrypted.
+        List<(int Number, long Offset)> order = [.. entries.Select(e => (e.Key, e.Value.Offset)).OrderBy(e => e.Offset)];
+        foreach (var (num, _) in order)
         {
-            PdfValue? obj;
-            try { obj = reader.GetObject(num); } catch (Exception e) when (PdfReader.IsDamage(e)) { continue; }
-            if (obj is PdfStream st && st.IsType("ObjStm"))
-            {
-                try
-                {
-                    List<int> inside = reader.NumbersIn(num);
-                    for (int k = 0; k < inside.Count; k++)
-                    {
-                        int inner = inside[k];
-                        if (inner == num || (entries.TryGetValue(inner, out Entry known) && known.Type == 1 && known.Offset > place)) continue;
-                        entries[inner] = new Entry(2, num, k);
-                        reader.Forget(inner);
-                        reader.CheckObjectCount();
-                    }
-                }
-                catch (Exception e) when (PdfReader.IsDamage(e)) { }
-            }
-            if (obj is PdfStream xs && xs.IsType("XRef") && xs.Get("Root") is not null) trailer = xs;
+            if (TryGet(num) is PdfStream xs && xs.IsType("XRef") && xs.Get("Root") is not null) trailer = xs;
         }
         int t = s.LastIndexOf("trailer"u8);
         if (t >= 0)
@@ -192,16 +176,46 @@ internal sealed class CrossReferenceLoader(PdfReader reader, Dictionary<int, Ent
             }
             catch (Exception e) when (PdfReader.IsDamage(e)) { }
         }
+        if (trailer is not null && TryResolve(trailer.Get("Encrypt")) is PdfDict) reader.StartDecryption(trailer);
+
+        // Objects inside object streams. What is written later in the file is newer, so a stream's version of an object
+        // replaces one that stands before the stream.
+        foreach (var (num, place) in order)
+        {
+            if (TryGet(num) is not PdfStream st || !st.IsType("ObjStm")) continue;
+            try
+            {
+                List<int> inside = reader.NumbersIn(num);
+                for (int k = 0; k < inside.Count; k++)
+                {
+                    int inner = inside[k];
+                    if (inner == num || (entries.TryGetValue(inner, out Entry known) && known.Type == 1 && known.Offset > place)) continue;
+                    entries[inner] = new Entry(2, num, k);
+                    reader.Forget(inner);
+                    reader.CheckObjectCount();
+                }
+            }
+            catch (Exception e) when (PdfReader.IsDamage(e)) { }
+        }
         if (trailer is null)
         {
             // Last resort: any catalog object.
             foreach (int num in entries.Keys)
             {
-                PdfValue? o;
-                try { o = reader.GetObject(num); } catch (Exception e) when (PdfReader.IsDamage(e)) { continue; }
-                if (o is PdfDict d && d.IsType("Catalog")) { trailer = new PdfDict([new("Root", new PdfRef(num, 0))]); break; }
+                if (TryGet(num) is PdfDict d && d.IsType("Catalog")) { trailer = new PdfDict([new("Root", new PdfRef(num, 0))]); break; }
             }
         }
         return trailer ?? throw new InvalidDataException("The PDF file is damaged beyond repair: no document catalog was found.");
+    }
+
+    /// <summary>An object of the file, or null when it is damaged: the scan goes on without it.</summary>
+    private PdfValue? TryGet(int number)
+    {
+        try { return reader.GetObject(number); } catch (Exception e) when (PdfReader.IsDamage(e)) { return null; }
+    }
+
+    private PdfValue? TryResolve(PdfValue? value)
+    {
+        try { return reader.Resolve(value); } catch (Exception e) when (PdfReader.IsDamage(e)) { return null; }
     }
 }
