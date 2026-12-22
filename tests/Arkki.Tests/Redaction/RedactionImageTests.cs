@@ -198,16 +198,20 @@ internal static class RedactionImageTests
         var areas = new[] { match, new PdfBox(100, 70, 40, 20), new PdfBox(120, 130, 40, 20), new PdfBox(200, 130, 20, 10) };
         PdfRedactionResult result = PdfRedactor.Redact(source, plan => { foreach (PdfBox a in areas) plan.Area(0, a); });
         if (External.Render(source) is not { } before || External.Render(result.Pdf) is not { } after) return;
-        int differing = 0;
+        var differing = new List<(int X, int Y)>();
         for (int y = 0; y < before.Height; y++)
             for (int x = 0; x < before.Width; x++)
             {
                 // Two pixels around each area, and the image's touched blocks with a chroma block's reach.
                 if (areas.Any(a => x >= a.X - 2 && x <= a.Right + 2 && y >= a.Y - 2 && y <= a.Bottom + 2)) continue;
                 if (x >= 180 + 14 && x < 180 + 66 && y >= 110 + 4 && y < 110 + 46) continue;
+                // Poppler fits the edges of a lone filled rectangle to whole pixels, but not those of a path in pieces, which
+                // the rectangle is once cut: its rim may move by a pixel.
+                bool rim = x is >= 19 and <= 141 && y is >= 119 and <= 161 && (x is <= 21 or >= 139 || y is <= 121 or >= 159);
+                if (rim) continue;
                 int i = (y * before.Width + x) * 3;
-                if (before.Rgb[i] != after.Rgb[i] || before.Rgb[i + 1] != after.Rgb[i + 1] || before.Rgb[i + 2] != after.Rgb[i + 2]) differing++;
+                if (before.Rgb[i] != after.Rgb[i] || before.Rgb[i + 1] != after.Rgb[i + 1] || before.Rgb[i + 2] != after.Rgb[i + 2]) differing.Add((x, y));
             }
-        Equal("outside the areas: poppler draws the same pixels", 0, differing);
+        Check("outside the areas: poppler draws the same pixels", differing.Count == 0, $"{differing.Count} differ: {string.Join(" ", differing.Take(20))}");
     }
 }

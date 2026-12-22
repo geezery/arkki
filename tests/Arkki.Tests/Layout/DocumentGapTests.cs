@@ -139,7 +139,7 @@ internal static class DocumentGapTests
         }
         string slip = PdfReader.Open(Render(Text("OSTO          125,50 EUR"))).ExtractText();
         Check("the spaces are in the extracted text", slip.Contains("OSTO          125,50 EUR"), slip);
-        if (External.PopplerText(Render(Text("OSTO          125,50 EUR"))) is { } poppler)
+        if (External.PopplerLayout(Render(Text("OSTO          125,50 EUR"))) is { } poppler)
             Check("poppler reads the kept columns", System.Text.RegularExpressions.Regex.IsMatch(poppler, "OSTO +125,50 EUR"), poppler);
         string word = new('a', 30);
         var run = PdfReader.Open(Render(Text(word + "     " + word, HAlign.Right))).ExtractTextRuns(0)[0];

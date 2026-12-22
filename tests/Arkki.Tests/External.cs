@@ -99,6 +99,9 @@ internal static class External
     public static string? PopplerText(byte[] pdf, string? password = null) =>
         (password is null ? Run("pdftotext", pdf, "{file}", "-") : Run("pdftotext", pdf, "-upw", password, "{file}", "-"))?.Output;
 
+    /// <summary>As <see cref="PopplerText"/>, with the text in columns as it stands on the page, not one column after another.</summary>
+    public static string? PopplerLayout(byte[] pdf) => Run("pdftotext", pdf, "-layout", "{file}", "-")?.Output;
+
     public static string? PdfInfo(byte[] pdf, params string[] extra) => Run("pdfinfo", pdf, [.. extra, "{file}"])?.Output;
 
     /// <summary>Runs a Python snippet with pypdf on the file (as sys.argv[1]); null when Python or pypdf is missing.</summary>
