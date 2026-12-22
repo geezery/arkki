@@ -107,7 +107,11 @@ internal sealed partial class ContentRewriter
                 if (stroke)
                 {
                     List<Subpath> cut = _path;
-                    foreach (RedactionArea a in hits) cut = PathGeometry.CutStroke(cut, a.Rect);
+                    foreach (RedactionArea a in hits)
+                    {
+                        cut = PathGeometry.CutStroke(cut, a.Rect);
+                        Bounded(cut);
+                    }
                     if (cut.Count > 0) WritePath(cut, toUser, "S");
                 }
             }
@@ -139,8 +143,18 @@ internal sealed partial class ContentRewriter
     {
         List<Subpath> region = path;
         foreach (RedactionArea a in hits)
+        {
             if (PathGeometry.AnyInside(region, a.Rect)) region = PathGeometry.ClipOutside(region, a.Rect);
+            Bounded(region);
+        }
         return region;
+    }
+
+    /// <summary>Each area a fill is clipped by can make four pieces of each: a path that grows past any page's is refused.</summary>
+    private static void Bounded(List<Subpath> path)
+    {
+        if (path.Sum(sp => (long)sp.Segments.Count + 1) > 4_000_000)
+            throw new InvalidDataException("A path cut by the areas grows larger than any page draws.");
     }
 
     /// <summary>Writes subpaths back in user space, followed by the given painting operators.</summary>
