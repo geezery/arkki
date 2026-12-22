@@ -58,6 +58,11 @@ bool this[int x, int y] { get; set; }
 
 True when the module at column `x`, row `y` is dark.
 
+- `x`: The column, from 0 at the left to `BarcodeMatrix.Columns` − 1.
+- `y`: The row, from 0 at the top to `BarcodeMatrix.Rows` − 1.
+
+**Throws** `ArgumentOutOfRangeException`: The column or the row lies outside the symbol.
+
 ## Code128 class
 
 ```csharp

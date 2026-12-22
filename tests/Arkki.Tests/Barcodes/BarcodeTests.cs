@@ -48,6 +48,7 @@ internal static class BarcodeTests
         Check("barcodes draw as filled rectangles", content.Contains(" re ") && content.Contains("f\n"));
         Equal("barcode box takes its size", LayoutStatus.None, new BarcodeBox(new Ean13(), "400638133393", 120, 40).Layout(200, 30).Status);
         Pinned();
+        Indexer();
     }
 
     /// <summary>
@@ -76,6 +77,19 @@ internal static class BarcodeTests
             string found = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(modules)))[..16];
             Equal($"{name}: the same modules", sha, found);
         }
+    }
+
+    /// <summary>A module outside the symbol is refused, for either number: a column too far right once read the next row.</summary>
+    private static void Indexer()
+    {
+        var m = new BarcodeMatrix(3, 2, quietZone: 0) { [1, 1] = true };
+        Check("a module inside is read", m[1, 1] && !m[0, 1]);
+        Throws<ArgumentOutOfRangeException>("a column past the right edge", () => _ = m[3, 0]);
+        Throws<ArgumentOutOfRangeException>("a negative column", () => _ = m[-1, 1]);
+        Throws<ArgumentOutOfRangeException>("a row past the bottom", () => _ = m[0, 2]);
+        Throws<ArgumentOutOfRangeException>("a negative row", () => _ = m[0, -1]);
+        Throws<ArgumentOutOfRangeException>("setting a column past the edge", () => m[3, 0] = true);
+        Check("the refused write did not set the next row", !m[0, 1]);
     }
 
     private static string Row(BarcodeMatrix m)
