@@ -12,6 +12,8 @@ internal static class TableGroupTests
     {
         foreach (int pageHeight in new[] { 160, 190, 230, 300 }) Paged(pageHeight);
         Templates();
+        WithPageRows();
+        LongGroup();
         Arguments();
     }
 
@@ -106,6 +108,46 @@ internal static class TableGroupTests
         Throws<InvalidDataException>("a group inside a group is refused", () => DocumentTemplate.Parse(json.Replace(
             "\"rows\": [ { \"repeat\": \"lines\"", "\"rows\": [ { \"group\": { \"header\": { \"cells\": [\"x\"] } } }, { \"repeat\": \"lines\"")).Bind(resources, data));
         Throws<InvalidDataException>("a group without a header is refused", () => DocumentTemplate.Parse(json.Replace("\"header\":", "\"head\":")).Bind(resources, data));
+    }
+
+    /// <summary>A group that breaks in a table with every row that stands between pages: their order at the top of the next page.</summary>
+    private static void WithPageRows()
+    {
+        var doc = new PdfDocument { Info = { CreationDate = TestData.Date } };
+        TextStyle style = Style(doc);
+        var t = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Pt(60))])
+        {
+            Opening = part => part.IsFirst ? null : [new TextBlock("Brought forward", style), new TextBlock("bf", style)],
+            Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", style), new TextBlock("cf", style)],
+        };
+        t.SetHeader(style, "Item", "Amount");
+        t.AddGroup(style, "Customer", "Customer (continued)");
+        for (int i = 0; i < 30; i++) t.AddRow(style, $"line {i}", "1");
+        t.EndGroup(style, "Subtotal", "30");
+        new FlowDocument { Content = t, PageWidth = 300, PageHeight = 260, Margins = Margins.Mm(5, 5, 5, 5) }.RenderTo(doc);
+        PdfReader reader = PdfReader.Open(doc.ToArray());
+        Check("the group runs over several pages", reader.PageCount > 1);
+        string[] second = [.. reader.GetTextLines(1).Select(l => l.Text)];
+        int header = Array.FindIndex(second, l => l.StartsWith("Item")), brought = Array.FindIndex(second, l => l.StartsWith("Brought")),
+            continued = Array.FindIndex(second, l => l.StartsWith("Customer (continued)")), line = Array.FindIndex(second, l => l.StartsWith("line"));
+        Check("the next page starts with the header, then brought forward, then the group's name, then its rows",
+            header == 0 && brought == 1 && continued == 2 && line == 3, string.Join(" / ", second));
+        string[] first = [.. reader.GetTextLines(0).Select(l => l.Text)];
+        Check("the first page ends with carried forward", first[^1].StartsWith("Carried forward"), string.Join(" / ", first));
+    }
+
+    /// <summary>A group header whose first row is taller than a page: the keep is given up rather than waiting for ever.</summary>
+    private static void LongGroup()
+    {
+        var doc = new PdfDocument();
+        TextStyle style = Style(doc);
+        var t = new Table([new TableColumn(Len.Star())]);
+        t.AddRow(style, "before");
+        t.AddGroup(style, "Group");
+        t.AddRow(style, string.Join("\n", Enumerable.Range(0, 60).Select(i => $"line {i}")));
+        t.EndGroup();
+        FlowMeasure m = new FlowDocument { Content = t, PageHeight = 300 }.Measure();
+        Check("a group whose first row is taller than a page still lays out", m.PageCount > 1);
     }
 
     private static void Arguments()

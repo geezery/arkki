@@ -17,6 +17,15 @@ if (args is ["--pdfa"])
     PdfA3bTests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
+    TableStripeTests.Archival(validate: true);
+    ReportSampleTests.Run(validate: true);
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
+if (args is ["--perf"])
+{
+    PerformanceTests.Run(full: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -45,11 +54,15 @@ LastResortTests.Run();
 TableFlowTests.Run();
 TableColumnTests.Run();
 TableGroupTests.Run();
+TableStripeTests.Run();
 SectionTests.Run();
 LayoutDiagnosticsTests.Run();
+BreakNoteTests.Run();
+LayoutPlacesTests.Run();
 TemplateTests.Run();
 TemplatePartTests.Run();
 ImageFitTests.Run();
+ImagePlacementTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();
@@ -62,11 +75,13 @@ FuzzTests.Run();
 SmallFileTrapTests.Run();
 TemplateFuzzTests.Run();
 ProductionTests.Run();
+PerformanceTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
 ApiReference.Run();
 DocSnippets.Run();
 PdfDocumentTests.Run();
+CorpusTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();
 PdfReaderTests.Run();
@@ -101,6 +116,9 @@ InvoiceRenderTests.Run();
 
 // The Factur-X sample
 FacturXTests.Run();
+
+// The report sample
+ReportSampleTests.Run();
 
 if (Environment.GetEnvironmentVariable("ARKKI_REQUIRE_EXTERNAL") == "1" && External.Skipped > 0)
     Assert.Check("required external checks were not skipped", false, $"{External.Skipped} skipped; see the tool diagnostics above.");

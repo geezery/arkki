@@ -20,8 +20,11 @@ internal static partial class Recipes
         TablesAutoColumns();
         TablesDecimal();
         TablesGroups();
+        TablesStripes();
         ImagesFit();
+        RunImageRecipes();
         LayoutDiagnose();
+        RunDiagnosticsRecipes();
         FontsCoverage();
         FormsFieldFont();
         TemplatesTheme();
@@ -137,6 +140,22 @@ internal static partial class Recipes
         new FlowDocument { Content = report }.RenderTo(doc);
         string text = PdfReader.Open(doc.ToArray()).ExtractText(0);
         Check("recipe tables-groups renders", text.Contains("Konepaja Oy") && text.Contains("Subtotal"), text);
+    }
+
+    private static void TablesStripes()
+    {
+        var (doc, _, body) = Given();
+        #region tables-stripes
+        // Every second line on a light grey, counted by the line's place in the table, so the colours do not jump
+        // where a page breaks; each group starts again with the first colour.
+        var lines = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)])
+        {
+            Stripes = new RowStripes(First: null, Second: Color.Gray(0.94)),
+        };
+        for (int i = 1; i <= 40; i++) lines.AddRow(body, $"Line {i}", $"{i},00");
+        #endregion
+        new FlowDocument { Content = lines }.RenderTo(doc);
+        Check("recipe tables-stripes renders", PdfReader.Open(doc.ToArray()).ExtractText(0).Contains("Line 40"));
     }
 
     private static void ImagesFit()

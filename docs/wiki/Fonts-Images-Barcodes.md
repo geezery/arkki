@@ -133,6 +133,46 @@ var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center) { Cro
 - Both work for a page graphic (`PdfGraphic`) as well, and in templates
   (`"fit": "cover"`, `"crop": [0.1, 0, 0.1, 0]`).
 
+### A frame that keeps its shape
+
+A cover box keeps its height while its width follows the column, so its shape
+changes with the column. `AspectRatio`, the width divided by the height, makes
+the height follow the width instead. `Anchor` says which part of the picture
+stays when it is cut, or where the picture stands when its frame is larger:
+
+<!-- snippet: images-frame -->
+```csharp
+// A portrait in a column of any width: always three to four, cut at the bottom and never at the top.
+var portrait = new ImageBox(photo, maxWidth: Unit.Mm(60), maxHeight: Unit.Mm(80))
+{
+    Fit = ImageFit.Cover,
+    AspectRatio = 3.0 / 4,
+    Anchor = new ImageAnchor(HAlign.Center, VAlign.Top),
+};
+```
+
+The steps always come in the same order: **crop** the picture, **fit** what is
+left to the frame, **anchor** it there, and **clip** what is not to be seen.
+Every combination:
+
+| `Fit` | `AspectRatio` | The frame | What is seen, and what `Anchor` does |
+|---|---|---|---|
+| `Contain` | none | As large as the picture gets within `maxWidth` and `maxHeight` | All of the picture; the frame is its size, so `Anchor` changes nothing |
+| `Contain` | set | The largest of that shape within the room, `maxWidth` and `maxHeight` | All of the picture; `Anchor` places it in the room left on two sides |
+| `Cover` | none | As wide as the room allows up to `maxWidth`, exactly `maxHeight` tall | The frame filled; `Anchor` picks the part that is kept |
+| `Cover` | set | The largest of that shape within the room, `maxWidth` and `maxHeight` | The frame filled; `Anchor` picks the part that is kept |
+
+With a `Crop`, read "the picture" in each row as what the crop leaves of it: the
+sides cut away are never seen, not even in the room beside a contained picture.
+
+- `Anchor` is the middle by default. Two alignments, two names: the box's
+  alignment (`HAlign.Right` in the constructor, `"align"` in a template) says
+  where the frame sits in the column, `Anchor` where the picture sits in the
+  frame.
+- Where the frame sits in a taller row is up to the row: `Row.VerticalAlign`,
+  or a table's.
+- In a template: `"aspectRatio": 0.75, "anchor": ["center", "top"]`.
+
 A PNG that is larger than it prints can be shrunk as it is loaded. Pick the
 limits from the printed size: a 60 mm wide logo needs about 710 pixels at
 300 dpi.

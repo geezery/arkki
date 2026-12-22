@@ -67,6 +67,7 @@ public sealed partial class Table
                 RowLayout? row = FitRow(CellsOf(index), StyleOf(index), widths, room - y, bodyPage, group, AlignOf(index));
                 if (row is not null)
                 {
+                    row.Stripe = StripeOf(index);
                     lastBand = (rows.Count, y, index);
                     row.Y = y;
                     row.BandStart = index;
@@ -117,6 +118,8 @@ public sealed partial class Table
 
         Cell[]? head = null;
         bool headStarted = false, keptBack = false;
+        int keepGivenUp = -1;
+        BreakNote? splitCell = null;
         double roomAtBreak = room - y;
         if (index < _rows.Count)
         {
@@ -134,6 +137,7 @@ public sealed partial class Table
                 index = band.Next;
                 head = band.Head;
                 headStarted = band.HeadStarted;
+                splitCell = band.Cell;
             }
             else
             {
@@ -151,6 +155,7 @@ public sealed partial class Table
                     keptBack = true;
                     y = rows.Count > 0 ? rows[^1].Y + rows[^1].Height : 0;
                 }
+                else if (keep < index) keepGivenUp = keep;
             }
         }
 
@@ -171,15 +176,13 @@ public sealed partial class Table
             y += foot.Height;
         }
 
-        var fragment = new TableFragment(this, rows, width, y);
+        var fragment = new TableFragment(this, rows, width, y) { Source = this };
         if (last) return LayoutResult.Full(fragment);
         var next = new Table(this, index, head, headStarted);
-        PageBreakKind kind = head is not null ? PageBreakKind.Split : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
-        double? needed = kind == PageBreakKind.MovedWhole && !HasSpans(index)
-            ? FitRow(CellsOf(index), StyleOf(index), widths, double.PositiveInfinity, bodyPage, 0, AlignOf(index))?.Height : null;
-        next.Note = new BreakNote(kind, $"in {BreakNote.Describe(this)}", this, Math.Max(0, roomAtBreak), width, page)
-            { Name = $"row {index + 1} of {_rows.Count}", Needed = needed };
-        return new LayoutResult(LayoutStatus.Partial, fragment, next);
+        PageBreakKind kind = head is not null ? PageBreakKind.KeepGivenUp : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
+        var note = new BreakNote(kind, this, index, _rows.Count, Math.Max(0, roomAtBreak)) { Width = width, Page = bodyPage, Inner = splitCell };
+        if (keepGivenUp >= 0) note = new BreakNote(PageBreakKind.KeepGivenUp, this, keepGivenUp, _rows.Count, note.RoomLeft) { WithNext = true, Inner = note };
+        return new LayoutResult(LayoutStatus.Partial, fragment, next) { Note = note };
     }
 
     /// <summary>
@@ -254,6 +257,25 @@ public sealed partial class Table
         public int Rows = -1;
         public Element[]? Header;
         public double[]? Widths;
+    }
+
+    /// <summary>The stripe colour of body row <paramref name="row"/>; null when the table has no stripes or the row is not counted.</summary>
+    private Color? StripeOf(int row)
+    {
+        if (Stripes is not { } stripes) return null;
+        int[]? of = _stripeIndex.Of;
+        if (of is null || of.Length != _rows.Count)
+        {
+            of = new int[_rows.Count];
+            int n = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].IsGroupHeader) n = 0;
+                of[i] = _rows[i].IsGroupHeader || _rows[i].IsGroupFooter ? -1 : n++;
+            }
+            _stripeIndex.Of = of;
+        }
+        return of[row] < 0 ? null : of[row] % 2 == 0 ? stripes.First : stripes.Second;
     }
 
     private Cell[] CellsOf(int row) => row == _start && _head is not null ? _head : _rows[row].Cells;
@@ -335,6 +357,8 @@ public sealed partial class Table
         public int Group { get; } = group;
         /// <summary>The index of the first body row of this row's band.</summary>
         public int BandStart { get; set; }
+        /// <summary>The row's stripe (<see cref="Table.Stripes"/>), drawn under its own background; null for none.</summary>
+        public Color? Stripe { get; set; }
     }
 
     /// <summary>

@@ -126,8 +126,16 @@ internal static partial class TemplateCodec
         if (v.IsString) return NamedStyle(v, s);
         TextStyle? based = v.Child("base") is { } b ? NamedStyle(b, s) : null;
         FontFamily? family = null;
-        if (v.Child("font") is { } font && !s.Resources.Fonts.TryGet(font.Text, out family))
-            throw font.Error($"no font is named '{Shorten(font.Text)}'; {s.Resources.Fonts.Describe()}.");
+        if (v.Child("font") is { } font)
+        {
+            // "@heading" is a role: the theme says which of the application's fonts plays it.
+            string name = font.Text;
+            if (name.StartsWith('@'))
+                name = font.Theme is not null && font.Theme.TryGetFont(name[1..], out string themed) ? themed
+                    : throw font.Error($"no font role is named '{Shorten(name[1..])}'; {font.Theme?.DescribeFonts() ?? "there is no theme"}.");
+            if (!s.Resources.Fonts.TryGet(name, out family))
+                throw font.Error($"no font is named '{Shorten(name)}'; {s.Resources.Fonts.Describe()}.");
+        }
         try
         {
             TextStyle style = based is null

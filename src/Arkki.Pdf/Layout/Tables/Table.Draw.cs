@@ -2,7 +2,7 @@ namespace Arkki.Pdf.Layout;
 
 public sealed partial class Table
 {
-    private sealed class TableFragment : Fragment
+    private sealed partial class TableFragment : Fragment
     {
         private readonly Table _t;
         private readonly List<RowLayout> _rows;
@@ -23,9 +23,22 @@ public sealed partial class Table
 
                 for (int r = first; r < end; r++)
                 {
-                    if (_rows[r].Style.Background is not { } bg) continue;
+                    if ((_rows[r].Style.Background ?? _rows[r].Stripe) is not { } bg) continue;
                     canvas.SetFillColor(bg);
-                    canvas.FillRect(x, y + _rows[r].Y, Width, _rows[r].Height);
+                    if (_t.Stripes is null || end - first == 1) canvas.FillRect(x, y + _rows[r].Y, Width, _rows[r].Height);
+                    else Across(canvas, x, y, r, first);
+                }
+                // With stripes, a cell spanning rows keeps the background of its first row over its whole height, as a
+                // rule between the rows stops at it; the rows below leave it out (above). Without stripes nothing changes.
+                for (int r = first; r < end && end - first > 1 && _t.Stripes is not null; r++)
+                {
+                    if ((_rows[r].Style.Background ?? _rows[r].Stripe) is not { } own) continue;
+                    foreach (PlacedCell cell in _rows[r].Cells)
+                    {
+                        if (cell.Height <= _rows[r].Height + 0.001 || cell.Fill?.Background is not null) continue;
+                        canvas.SetFillColor(own);
+                        canvas.FillRect(x + cell.X, y + _rows[r].Y, cell.Width, cell.Height);
+                    }
                 }
                 for (int r = first; r < end; r++)
                 {
@@ -60,6 +73,23 @@ public sealed partial class Table
                     if (s.RuleBelow is { } below) Rule(canvas, below, s.RuleWidth, x, top + _rows[r].Height, first, end, _rows[r].Y + _rows[r].Height);
                 }
             }
+        }
+
+        /// <summary>Fills row <paramref name="r"/>'s background across the table, leaving out cells of rows above it that span into it.</summary>
+        private void Across(PdfCanvas canvas, double x, double y, int r, int first)
+        {
+            var crossing = new List<(double From, double To)>();
+            for (int q = first; q < r; q++)
+                foreach (PlacedCell cell in _rows[q].Cells)
+                    if (_rows[q].Y + cell.Height > _rows[r].Y + 0.001) crossing.Add((cell.X, cell.X + cell.Width));
+            crossing.Sort((a, b) => a.From.CompareTo(b.From));
+            double from = 0, top = y + _rows[r].Y, height = _rows[r].Height;
+            foreach ((double gapFrom, double gapTo) in crossing)
+            {
+                if (gapFrom > from + 0.001) canvas.FillRect(x + from, top, gapFrom - from, height);
+                from = Math.Max(from, gapTo);
+            }
+            if (from < Width - 0.001) canvas.FillRect(x + from, top, Width - from, height);
         }
 
         /// <summary>

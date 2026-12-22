@@ -13,6 +13,8 @@ these questions in code, before the document leaves.
 | Fail at once on a missing letter instead | `PdfDocument.ThrowOnMissingGlyph = true` |
 | How many pages, and how much room is left on the last? | `FlowDocument.Measure()` |
 | Why did each page end where it did? | `FlowDocument.Diagnose()` |
+| Where did each element land, and how big is it? | `PageReport.Elements` of that report |
+| Is a table, a row or a number wider than its room? | `PageReport.Overflows` of that report |
 | Is a template valid before it is saved? | `DocumentTemplate.Validate(resources)` |
 | Is a received PDF safe to open? | `PdfReader`'s active content report, see [[Reading]] |
 
@@ -96,11 +98,16 @@ Each step is a `PageBreakStep`:
 
 | Property | Means |
 |---|---|
-| `Kind` | `Split`, `MovedWhole`, `KeptWithNext`, `ForcedBreak`, `ReservedArea` or `WaitedForRoom` |
+| `Kind` | What happened: see the next table |
 | `Element` | The element (by its kind and the start of its text), or the row or line where the break fell |
-| `Detail` | Where it is: "element 3 of 5 in a column", "in table of 120 rows" |
+| `Detail` | Where it is: "element 3 of 5 in a column", "cell 2 of 3 in the row", "in table of 120 rows" |
 | `RoomLeft` | The room left on the page where it stood, in points |
-| `Needed` | For something that moved whole: the height it takes, in points |
+| `Needed` | For something that moved whole, or was to stay whole and could not: the height it takes, in points |
+| `LeavesOrphan`, `LeavesWidow` | True when a paragraph split and left its first line alone at the bottom of the page, or its last line alone at the top of the next |
+
+The chain goes through every container: columns, rows, boxes, keeps, lists and
+table cells. When a row splits, the step after it names the cell the break fell
+in, the first one that split.
 
 The kinds:
 
@@ -111,12 +118,73 @@ The kinds:
 | `KeptWithNext` | It moved to stay with what follows | A heading with `KeepWithNext`, a row with `KeepWithNext`, a group header |
 | `ForcedBreak` | A `PageBreak` | |
 | `ReservedArea` | Everything fitted, but not with `LastPageReserve` | Expected when the last page keeps room for a payment slip |
+| `KeptLines` | Lines of a paragraph that would have fitted moved on, to keep `MinLinesAtBreak` lines together | Expected; lower `MinLinesAtBreak` if the white space matters more |
+| `KeepGivenUp` | Something that was to stay on one page could not, because a page is too short: a `KeepTogether`, a `Row` or a table row that split, or a heading, a row or a group's header that no longer stands with what follows it | Make the block shorter, or drop the keep |
 | `WaitedForRoom` | The page stayed empty because the next page has more room | A tall first-page header |
 
 Diagnosing draws nothing and changes nothing: the document renders exactly as
 it would have. Like `Measure`, it lays the document out once more, so use it
 while developing a layout, in tests, or when a document is flagged, rather
 than for every document of a batch.
+
+Something that cannot break and is taller than an empty page ends in an
+`InvalidOperationException`, from `Diagnose` as from `RenderTo`. The message
+names the element, the height it needs and the page: "image needs 900 pt and
+has 755.4 pt on page 2".
+
+A document of several sections, rendered with `RenderAll`, has one report too,
+with page numbers that run over the whole document:
+
+<!-- snippet: layout-diagnose-all -->
+```csharp
+LayoutReport whole = FlowDocument.DiagnoseAll(flow, appendix);   // as FlowDocument.RenderAll(doc, flow, appendix)
+```
+
+## Where is everything? Elements
+
+`PageReport.Elements` has a box for every element on the page: its name, its
+place from the page's top-left corner, its width and its height, in points.
+The header's elements come first, then the content's, then the footer's
+(`Area`), each container before what it holds (`Depth`).
+
+<!-- snippet: layout-places -->
+```csharp
+foreach (ElementBox box in report.Pages[0].Elements)
+    if (box.Area == PageArea.Content && box.Element.StartsWith("text \"Total"))
+        Console.WriteLine($"The total is {box.X:0} pt from the left and {box.Y:0} pt from the top, {box.Height:0} pt tall");
+```
+
+- An element that goes on over a page break has a box on each page, with the
+  height of its part there.
+- The width is the one the element was given, and for an image or a barcode the
+  frame it is drawn in.
+- White space, page breaks, and `KeepTogether` and `KeepWithNext`, which only
+  wrap an element, have no box of their own. A table's rows have none either;
+  its cells' contents do.
+- An element written outside the library is one box, named by its type.
+
+## Is anything too wide? Overflows
+
+Layout never fails for a width. A table whose fixed and smallest widths add up
+to more than the table has, or such a `Row`, reaches past its right edge, and
+`PageReport.Overflows` says by how much:
+
+<!-- snippet: layout-overflow -->
+```csharp
+foreach (PageReport page in report.Pages)
+    foreach (LayoutOverflow overflow in page.Overflows)
+        Console.WriteLine($"Page {page.PageNumber}: {overflow.Element} is {overflow.Excess:0.#} pt too wide");
+```
+
+| What is reported | What to do about it |
+|---|---|
+| A table or a `Row` whose widths pass its own | Make a fixed width or a `Min` smaller, or a column `Len.Star()` |
+| A text with a letter wider than its column | Widen the column |
+| A number of a decimal column that had to wrap (`IsWrapped`): it stays inside, but off the column's separator | Make the column `Len.Auto()`, or wider |
+| An element written outside the library that is wider than it was offered | Correct the element |
+
+`Room` is the width there was and `Excess` what is missing. The text of the
+report has a line for each overflow; the places of elements are left out of it.
 
 ## Templates
 
