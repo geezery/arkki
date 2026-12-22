@@ -30,6 +30,7 @@ internal sealed class DocumentSaver
     private SaveContext _ctx = null!;
     private PageImporter? _importer;
     private FormFlattening? _flattening;
+    private MergedFormFonts? _formFonts;
     private OwnResources _own = null!;
 
     public DocumentSaver(PdfDocument doc, Stream output)
@@ -104,7 +105,11 @@ internal sealed class DocumentSaver
         }
         if (_importer is not null) _importer.Overrides = _doc.Form.BuildOverrides(_ctx);
         _flattening = FormFlattening.Build(_ctx, _pages, _doc.Form, _importer);
+        if (_importer is not null) _formFonts = MergedFormFonts.Build(FormReaders(), _importer.Overrides);
     }
+
+    /// <summary>The opened files whose forms the saved document carries: they have a form and a page in it.</summary>
+    private IEnumerable<PdfReader> FormReaders() => _doc.Readers.Where(r => r.AcroForm is not null && _pages.Any(p => p.Source == r));
 
     /// <summary>Page content streams: a new page's drawing, an imported page's stamp, and after either the flattened fields.</summary>
     private void WriteContents()
@@ -237,22 +242,22 @@ internal sealed class DocumentSaver
     {
         _ctx.WriteFieldTree();
         var imported = new List<string>();
-        // The fonts the fields' /DA name. When two forms use a name for different fonts, the first form's is kept.
+        // The fonts the fields' /DA name, under the names MergedFormFonts gave them.
         var sourceFonts = new ByteBuf(64);
         var fontNames = new HashSet<string>(StringComparer.Ordinal) { "Helv", "ZaDb" };
         if (_ctx.UsedFieldFont) fontNames.Add(AppearanceFont.ResourceName);
         if (_importer is not null)
         {
-            foreach (PdfReader r in _doc.Readers)
+            foreach (PdfReader r in FormReaders())
             {
-                if (r.AcroForm is not { } form || !_pages.Any(p => p.Source == r)) continue;
+                PdfDict form = r.AcroForm!;
                 if (r.Resolve(form.Get("Fields")) is PdfArray fields)
                     foreach (PdfValue f in fields.Items)
                         if (_flattening?.IsGone(r, f) != true) imported.Add(_importer.MapValue(r, f));
                 if (r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
                     foreach (var e in fd.Entries)
-                        if (fontNames.Add(e.Key))
-                            sourceFonts.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp().Ascii(_importer.MapValue(r, e.Value));
+                        if (_formFonts!.NameIn(r, e.Key) is var name && fontNames.Add(name))
+                            sourceFonts.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(name)).Sp().Ascii(_importer.MapValue(r, e.Value));
             }
         }
         if (_ctx.NewFields.Count == 0 && imported.Count == 0) return;
