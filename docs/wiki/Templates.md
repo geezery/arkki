@@ -411,19 +411,19 @@ templates for a known library version:
 | Key | First read by |
 |---|---|
 | Everything else on this page | 1.1.0 |
-| `"fit"`, `"crop"` on an image | 1.2.0 |
-| `"auto"` widths, `"minWidth"`, `"maxWidth"` on a column or a row cell | 1.2.0 |
-| `"decimal"` on a column | 1.2.0 (a placeholder in it: 1.2.1) |
-| `{"group": …}` rows | 1.2.0 |
-| `"parts"`, `{"type": "part"}`, `"with"` | 1.2.0 |
-| `"theme"` with `"colors"` and `"sizes"`, `"@name"` values | 1.2.0 |
-| `"stripes"` on a table | 1.2.1 |
-| `"fonts"` in a theme, `"font": "@role"` | 1.2.1 |
-| `"anchor"`, `"aspectRatio"` on an image | 1.2.1 |
+| `"fit"`, `"crop"` on an image | 1.2.2 |
+| `"auto"` widths, `"minWidth"`, `"maxWidth"` on a column or a row cell | 1.2.2 |
+| `"decimal"` on a column | 1.2.2 |
+| `{"group": …}` rows | 1.2.2 |
+| `"parts"`, `{"type": "part"}`, `"with"` | 1.2.2 |
+| `"theme"` with `"colors"` and `"sizes"`, `"@name"` values | 1.2.2 |
+| `"stripes"` on a table | 1.2.2 |
+| `"fonts"` in a theme, `"font": "@role"` | 1.2.2 |
+| `"anchor"`, `"aspectRatio"` on an image | 1.2.2 |
 
 Templates saved for earlier releases bind to the same document in later ones:
-the test suite keeps the SHA-256 of documents made from 1.1.0 and 1.2.0
-templates, and fails if one changes.
+the test suite keeps the SHA-256 of documents made from templates of 1.1.0
+and of 1.2, and fails if one changes.
 
 ## A template is untrusted input
 
