@@ -66,6 +66,7 @@ internal sealed partial class ContentRewriter
                     break;
             }
         }
+        Painted(fill: true, stroke: true); // text fills or strokes as its rendering mode says
         if (!changed)
         {
             Emit(op);

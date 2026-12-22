@@ -15,7 +15,10 @@ internal sealed partial class ContentRewriter
 {
     /// <summary>The graphics state the rewriting follows; text state parameters belong to it, as q and Q save them.</summary>
     private sealed record GState(Affine Ctm, RedactionFont? Font, double Size, double CharSpace, double WordSpace, double Scale,
-        double Leading, double Rise, bool FillPattern, bool StrokePattern, Rect? Clip);
+        double Leading, double Rise, bool FillPattern, bool StrokePattern, Rect? Clip, string? FillPatternName = null, string? StrokePatternName = null);
+
+    /// <summary>Patterns something was painted with; a pattern chosen and never painted with leaves the file.</summary>
+    private readonly HashSet<string> _painted = [];
 
     private readonly RedactionContext _ctx;
     private readonly ResourceBuilder _res;
@@ -53,8 +56,18 @@ internal sealed partial class ContentRewriter
         if (_path.Count > 0 || _pathOps.Count > 0) Changed = true; // a path never painted paints nothing
     }
 
-    /// <summary>The new stream; the marked-content sequences that lost content open without their text equivalents.</summary>
-    public byte[] ToArray() => _out!.ToArray(WithoutTextEquivalents);
+    /// <summary>
+    /// The new stream; the marked-content sequences that lost content open without their text. Call it before
+    /// <see cref="ResourceBuilder.Build"/>: only then is it known which properties and patterns are used.
+    /// </summary>
+    public byte[] ToArray() => _out!.ToArray(Opening, _painted.Contains);
+
+    /// <summary>Notes that something was painted with the current fill or stroke pattern.</summary>
+    private void Painted(bool fill, bool stroke)
+    {
+        if (fill && _g.FillPattern && _g.FillPatternName is { } f && _painted.Add(f)) _res.Use("Pattern", f);
+        if (stroke && _g.StrokePattern && _g.StrokePatternName is { } s && _painted.Add(s)) _res.Use("Pattern", s);
+    }
 
     private void Operation(ContentOp op)
     {
@@ -156,8 +169,13 @@ internal sealed partial class ContentRewriter
                 Emit(op);
                 break;
             case "scn" or "SCN":
-                if (o[^1] is PdfName patternName) _res.Use("Pattern", patternName.Encoded);
-                Emit(op);
+                if (o[^1] is PdfName patternName)
+                {
+                    _g = op.Name == "scn" ? _g with { FillPattern = true, FillPatternName = patternName.Encoded }
+                        : _g with { StrokePattern = true, StrokePatternName = patternName.Encoded };
+                    _out?.ChoosePattern(op.Name, o, patternName.Encoded);
+                }
+                else Emit(op);
                 break;
             case "g" or "rg" or "k": _g = _g with { FillPattern = false }; Emit(op); break;
             case "G" or "RG" or "K": _g = _g with { StrokePattern = false }; Emit(op); break;
@@ -166,7 +184,7 @@ internal sealed partial class ContentRewriter
                 Emit(op);
                 break;
             case "BDC":
-                if (o[1] is PdfName props) _res.Use("Properties", props.Encoded);
+                // Named properties are marked used when the stream is written, and only if the sequence kept its content.
                 _marked.Add(_out?.Open((PdfName)o[0], o[1]));
                 break;
             case "EMC":
@@ -199,13 +217,19 @@ internal sealed partial class ContentRewriter
     /// <summary>In a check, anything still in an area fails the redaction.</summary>
     private void Violation(string what) => throw new RedactionCheckException($"{what} is still in a redacted area.");
 
-    private PdfValue WithoutTextEquivalents(ContentWriter.Opening o)
+    /// <summary>
+    /// The properties a sequence opens with. One that lost content opens with none: its /ActualText, /Alt and /E
+    /// repeat the removed text, and any other entry could too, and what refers to its /MCID, the structure tree, is
+    /// not in the redacted file. An optional content group is left as it is: it says whether the content shows.
+    /// </summary>
+    private PdfValue Opening(ContentWriter.Opening o)
     {
-        PdfDict? dict = o.Properties as PdfDict ?? (o.Properties is PdfName n ? _res.Lookup("Properties", n.Encoded) as PdfDict : null);
-        if (dict is null || !dict.Entries.Any(e => e.Key is "ActualText" or "Alt" or "E")) return o.Properties;
-        var kept = new PdfDict([.. dict.Entries.Where(e => e.Key is not ("ActualText" or "Alt" or "E"))]);
-        if (o.Properties is PdfDict) return kept;
-        return new PdfName(_res.Add("Properties", kept));
+        if (!o.Lost || o.Tag.Encoded == "OC")
+        {
+            if (o.Properties is PdfName used) _res.Use("Properties", used.Encoded);
+            return o.Properties;
+        }
+        return new PdfDict([]);
     }
 
     private bool IsPatternSpace(string name) =>

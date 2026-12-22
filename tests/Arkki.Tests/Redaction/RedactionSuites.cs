@@ -6,5 +6,8 @@ internal static class RedactionSuites
     public static void Run()
     {
         RedactionTextTests.Run();
+        RedactionPathTests.Run();
+        RedactionImageTests.Run();
+        RedactionHostileTests.Run();
     }
 }

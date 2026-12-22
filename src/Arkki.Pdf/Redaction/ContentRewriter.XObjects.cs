@@ -11,6 +11,8 @@ internal sealed partial class ContentRewriter
     private void XObject(ContentOp op)
     {
         string name = ((PdfName)op.Operands[0]).Encoded;
+        // A stencil mask paints with the fill colour, and a form paints with what the state holds.
+        Painted(fill: true, stroke: true);
         if (_res.Lookup("XObject", name) is not PdfStream xobject)
         {
             Changed = true; // paints nothing
@@ -91,9 +93,10 @@ internal sealed partial class ContentRewriter
             if (child.Lost) Remove();
             else Changed = true;
             // What a form saved and did not restore is restored when its painting ends, so nothing needs closing.
+            byte[] data = child.ToArray(); // before the resources: writing settles which are used
             var copy = new PdfDict([.. form.Entries.Where(e => e.Key is not ("Resources" or "DecodeParms" or "Metadata" or "PieceInfo" or "StructParents")),
                 new("Resources", child.Resources.Build())]);
-            return _ctx.Output!.WriteStream(copy, child.ToArray(), "FlateDecode");
+            return _ctx.Output!.WriteStream(copy, data, "FlateDecode");
         }
         finally
         {
@@ -115,6 +118,7 @@ internal sealed partial class ContentRewriter
         }
         if ((dict.Get("CS") ?? dict.Get("ColorSpace")) is PdfName space && space.Encoded is not ("G" or "RGB" or "CMYK" or "I" or "DeviceGray" or "DeviceRGB" or "DeviceCMYK" or "Indexed"))
             _res.Use("ColorSpace", space.Encoded);
+        Painted(fill: true, stroke: false);
         _out?.InlineImage(dict, data);
     }
 

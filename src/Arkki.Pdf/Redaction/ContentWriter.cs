@@ -4,9 +4,10 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Redaction;
 
 /// <summary>
-/// Writes a content stream operation by operation from parsed values. A marked-content sequence's opening is kept
-/// aside until the stream ends, because only then is it known whether the sequence lost content and its
-/// /ActualText, /Alt and /E must go with it.
+/// Writes a content stream operation by operation from parsed values. Two kinds of operation wait until the stream
+/// ends: a marked-content sequence's opening, because only then is it known whether the sequence lost content and its
+/// text must go with it; and the choice of a pattern as colour, which goes when nothing was painted with the pattern,
+/// so the pattern's cells leave the file with the paint that reached an area.
 /// </summary>
 internal sealed class ContentWriter
 {
@@ -20,6 +21,8 @@ internal sealed class ContentWriter
         public PdfValue Properties { get; set; } = properties;
         public bool Lost { get; set; }
     }
+
+    private sealed record PatternChoice(string Op, IReadOnlyList<PdfValue> Operands, string Pattern);
 
     public void Op(string op, IReadOnlyList<PdfValue> operands)
     {
@@ -49,24 +52,46 @@ internal sealed class ContentWriter
     public Opening Open(PdfName tag, PdfValue properties)
     {
         var opening = new Opening(tag, properties);
-        _parts.Add(_current);
-        _parts.Add(opening);
-        _current = new ByteBuf(1024);
+        Aside(opening);
         return opening;
     }
 
-    /// <summary>The stream; <paramref name="properties"/> gives the properties a sequence that lost content opens with.</summary>
-    public byte[] ToArray(Func<Opening, PdfValue> properties)
+    /// <summary>A colour operator that chooses a pattern; it is written only if something is painted with the pattern.</summary>
+    public void ChoosePattern(string op, IReadOnlyList<PdfValue> operands, string pattern) => Aside(new PatternChoice(op, operands, pattern));
+
+    private void Aside(object part)
+    {
+        _parts.Add(_current);
+        _parts.Add(part);
+        _current = new ByteBuf(1024);
+    }
+
+    /// <summary>
+    /// The stream. <paramref name="properties"/> gives the properties each sequence opens with, and
+    /// <paramref name="painted"/> tells whether a pattern was painted with.
+    /// </summary>
+    public byte[] ToArray(Func<Opening, PdfValue> properties, Func<string, bool> painted)
     {
         var all = new ByteBuf(4096);
+        Func<PdfRef, string> noRefs = _ => throw new InvalidDataException("A content stream holds an object reference.");
         foreach (object part in _parts)
         {
-            if (part is ByteBuf b) { all.Bytes(b.Span); continue; }
-            var o = (Opening)part;
-            PdfSerializer.Write(all, o.Tag, _ => "null");
-            all.Sp();
-            PdfSerializer.Write(all, o.Lost ? properties(o) : o.Properties, _ => throw new InvalidDataException("A content stream holds an object reference."));
-            all.Ascii(" BDC\n");
+            switch (part)
+            {
+                case ByteBuf b:
+                    all.Bytes(b.Span);
+                    break;
+                case Opening o:
+                    PdfSerializer.Write(all, o.Tag, noRefs);
+                    all.Sp();
+                    PdfSerializer.Write(all, properties(o), noRefs);
+                    all.Ascii(" BDC\n");
+                    break;
+                case PatternChoice c when painted(c.Pattern):
+                    foreach (PdfValue v in c.Operands) { PdfSerializer.Write(all, v, noRefs); all.Sp(); }
+                    all.Ascii(c.Op).Nl();
+                    break;
+            }
         }
         all.Bytes(_current.Span);
         return all.Span.ToArray();

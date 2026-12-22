@@ -38,6 +38,8 @@ internal sealed class ContentTokenizer(byte[] content, int maxDepth, Func<string
             {
                 if (operands.Count >= MaxOperands) throw new InvalidDataException("A content stream piles up more operands than any operator takes.");
                 operands.Add(_p.ReadObject());
+                // A stray delimiter or unknown keyword inside an operand is read as null here and otherwise elsewhere.
+                if (_p.IsIrregular) throw new InvalidDataException("A content stream has an operand that is malformed.");
                 continue;
             }
             int at = _p.Position;

@@ -89,6 +89,7 @@ internal sealed partial class ContentRewriter
             foreach (ContentOp part in _pathOps) Emit(part);
             if (clip is not null) Emit(clip);
             Emit(op);
+            Painted(fill, stroke);
         }
         else if (_ctx.Checking) Violation("A path");
         else
