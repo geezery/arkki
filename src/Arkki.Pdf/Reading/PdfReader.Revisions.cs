@@ -21,9 +21,9 @@ public sealed partial class PdfReader
     internal int ObjectCount => _xref.Count;
 
     /// <summary>Every number the cross-reference lists, free ones included.</summary>
-    internal IEnumerable<KeyValuePair<int, ObjectEntry>> Entries => _xref.Select(e => new KeyValuePair<int, ObjectEntry>(e.Key, new ObjectEntry(e.Value.Type, e.Value.Offset, e.Value.Index)));
+    internal IEnumerable<KeyValuePair<int, ObjectEntry>> Entries => _xref;
 
-    internal ObjectEntry EntryOf(int number) => _xref.TryGetValue(number, out XrefEntry e) ? new ObjectEntry(e.Type, e.Offset, e.Index) : default;
+    internal ObjectEntry EntryOf(int number) => _xref.GetValueOrDefault(number);
 
     /// <summary>The numbers of the objects in an object stream, in its own order.</summary>
     internal List<int> NumbersIn(int objectStream)
