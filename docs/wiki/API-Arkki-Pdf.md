@@ -444,6 +444,8 @@ Says that what is drawn until `PdfCanvas.EndTag` is a `tag`: a paragraph, a head
 
 **Throws** `InvalidOperationException`: The tag does not belong where it is begun: a table holds rows and rows hold cells, a list holds items and an item holds its label and body.
 
+`PdfTag.Sect`, `PdfTag.Div`, `PdfTag.L`, `PdfTag.LI`, `PdfTag.Table` and `PdfTag.TR` only group other tags. Lines and fills drawn straight into one are decoration, and text is refused with `InvalidOperationException`.
+
 ```csharp
 void ClipRect(double x, double y, double width, double height)
 ```

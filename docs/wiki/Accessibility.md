@@ -117,7 +117,8 @@ canvas.EndTag();
 ```
 
 Tags nest as in the finished document: a `TR` belongs in a `Table`, a `TD` in a
-`TR`, an `LI` in an `L`. What does not fit, and a tag that is never ended,
+`TR`, an `LI` in an `L`. Those, `Sect` and `Div` only group: text drawn straight
+into one is refused, because no reader would say it. What does not fit, and a tag that is never ended,
 throws `InvalidOperationException`. End a line of text with a space when the
 next line goes on with the same paragraph, or the two words will be read as one.
 

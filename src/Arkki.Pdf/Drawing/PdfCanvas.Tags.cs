@@ -46,6 +46,11 @@ public sealed partial class PdfCanvas
     /// The tag does not belong where it is begun: a table holds rows and rows hold cells, a list holds items and an item
     /// holds its label and body.
     /// </exception>
+    /// <remarks>
+    /// <see cref="PdfTag.Sect"/>, <see cref="PdfTag.Div"/>, <see cref="PdfTag.L"/>, <see cref="PdfTag.LI"/>,
+    /// <see cref="PdfTag.Table"/> and <see cref="PdfTag.TR"/> only group other tags. Lines and fills drawn straight into
+    /// one are decoration, and text is refused with <see cref="InvalidOperationException"/>.
+    /// </remarks>
     public void BeginTag(PdfTag tag, string? alt = null)
     {
         if (!Enum.IsDefined(tag)) throw new ArgumentOutOfRangeException(nameof(tag), tag, "Not a tag.");
@@ -218,6 +223,9 @@ public sealed partial class PdfCanvas
     private void Mark(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, double cos = 1, double sin = 0)
     {
         if (!_document.Tagged) return;
+        // Lines and fills in a group are its decoration, but words there would be lost to a reader without a sign.
+        if (_artifacts == 0 && _element is { Groups: true } group && !text.IsWhiteSpace())
+            throw new InvalidOperationException($"Text is drawn straight into a {group.Type} tag, which only groups other tags, so no reader would say it. Begin the tag that holds it (such as P, Lbl, LBody or TD) first, or BeginArtifact when it is decoration.");
         Mark();
         if (_marked is not StructureElement element) return;
         if (!_silent && element.Text is { } heard) heard.Append(text);

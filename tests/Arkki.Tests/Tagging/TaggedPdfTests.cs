@@ -237,6 +237,19 @@ internal static class TaggedPdfTests
 
     private static void ByHand()
     {
+        foreach (PdfTag[] open in new PdfTag[][] { [PdfTag.Sect], [PdfTag.Div], [PdfTag.L], [PdfTag.L, PdfTag.LI], [PdfTag.Table], [PdfTag.Table, PdfTag.TR] })
+        {
+            PdfDocument grouped = New(out TextStyle style);
+            PdfCanvas g = grouped.AddPage(200, 200).Canvas;
+            foreach (PdfTag tag in open) g.BeginTag(tag);
+            g.FillRect(0, 0, 10, 10);
+            Throws<InvalidOperationException>($"text straight into a {open[^1]} is refused, not lost", () => g.Text(style.Font, 10, 10, 10, "words"));
+            Throws<InvalidOperationException>("turned text too", () => g.TextRotated(style.Font, 10, 10, 10, 45, "words"));
+            g.BeginArtifact();
+            g.Text(style.Font, 10, 10, 10, "decoration");
+            g.EndArtifact();
+        }
+
         PdfDocument doc = New(out TextStyle body);
         PdfCanvas c = doc.AddPage(200, 200).Canvas;
         c.Text(body.Font, 10, 10, 10, "loose");
