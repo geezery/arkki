@@ -21,6 +21,7 @@ public sealed partial class PdfDocument
     private readonly List<PdfPage> _pages = [];
     private readonly List<PdfFont> _fonts = [];
     private readonly List<PdfImage> _images = [];
+    private readonly Dictionary<PdfImage, int> _imageIndex = new(ReferenceEqualityComparer.Instance);
     private readonly List<PdfAttachment> _attachments = [];
     private readonly List<double> _opacities = [];
 
@@ -85,8 +86,14 @@ public sealed partial class PdfDocument
     /// <summary>Resource name of an image in this document; registers the image on first use.</summary>
     internal string ImageName(PdfImage image)
     {
-        int index = _images.IndexOf(image);
-        if (index < 0) { _images.Add(image); index = _images.Count - 1; }
+        // A dictionary beside the list: a photo book draws thousands of images, and a search of the list for each
+        // would compare every pair.
+        if (!_imageIndex.TryGetValue(image, out int index))
+        {
+            index = _images.Count;
+            _images.Add(image);
+            _imageIndex.Add(image, index);
+        }
         return "AkI" + (index + 1);
     }
 

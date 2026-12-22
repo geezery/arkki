@@ -20,6 +20,23 @@ internal static class ImageTests
         Orientation();
         ExifByHand();
         Mutations();
+        SharedImages();
+    }
+
+    /// <summary>An image drawn many times, on any page, is written once and keeps the name it got first.</summary>
+    private static void SharedImages()
+    {
+        PdfImage red = PdfImage.Load(PngWriter.Write(4, 4, (x, y) => (255, 0, 0, 255), alpha: false));
+        PdfImage blue = PdfImage.Load(PngWriter.Write(4, 4, (x, y) => (0, 0, 255, 255), alpha: false));
+        var doc = new PdfDocument { Compression = System.IO.Compression.CompressionLevel.NoCompression };
+        PdfCanvas first = doc.AddPage(100, 100).Canvas, second = doc.AddPage(100, 100).Canvas;
+        first.Image(red, 0, 0, 10, 10);
+        first.Image(blue, 20, 0, 10, 10);
+        second.Image(blue, 0, 0, 10, 10);
+        second.Image(red, 20, 0, 10, 10);
+        string pdf = System.Text.Encoding.Latin1.GetString(doc.ToArray());
+        Equal("two images drawn twice are written twice, not four times", 2, pdf.Split("/Subtype /Image").Length - 1);
+        Check("the second page names the images as the first did", pdf.Contains("/AkI2 Do") && pdf.Contains("/AkI1 Do"));
     }
 
     /// <summary>The whole file an image ends up in: two images that decode to the same pixels give the same bytes.</summary>
