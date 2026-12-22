@@ -68,37 +68,103 @@ internal sealed class IncrementalUpdate
     /// Copies a value of another file into this update: every object it refers to gets a new number, once. Returns the
     /// value with its references pointing at the copies.
     /// </summary>
-    public PdfValue Import(PdfReader source, PdfValue value, Dictionary<int, int> copied, int depth = 0)
+    public PdfValue Import(PdfReader source, PdfValue value, Dictionary<int, int> copied)
+    {
+        var references = new List<PdfRef>();
+        References(value, references, 0);
+        Copy(source, references, copied);
+        return Rewrite(value, copied, 0);
+    }
+
+    /// <summary>A stream's dictionary entries, references copied, without /Length (the data is copied as stored).</summary>
+    public string ImportEntries(PdfReader source, PdfStream stream, Dictionary<int, int> copied)
+    {
+        Copy(source, EntryReferences(stream), copied);
+        return Entries(stream, copied);
+    }
+
+    /// <summary>
+    /// Gives every object the references reach a number and a copy. The numbers are handed out depth first, in the
+    /// order the references come, as a copy that called itself for each reference would; a stack of the objects still
+    /// being walked takes the place of those calls, so a chain of thousands of objects each referring to the next
+    /// needs no deep call stack.
+    /// </summary>
+    private void Copy(PdfReader source, List<PdfRef> references, Dictionary<int, int> copied)
+    {
+        var walking = new Stack<Walk>();
+        walking.Push(new Walk(-1, null, references));
+        while (walking.TryPeek(out Walk? top))
+        {
+            if (top.Next == top.References.Count)
+            {
+                // Everything this object refers to has its number now, so the object can be written.
+                walking.Pop();
+                if (top.Target is PdfStream stream) PutStream(top.Id, Entries(stream, copied), stream.Data.Span);
+                else if (top.Target is not null) Put(top.Id, 0, Rewrite(top.Target, copied, 0));
+                continue;
+            }
+            PdfRef r = top.References[top.Next++];
+            // A missing object is left out: Rewrite makes its references null, as it finds no number for them.
+            if (copied.ContainsKey(r.Number) || source.Resolve(r) is not { } target) continue;
+            int id = Reserve();
+            copied[r.Number] = id;
+            List<PdfRef> inner;
+            if (target is PdfStream s) inner = EntryReferences(s);
+            else References(target, inner = [], 0);
+            walking.Push(new Walk(id, target, inner));
+        }
+    }
+
+    /// <summary>An object being copied, the references in it, and how many of them have been followed.</summary>
+    private sealed class Walk(int id, PdfValue? target, List<PdfRef> references)
+    {
+        public int Id { get; } = id;
+        public PdfValue? Target { get; } = target;
+        public List<PdfRef> References { get; } = references;
+        public int Next { get; set; }
+    }
+
+    /// <summary>The references in one value, in the order they are written.</summary>
+    private static void References(PdfValue value, List<PdfRef> into, int depth)
     {
         if (depth > PdfSerializer.MaxDepth) throw new InvalidDataException("Objects are nested too deeply.");
         switch (value)
         {
-            case PdfRef r:
-                if (copied.TryGetValue(r.Number, out int known)) return new PdfOutputRef(known);
-                if (source.Resolve(r) is not { } target) return PdfNull.Instance;
-                int id = Reserve();
-                copied[r.Number] = id;
-                if (target is PdfStream stream) PutStream(id, ImportEntries(source, stream, copied, depth), stream.Data.Span);
-                else Put(id, 0, Import(source, target, copied, depth + 1));
-                return new PdfOutputRef(id);
-            case PdfArray a:
-                return new PdfArray([.. a.Items.Select(i => Import(source, i, copied, depth + 1))]);
-            case PdfDict d:
-                return new PdfDict([.. d.Entries.Select(e => new KeyValuePair<string, PdfValue>(e.Key, Import(source, e.Value, copied, depth + 1)))]);
-            default:
-                return value;
+            case PdfRef r: into.Add(r); break;
+            case PdfArray a: foreach (PdfValue item in a.Items) References(item, into, depth + 1); break;
+            case PdfDict d: foreach (var e in d.Entries) References(e.Value, into, depth + 1); break;
         }
     }
 
-    /// <summary>A stream's dictionary entries, references copied, without /Length (the data is copied as stored).</summary>
-    public string ImportEntries(PdfReader source, PdfStream stream, Dictionary<int, int> copied, int depth = 0)
+    private static List<PdfRef> EntryReferences(PdfStream stream)
+    {
+        var into = new List<PdfRef>();
+        foreach (var e in stream.Entries)
+            if (e.Key != "Length") References(e.Value, into, 1);
+        return into;
+    }
+
+    /// <summary>The value with each reference pointing at its copy, or null where the object is missing.</summary>
+    private static PdfValue Rewrite(PdfValue value, Dictionary<int, int> copied, int depth)
+    {
+        if (depth > PdfSerializer.MaxDepth) throw new InvalidDataException("Objects are nested too deeply.");
+        return value switch
+        {
+            PdfRef r => copied.TryGetValue(r.Number, out int id) ? new PdfOutputRef(id) : PdfNull.Instance,
+            PdfArray a => new PdfArray([.. a.Items.Select(i => Rewrite(i, copied, depth + 1))]),
+            PdfDict d => new PdfDict([.. d.Entries.Select(e => new KeyValuePair<string, PdfValue>(e.Key, Rewrite(e.Value, copied, depth + 1)))]),
+            _ => value,
+        };
+    }
+
+    private static string Entries(PdfStream stream, Dictionary<int, int> copied)
     {
         var b = new ByteBuf(128);
         foreach (var e in stream.Entries)
         {
             if (e.Key == "Length") continue;
             b.Ascii("/").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp();
-            PdfSerializer.Write(b, Import(source, e.Value, copied, depth + 1), MapRef);
+            PdfSerializer.Write(b, Rewrite(e.Value, copied, 1), MapRef);
             b.Sp();
         }
         return Encoding.Latin1.GetString(b.Span);

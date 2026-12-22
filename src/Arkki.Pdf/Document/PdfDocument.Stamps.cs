@@ -9,7 +9,7 @@ public sealed partial class PdfDocument
     /// The new names this document's resources take on an imported page that already uses their usual names;
     /// null for a page without such a clash.
     /// </summary>
-    private Dictionary<string, string>? StampRenames(PdfPage page)
+    internal Dictionary<string, string>? StampRenames(PdfPage page)
     {
         string[] fonts = [.. _fonts.Where(f => f.IsUsed).Select(f => f.ResourceName)];
         string[] xobjects = [.. Enumerable.Range(1, _images.Count).Select(i => "AkI" + i), .. Enumerable.Range(1, _graphics.Count).Select(i => "AkX" + i)];

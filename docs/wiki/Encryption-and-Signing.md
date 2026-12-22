@@ -564,6 +564,22 @@ Give the root of the time-stamping authority among the trusted roots too. When
 roots are given, a timestamp proves a time only if its authority chains to one of
 them: otherwise anyone could make a timestamp with any time in it.
 
+A certificate on hold is a revocation that can be lifted: when a list or OCSP
+answer issued after the one that tells of the hold says the certificate is good,
+it counts as good. A revocation for any other reason stays, whatever is newer.
+An OCSP answer signed by a responder the issuer delegated counts only if the
+responder's certificate was valid when the answer was made.
+
+For files from strangers, `PdfVerificationOptions.ReaderOptions` and
+`PdfSignatureOptions.ReaderOptions` open the file with the application's own
+password and limits (see [[Reading]]), as `PdfReader.Open` does; the verifier
+opens every earlier version of the file with them too. A file over a limit is
+refused with `InvalidDataException`. An encrypted file still cannot be signed.
+
+`HttpRevocationClient` treats an answer longer than 32 MB, or longer than the
+client's `MaxResponseContentBufferSize` when that is lower, as no answer, and
+tries the next address. The client's `Timeout` limits how long a call may take.
+
 ## What "trusted" means in a viewer
 
 A viewer shows a signature as trusted when the certificate comes from a CA it

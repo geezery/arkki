@@ -11,10 +11,13 @@ public sealed partial class PdfReader
     // longer than the file; in a hostile one each can reach over every object after it.
     private long _parseLeft;
 
-    private void CheckOverlap()
+    internal void CheckOverlap()
     {
         if (_parseLeft <= 0) throw new InvalidDataException("The objects of the file overlap: reading them takes many times its size.");
     }
+
+    /// <summary>Counts bytes parsed outside the object store, such as cross-reference sections.</summary>
+    internal void SpendParsing(long bytes) => _parseLeft -= bytes;
 
     /// <summary>What the file was opened with; the limits in it hold for everything read later.</summary>
     internal PdfReaderOptions Options { get; }
@@ -90,7 +93,7 @@ public sealed partial class PdfReader
         _ => true,
     };
 
-    private void CheckObjectCount()
+    internal void CheckObjectCount()
     {
         if (_xref.Count > ReaderLimits.Objects) throw new InvalidDataException($"The file lists more than {ReaderLimits.Objects} objects; it is refused.");
         if (_xref.Count > Options.MaxObjects)

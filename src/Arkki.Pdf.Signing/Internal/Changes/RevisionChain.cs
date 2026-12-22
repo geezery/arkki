@@ -43,7 +43,7 @@ internal static class RevisionChain
         }
         if (SkipWhite(pdf, start) != pdf.Length) throw new CannotJudgeException("there is data after the last end-of-file mark");
         if (updates.Count > 0 && previous < 0) throw new CannotJudgeException("the updates do not go back to the signed version");
-        if (updates.Count > 0 && PdfReader.OpenRevision(pdf.AsMemory(0, from)) is var signed
+        if (updates.Count > 0 && PdfReader.OpenRevision(pdf.AsMemory(0, from), reader.Options) is var signed
             && (signed.WasRebuilt || signed.Sections.Count == 0 || signed.Sections[0].Offset != previous))
             throw new CannotJudgeException("the updates pass over the signed version");
         return updates;

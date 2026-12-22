@@ -12,7 +12,7 @@ namespace Arkki.Pdf.Reading;
 public sealed partial class PdfReader
 {
     private readonly ReadOnlyMemory<byte> _data;
-    private readonly Dictionary<int, XrefEntry> _xref = [];
+    private readonly Dictionary<int, ObjectEntry> _xref = [];
     private readonly Dictionary<int, PdfValue> _cache = [];
     private readonly Dictionary<int, (PdfParser Parser, int[] Offsets, int First)> _objectStreams = [];
     private readonly HashSet<int> _resolving = [];
@@ -116,7 +116,14 @@ public sealed partial class PdfReader
         if (ve > v) Version = Encoding.ASCII.GetString(s[v..ve]);
 
         bool ok = false;
-        try { ok = LoadCrossReference() && LoadPages(); }
+        try
+        {
+            if (new CrossReferenceLoader(this, _xref, _sections).Read() is PdfDict trailer)
+            {
+                _trailer = trailer;
+                ok = LoadPages();
+            }
+        }
         catch (Exception e) when (IsDamage(e)) { }
         if (!ok)
         {
@@ -124,223 +131,44 @@ public sealed partial class PdfReader
             WasRebuilt = true;
             _sections.Clear();
             _xref.Clear(); _cache.Clear(); _objectStreams.Clear(); _objStmNumbers.Clear(); _pages.Clear();
-            RebuildCrossReference();
+            // Decryption set up from the damaged sections is set up again from the trailer the scan finds.
+            _decryptor = null; _encryptNumber = -1;
+            _trailer = new CrossReferenceLoader(this, _xref, _sections).Rebuild();
             if (!LoadPages()) throw new InvalidDataException("The PDF file has no document catalog.");
         }
     }
 
+    /// <summary>Sets up decryption from the /Encrypt of <paramref name="trailer"/>, once; nothing for a file without one.</summary>
+    /// <exception cref="PdfPasswordException">The password does not open the file.</exception>
+    internal void StartDecryption(PdfDict trailer)
+    {
+        if (trailer.Get("Encrypt") is null or PdfNull || _decryptor is not null) return;
+        if (trailer.Get("Encrypt") is PdfRef er) _encryptNumber = er.Number;
+        if (Resolve(trailer.Get("Encrypt")) is not PdfDict enc) throw new InvalidDataException("The encryption dictionary is missing.");
+        byte[] id0 = Resolve(trailer.Get("ID")) is PdfArray ids && ids.Items.Count > 0 && Resolve(ids.Items[0]) is PdfString s0 ? s0.Bytes : [];
+        _decryptor = new Security.Decryptor(enc, id0, _password, Resolve);
+        // Objects read so far were read encrypted; read them again.
+        _cache.Clear();
+        _objectStreams.Clear();
+    }
+
     /// <summary>Damage the reader may work around. A limit the application set is not: it has to reach the application.</summary>
-    private static bool IsDamage(Exception e) =>
+    internal static bool IsDamage(Exception e) =>
         !ReaderLimit.IsLimit(e) && e is InvalidDataException or FormatException or OverflowException or ArgumentException or IndexOutOfRangeException;
 
     private bool LoadPages()
     {
-        if (_trailer.Get("Encrypt") is not (null or PdfNull) && _decryptor is null)
-        {
-            if (_trailer.Get("Encrypt") is PdfRef er) _encryptNumber = er.Number;
-            if (Resolve(_trailer.Get("Encrypt")) is not PdfDict enc) throw new InvalidDataException("The encryption dictionary is missing.");
-            byte[] id0 = Resolve(_trailer.Get("ID")) is PdfArray ids && ids.Items.Count > 0 && Resolve(ids.Items[0]) is PdfString s0 ? s0.Bytes : [];
-            _decryptor = new Security.Decryptor(enc, id0, _password, Resolve);
-            // Objects read so far were read encrypted; read them again.
-            _cache.Clear();
-            _objectStreams.Clear();
-        }
+        StartDecryption(_trailer);
         if (Resolve(_trailer.Get("Root")) is not PdfDict root || root.Get("Pages") is not PdfRef pagesRef) return false;
         CollectPages(pagesRef, new Inherited(null, null, null, null), [], new(ReferenceEqualityComparer.Instance), 0);
         return true;
     }
 
-    private bool LoadCrossReference()
-    {
-        ReadOnlySpan<byte> s = _data.Span;
-        int tail = Math.Max(0, s.Length - 2048);
-        int at = s[tail..].LastIndexOf("startxref"u8);
-        if (at < 0) return false;
-        var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = tail + at + 9 };
-        string token = p.ReadToken();
-        if (!long.TryParse(token, out long offset)) return false;
-
-        var seen = new HashSet<long>();
-        bool first = true;
-        while (offset > 0 && offset < s.Length && seen.Add(offset))
-        {
-            var free = new List<int>();
-            PdfDict trailer = ReadXrefSection((int)offset, free);
-            _sections.Add((offset, trailer));
-            if (first) { _trailer = trailer; first = false; }
-            // A hybrid file's table points to a cross-reference stream with the compressed objects, and calls them free
-            // for programs that cannot read them: what the table says is free counts only after that stream.
-            if (trailer.Get("XRefStm") is PdfNumber stm && seen.Add(stm.LongValue)) ReadXrefSection(stm.IntValue, free);
-            foreach (int number in free) _xref.TryAdd(number, new XrefEntry(0, 0, 0));
-            CheckObjectCount();
-            offset = trailer.Get("Prev") is PdfNumber prev ? prev.LongValue : 0;
-        }
-        return !first;
-    }
-
-    /// <summary>
-    /// Reads one cross-reference section (table or stream) and returns its trailer dictionary. The numbers a table lists as
-    /// free go to <paramref name="free"/>.
-    /// </summary>
-    private PdfDict ReadXrefSection(int offset, List<int> free)
-    {
-        CheckOverlap();
-        var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = offset };
-        if (p.TryReadKeyword("xref"))
-        {
-            while (true)
-            {
-                int saved = p.Position;
-                string startTok = p.ReadToken();
-                if (startTok == "trailer") break;
-                string countTok = p.ReadToken();
-                if (!PdfParser.IsInteger(startTok) || !PdfParser.IsInteger(countTok))
-                {
-                    p.Position = saved;
-                    throw new InvalidDataException("Malformed cross-reference table.");
-                }
-                int start = int.Parse(startTok), count = int.Parse(countTok);
-                // Each entry takes 20 bytes; a count the rest of the file cannot hold is damage, not a reason to allocate.
-                if ((long)count * 18 > _data.Length - p.Position || (long)start + count > int.MaxValue)
-                    throw new InvalidDataException("A cross-reference subsection claims more entries than the file holds.");
-                for (int i = 0; i < count; i++)
-                {
-                    string off = p.ReadToken(), gen = p.ReadToken(), kind = p.ReadToken();
-                    if (kind is not ("n" or "f") || !PdfParser.IsInteger(gen)) throw new InvalidDataException("Malformed cross-reference entry.");
-                    int num = start + i;
-                    if (_xref.ContainsKey(num)) continue; // a newer section already defined it
-                    if (kind == "n" && long.TryParse(off, out long o) && o > 0)
-                        _xref[num] = new XrefEntry(1, o, int.Parse(gen));
-                    else
-                        free.Add(num);
-                    CheckObjectCount();
-                }
-            }
-            PdfValue trailer = p.ReadObject();
-            _parseLeft -= p.Position - offset;
-            return trailer as PdfDict ?? throw new InvalidDataException("Malformed trailer.");
-        }
-
-        // A cross-reference stream (PDF 1.5).
-        p.Position = offset;
-        p.ReadObjectHeader();
-        if (p.ReadObject(allowStream: true) is not PdfStream xs || !xs.IsType("XRef"))
-            throw new InvalidDataException("startxref does not point to a cross-reference section.");
-        _parseLeft -= p.Position - offset;
-        byte[] data = Decode(xs);
-        int[] w = (xs.Get("W") as PdfArray)?.Items.Select(i => (i as PdfNumber)?.IntValue ?? 0).ToArray() ?? [];
-        if (w.Length < 3) throw new InvalidDataException("Cross-reference stream has no valid /W.");
-        int size = (xs.Get("Size") as PdfNumber)?.IntValue ?? 0;
-        List<int> index = (xs.Get("Index") as PdfArray)?.Items.Select(i => (i as PdfNumber)?.IntValue ?? 0).ToList() ?? [0, size];
-        if (w.Take(3).Any(x => x < 0 || x > 8) || w[1] == 0) throw new InvalidDataException("Cross-reference stream has an invalid /W.");
-        int entryLength = w[0] + w[1] + w[2], pos = 0;
-        for (int k = 0; k + 1 < index.Count; k += 2)
-        {
-            for (int i = 0; i < index[k + 1] && pos + entryLength <= data.Length; i++, pos += entryLength)
-            {
-                long type = w[0] == 0 ? 1 : Field(data, pos, w[0]);
-                long f2 = Field(data, pos + w[0], w[1]);
-                long f3 = Field(data, pos + w[0] + w[1], w[2]);
-                int num = index[k] + i;
-                if (_xref.ContainsKey(num)) continue;
-                _xref[num] = type switch
-                {
-                    1 => new XrefEntry(1, f2, (int)f3),
-                    2 => new XrefEntry(2, f2, (int)f3),
-                    _ => new XrefEntry(0, 0, 0),
-                };
-                CheckObjectCount();
-            }
-        }
-        return xs;
-    }
-
-    private static long Field(byte[] data, int pos, int width)
-    {
-        long v = 0;
-        for (int i = 0; i < width; i++) v = (v << 8) | data[pos + i];
-        return v;
-    }
-
-    /// <summary>Recovery for damaged files: finds every "n g obj" and the last trailer or cross-reference stream.</summary>
-    private void RebuildCrossReference()
-    {
-        ReadOnlySpan<byte> s = _data.Span;
-        PdfDict? trailer = null;
-        int pos = 0;
-        while (true)
-        {
-            int rel = s[pos..].IndexOf("obj"u8);
-            if (rel < 0) break;
-            int at = pos + rel;
-            pos = at + 3;
-            if (pos < s.Length && !PdfParser.IsWhite(s[pos]) && !PdfParser.IsDelimiter(s[pos])) continue;
-            // Walk back over "n g " before the keyword.
-            int i = at - 1;
-            while (i >= 0 && PdfParser.IsWhite(s[i])) i--;
-            int genEnd = i + 1;
-            while (i >= 0 && char.IsAsciiDigit((char)s[i])) i--;
-            int genStart = i + 1;
-            if (genStart == genEnd) continue;
-            while (i >= 0 && PdfParser.IsWhite(s[i])) i--;
-            int numEnd = i + 1;
-            while (i >= 0 && char.IsAsciiDigit((char)s[i])) i--;
-            int numStart = i + 1;
-            if (numStart == numEnd || numEnd - numStart > 10) continue;
-            if (!int.TryParse(s[numStart..numEnd], out int num) || !int.TryParse(s[genStart..genEnd], out int gen)) continue;
-            _xref[num] = new XrefEntry(1, numStart, gen); // later definitions win, as in an update
-            CheckObjectCount();
-        }
-
-        // Objects inside object streams, and the trailer. What is written later in the file is newer, so a stream's
-        // version of an object replaces one that stands before the stream.
-        foreach (var (num, place) in _xref.Select(e => (e.Key, e.Value.Offset)).OrderBy(e => e.Offset).ToList())
-        {
-            PdfValue? obj;
-            try { obj = GetObject(num); } catch (Exception e) when (IsDamage(e)) { continue; }
-            if (obj is PdfStream st && st.IsType("ObjStm"))
-            {
-                try
-                {
-                    var (_, offsets, _) = OpenObjectStream(num);
-                    for (int k = 0; k < offsets.Length; k++)
-                    {
-                        int inner = ObjectStreamNumber(num, k);
-                        if (inner == num || (_xref.TryGetValue(inner, out XrefEntry known) && known.Type == 1 && known.Offset > place)) continue;
-                        _xref[inner] = new XrefEntry(2, num, k);
-                        _cache.Remove(inner);
-                        CheckObjectCount();
-                    }
-                }
-                catch (Exception e) when (IsDamage(e)) { }
-            }
-            if (obj is PdfStream xs && xs.IsType("XRef") && xs.Get("Root") is not null) trailer = xs;
-        }
-        int t = s.LastIndexOf("trailer"u8);
-        if (t >= 0)
-        {
-            try
-            {
-                var p = new PdfParser(_data) { MaxDepth = Options.MaxNestingDepth, Position = t + 7 };
-                if (p.ReadObject() is PdfDict d && d.Get("Root") is not null) trailer = d;
-            }
-            catch (Exception e) when (IsDamage(e)) { }
-        }
-        if (trailer is null)
-        {
-            // Last resort: any catalog object.
-            foreach (int num in _xref.Keys)
-            {
-                PdfValue? o;
-                try { o = GetObject(num); } catch (Exception e) when (IsDamage(e)) { continue; }
-                if (o is PdfDict d && d.IsType("Catalog")) { trailer = new PdfDict([new("Root", new PdfRef(num, 0))]); break; }
-            }
-        }
-        _trailer = trailer ?? throw new InvalidDataException("The PDF file is damaged beyond repair: no document catalog was found.");
-    }
-
     private readonly Dictionary<(int Stream, int Index), int> _objStmNumbers = [];
     private int ObjectStreamNumber(int stream, int index) => _objStmNumbers.TryGetValue((stream, index), out int n) ? n : -1;
+
+    /// <summary>Drops an object read before the scan found a newer version of it.</summary>
+    internal void Forget(int number) => _cache.Remove(number);
 
     // ---- Objects -----------------------------------------------------------------------------
 
@@ -352,12 +180,12 @@ public sealed partial class PdfReader
     }
 
     /// <summary>The generation number an object is stored under; 0 for one in an object stream or not in the file.</summary>
-    internal int GenerationOf(int number) => _xref.TryGetValue(number, out XrefEntry e) && e.Type == 1 ? e.Index : 0;
+    internal int GenerationOf(int number) => _xref.TryGetValue(number, out ObjectEntry e) && e.Type == 1 ? e.Index : 0;
 
     internal PdfValue? GetObject(int number)
     {
         if (_cache.TryGetValue(number, out PdfValue? cached)) return cached;
-        if (!_xref.TryGetValue(number, out XrefEntry e) || e.Type == 0) return null;
+        if (!_xref.TryGetValue(number, out ObjectEntry e) || e.Type == 0) return null;
         // A stream whose /Length is another stream, whose /Length is another, and so on for tens of thousands, is
         // read depth first: refused as damage while there is still stack left to throw on.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -479,7 +307,6 @@ public sealed partial class PdfReader
             ? [.. a.Items.Select(i => ((PdfNumber)Resolve(i)!).Value)]
             : null;
 
-    private readonly record struct XrefEntry(byte Type, long Offset, int Index);
 }
 
 /// <summary>A page of a read document, with the attributes it inherits from the page tree.</summary>

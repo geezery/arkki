@@ -64,7 +64,7 @@ They are far above any real document. Those marked "can be tightened" are proper
 | Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
 | Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
 | Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
-| Field names in one signature's lock | 100 000 | Left out | `Forms/FormLocks.cs` |
+| Field names in one signature's lock | 100 000 | Refused (`InvalidDataException`) | `Forms/FormLocks.cs` |
 
 ### Fonts, pictures and templates
 
@@ -91,7 +91,8 @@ pictures you take from strangers.
 | Updates after the first signature | 500 | `LaterChanges` is `Unknown` | `Internal/Changes/RevisionChain.cs` |
 | Updates times objects | 5 000 000 | `Unknown` | `Internal/Changes/RevisionChain.cs` |
 | Steps in judging one update | 3 000 000 | `Unknown` | `Internal/Changes/UpdateJudge.cs` |
-| Certificates, lists and responses, of each kind, in the file | 2 000 | Left out | `Internal/SignatureStore.cs` |
+| Certificates, lists and responses, of each kind, in the file | 2 000 | Left out, and said in `Problem` | `Internal/SignatureStore.cs` |
+| One answer downloaded by `HttpRevocationClient` | 32 MB, or the client's `MaxResponseContentBufferSize` when lower | No answer | `HttpRevocationClient.cs` |
 
 ## Process files from the internet
 

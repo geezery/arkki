@@ -42,6 +42,7 @@ internal static class SignatureTrapTests
         Generations(pki);
         GroupName(pki);
         BoxNotANumber(pki);
+        ApplicationLimits(pki, plain);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -195,6 +196,11 @@ internal static class SignatureTrapTests
             && locks.For($"other{i}") is null && i % 2 == 0).ToString()));
         Equal("a name of a million dots", "True", Within(() => (locks.For(new string('.', 1_000_000)) is null).ToString()));
         Check("a name that only begins alike is not locked", locks.For("group1x") is null && locks.For("group1") is not null && locks.For("group1.x") is not null);
+
+        // One name more is refused rather than cut: the field left out would be one a fill could change.
+        Equal("a lock of more than a hundred thousand names is refused", "InvalidDataException", Fails(() => FormLocks.Read(PdfReader.Open(HandMadePdf.Build(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", HandMadePdf.Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",
+            $"<< /FT /Sig /T (s) /V << /Reference [<< /TransformMethod /FieldMDP /TransformParams << /Action /Include /Fields [{names} (last)] >> >>] >> >>")))));
     }
 
     /// <summary>One signature named by thousands of fields: each would be hashed and checked again.</summary>
@@ -269,6 +275,19 @@ internal static class SignatureTrapTests
             PdfValue list = ((PdfArray)store.Get("CRLs")!).Items[0];
             u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", IncrementalUpdate.With(store, "CRLs", new PdfArray([.. Enumerable.Repeat(list, 2000)]))));
         }))).ToRevocationData().Crls.Count);
+
+        // The signer's list after two thousand names of something else: what is left out is said, not only missed.
+        byte[] two = WithStore(stamped, "", "not a list"u8.ToArray(), pki.Crl());
+        byte[] cut = Update(two, u =>
+        {
+            var store = (PdfDict)u.Reader.Resolve(u.Catalog.Get("DSS"))!;
+            var lists = ((PdfArray)store.Get("CRLs")!).Items;
+            u.SetCatalog(IncrementalUpdate.With(u.Catalog, "DSS", IncrementalUpdate.With(store, "CRLs", new PdfArray([.. Enumerable.Repeat(lists[0], 2000), lists[1]]))));
+        });
+        PdfSignatureInfo told = PdfSignatureVerifier.Verify(cut, roots).Single();
+        Check("a store over the limit is told in the result", told.Revocation != PdfRevocationStatus.Good && told.Problem == Arkki.Pdf.Signing.Internal.Dss.CutProblem, told.Problem);
+        PdfSignatureInfo whole = PdfSignatureVerifier.Verify(two, roots).Single();
+        Check("a store within the limit tells nothing", whole.Revocation == PdfRevocationStatus.Good && whole.Problem is null, whole.Problem);
     }
 
     /// <summary>An old list, from before the certificate was revoked, beside the one that tells of it.</summary>
@@ -355,6 +374,37 @@ internal static class SignatureTrapTests
         byte[] lt = Wait(PdfSigner.AddValidationDataAsync(WithStore(stamped, "/VRI << /ABCD << /TU (D:20261221) >> >>"), pki.Revocation(), roots));
         PdfReader r = PdfReader.Open(lt);
         Check("the store's /VRI is kept", ((PdfDict)r.Resolve(r.Catalog!.Get("DSS"))!).Get("VRI") is PdfDict { Entries.Count: 1 });
+    }
+
+    /// <summary>The application's own limits and password reach the file the verifier and the signer open, and every version of it.</summary>
+    private static void ApplicationLimits(TestPki pki, byte[] plain)
+    {
+        var tight = new PdfReaderOptions { MaxObjects = 3 };
+        Check("by default the signed file verifies", PdfSignatureVerifier.Verify(plain).Single().IsIntact);
+        Equal("verifying within the application's limits", "InvalidDataException",
+            Fails(() => Wait(PdfSignatureVerifier.VerifyAsync(plain, new PdfVerificationOptions { ReaderOptions = tight }))));
+        Equal("signing within the application's limits", "InvalidDataException",
+            Fails(() => PdfSigner.Sign(SigningTests.SampleDocument(), pki.Signer, new PdfSignatureOptions { ReaderOptions = tight })));
+        Check("signing with options that set nothing", PdfSignatureVerifier.Verify(PdfSigner.Sign(SigningTests.SampleDocument(), pki.Signer,
+            new PdfSignatureOptions { ReaderOptions = new PdfReaderOptions() })).Single().IsIntact);
+
+        // A page nested deeper than the application allows, signed, and then replaced: only the signed version has it.
+        byte[] deep = PdfSigner.Sign(HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Extra [[[[[[1]]]]]] >>"), pki.Signer);
+        byte[] flattened = Update(deep, u => u.Put(3, 0, new PdfDict([.. ((PdfDict)u.Reader.GetObject(3)!).Entries.Where(e => e.Key != "Extra")])));
+        var shallow = new PdfVerificationOptions { ReaderOptions = new PdfReaderOptions { MaxNestingDepth = 4 } };
+        Equal("without limits the change is judged", PdfLaterChanges.NotPermitted, PdfSignatureVerifier.Verify(flattened).Single().LaterChanges);
+        Check("the file as it is now is within the limit", PdfReader.Open(flattened, shallow.ReaderOptions!).PageCount == 1);
+        Equal("the versions before a change keep the application's limits", "InvalidDataException", Fails(() => Wait(PdfSignatureVerifier.VerifyAsync(flattened, shallow))));
+
+        var doc = new PdfDocument { Encryption = new PdfEncryption("pw", "owner") };
+        doc.AddPage().AddSignatureField("s", 10, 10, 100, 40);
+        byte[] locked = doc.ToArray();
+        var withPassword = new PdfReaderOptions { Password = "pw" };
+        Equal("verifying an encrypted file without its password", "PdfPasswordException", Fails(() => PdfSignatureVerifier.Verify(locked)));
+        Equal("verifying an encrypted file with its password", 0, Wait(PdfSignatureVerifier.VerifyAsync(locked, new PdfVerificationOptions { ReaderOptions = withPassword })).Count);
+        Equal("signing an encrypted file with its password is still refused", "NotSupportedException",
+            Fails(() => PdfSigner.Sign(locked, pki.Signer, new PdfSignatureOptions { FieldName = "s", ReaderOptions = withPassword })));
     }
 
     /// <summary>A field whose object has a generation of its own is replaced under the same one, or nothing refers to it any more.</summary>

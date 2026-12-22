@@ -30,6 +30,36 @@ internal static class PdfReaderTests
             "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", "<< /Length 2147483647 >>\nstream\nBT (Hi) Tj ET\nendstream")).ExtractText(0));
         HybridFile();
         NewestVersionAfterRebuild();
+        RebuiltEncryptedObjectStream();
+    }
+
+    /// <summary>
+    /// A damaged encrypted file whose catalog and pages are in an object stream: the scan can read the stream only after
+    /// it has set up decryption from the trailer.
+    /// </summary>
+    private static void RebuiltEncryptedObjectStream()
+    {
+        byte[] id = [.. Enumerable.Range(1, 16).Select(i => (byte)i)];
+        var encryptor = new PdfEncryption("user", "owner").CreateEncryptor(id, 3);
+        string[] inside = ["<< /Type /Catalog /Pages 5 0 R >>", "<< /Type /Pages /Kids [6 0 R] /Count 1 >>", "<< /Type /Page /Parent 5 0 R /MediaBox [0 0 200 100] >>"];
+        var header = new StringBuilder();
+        int offset = 0;
+        for (int i = 0; i < inside.Length; i++) { header.Append($"{4 + i} {offset} "); offset += inside[i].Length + 1; }
+        string plain = header + string.Join(" ", inside) + " ";
+        byte[] data = encryptor.EncryptData(Encoding.Latin1.GetBytes(plain));
+
+        var file = new MemoryStream();
+        void Text(string s) => file.Write(Encoding.Latin1.GetBytes(s));
+        Text($"%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N 3 /First {header.Length} /Length {data.Length} >>\nstream\n");
+        file.Write(data);
+        Text("\nendstream\nendobj\n3 0 obj\n");
+        file.Write(encryptor.Dictionary);
+        string hex = Convert.ToHexString(id);
+        Text($"\nendobj\ntrailer\n<< /Size 7 /Root 4 0 R /Encrypt 3 0 R /ID [<{hex}> <{hex}>] >>\nstartxref\n999999\n%%EOF\n");
+
+        PdfReader reader = PdfReader.Open(file.ToArray(), "user");
+        Check("rebuilt encrypted file: the pages in its object stream are found", reader.WasRebuilt && reader.PageCount == 1 && reader.GetPageSize(0) == (200, 100));
+        Throws<PdfPasswordException>("rebuilt encrypted file: a wrong password still fails", () => PdfReader.Open(file.ToArray(), "wrong"));
     }
 
     /// <summary>

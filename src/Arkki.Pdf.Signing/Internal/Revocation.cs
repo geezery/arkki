@@ -122,6 +122,12 @@ internal sealed class Crl
     public byte[] Issuer { get; private set; } = [];
     public Dictionary<BigInteger, DateTimeOffset> Revoked { get; } = [];
 
+    /// <summary>The certificates of <see cref="Revoked"/> that are only on hold (certificateHold, removeFromCRL): a hold can be lifted.</summary>
+    public HashSet<BigInteger> Held { get; } = [];
+
+    /// <summary>When the list was issued.</summary>
+    public DateTimeOffset ThisUpdate { get; private set; }
+
     public static Crl? TryParse(byte[] der)
     {
         var crl = new Crl();
@@ -132,7 +138,7 @@ internal sealed class Crl
             if (tbs.PeekTag().HasSameClassAndValue(Asn1Tag.Integer)) tbs.ReadInteger(); // version
             tbs.ReadSequence(); // signature algorithm
             crl.Issuer = tbs.ReadEncodedValue().ToArray();
-            X509Signature.ReadTime(tbs); // thisUpdate
+            crl.ThisUpdate = X509Signature.ReadTime(tbs);
             if (tbs.HasData && (tbs.PeekTag().HasSameClassAndValue(Asn1Tag.UtcTime) || tbs.PeekTag().HasSameClassAndValue(Asn1Tag.GeneralizedTime)))
                 X509Signature.ReadTime(tbs); // nextUpdate
             if (tbs.HasData && tbs.PeekTag().HasSameClassAndValue(Asn1Tag.Sequence))
@@ -143,6 +149,7 @@ internal sealed class Crl
                     AsnReader entry = revoked.ReadSequence();
                     BigInteger serial = entry.ReadInteger();
                     crl.Revoked[serial] = X509Signature.ReadTime(entry);
+                    if (entry.HasData && IsHold(entry.ReadSequence())) crl.Held.Add(serial);
                 }
             }
             return tbs.HasData && !crl.ReadScope(tbs.ReadSequence(Extensions).ReadSequence()) ? null : crl;
@@ -151,6 +158,20 @@ internal sealed class Crl
     }
 
     private static readonly Asn1Tag Extensions = new(TagClass.ContextSpecific, 0, isConstructed: true);
+
+    /// <summary>True when an entry's extensions give its reason as certificateHold (6) or removeFromCRL (8).</summary>
+    private static bool IsHold(AsnReader extensions)
+    {
+        while (extensions.HasData)
+        {
+            AsnReader extension = extensions.ReadSequence();
+            string oid = extension.ReadObjectIdentifier();
+            if (extension.PeekTag().HasSameClassAndValue(Asn1Tag.Boolean)) extension.ReadBoolean();
+            byte[] value = extension.ReadOctetString();
+            if (oid == "2.5.29.21") return new AsnReader(value, AsnEncodingRules.BER).ReadEnumeratedBytes().Span is [6] or [8]; // reasonCode
+        }
+        return false;
+    }
 
     /// <summary>
     /// Reads which certificates the list is about. False when it cannot be used: it holds only changes to another list,
@@ -215,10 +236,17 @@ internal sealed class OcspResponse
     private string _algorithm = "";
     private byte[] _signature = [];
 
-    public sealed record Single(string HashOid, byte[] NameHash, byte[] KeyHash, BigInteger Serial, int Status, DateTimeOffset? RevokedAt);
+    /// <summary>
+    /// One answer: its status (0 good, 1 revoked, 2 unknown), when it was revoked and whether only on hold (certificateHold),
+    /// and when the answer was true (its thisUpdate).
+    /// </summary>
+    public sealed record Single(string HashOid, byte[] NameHash, byte[] KeyHash, BigInteger Serial, int Status, DateTimeOffset? RevokedAt, bool Hold, DateTimeOffset ThisUpdate);
 
     public List<Single> Responses { get; } = [];
     public List<X509Certificate2> Certificates { get; } = [];
+
+    /// <summary>When the responder signed the response: the time a delegated responder's certificate must be valid at.</summary>
+    public DateTimeOffset ProducedAt { get; private set; }
 
     /// <summary>The request for one certificate's status, naming it by SHA-1 hashes of its issuer as every responder accepts.</summary>
     public static byte[] BuildRequest(X509Certificate2 certificate, X509Certificate2 issuer)
@@ -265,7 +293,7 @@ internal sealed class OcspResponse
             AsnReader data = new AsnReader(response._toBeSigned, AsnEncodingRules.BER).ReadSequence();
             if (data.PeekTag().HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true))) data.ReadEncodedValue(); // version
             data.ReadEncodedValue(); // responderID
-            data.ReadGeneralizedTime(); // producedAt
+            response.ProducedAt = data.ReadGeneralizedTime();
             AsnReader responses = data.ReadSequence();
             while (responses.HasData)
             {
@@ -276,9 +304,19 @@ internal sealed class OcspResponse
                 BigInteger serial = id.ReadInteger();
                 Asn1Tag status = single.PeekTag();
                 DateTimeOffset? revokedAt = null;
+                bool hold = false;
                 if (status.TagValue == 1)
-                    revokedAt = single.ReadSequence(new Asn1Tag(TagClass.ContextSpecific, 1, isConstructed: true)).ReadGeneralizedTime();
-                response.Responses.Add(new Single(hash, nameHash, keyHash, serial, status.TagValue, revokedAt));
+                {
+                    AsnReader info = single.ReadSequence(new Asn1Tag(TagClass.ContextSpecific, 1, isConstructed: true));
+                    revokedAt = info.ReadGeneralizedTime();
+                    var reason = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
+                    if (info.HasData && info.PeekTag().HasSameClassAndValue(reason))
+                        hold = info.ReadSequence(reason).ReadEnumeratedBytes().Span is [6] or [8]; // certificateHold, removeFromCRL
+                }
+                else single.ReadEncodedValue();
+                // An answer without its own time is taken as true when the response was made.
+                DateTimeOffset thisUpdate = single.HasData && single.PeekTag().HasSameClassAndValue(Asn1Tag.GeneralizedTime) ? single.ReadGeneralizedTime() : response.ProducedAt;
+                response.Responses.Add(new Single(hash, nameHash, keyHash, serial, status.TagValue, revokedAt, hold, thisUpdate));
             }
             return response;
         }
@@ -287,15 +325,18 @@ internal sealed class OcspResponse
 
     /// <summary>
     /// True when the response is signed by the issuer itself or by a responder the issuer delegated: a certificate the
-    /// issuer signed that is marked for OCSP signing.
+    /// issuer signed that is marked for OCSP signing and was valid when the response was made. An expired responder's
+    /// key may be anyone's by now.
     /// </summary>
     public bool IsFrom(X509Certificate2 issuer)
     {
         if (X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, issuer)) return true;
+        DateTime made = ProducedAt.UtcDateTime;
         foreach (X509Certificate2 responder in Certificates)
         {
             bool delegated = responder.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(e => e.EnhancedKeyUsages.Cast<Oid>().Any(o => o.Value == OcspSigning));
-            if (delegated && X509Signature.Issued(issuer, responder) && X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, responder)) return true;
+            bool valid = responder.NotBefore.ToUniversalTime() <= made && made <= responder.NotAfter.ToUniversalTime();
+            if (delegated && valid && X509Signature.Issued(issuer, responder) && X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, responder)) return true;
         }
         return false;
     }
@@ -341,25 +382,44 @@ internal sealed class RevocationData
     /// The status of a certificate at a moment. A certificate revoked after a moment that a timestamp proves was still
     /// good when it signed; without that proof a later revocation counts, because the claimed time could be a lie. A file
     /// may hold a list from before the revocation beside the one that tells of it: one that says revoked is enough.
+    /// A hold is the exception, because it can be lifted: an answer issued after the one that tells of the hold and
+    /// saying good lifts it. A revocation for any other reason stays whatever is newer.
     /// </summary>
     public (CertificateStatus Status, DateTimeOffset? RevokedAt) Check(X509Certificate2 certificate, X509Certificate2 issuer, DateTimeOffset at, bool timeProven)
     {
         bool good = false;
+        DateTimeOffset? newestGood = null; // when the newest answer that says good was issued
+        var holds = new List<(DateTimeOffset Issued, DateTimeOffset RevokedAt)>();
         foreach (OcspResponse ocsp in Ocsps)
         {
             if (ocsp.Find(certificate, issuer) is not { } answer || !ocsp.IsFrom(issuer)) continue;
-            if (answer.Status == 1 && Counts(answer.RevokedAt ?? at)) return (CertificateStatus.Revoked, answer.RevokedAt ?? at);
+            if (answer.Status == 1 && Counts(answer.RevokedAt ?? at))
+            {
+                if (!answer.Hold) return (CertificateStatus.Revoked, answer.RevokedAt ?? at);
+                holds.Add((answer.ThisUpdate, answer.RevokedAt ?? at));
+                continue;
+            }
+            if (answer.Status == 0) Good(answer.ThisUpdate);
             good |= answer.Status is 0 or 1;
         }
         BigInteger serial = X509Signature.Serial(certificate);
         foreach (Crl crl in Crls)
         {
             if (!crl.Covers(certificate) || !crl.IsFrom(issuer)) continue;
-            if (crl.Revoked.TryGetValue(serial, out DateTimeOffset when) && Counts(when)) return (CertificateStatus.Revoked, when);
+            if (crl.Revoked.TryGetValue(serial, out DateTimeOffset when) && Counts(when))
+            {
+                if (!crl.Held.Contains(serial)) return (CertificateStatus.Revoked, when);
+                holds.Add((crl.ThisUpdate, when));
+                continue;
+            }
+            if (!crl.Revoked.ContainsKey(serial)) Good(crl.ThisUpdate);
             good = true;
         }
+        foreach (var (issued, revokedAt) in holds)
+            if (newestGood is not { } lifted || lifted <= issued) return (CertificateStatus.Revoked, revokedAt);
         return (good ? CertificateStatus.Good : CertificateStatus.Unknown, null);
 
         bool Counts(DateTimeOffset when) => !timeProven || when <= at;
+        void Good(DateTimeOffset issued) { if (newestGood is not { } known || issued > known) newestGood = issued; }
     }
 }

@@ -2,19 +2,6 @@ using System.Text;
 
 namespace Arkki.Pdf.Barcodes;
 
-/// <summary>How much of a QR code may be damaged and still read; higher levels make a larger symbol.</summary>
-public enum QrErrorCorrection
-{
-    /// <summary>About 7 % may be damaged.</summary>
-    L,
-    /// <summary>About 15 % may be damaged.</summary>
-    M,
-    /// <summary>About 25 % may be damaged.</summary>
-    Q,
-    /// <summary>About 30 % may be damaged.</summary>
-    H,
-}
-
 /// <summary>
 /// QR code encoder (ISO/IEC 18004), versions 1 to 40. The text goes in one segment: numeric or
 /// alphanumeric mode when every character allows it, otherwise UTF-8 bytes. The smallest version
@@ -24,6 +11,10 @@ public enum QrErrorCorrection
 public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBarcodeSymbology
 {
     private const string Alphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+    private const int MaxCharacters = 7089;
+
+    // The field x⁸+x⁴+x³+x²+1, with roots α⁰ … αⁿ⁻¹.
+    private static readonly ReedSolomon Correction = new(0x11D, firstRoot: 1);
 
     // Error correction codewords per block and number of blocks, by level (L, M, Q, H) and version.
     private static readonly byte[][] EcPerBlock =
@@ -49,6 +40,9 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
     public BarcodeMatrix Encode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // The largest symbol holds 7 089 digits, and no mode packs characters tighter, so a longer text cannot fit:
+        // it is refused before millions of characters are turned into bits.
+        if (text.Length > MaxCharacters) throw new ArgumentException("Text is too long for a QR code at any error correction level.", nameof(text));
         var (mode, data, count) = Segment(text);
         int lvl = (int)Level;
         int version = 1;
@@ -129,7 +123,7 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
         int blockCount = Blocks[lvl][version], ecLength = EcPerBlock[lvl][version];
         int raw = RawCodewords(version);
         int shortBlocks = blockCount - raw % blockCount, shortLength = raw / blockCount;
-        byte[] generator = ReedSolomon.Generator(ecLength);
+        byte[] generator = Correction.Generator(ecLength);
 
         // Every block is stored at the long length; a short block has a gap at its last data
         // position, which interleaving skips.
@@ -141,7 +135,7 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
             k += dataLength;
             blocks[i] = new byte[shortLength + 1];
             block.CopyTo(blocks[i], 0);
-            ReedSolomon.Remainder(block, generator).CopyTo(blocks[i], shortLength + 1 - ecLength);
+            Correction.Remainder(block, generator).CopyTo(blocks[i], shortLength + 1 - ecLength);
         }
 
         var result = new byte[raw];
@@ -371,51 +365,6 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
                 if (c != FinderLike[10 - k]) backward = false;
             }
             return forward || backward;
-        }
-    }
-
-    private static class ReedSolomon
-    {
-        private static int Multiply(int x, int y)
-        {
-            int z = 0;
-            for (int i = 7; i >= 0; i--)
-            {
-                z = (z << 1) ^ ((z >> 7) * 0x11D);
-                z ^= (y >> i & 1) * x;
-            }
-            return z;
-        }
-
-        /// <summary>Generator polynomial with roots α^0 … α^(degree−1), leading coefficient left out.</summary>
-        public static byte[] Generator(int degree)
-        {
-            var result = new byte[degree];
-            result[degree - 1] = 1;
-            int root = 1;
-            for (int i = 0; i < degree; i++)
-            {
-                for (int j = 0; j < degree; j++)
-                {
-                    result[j] = (byte)Multiply(result[j], root);
-                    if (j + 1 < degree) result[j] ^= result[j + 1];
-                }
-                root = Multiply(root, 2);
-            }
-            return result;
-        }
-
-        public static byte[] Remainder(byte[] data, byte[] generator)
-        {
-            var result = new byte[generator.Length];
-            foreach (byte b in data)
-            {
-                int factor = b ^ result[0];
-                Array.Copy(result, 1, result, 0, result.Length - 1);
-                result[^1] = 0;
-                for (int i = 0; i < result.Length; i++) result[i] ^= (byte)Multiply(generator[i], factor);
-            }
-            return result;
         }
     }
 

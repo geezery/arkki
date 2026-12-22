@@ -9,8 +9,11 @@ public sealed partial class PdfReader
 
     private readonly List<(long Offset, PdfDict Trailer)> _sections = [];
 
-    /// <summary>Opens the first bytes of a file as the file they were, sharing the memory.</summary>
-    internal static PdfReader OpenRevision(ReadOnlyMemory<byte> data) => OpenCore(data, PdfReaderOptions.Default);
+    /// <summary>
+    /// Opens the first bytes of a file as the file they were, sharing the memory, with the password and limits the
+    /// whole file was opened with.
+    /// </summary>
+    internal static PdfReader OpenRevision(ReadOnlyMemory<byte> data, PdfReaderOptions options) => OpenCore(data, options);
 
     /// <summary>True when the cross-reference was unusable and the objects were found by scanning: what the file says is then a guess.</summary>
     internal bool WasRebuilt { get; private set; }
@@ -21,9 +24,9 @@ public sealed partial class PdfReader
     internal int ObjectCount => _xref.Count;
 
     /// <summary>Every number the cross-reference lists, free ones included.</summary>
-    internal IEnumerable<KeyValuePair<int, ObjectEntry>> Entries => _xref.Select(e => new KeyValuePair<int, ObjectEntry>(e.Key, new ObjectEntry(e.Value.Type, e.Value.Offset, e.Value.Index)));
+    internal IEnumerable<KeyValuePair<int, ObjectEntry>> Entries => _xref;
 
-    internal ObjectEntry EntryOf(int number) => _xref.TryGetValue(number, out XrefEntry e) ? new ObjectEntry(e.Type, e.Offset, e.Index) : default;
+    internal ObjectEntry EntryOf(int number) => _xref.GetValueOrDefault(number);
 
     /// <summary>The numbers of the objects in an object stream, in its own order.</summary>
     internal List<int> NumbersIn(int objectStream)

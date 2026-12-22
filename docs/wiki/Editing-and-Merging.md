@@ -83,6 +83,10 @@ byte[] combined = doc.ToArray();
 Pages keep their content, resources and annotations exactly; nothing is
 re-rendered.
 
+The forms of merged files become one form. When two of them use one font name
+for different fonts, the later font gets a name of its own and its fields keep
+typing in it; the same font under the same name is stored once.
+
 ## Bookmarks, links and attachments
 
 ```csharp

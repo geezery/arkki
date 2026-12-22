@@ -1,20 +1,40 @@
-# What's new in 1.2 and 1.2.1
+# What's new in 1.2
 
-Arkki 1.2.0 is about the whole life of a document: reading what others send,
+Arkki 1.2, released as 1.2.2, is about the whole life of a document: reading what others send,
 signing in turns, writing any language into forms, laying out reports, and
 keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
 grew. Signing and verification change on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
 
-## 1.2.1: completing 1.2
+## An audit of the whole library
 
-1.2.1 adds API under a patch number on purpose: it completes the layout and
-template work of 1.2.0 and breaks nothing. A corpus of documents in the test
-suite, compiled against the 1.1.0 source as well, proves that a document or
-template using nothing new is written byte for byte as before.
+Before the release every part of the library was audited for hangs, crashes,
+wrong answers and code that is hard to change: 63 problems were found and 60
+fixed. Besides the fixes listed under Security and Fixed in the changelog:
 
-| New in 1.2.1 | What it does | Guide |
+| From the audit | What it does | Guide |
+|---|---|---|
+| `PdfVerificationOptions.ReaderOptions`, `PdfSignatureOptions.ReaderOptions` | The verifier and the signer open a file with the application's password and limits | [[Encryption and Signing]] |
+| Revocation | A lifted hold counts as good, a delegated responder only while it is valid, a download stops at 32 MB | [[Encryption and Signing]] |
+| Damaged encrypted files | Rebuilt even when their objects are in object streams; old passwords with € or – open | [[Reading]] |
+| Merged forms | Two forms with one font name for different fonts keep both fonts | [[Editing and Merging]] |
+| Source | Each public type in a file of its own, no library file over 500 lines, tests that check both | |
+
+Three small changes of behaviour, each refusing what was wrong before: a form
+lock naming more than 100 000 fields is refused instead of cut,
+`BarcodeMatrix[x, y]` outside the symbol throws, and a QR text longer than any
+symbol holds is refused before it is encoded. See the
+[changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for the
+whole list.
+
+## Stripes, font roles and themes as data
+
+A corpus of documents in the test suite, compiled against the 1.1.0 source as
+well, proves that a document or template using nothing new is written byte for
+byte as before.
+
+| New | What it does | Guide |
 |---|---|---|
 | `Table.Stripes`, `RowStripes` | Alternating row backgrounds, counted over pages and in each group | [[Tables]] |
 | `TemplateTheme.SetFont`, `"font": "@role"` | Font roles in a theme | [[Templates]] |
@@ -113,7 +133,7 @@ data and document timestamps is still allowed. If your application signs
 files it receives, catch the exception and tell the user why the file cannot
 be signed.
 
-1.2.0 also closes holes in signature verification that 1.0 and 1.1 have, so
+1.2 also closes holes in signature verification that 1.0 and 1.1 have, so
 some files 1.1 called valid are no longer. The most serious is a forged file
 that 1.1 reported as intact and whole while it showed pages nobody signed; see
 the [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md),
