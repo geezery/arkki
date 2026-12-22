@@ -196,6 +196,11 @@ internal static class SignatureTrapTests
             && locks.For($"other{i}") is null && i % 2 == 0).ToString()));
         Equal("a name of a million dots", "True", Within(() => (locks.For(new string('.', 1_000_000)) is null).ToString()));
         Check("a name that only begins alike is not locked", locks.For("group1x") is null && locks.For("group1") is not null && locks.For("group1.x") is not null);
+
+        // One name more is refused rather than cut: the field left out would be one a fill could change.
+        Equal("a lock of more than a hundred thousand names is refused", "InvalidDataException", Fails(() => FormLocks.Read(PdfReader.Open(HandMadePdf.Build(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", HandMadePdf.Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",
+            $"<< /FT /Sig /T (s) /V << /Reference [<< /TransformMethod /FieldMDP /TransformParams << /Action /Include /Fields [{names} (last)] >> >>] >> >>")))));
     }
 
     /// <summary>One signature named by thousands of fields: each would be hashed and checked again.</summary>
