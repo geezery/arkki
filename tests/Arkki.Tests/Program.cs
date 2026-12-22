@@ -36,6 +36,13 @@ if (args is ["--perf"])
     return Assert.Failed == 0 ? 0 : 1;
 }
 
+if (args is ["--redaction"])
+{
+    RedactionSuites.Run();
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
 // Library
 Code128Tests.Run();
 BarcodeTests.Run();
@@ -126,6 +133,9 @@ FacturXTests.Run();
 
 // The report sample
 ReportSampleTests.Run();
+
+// Secure redaction
+RedactionSuites.Run();
 
 // The house rules that can be read off the source
 SourceRuleTests.Run();
