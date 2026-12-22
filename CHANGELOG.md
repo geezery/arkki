@@ -3,8 +3,6 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
-
 ## [1.2.2] - 2026-12-22
 
 The first 1.2 release; 1.2.0 and 1.2.1 were prepared but never published, and everything they hold is here.
