@@ -9,11 +9,25 @@ lists every change.
 
 ## 1.2.2: an audit of the whole library
 
-1.2.2 adds nothing and changes no public API or written byte. Every part of the
-library was audited for hangs, crashes, wrong answers and code that is hard to
-change. The fixes went into 1.2.0, so that the first 1.2 release already has
-them; 1.2.2 keeps the rest: each public type in a file of its own, no library
-file over 500 lines, and tests that check both.
+Every part of the library was audited for hangs, crashes, wrong answers and
+code that is hard to change. The fixes for bugs that 1.2.0 would otherwise have
+shipped went into 1.2.0, so that the first 1.2 release already has them.
+1.2.2 has the rest:
+
+| In 1.2.2 | What it does | Guide |
+|---|---|---|
+| `PdfVerificationOptions.ReaderOptions`, `PdfSignatureOptions.ReaderOptions` | The verifier and the signer open a file with the application's password and limits | [[Encryption and Signing]] |
+| Revocation | A lifted hold counts as good, a delegated responder only while it is valid, a download stops at 32 MB | [[Encryption and Signing]] |
+| Damaged encrypted files | Rebuilt even when their objects are in object streams; old passwords with € or – open | [[Reading]] |
+| Merged forms | Two forms with one font name for different fonts keep both fonts | [[Editing and Merging]] |
+| Source | Each public type in a file of its own, no library file over 500 lines, tests that check both | |
+
+Three small changes of behaviour, each refusing what was wrong before: a form
+lock naming more than 100 000 fields is refused instead of cut,
+`BarcodeMatrix[x, y]` outside the symbol throws, and a QR text longer than any
+symbol holds is refused before it is encoded. See the
+[changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for the
+whole list.
 
 ## 1.2.1: completing 1.2
 

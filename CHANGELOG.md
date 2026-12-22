@@ -8,16 +8,52 @@ project uses [semantic versioning](https://semver.org/).
 ## [1.2.2] - 2026-12-22
 
 A code-quality release after an audit of every part of the library by the text of Ponytail's `ponytail-audit`. The
-audit found 63 problems, 19 of them serious; 45 are fixed, every serious one among them, and each fix for a bug that
-1.2.0 would also have shipped went into 1.2.0 (see there). The 18 left are minor or wait for a decision. What is left in 1.2.2 changes no public API and no written byte: the source is arranged so that each part
-is easier to find and to change.
+audit found 63 problems, 19 of them serious. 60 are fixed: every fix for a bug that 1.2.0 would also have shipped went
+into 1.2.0 (see there), and the rest are here. The 3 left were refused with a reason: an identifier made of the content
+would change every file's bytes, `Table.Layout` is one job, and the test folders stay as they are. The source is also
+arranged so that each part is easier to find and to change; the gate files are byte for byte those of 1.2.1.
+
+### Added
+
+- `PdfVerificationOptions.ReaderOptions` and `PdfSignatureOptions.ReaderOptions` open the file with the application's
+  password and limits, as `PdfReader.Open` does; the verifier opens every earlier version of the file with them too.
+  Null keeps the built-in limits. An encrypted file still cannot be signed.
 
 ### Changed
 
 - Each public type is in a file of its own, and the reader's form-field walk is a reader class of its own. Nothing
   public moved: the namespaces and members are those of 1.2.1.
+- Loading the cross-reference is a class of its own (`CrossReferenceLoader`), and so is the save pipeline
+  (`DocumentSaver`): both internal, with the same behaviour and the same bytes.
 - `CONTRIBUTING.md` says no library file is longer than 500 lines, and that a partial class divides one job by topic
   and never holds a second job. A test checks the line limit and the one-type-per-file rule, so CI fails on every push that breaks them.
+- A form lock (FieldMDP or a field's `/Lock`) that names more than 100 000 fields is refused with
+  `InvalidDataException` instead of being cut at 100 000; the verifier reports the later changes as `Unknown`.
+- `BarcodeMatrix[x, y]` throws `ArgumentOutOfRangeException` for a column or row outside the symbol; a column past the
+  right edge returned a module of the next row.
+- `QrCode.Encode` refuses a text longer than 7 089 characters at once, with the same `ArgumentException`, instead of
+  encoding it first.
+- `HttpRevocationClient` treats an answer longer than 32 MB, or longer than the client's
+  `MaxResponseContentBufferSize` when that is lower, as no answer, and tries the next address.
+
+### Fixed
+
+- A damaged encrypted file with object streams is rebuilt: the scan sets up decryption before it reads the streams.
+- Files encrypted with RC4 or AES-128 (revisions 2 to 4) open with a password that has characters such as € or –,
+  which the standard encodes in PDFDocEncoding; they were encoded as Latin-1 and the right password was refused.
+- A certificate on hold is good again when a newer list or OCSP answer says so; a revocation for any other reason
+  stays revoked.
+- An OCSP answer from a delegated responder counts only if the responder's certificate was valid when the answer was
+  made.
+- When a file's document security store lists more than 2 000 certificates, lists or responses of one kind, the
+  result's `Problem` says so, instead of the signature coming out unknown or untrusted with no reason.
+- When two merged forms use one font name for different fonts, the later font gets a new name and its fields type in
+  it; the first form's font was used for both.
+- An incremental update, such as a visible signature's appearance, copies a chain of objects of any length; one
+  deeper than 256 was refused.
+- Search no longer slows down on pages with millions of matches, and drawing thousands of different images no
+  longer compares every pair. QR codes and Data Matrix share one Reed-Solomon implementation; every symbol is module
+  for module the same.
 
 ### Tests
 
