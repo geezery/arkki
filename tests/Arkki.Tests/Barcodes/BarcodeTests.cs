@@ -47,6 +47,35 @@ internal static class BarcodeTests
         string content = System.Text.Encoding.Latin1.GetString(pdf);
         Check("barcodes draw as filled rectangles", content.Contains(" re ") && content.Contains("f\n"));
         Equal("barcode box takes its size", LayoutStatus.None, new BarcodeBox(new Ean13(), "400638133393", 120, 40).Layout(200, 30).Status);
+        Pinned();
+    }
+
+    /// <summary>
+    /// QR and Data Matrix symbols of many sizes, with one block of error correction and with many, module for module
+    /// as they were before both codes shared one Reed-Solomon class.
+    /// </summary>
+    private static void Pinned()
+    {
+        (string Name, BarcodeMatrix Matrix, string Sha)[] symbols =
+        [
+            ("qr L, a digit", new QrCode(QrErrorCorrection.L).Encode("1"), "AECD7D2B317DA065"),
+            ("qr Q, alphanumeric", new QrCode(QrErrorCorrection.Q).Encode("HTTPS://EXAMPLE.COM/A/B/C/D"), "00E107921550CD45"),
+            ("qr H, 100 bytes", new QrCode(QrErrorCorrection.H).Encode(new string('x', 100)), "E0A3BBC94426819F"),
+            ("qr M, 300 letters", new QrCode(QrErrorCorrection.M).Encode(string.Concat(Enumerable.Range(0, 300).Select(i => (char)('a' + i % 26)))), "68CCE25925D2321C"),
+            ("qr 40-L", new QrCode(QrErrorCorrection.L).Encode(new string('7', 7089)), "FE2AA600BC6723EC"),
+            ("data matrix 10", new DataMatrix().Encode("123456"), "2A51064906FA7D03"),
+            ("data matrix 52", new DataMatrix().Encode(new string('A', 204)), "68595EE2304BCF29"),
+            ("data matrix 120", new DataMatrix().Encode(new string('B', 1050)), "380FD01521BC38D8"),
+            ("data matrix 144", new DataMatrix().Encode(new string('C', 1558)), "BA6B160919273F6A"),
+        ];
+        foreach (var (name, matrix, sha) in symbols)
+        {
+            var modules = new char[matrix.Columns * matrix.Rows];
+            for (int y = 0; y < matrix.Rows; y++)
+                for (int x = 0; x < matrix.Columns; x++) modules[y * matrix.Columns + x] = matrix[x, y] ? '1' : '0';
+            string found = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(modules)))[..16];
+            Equal($"{name}: the same modules", sha, found);
+        }
     }
 
     private static string Row(BarcodeMatrix m)
