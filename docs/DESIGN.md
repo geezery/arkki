@@ -25,7 +25,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
                  Merging:  copy pages and what they reference          (PageImporter, internal)
 ```
 
-- **Writer.** Objects are serialized straight to the output stream; only offsets are kept.
+- **Writer.** Objects are serialized straight to the output stream; only offsets are kept. `PdfDocument` holds the
+  model and `DocumentSaver` writes it, one instance for each save: object numbers are reserved first, then come the
+  page contents, the shared resources, the pages, the catalog with the outline, attachments and form, and the
+  information dictionary. The order of the reservations decides the bytes, so it is kept as it is.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -45,8 +48,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
   applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
   parser.
-- **Reader.** `PdfReader` parses the cross-reference (tables, streams, `/Prev` chains, hybrid
-  files) and falls back to scanning for `n g obj` when it is missing or wrong. Objects are parsed
+- **Reader.** `CrossReferenceLoader` reads the cross-reference once, when the file opens (tables, streams, `/Prev`
+  chains, hybrid files), and falls back to scanning for `n g obj` when it is missing or wrong. The scan finds the
+  trailer before it opens object streams, because an encrypted file's streams can be read only once decryption is set
+  up from it. `PdfReader` keeps the objects and the public face. Objects are parsed
   on demand; stream data is never decoded except for cross-reference and object streams, a page's
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
@@ -85,7 +90,9 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   once per source and writes objects with identical bytes once in total, keyed by SHA-256. The
   logo and fonts shared by a batch of invoices are therefore stored once. References to pages
   that are not imported (links, outlines) become null so they do not pull the rest of the source
-  in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped.
+  in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped. Merged forms share one `/DR`:
+  when two of them use one name for different fonts, `MergedFormFonts` gives the later font a new name and rewrites
+  the `/DA` of the fields that type in it.
 - **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
   their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
   through it, because both must leave what earlier signatures cover exactly as it is.
