@@ -10,7 +10,7 @@ namespace Arkki.Pdf.Redaction;
 /// <summary>
 /// Writes the redacted file from scratch: a new catalog, the pages with what is allowed to come along, and only the
 /// objects they reference, so earlier revisions and unreferenced objects never reach it. The document-level items
-/// that could repeat removed words are left out unless the plan keeps them (decision 14).
+/// that could repeat removed words are left out unless the plan keeps them.
 /// </summary>
 internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts)
 {

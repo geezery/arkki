@@ -194,6 +194,53 @@ internal static class Corpus
             doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "The whole CFF font");
             yield return ("1.2.2 CFF font", doc.ToArray());
         }
+
+        // ---- 1.3.0 ----
+
+        {
+            var (doc, _, body) = New();
+            new FlowDocument
+            {
+                Content = new Column(
+                    new Box(new TextBlock("in the middle", body)) { MinHeight = 60, VerticalAlign = VAlign.Middle, BorderColor = Color.Black }.Space(6, 12),
+                    new TextBlock("TOTAL      12,50", body) { KeepSpaces = true }),
+            }.RenderTo(doc);
+            yield return ("1.3.0 layout", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { Info = { CreationDate = Date, Title = "Corpus" }, SubsetCffFonts = true };
+            PdfFont cff = doc.AddFont(TrueTypeFont.Load(File.ReadAllBytes(Path.Combine(root, "tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"))));
+            doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "A part of the CFF font");
+            yield return ("1.3.0 CFF subset", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { PdfUA1 = true, PdfA = PdfAProfile.A2a, Language = "en" };
+            doc.Info.CreationDate = Date;
+            doc.Info.Title = "Corpus";
+            var fonts = new FontFamily(doc.AddFont(regular), doc.AddFont(bold));
+            var body = new TextStyle(fonts, 10);
+            var table = new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Mm(30), HAlign.Right)]).SetHeader(body with { Bold = true }, "Item", "Amount");
+            for (int i = 1; i <= 80; i++) table.AddRow(body, $"Line {i}", $"{i},00");
+            new FlowDocument
+            {
+                Header = p => new TextBlock($"Page {p.PageNumber}", body),
+                Content = new Column(
+                    new TextBlock("A heading", body with { Size = 16 }) { HeadingLevel = 1 },
+                    new TextBlock([new TextSpan("See ", body), new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev"), LinkDescription = "The homepage" }]),
+                    new ListBlock(body, ListMarker.Number).Add("first").Add("second"),
+                    new ImageBox(logo, 120, 40) { Alt = "The logo" }, table) { Spacing = 8 },
+            }.RenderTo(doc);
+            yield return ("1.3.0 tagged", doc.ToArray());
+        }
+        {
+            var (doc, _, body) = New();
+            new FlowDocument { Content = new Column(new TextBlock("The code 131052-308T goes, the rest stays.", body), new Rule(Color.Black), new ImageBox(logo, 120, 40)) { Spacing = 8 } }.RenderTo(doc);
+            yield return ("1.3.0 redaction", PdfRedactor.Redact(doc.ToArray(), plan =>
+            {
+                plan.Text("131052-308T");
+                plan.Area(0, 100, 70, 60, 40);
+            }).Pdf);
+        }
 #endif
     }
 

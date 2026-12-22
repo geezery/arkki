@@ -3,7 +3,7 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Redaction;
 
 /// <summary>
-/// Reads the very bytes a redaction returns, before they are returned (section 4.5). Each redacted page is
+/// Reads the very bytes a redaction returns, before they are returned. Each redacted page is
 /// interpreted again as the redactor interprets it, and nothing may lie in an area; its text is extracted again as
 /// text search sees it, and no character may lie in an area; every marked text is searched for again on every page,
 /// and in what annotations, form fields, bookmarks and document information the file still has.

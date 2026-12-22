@@ -152,6 +152,17 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   says whether it is repeated. At save `StructureView` drops what is empty or on removed pages and follows the order
   of the pages, `TaggingRules` refuses what cannot be written, and `StructureWriter` writes the elements and the
   parent tree that leads back from each page. In a document that is not tagged `Mark` is one test of a null.
+- **Redaction.** `PdfRedactor` never edits a file: `RedactionWriter` writes a new one that holds only what the pages need.
+  `ContentRewriter` interprets a page that has areas as a viewer would, with its forms, and writes the operations back
+  from what it understood; what it does not understand ends the call. Three things are written late in
+  `ContentWriter`, because what follows decides whether they may stay: the opening of marked content, whose properties
+  can repeat its text, the choice of a font, and the choice of a pattern. `ResourceBuilder` keeps the resources the
+  new content uses. Every object copied from the source goes through `CopyFilter` (`PageImporter.Filter`), also
+  for pages with no area: it drops metadata, attached files and resources the object's own content does not name,
+  since pages often share one resource dictionary and a picture taken from one page would come along with another.
+  `RedactionCheck` then opens the finished bytes and looks again with the same interpreter in a mode that only
+  looks, with text extraction, and in the annotations, fields, bookmarks and information that were kept. It shares the interpreter with the writer, so the
+  tests also ask other libraries.
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
@@ -193,6 +204,8 @@ src/Arkki.Pdf/
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
+  Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
+  Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode, PaymentQr

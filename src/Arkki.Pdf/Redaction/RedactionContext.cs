@@ -39,7 +39,7 @@ internal sealed class RedactionContext(PdfReader reader, IReadOnlyList<Redaction
     /// <summary>Glyphs the page shows, counted against the extractor's limit.</summary>
     public long Glyphs { get; set; }
 
-    /// <summary>Decodes a content stream or form; one that cannot be read to its end fails the call (decision 15).</summary>
+    /// <summary>Decodes a content stream or form; one that cannot be read to its end fails the call.</summary>
     public byte[] Decode(PdfStream stream, string what)
     {
         byte[] data;

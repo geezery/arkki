@@ -3,7 +3,7 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Redaction;
 
 /// <summary>
-/// Blanks an image where areas cover it, in a copy for the page (decision 12). Samples stored unfiltered or with
+/// Blanks an image where areas cover it, in a copy for the page. Samples stored unfiltered or with
 /// Flate are set to zero; a sequential Huffman JPEG has the 8×8 blocks the areas touch set flat in its coefficients.
 /// A soft mask or stencil mask is blanked in the same place, since a mask can hold the shape of letters. An area is
 /// rounded outwards to whole samples or blocks. Any other image, or one that cannot be read exactly, is not blanked:

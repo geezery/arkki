@@ -117,7 +117,7 @@ internal sealed partial class ContentRewriter
         var (dict, data) = op.Inline!.Value;
         if (_ctx.Hit(UnitSquare()) is { } area)
         {
-            // Inline images are always removed whole (decision 12): they are small, and have no object to copy.
+            // Inline images are always removed whole: they are small, and have no object to copy.
             if (_ctx.Checking) Violation("An inline image");
             area.Report.ImagesRemoved++;
             Remove();

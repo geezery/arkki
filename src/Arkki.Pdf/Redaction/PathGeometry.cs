@@ -16,7 +16,7 @@ internal sealed class Subpath(Pt start)
 }
 
 /// <summary>
-/// Cuts paths at the edges of an area (decision 13). A stroke loses the stretches of its centre line that lie inside;
+/// Cuts paths at the edges of an area. A stroke loses the stretches of its centre line that lie inside;
 /// a fill or clip is clipped to the outside of the area, piece by piece against the four convex regions around it.
 /// Curves are split where they cross an edge, never flattened, so what stays is painted exactly as before.
 /// </summary>

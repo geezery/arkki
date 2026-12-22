@@ -5,7 +5,7 @@ namespace Arkki.Pdf.Redaction;
 /// <summary>
 /// What the redactor knows of a font: how many bytes make a code and, only where the file states it, each glyph's
 /// exact width. A width the file does not state is never guessed: a string that needs one cannot be placed, and is
-/// handled by its line (decision 15). The letters' reach above and below the baseline is the text extractor's, so a
+/// handled by its line. The letters' reach above and below the baseline is the text extractor's, so a
 /// glyph's box is the box that text search and the read-back check see.
 /// </summary>
 internal sealed class RedactionFonts(PdfReader reader)
