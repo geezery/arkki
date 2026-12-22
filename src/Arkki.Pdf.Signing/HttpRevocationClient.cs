@@ -9,14 +9,14 @@ namespace Arkki.Pdf.Signing;
 /// Fetches OCSP responses and revocation lists over HTTP from the addresses a certificate carries (its authority
 /// information access and CRL distribution point extensions). An address that fails gives null, so the caller can try
 /// the other kind.
-/// <para>The addresses are written by whoever made the certificate. An answer longer than 32 MB is treated as no
-/// answer, so an address that sends without end cannot fill memory; it is read as it comes, so the
-/// <see cref="HttpClient.MaxResponseContentBufferSize"/> of the client given does not limit it. How long a call may
-/// take is the client's <see cref="HttpClient.Timeout"/>, or the cancellation token's.</para>
+/// <para>The addresses are written by whoever made the certificate. An answer longer than 32 MB, or than the client's
+/// <see cref="HttpClient.MaxResponseContentBufferSize"/> when that is less, is treated as no answer, so an address
+/// that sends without end cannot fill memory. How long a call may take is the client's
+/// <see cref="HttpClient.Timeout"/>, or the cancellation token's.</para>
 /// </summary>
 public sealed class HttpRevocationClient : IRevocationClient
 {
-    /// <summary>The most bytes one answer may have. A large authority's revocation list has some megabytes.</summary>
+    /// <summary>The most bytes one answer may have, unless the client allows fewer. A large authority's revocation list has some megabytes.</summary>
     internal const int MaxResponseBytes = 32 * 1024 * 1024;
 
     private readonly HttpClient _http;
@@ -78,16 +78,20 @@ public sealed class HttpRevocationClient : IRevocationClient
         return null;
     }
 
-    /// <summary>The body of an answer; null when it is longer than <see cref="MaxResponseBytes"/>, which no real answer is.</summary>
-    private static async Task<byte[]?> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <summary>
+    /// The body of an answer; null when it is longer than <see cref="MaxResponseBytes"/>, which no real answer is, or
+    /// than the client takes in. The body is read as it comes, so the client's own limit is kept here.
+    /// </summary>
+    private async Task<byte[]?> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        if (response.Content.Headers.ContentLength > MaxResponseBytes) return null;
+        long most = Math.Min(MaxResponseBytes, _http.MaxResponseContentBufferSize);
+        if (response.Content.Headers.ContentLength > most) return null;
         using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var body = new MemoryStream();
         byte[] chunk = new byte[81920];
         for (int n; (n = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0;)
         {
-            if (body.Length + n > MaxResponseBytes) return null;
+            if (body.Length + n > most) return null;
             body.Write(chunk, 0, n);
         }
         return body.ToArray();

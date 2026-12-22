@@ -81,6 +81,9 @@ internal static class RevocationTests
             Equal("a list that says it is longer than the limit is not read", null, Wait(new HttpRevocationClient(http).GetCrlAsync(pki.Addressed))?.Length);
         using (var http = new HttpClient(new Sending(HttpRevocationClient.MaxResponseBytes, sayLength: false)))
             Equal("a list as long as the limit", HttpRevocationClient.MaxResponseBytes, Wait(new HttpRevocationClient(http).GetCrlAsync(pki.Addressed))?.Length);
+        // The answer is read as it comes, which the client's own limit does not see by itself: it is kept all the same.
+        using (var http = new HttpClient(new Sending(2000, sayLength: false)) { MaxResponseContentBufferSize = 1000 })
+            Equal("a list longer than the client takes in", null, Wait(new HttpRevocationClient(http).GetCrlAsync(pki.Addressed))?.Length);
     }
 
     private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();

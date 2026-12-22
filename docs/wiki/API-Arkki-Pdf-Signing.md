@@ -29,7 +29,7 @@ public sealed class HttpRevocationClient : IRevocationClient
 
 Fetches OCSP responses and revocation lists over HTTP from the addresses a certificate carries (its authority information access and CRL distribution point extensions). An address that fails gives null, so the caller can try the other kind.
 
-The addresses are written by whoever made the certificate. An answer longer than 32 MB is treated as no answer, so an address that sends without end cannot fill memory; it is read as it comes, so the `HttpClient.MaxResponseContentBufferSize` of the client given does not limit it. How long a call may take is the client's `HttpClient.Timeout`, or the cancellation token's.
+The addresses are written by whoever made the certificate. An answer longer than 32 MB, or than the client's `HttpClient.MaxResponseContentBufferSize` when that is less, is treated as no answer, so an address that sends without end cannot fill memory. How long a call may take is the client's `HttpClient.Timeout`, or the cancellation token's.
 
 ### Constructors
 
