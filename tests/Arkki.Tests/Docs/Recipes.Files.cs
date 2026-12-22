@@ -286,7 +286,7 @@ internal static partial class Recipes
         }
         #endregion
         string text = printed.Text;
-        Check("recipe files-signature-report", text.StartsWith("Approval: signed by ") && text.Contains("intact True, trusted True, revocation NotChecked, later changes None\n") && text.Contains("2026-12-21 12:00:00Z, unproven"), text);
+        Check("recipe files-signature-report", text.StartsWith("Approval: signed by ") && text.Contains("intact True, trusted True, revocation NotChecked, later changes None\n") && text.Contains($"{FieldLockTests.Time:u}, unproven"), text);
     }
 
     private static async Task FilesArchive(TestPki pki)

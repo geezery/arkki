@@ -10,7 +10,8 @@ namespace Arkki.Tests;
 /// <summary>Signatures that lock form fields: what they write, what can be filled afterwards, and that everyone's signature holds.</summary>
 internal static class FieldLockTests
 {
-    internal static readonly DateTimeOffset Time = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+    // Within the validity of the certificates TestPki makes, which starts a day before the test runs.
+    internal static readonly DateTimeOffset Time = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeSeconds());
 
     public static void Run()
     {
