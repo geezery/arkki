@@ -107,6 +107,8 @@ Text and layout:
 - Columns sized to their content: `new TableColumn(Len.Auto())`, held between limits with
   `Len.Star() with { Min = Unit.Mm(40) }`. Numbers lined up on the decimal comma:
   `new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }`.
+- Striped rows: `table.Stripes = new RowStripes(First: null, Second: Color.Gray(0.94))`, counted by the row's
+  place in the table so the colours hold across page breaks.
 - Groups of rows: `table.AddGroup(bold, "Konepaja Oy", "Konepaja Oy (continued)")`, the lines, then
   `table.EndGroup(bold, "Subtotal", "378,00")`. The header never ends a page alone, is repeated on the pages the
   group goes on to, and the subtotal stays with the group's last line. See [Tables](https://github.com/geezery/arkki/wiki/Tables).
@@ -196,7 +198,8 @@ template.Bind(resources, data).RenderTo(doc);
 - One template, many brands: a theme names colours and sizes that the template uses as `"@primary"`,
   `"@heading"`, and each tenant's `TemplateResources.Theme` supplies its own. Parts kept once and used by name
   (`{"type": "part", "name": "address", "with": {...}}`, `TemplateResources.AddPart`) share a letterhead or an
-  address block between all your templates.
+  address block between all your templates. A theme can also map font roles (`"font": "@heading"`) and be kept as
+  JSON beside the template (`TemplateTheme.Parse`, `ToJson`).
 
 The format is described in the wiki: [Templates](https://github.com/geezery/arkki/wiki/Templates).
 
@@ -541,8 +544,9 @@ every barcode is read back (CI installs them on Linux and fails if an external c
 widen the fuzz run.
 
 The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
-and its payment QR code, and the same invoice as a Factur-X hybrid with its XML inside; they are examples to
-copy, not part of the library.
+and its payment QR code, the same invoice as a Factur-X hybrid with its XML inside, and an account statement of
+several pages from one JSON template in two companies' themes; they are examples to copy, not part of the
+library.
 
 ## License
 

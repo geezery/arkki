@@ -12,6 +12,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Custom](#custom-class) | class | Escape hatch: a fixed-height area drawn by a callback with direct canvas access. |
 | [DocumentTemplate](#documenttemplate-class) | class | A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. |
 | [Element](#element-class) | class | A node of the document tree. |
+| [ElementBox](#elementbox-class) | class | Where one element, or the part of it that is on this page, landed (`PageReport.Elements`). |
 | [ElementExtensions](#elementextensions-static-class) | static class | Chainable modifiers: wrap an element instead of nesting builder lambdas. |
 | [FlowDocument](#flowdocument-class) | class | Paginates an element tree. |
 | [FlowMeasure](#flowmeasure-record-struct) | record struct | What `FlowDocument.Measure` found: how many pages a flow takes and how full the last one is. |
@@ -20,18 +21,21 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Fragment](#fragment-class) | class | A laid-out, positioned-on-demand piece of an element: knows its size and how to draw itself. |
 | [HAlign](#halign-enum) | enum | Horizontal alignment. |
 | [IHyphenator](#ihyphenator-interface) | interface | Finds where a word may be hyphenated. |
+| [ImageAnchor](#imageanchor-record-struct) | record struct | Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame. |
 | [ImageBox](#imagebox-class) | class | An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). |
 | [ImageCrop](#imagecrop-record-struct) | record struct | The parts of a picture an `ImageBox` cuts away before fitting it, as fractions of its width and height from each side: `new ImageCrop(0.1, 0, 0.1, 0)` drops a tenth on the left and a tenth on the right. |
 | [ImageFit](#imagefit-enum) | enum | How an `ImageBox` fits its picture into its box. |
 | [KeepTogether](#keeptogether-class) | class | Keeps its child on one page: it either fits completely or moves to the next page. |
 | [KeepWithNext](#keepwithnext-class) | class | Keeps its child on the same page as the start of the next element with content in a `Column`, so a heading never ends a page alone. |
-| [LayoutReport](#layoutreport-class) | class | How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. |
+| [LayoutOverflow](#layoutoverflow-class) | class | An element that is wider than the room it had (`PageReport.Overflows`): a table or a row whose fixed and smallest widths add up to more than its own width, a letter wider than its column, or a number in a decimal column that had to wrap (`LayoutOverflow.IsWrapped`). |
+| [LayoutReport](#layoutreport-class) | class | How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, why it ended where it did, where every element landed and which ones are too wide. |
 | [LayoutResult](#layoutresult-record-struct) | record struct | The outcome of laying out an element in the space offered. |
 | [LayoutStatus](#layoutstatus-enum) | enum | Outcome of asking an element to lay itself out in a given space. |
 | [Len](#len-record-struct) | record struct | A column width: a fixed size in points (`Len.Pt`, `Len.Mm`), a share of the remaining space (`Len.Star`), or the width of the content (`Len.Auto`). |
 | [ListBlock](#listblock-class) | class | A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text wraps under itself, not under the marker. |
 | [ListMarker](#listmarker-enum) | enum | How a `ListBlock` marks its items. |
 | [Margins](#margins-record-struct) | record struct | Space between the page edges and the content, in points. |
+| [PageArea](#pagearea-enum) | enum | The part of a page an element of a `LayoutReport` stands in. |
 | [PageBreak](#pagebreak-class) | class | Ends the current page: whatever follows starts on a new page. |
 | [PageBreakKind](#pagebreakkind-enum) | enum | Why one step of a page break happened, in a `LayoutReport`. |
 | [PageBreakStep](#pagebreakstep-class) | class | One step of the explanation of a page break: which element, what happened to it, and the room there was. |
@@ -39,6 +43,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PageReport](#pagereport-class) | class | One page of a `LayoutReport`. |
 | [Row](#row-class) | class | Lays children side by side. |
 | [RowSpan](#rowspan-class) | class | A table cell that covers several rows: its own and the ones below it. |
+| [RowStripes](#rowstripes-record) | record | Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. |
 | [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. |
 | [Rule](#rule-class) | class | A horizontal rule across the available width. |
 | [Spacer](#spacer-class) | class | Vertical white space. |
@@ -49,7 +54,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [TablePart](#tablepart-record-struct) | record struct | One page's part of a table, as `Table.Footer` and `Table.Opening` see it. |
 | [TemplateData](#templatedata-class) | class | The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. |
 | [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
-| [TemplateTheme](#templatetheme-class) | class | Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. |
+| [TemplateTheme](#templatetheme-class) | class | Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. |
 | [TextBlock](#textblock-class) | class | A paragraph of text in one style or several (`TextSpan`). |
 | [TextPosition](#textposition-enum) | enum | Where text sits on its line: on the baseline, or smaller and raised or lowered. |
 | [TextSpan](#textspan-record) | record | A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`. |
@@ -432,6 +437,66 @@ LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## ElementBox class
+
+```csharp
+public sealed class ElementBox
+```
+
+Where one element, or the part of it that is on this page, landed (`PageReport.Elements`). Places are in points from the page's top-left corner, y down, as on a `PdfCanvas`.
+
+### Properties
+
+```csharp
+PageArea Area { get; }
+```
+
+Whether it stands in the page's content, its header or its footer.
+
+```csharp
+int Depth { get; }
+```
+
+How many elements it is inside of: 0 for the outermost.
+
+```csharp
+string Element { get; }
+```
+
+The element, named by its kind and the start of its text, such as `text "Terms of payment"`.
+
+```csharp
+double Height { get; }
+```
+
+The height on this page, in points.
+
+```csharp
+double Width { get; }
+```
+
+The width in points: the drawn frame of an image or a barcode, and for other elements the width they were given.
+
+```csharp
+double X { get; }
+```
+
+The distance from the page's left edge to the element's, in points.
+
+```csharp
+double Y { get; }
+```
+
+The distance from the page's top edge to the element's, in points.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The box as one line of text.
+
 ## ElementExtensions static class
 
 ```csharp
@@ -598,7 +663,15 @@ Page width in points (A4 by default).
 LayoutReport Diagnose()
 ```
 
-Paginates the content as `FlowDocument.Measure` does and reports, page by page, the room there was, how much was used, and why each page ended where it did: which element split or moved to the next page, at which row or line, and how much room it needed and had. Nothing is drawn. `Console.WriteLine(flow.Diagnose())` prints it all.
+Paginates the content as `FlowDocument.Measure` does and reports, page by page, the room there was, how much was used, and why each page ended where it did: which element split or moved to the next page, at which row or line, and how much room it needed and had. The report also says where every element landed (`PageReport.Elements`) and which are wider than their room (`PageReport.Overflows`). Nothing is drawn. `Console.WriteLine(flow.Diagnose())` prints it all but the places.
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+```csharp
+static LayoutReport DiagnoseAll(params IReadOnlyList<FlowDocument> sections)
+```
+
+Reports on several flows as `FlowDocument.RenderAll` renders them, the sections of one document: one report, whose page numbers run over all of them. See `FlowDocument.Diagnose`.
 
 **Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
 
@@ -835,13 +908,55 @@ IEnumerable<int> BreakPoints(string word)
 
 The positions inside `word` (1 to length-1) before which a hyphen may break it, e.g. "kirjasto" → [3, 5] for "kir-jas-to". Positions out of range are ignored.
 
+## ImageAnchor record struct
+
+```csharp
+public record struct ImageAnchor
+```
+
+Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame.
+
+- `Horizontal`: The side of the picture that meets the box's: left, centre or right.
+- `Vertical`: The edge of the picture that meets the box's: top, middle or bottom.
+
+### Constructors
+
+```csharp
+ImageAnchor(HAlign Horizontal, VAlign Vertical)
+```
+
+Where an `ImageBox`'s picture sits in its box when the two differ in shape (`ImageBox.Anchor`): `new ImageAnchor(HAlign.Center, VAlign.Top)` keeps the top of a portrait that is cut to its frame.
+
+- `Horizontal`: The side of the picture that meets the box's: left, centre or right.
+- `Vertical`: The edge of the picture that meets the box's: top, middle or bottom.
+
+### Properties
+
+```csharp
+static ImageAnchor Center { get; }
+```
+
+The middle of the picture in the middle of the box, the default.
+
+```csharp
+HAlign Horizontal { get; init; }
+```
+
+The side of the picture that meets the box's: left, centre or right.
+
+```csharp
+VAlign Vertical { get; init; }
+```
+
+The edge of the picture that meets the box's: top, middle or bottom.
+
 ## ImageBox class
 
 ```csharp
 public sealed class ImageBox : Element
 ```
 
-An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). `ImageBox.Crop` cuts away the sides of the picture first.
+An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). `ImageBox.Crop` cuts away the sides of the picture first, `ImageBox.AspectRatio` gives the box a shape of its own, and `ImageBox.Anchor` says where the picture sits in it. The order is always the same: crop, fit, anchor, and then the clip that cuts off what is not to be seen.
 
 ### Constructors
 
@@ -858,6 +973,18 @@ ImageBox(PdfImage image, double maxWidth, double maxHeight, HAlign align = HAlig
 Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
 
 ### Properties
+
+```csharp
+ImageAnchor Anchor { get; init; }
+```
+
+Where the picture sits in the box when the two differ in shape: which part is kept when `ImageFit.Cover` cuts it off, and where the room is left when an `ImageBox.AspectRatio` makes the box larger than a contained picture. `ImageAnchor.Center` by default. Where the box itself sits in the width offered is the alignment given to the constructor.
+
+```csharp
+double? AspectRatio { get; init; }
+```
+
+The shape of the box as its width divided by its height, such as 3.0 / 4 for a portrait; null (the default) for none. The box is then as wide as the room allows and its height follows, so it keeps its shape in a column of any width; it stays within both the largest width and the largest height. With `ImageFit.Cover` the picture fills the box, and with `ImageFit.Contain` the whole picture stands in it with room to spare on two sides. From 0.001 to 1000.
 
 ```csharp
 ImageCrop Crop { get; init; }
@@ -1006,13 +1133,73 @@ The element kept with the one after it.
 LayoutResult Layout(double width, double height)
 ```
 
+## LayoutOverflow class
+
+```csharp
+public sealed class LayoutOverflow
+```
+
+An element that is wider than the room it had (`PageReport.Overflows`): a table or a row whose fixed and smallest widths add up to more than its own width, a letter wider than its column, or a number in a decimal column that had to wrap (`LayoutOverflow.IsWrapped`). Layout never fails for these; what does not fit reaches past the right edge.
+
+### Properties
+
+```csharp
+PageArea Area { get; }
+```
+
+Whether it stands in the page's content, its header or its footer.
+
+```csharp
+string Element { get; }
+```
+
+The element, named by its kind and the start of its text.
+
+```csharp
+double Excess { get; }
+```
+
+How much more than `LayoutOverflow.Room` it takes, in points.
+
+```csharp
+bool IsWrapped { get; }
+```
+
+True for a cell of a column with a `TableColumn.DecimalSeparator` that was wrapped for want of width: nothing reaches past the edge, but the number is broken over lines and off the column's separator. Make the column wider, or automatic (`Len.Auto`).
+
+```csharp
+double Room { get; }
+```
+
+The width it had, in points.
+
+```csharp
+double X { get; }
+```
+
+The distance from the page's left edge to the element's, in points.
+
+```csharp
+double Y { get; }
+```
+
+The distance from the page's top edge to the element's, in points.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The overflow as one line of text.
+
 ## LayoutReport class
 
 ```csharp
 public sealed class LayoutReport
 ```
 
-How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. For finding out why a table moved to the next page, why a page ends with white space, or how close a one-page invoice is to a second page. `LayoutReport.ToString` gives the whole report as text for a log.
+How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, why it ended where it did, where every element landed and which ones are too wide. For finding out why a table moved to the next page, why a page ends with white space, or how close a one-page invoice is to a second page. `LayoutReport.ToString` gives the report as text for a log, without the elements' places.
 
 ### Properties
 
@@ -1034,7 +1221,7 @@ The pages, first to last.
 string ToString()
 ```
 
-The report as lines of text, one block per page.
+The report as lines of text, one block per page: the room, why the page ended, and what is too wide.
 
 ## LayoutResult record struct
 
@@ -1357,6 +1544,20 @@ static Margins Mm(double left, double top, double right, double bottom)
 
 Margins given in millimetres.
 
+## PageArea enum
+
+```csharp
+public enum PageArea
+```
+
+The part of a page an element of a `LayoutReport` stands in.
+
+| Value | Meaning |
+|---|---|
+| `Content` | The content that flows over the pages (`FlowDocument.Content`). |
+| `Header` | The page's header (`FlowDocument.Header`). |
+| `Footer` | The page's footer (`FlowDocument.Footer`). |
+
 ## PageBreak class
 
 ```csharp
@@ -1387,6 +1588,8 @@ Why one step of a page break happened, in a `LayoutReport`.
 | `ForcedBreak` | A `PageBreak` ended the page. |
 | `ReservedArea` | The content fitted, but not together with `FlowDocument.LastPageReserve`, so its end moved to one more page. |
 | `WaitedForRoom` | The page stayed empty because what comes next fits whole only on the next page, which has more room. |
+| `KeepGivenUp` | Something that was to stay on one page could not, because a page is too short for it: a `KeepTogether`, a `Row` or a table row that split as a last resort, or an element, a table row or a group's header that was to stay with what follows it and does not. |
+| `KeptLines` | Lines of a paragraph that would have fitted moved to the next page so that at least `TextBlock.MinLinesAtBreak` lines stand together on each side of the break. |
 
 ## PageBreakStep class
 
@@ -1417,10 +1620,22 @@ PageBreakKind Kind { get; }
 What happened.
 
 ```csharp
+bool LeavesOrphan { get; }
+```
+
+True when a paragraph split after its first line, which stands alone at the bottom of the page (an orphan). `TextBlock.MinLinesAtBreak` prevents it.
+
+```csharp
+bool LeavesWidow { get; }
+```
+
+True when a paragraph split before its last line, which stands alone at the top of the next page (a widow). `TextBlock.MinLinesAtBreak` prevents it.
+
+```csharp
 double? Needed { get; }
 ```
 
-For an element that moved whole: the height it takes on an empty page, in points; null otherwise.
+For an element that moved whole, the height it takes on an empty page, in points; for one that was to stay whole and could not (`PageBreakKind.KeepGivenUp`), the height all of it takes. Null otherwise.
 
 ```csharp
 double RoomLeft { get; }
@@ -1507,16 +1722,28 @@ IReadOnlyList<PageBreakStep> Break { get; }
 Why the page ended, from the outermost element in to the one where the break fell: "the column's third element, a table, split; its row 41 moved whole: it needs 28.4 points and 12.1 were left". Empty on the last page.
 
 ```csharp
+IReadOnlyList<ElementBox> Elements { get; }
+```
+
+Where each element landed on the page: the header's elements, then the content's, then the footer's, each container before what it holds. White space and page breaks are left out. What `FlowDocument`'s callbacks draw straight on the canvas is not an element and is not here.
+
+```csharp
 double Free { get; }
 ```
 
 The height left below the content, in points.
 
 ```csharp
+IReadOnlyList<LayoutOverflow> Overflows { get; }
+```
+
+The elements that are wider than the room they had; empty on a page where everything fits.
+
+```csharp
 int PageNumber { get; }
 ```
 
-The page's number in the flow, from 1.
+The page's number, from 1; over all the sections in a report from `FlowDocument.DiagnoseAll`.
 
 ```csharp
 double Used { get; }
@@ -1593,6 +1820,42 @@ How many rows the cell covers.
 ```csharp
 LayoutResult Layout(double width, double height)
 ```
+
+## RowStripes record
+
+```csharp
+public sealed record RowStripes
+```
+
+Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. Either may be null for no fill, as in `new RowStripes(First: null, Second: Color.Gray(0.95))`.
+
+- `First`: The background of the first body row and every second one after it; null for none.
+- `Second`: The background of the second body row and every second one after it; null for none.
+
+### Constructors
+
+```csharp
+RowStripes(Color? First, Color? Second)
+```
+
+Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. Either may be null for no fill, as in `new RowStripes(First: null, Second: Color.Gray(0.95))`.
+
+- `First`: The background of the first body row and every second one after it; null for none.
+- `Second`: The background of the second body row and every second one after it; null for none.
+
+### Properties
+
+```csharp
+Color? First { get; init; }
+```
+
+The background of the first body row and every second one after it; null for none.
+
+```csharp
+Color? Second { get; init; }
+```
+
+The background of the second body row and every second one after it; null for none.
 
 ## RowStyle record
 
@@ -1882,6 +2145,12 @@ double RuleWidth { get; set; }
 ```
 
 Width of rules in points.
+
+```csharp
+RowStripes? Stripes { get; set; }
+```
+
+Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with `RowStripes.First`. The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own `RowStyle.Background` and a cell's `CellFill` are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
 
 ```csharp
 VAlign VerticalAlign { get; set; }
@@ -2185,7 +2454,11 @@ Supplies a ready text style a template may use by `name`. A template can also de
 public sealed class TemplateTheme
 ```
 
-Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. One template then serves several brands, or every tenant of a system, with each one's colours and sizes supplied by the application through `TemplateResources.Theme`. A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. Fonts are themed the same way already: a template names a font family, and the application decides which family that name is (`TemplateResources.AddFont`).
+Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. One template then serves several brands, or every tenant of a system, with each one's look supplied by the application through `TemplateResources.Theme`. A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. A font role names a font family the application supplies (`TemplateResources.AddFont`), never a file.
+
+A theme can be stored as data beside the templates: `TemplateTheme.Parse` reads the JSON of a template's own `"theme"` block and `TemplateTheme.ToJson` writes it.
+
+Fill a theme once and then share it: any number of documents may bind with it at the same time, as long as nothing changes it meanwhile.
 
 ```csharp
 var theme = new TemplateTheme().SetColor("primary", new Color(0.1, 0.25, 0.43)).SetSize("heading", 18);
@@ -2201,6 +2474,12 @@ IReadOnlyList<KeyValuePair<string, Color>> Colors { get; }
 The colours named so far, in name order.
 
 ```csharp
+IReadOnlyList<KeyValuePair<string, string>> Fonts { get; }
+```
+
+The font roles named so far and the fonts they stand for, in role order.
+
+```csharp
 IReadOnlyList<KeyValuePair<string, double>> Sizes { get; }
 ```
 
@@ -2209,16 +2488,36 @@ The sizes named so far, in name order.
 ### Methods
 
 ```csharp
+static TemplateTheme Parse(string json)
+```
+
+Reads a theme stored as JSON, in the form of a template's `"theme"` block: `{"colors": {"primary": "#19416e"}, "sizes": {"heading": 18, "gap": "4mm"}, "fonts": {"heading": "serif"}}`. A theme is untrusted input like a template: a mistake ends in `InvalidDataException` with its place as a JSON path.
+
+**Throws** `InvalidDataException`: The text is not such a theme, or is larger than 4 MiB.
+
+```csharp
 TemplateTheme SetColor(string name, Color color)
 ```
 
 Names a colour, used in a template as `"@name"` wherever a colour goes. A second call with the name replaces it.
 
 ```csharp
+TemplateTheme SetFont(string role, string font)
+```
+
+Names a font role, used in a template's style as `"font": "@role"`: the role stands for the font family the application supplied as `font`, as in `SetFont("heading", "serif")`. A second call with the role replaces it.
+
+```csharp
 TemplateTheme SetSize(string name, double points)
 ```
 
 Names a size in points, used in a template as `"@name"` wherever a length or a number goes: a font size, a spacing, a column width, a margin. A second call with the name replaces it.
+
+```csharp
+string ToJson()
+```
+
+The theme as indented JSON, in the form `TemplateTheme.Parse` reads, with names in order.
 
 ## TextBlock class
 

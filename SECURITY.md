@@ -48,7 +48,9 @@ password is strong, and permissions (print, copy) are a request to the viewer, n
 whole file, its PAdES level, its timestamp and whether the certificate chains to the roots you pass.
 It checks revocation with the OCSP responses and revocation lists the file carries, and `VerifyAsync`
 fetches what is missing when you give it a client. A list or response counts only when the certificate's
-issuer (or a responder the issuer delegated) signed it. What the verifier does **not** judge: how fresh
+issuer (or a responder the issuer delegated, while the responder's certificate was valid) signed it. A certificate
+on hold counts as revoked unless a newer list or response says it is good; one revoked for any other reason stays
+revoked whatever is newer. What the verifier does **not** judge: how fresh
 revocation information is, and certificate policies. A certificate revoked after a time that a valid timestamp proves is reported
 as good, because the signature was made while it was; without a timestamp the claimed time proves nothing,
 so a later revocation counts. When you pass roots, a timestamp proves a time only if its authority chains to one
@@ -59,6 +61,9 @@ signature with the version before it and permits only what the certification and
 rule explains is `NotPermitted`, and an update that programs may read in different ways is `Unknown`, never permitted.
 A permitted change can still be seen: a new signature's picture or a comment may cover text. A signature taken out of
 the form is not listed, so check that the signatures you expect are there.
+
+On a server that verifies files from strangers, give `PdfVerificationOptions.ReaderOptions` the same limits as the
+reader's own `PdfReaderOptions`: the verifier opens the file, and every earlier version of it, with them.
 
 `GetActiveContent` reports scripts, launches, links and embedded files in a file. It is not a virus scanner, and an
 empty report does not make a file safe to open in a vulnerable viewer.
@@ -71,7 +76,7 @@ A visible signature's picture is only a picture: anyone can draw one. Trust what
 viewer's signature panel) says, never the box on the page.
 
 Addresses in a certificate are data from whoever made the file. `HttpRevocationClient` follows only
-`http` and `https` addresses, but on a server that verifies files from strangers, give it an `HttpClient`
+`http` and `https` addresses and takes no answer longer than 32 MB, but on a server that verifies files from strangers, give it an `HttpClient`
 that cannot reach your internal network. Keep signing keys out of source control; the tests make their own
 throw-away certificates.
 

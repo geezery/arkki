@@ -25,7 +25,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
                  Merging:  copy pages and what they reference          (PageImporter, internal)
 ```
 
-- **Writer.** Objects are serialized straight to the output stream; only offsets are kept.
+- **Writer.** Objects are serialized straight to the output stream; only offsets are kept. `PdfDocument` holds the
+  model and `DocumentSaver` writes it, one instance for each save: object numbers are reserved first, then come the
+  page contents, the shared resources, the pages, the catalog with the outline, attachments and form, and the
+  information dictionary. The order of the reservations decides the bytes, so it is kept as it is.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -45,8 +48,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
   applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
   parser.
-- **Reader.** `PdfReader` parses the cross-reference (tables, streams, `/Prev` chains, hybrid
-  files) and falls back to scanning for `n g obj` when it is missing or wrong. Objects are parsed
+- **Reader.** `CrossReferenceLoader` reads the cross-reference once, when the file opens (tables, streams, `/Prev`
+  chains, hybrid files), and falls back to scanning for `n g obj` when it is missing or wrong. The scan finds the
+  trailer before it opens object streams, because an encrypted file's streams can be read only once decryption is set
+  up from it. `PdfReader` keeps the objects and the public face. Objects are parsed
   on demand; stream data is never decoded except for cross-reference and object streams, a page's
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
@@ -85,7 +90,9 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   once per source and writes objects with identical bytes once in total, keyed by SHA-256. The
   logo and fonts shared by a batch of invoices are therefore stored once. References to pages
   that are not imported (links, outlines) become null so they do not pull the rest of the source
-  in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped.
+  in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped. Merged forms share one `/DR`:
+  when two of them use one name for different fonts, `MergedFormFonts` gives the later font a new name and rewrites
+  the `/DA` of the fields that type in it.
 - **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
   their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
   through it, because both must leave what earlier signatures cover exactly as it is.
@@ -111,10 +118,22 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   is a header row and a closing row among the body rows, marked on them: keeping a header with the next row
   and a closing row with the one before is the table's existing keep-with-next loop, and a part that starts
   inside a group lays the group's "continued" row out with the fixed rows at its top.
-- **Why a page ended.** An element that breaks writes a `BreakNote` on the remainder it hands to the next
-  page: which child, row or line, what happened to it and the room there was. Trial layouts write notes too,
-  but on remainders nobody keeps; the one `FlowDocument` carries on with is the one that counted, so
-  `Diagnose` reads the chain from it with no state outside the layout.
+- **Why a page ended.** An element that breaks puts a `BreakNote` on the `LayoutResult` it returns: which child,
+  row or line, what happened to it and the room there was, with the note of what broke inside it as the next
+  one in. Trial layouts write notes too, but on results nobody keeps; the one `FlowDocument` makes a page from is
+  the one that counted, so `Diagnose` reads the chain from it with no state outside the layout. Every layout
+  writes notes, so a note is only the elements and numbers at hand: the words, and the heights that take another
+  layout to know, are made in `BreakNote.ToStep`, which only `Diagnose` calls.
+- **Where everything landed.** A `Fragment` remembers the element it is a piece of, and `Fragment.Walk` tells a
+  `LayoutWalk` its box and visits what it holds at the places `Draw` would draw it. `Diagnose` runs the walk after
+  pagination; rendering never does. The base class answers with one box, which is all there is to know of a fragment
+  written outside the library. A container checks there whether its widths pass its own, since layout never throws
+  for that. A test draws marks through every container and compares their places with the report's.
+- **Images.** `ImageBox` works in one order: crop, fit, anchor, clip. The whole picture is always drawn, at a scale
+  and a place that put the wanted part on the frame, and a clip hides the rest; nothing is re-encoded. A picture that
+  is contained and not cropped needs no clip, and one with neither a shape nor a crop keeps the 1.0 operators.
+- **What fits on no page.** Only when pagination fails does it ask each container for its children and the room
+  they would have on an empty page (`Element.Inside`), to name the innermost one in the way.
 - **Field fonts.** `PdfForm.FieldFont` is one `PdfFont` outside the document's own fonts, so that the glyphs of
   every appearance land in one subset that is written after the last appearance (new files) or as objects of
   the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
@@ -129,6 +148,9 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
   size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
   and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
+  The format's `"version"` stays 1 while keys are only added: a library that meets a key it does not know refuses
+  the template naming the key, so nothing is misread, and the number would rise only if a key changed meaning.
+  `Templates` in the wiki lists the release that first reads each key.
   A theme is read before anything else and travels down the tree on every `TemplateNode`, where a value
   `"@name"` is looked up as it is read. A part is a JSON element kept apart (the template's `"parts"` or the
   application's `AddPart`) and read where it is used, with its `"with"` values pushed as a data frame and its
@@ -153,7 +175,7 @@ src/Arkki.Pdf/
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
     Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
-    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and the break notes
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)

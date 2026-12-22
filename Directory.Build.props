@@ -7,7 +7,7 @@
     <NuGetAudit>false</NuGetAudit>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
-    <Version>1.2.0</Version>
+    <Version>1.2.2</Version>
     <!-- The last release on nuget.org. Packing compares the public API with it and fails when a member
          has gone or changed (the two libraries set EnablePackageValidation). RELEASING.md says when to move it. -->
     <PackageValidationBaselineVersion>1.1.0</PackageValidationBaselineVersion>

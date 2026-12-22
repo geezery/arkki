@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Sample built on Arkki.Pdf: an account statement of several pages from one JSON template, in two companies' themes. Not part of the library; copy it into your application and adapt it.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Arkki.Pdf\Arkki.Pdf.csproj" />
+    <EmbeddedResource Include="statement.json" LogicalName="Arkki.Samples.Report.statement.json" />
+    <EmbeddedResource Include="letterhead.json" LogicalName="Arkki.Samples.Report.letterhead.json" />
+  </ItemGroup>
+</Project>

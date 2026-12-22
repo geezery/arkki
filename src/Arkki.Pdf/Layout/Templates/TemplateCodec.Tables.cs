@@ -17,7 +17,8 @@ internal static partial class TemplateCodec
         {
             Len width = ReadWidth(column);
             char? separator = null;
-            if (column.String("decimal") is { } d)
+            // The separator may come from the data, "{{separator}}", so one template serves "," and "." languages.
+            if (column.Child("decimal") is { } given && s.Expand(given) is var d && !(s.Check && d.Length == 0))
                 separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
                     : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\".");
             columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator });
@@ -36,6 +37,7 @@ internal static partial class TemplateCodec
             RowRule = n.Color("rowRule"),
             RuleWidth = n.Length("ruleWidth", 0.4),
             VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns),
+            Stripes = ReadStripes(n),
         };
         if (n.Child("header") is { } header)
         {
@@ -164,6 +166,15 @@ internal static partial class TemplateCodec
         return row => Build(later.Detached(), row).Cells;
     }
 
+    // "stripes": {"first": null, "second": "#f2f2f2"}: either colour may be left out for no fill.
+    private static RowStripes? ReadStripes(TemplateNode n)
+    {
+        if (n.Child("stripes") is not { } stripes) return null;
+        var read = new RowStripes(stripes.Color("first"), stripes.Color("second"));
+        stripes.Done();
+        return read;
+    }
+
     // "width": "*", "auto" or a length, with "minWidth" and "maxWidth" for a share or "auto": a table column or a row cell.
     private static Len ReadWidth(TemplateNode n)
     {
@@ -213,6 +224,13 @@ internal static partial class TemplateCodec
         w.Color("rowRule", e.RowRule);
         w.Number("ruleWidth", e.RuleWidth, 0.4);
         w.Choice("verticalAlign", e.VerticalAlign, VAlign.Top, VAligns);
+        if (e.Stripes is { } stripes)
+        {
+            w.Json.WriteStartObject("stripes");
+            w.Color("first", stripes.First);
+            w.Color("second", stripes.Second);
+            w.Json.WriteEndObject();
+        }
         if (e.Header is not null)
         {
             w.Json.WritePropertyName("header");

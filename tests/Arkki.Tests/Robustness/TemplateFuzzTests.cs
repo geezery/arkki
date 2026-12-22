@@ -19,7 +19,7 @@ internal static class TemplateFuzzTests
         int iterations = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_ITERATIONS"), out int n) ? n : 150;
         int fuzzSeed = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261220;
         var rng = new Random(fuzzSeed);
-        string[] seeds = [TemplateSamples.Invoice, Everything()];
+        string[] seeds = [TemplateSamples.Invoice, Everything(), NewKeys];
         var failures = new List<string>();
         var watch = Stopwatch.StartNew();
         int cases = 0, rendered = 0;
@@ -79,6 +79,31 @@ internal static class TemplateFuzzTests
         return DocumentTemplate.From(flow, new TextBlock("{{name}}", body), new TextBlock("{{page}} / {{pages}}", body), TemplateSamples.Resources(sans)).ToJson();
     }
 
+    /// <summary>The keys 1.2 added: themes with fonts, parts with values, automatic, limited and decimal columns, stripes, groups, fits and crops.</summary>
+    private const string NewKeys = """
+        { "version": 1,
+          "theme": { "colors": { "brand": "#19416e", "zebra": [0.95, 0.95, 0.95] }, "sizes": { "h": 14, "gap": "3mm", "m": "15mm" }, "fonts": { "head": "sans" } },
+          "page": { "size": "A4", "margins": "@m" },
+          "styles": { "body": { "font": "sans", "size": 9 }, "title": { "font": "@head", "size": "@h", "ink": "@brand", "bold": true } },
+          "parts": {
+            "address": { "type": "column", "children": [ { "type": "text", "text": "{{who}}", "style": "title" }, { "type": "part", "name": "line" } ] },
+            "line": { "type": "rule", "color": "@brand", "thickness": 0.5 } },
+          "header": { "type": "part", "name": "address", "with": { "who": "{{seller}}" } },
+          "content": { "type": "column", "spacing": "@gap", "children": [
+            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "15mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0.2] },
+            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "40mm", "fit": "cover", "aspectRatio": 1.5, "anchor": ["center", "top"] },
+            { "type": "row", "cells": [ { "width": "auto", "minWidth": 20, "maxWidth": 120, "content": { "type": "part", "name": "address", "with": { "who": "{{number}}" } } },
+                                        { "width": "*", "minWidth": 50, "content": { "type": "spacer", "height": 4 } } ] },
+            { "type": "table", "textStyle": "body", "stripes": { "second": "@zebra" },
+              "columns": [ { "width": "auto", "maxWidth": 200 }, { "width": "*", "minWidth": 40 }, { "width": "30mm", "align": "right", "decimal": "," } ],
+              "header": { "cells": [ "Item", "Qty", "Amount" ] },
+              "rows": [
+                { "group": { "header": { "cells": [ "{{seller}}" ] }, "continued": { "cells": [ "{{seller}} (continued)" ] },
+                  "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{qty}}", "{{amount}}" ] } } ],
+                  "footer": { "style": { "ruleAbove": "@brand" }, "cells": [ "Subtotal", "", "{{total}}" ] } } },
+                { "cells": [ "Total", "", "{{total}}" ] } ] } ] } }
+        """;
+
     private static readonly TemplateData Data = TemplateSamples.InvoiceData().Set("name", "Arkki").Set("due", "7.12.2026");
 
     /// <summary>Parses, checks, binds and renders; null when it ended acceptably.</summary>
@@ -104,6 +129,7 @@ internal static class TemplateFuzzTests
             }
             try
             {
+                flow.Diagnose().ToString();
                 flow.RenderTo(document);
             }
             catch (InvalidOperationException e) when (e.Message.StartsWith("Content does not fit", StringComparison.Ordinal))

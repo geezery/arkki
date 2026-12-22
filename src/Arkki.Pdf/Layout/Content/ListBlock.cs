@@ -1,20 +1,5 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>How a <see cref="ListBlock"/> marks its items.</summary>
-public enum ListMarker
-{
-    /// <summary>A bullet (•).</summary>
-    Bullet,
-    /// <summary>An en dash (–).</summary>
-    Dash,
-    /// <summary>1. 2. 3.</summary>
-    Number,
-    /// <summary>a) b) c)</summary>
-    LowerLetter,
-    /// <summary>No marker; the indent stays.</summary>
-    None,
-}
-
 /// <summary>
 /// A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text
 /// wraps under itself, not under the marker. An item can be any element (a nested list too) and splits across
@@ -93,25 +78,39 @@ public sealed class ListBlock : Element
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
-        // A nested list is indented under the item before it, with no marker or number of its own.
-        int number = 0;
-        var column = new Column(_items.Select(item => (Element)new Item(item, item is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing };
-        return column.Layout(width, height, page);
+        LayoutResult r = AsColumn().Layout(width, height, page);
+        if (r.Fragment is { } fragment) fragment.Source = this;
+        return r;
     }
 
-    private sealed class Item(Element body, string marker, TextStyle style, double indent) : Element
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page) => [(AsColumn(), width, page)];
+
+    private Column AsColumn()
     {
+        // A nested list is indented under the item before it, with no marker or number of its own.
+        int number = 0;
+        return new Column(_items.Select(item => (Element)new Item(item, item is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing, IsList = true };
+    }
+
+    /// <summary>One item and its marker, as the list's column holds them.</summary>
+    internal sealed class Item(Element body, string marker, TextStyle style, double indent) : Element
+    {
+        /// <summary>The item's own element.</summary>
+        public Element Body => body;
+
         public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 
         internal override LayoutResult Layout(double width, double height, double page)
         {
             double bodyWidth = Math.Max(1, width - indent);
             LayoutResult result = body.Layout(bodyWidth, height, page);
-            if (result.Fragment is null) return LayoutResult.None(this);
-            var fragment = new ItemFragment(result.Fragment, marker, style, indent, width);
+            if (result.Fragment is null) return LayoutResult.None(this) with { Note = result.Note };
+            var fragment = new ItemFragment(result.Fragment, marker, style, indent, width) { Source = this };
             Element? rest = result.Remainder is null ? null : new Item(result.Remainder, "", style, indent);
-            return new LayoutResult(result.Status, fragment, rest);
+            return new LayoutResult(result.Status, fragment, rest) { Note = result.Note };
         }
+
+        internal override IEnumerable<(Element, double, double)> Inside(double width, double page) => [(body, Math.Max(1, width - indent), page)];
     }
 
     private sealed class ItemFragment : Fragment
@@ -143,5 +142,8 @@ public sealed class ListBlock : Element
             }
             _body.Draw(canvas, x + _indent, y);
         }
+
+        // The item is no element of its own to a reader of the report: what it holds is.
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Visit(_body, x + _indent, y, Width - _indent);
     }
 }

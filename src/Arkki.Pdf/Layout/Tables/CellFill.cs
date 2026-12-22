@@ -31,4 +31,6 @@ public sealed class CellFill : Element
     public override LayoutResult Layout(double width, double height) => Content.Layout(width, height);
 
     internal override LayoutResult Layout(double width, double height, double page) => Content.Layout(width, height, page);
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page) => [(Content, width, page)];
 }

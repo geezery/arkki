@@ -10,6 +10,7 @@ internal static class TemplatePartTests
 {
     public static void Run()
     {
+        ThemeFontsAndData();
         Themes();
         Parts();
         Mistakes();
@@ -17,6 +18,45 @@ internal static class TemplatePartTests
 
     private static TemplateResources Resources(PdfDocument doc) =>
         new TemplateResources().AddFont("sans", new FontFamily(doc.AddFont(TestData.Regular), doc.AddFont(TestData.Bold)));
+
+    private static void ThemeFontsAndData()
+    {
+        var doc = new PdfDocument();
+        var sans = new FontFamily(doc.AddFont(TestData.Regular), doc.AddFont(TestData.Bold));
+        var serif = new FontFamily(doc.AddFont(TestData.Bold), doc.AddFont(TestData.Bold));
+        TemplateResources Resources(TemplateTheme theme) => new TemplateResources { Theme = theme }.AddFont("sans", sans).AddFont("serif", serif);
+        string json = """
+            { "version": 1, "theme": { "fonts": { "heading": "sans" } },
+              "styles": { "h": { "font": "@heading", "size": 12 } },
+              "content": { "type": "column", "children": [ { "type": "text", "text": "A", "style": "h" }, { "type": "text", "text": "B", "style": "h" } ] } }
+            """;
+        DocumentTemplate template = DocumentTemplate.Parse(json);
+        var plain = (Column)template.Bind(Resources(new TemplateTheme()), new TemplateData()).Content;
+        var themed = (Column)template.Bind(Resources(new TemplateTheme().SetFont("heading", "serif")), new TemplateData()).Content;
+        Check("a font role takes the template's default", ((TextBlock)plain.Children[0]).Style.Family == sans);
+        Check("the application's theme maps the role to another font", ((TextBlock)themed.Children[0]).Style.Family == serif);
+        Equal("two themes give the same elements in the same order", string.Join(",", plain.Children.Select(c => ((TextBlock)c).Text)), string.Join(",", themed.Children.Select(c => ((TextBlock)c).Text)));
+        Throws<InvalidDataException>("an unknown font role", () => DocumentTemplate.Parse(json.Replace("@heading", "@body")).Bind(Resources(new TemplateTheme()), new TemplateData()));
+        Throws<InvalidDataException>("a role for a font the application does not supply", () => template.Bind(Resources(new TemplateTheme().SetFont("heading", "mono")), new TemplateData()));
+
+        // A theme as data, in the form of a template's "theme" block, and back.
+        TemplateTheme stored = TemplateTheme.Parse("""{ "colors": { "primary": "#19416e", "muted": [0.5, 0.5, 0.5] }, "sizes": { "heading": 18, "gap": "4mm" }, "fonts": { "heading": "serif" } }""");
+        Check("a stored theme reads its colours, sizes and fonts", stored.Colors.Count == 2 && stored.Sizes.Count == 2 && stored.Fonts.Single().Value == "serif");
+        TemplateTheme again = TemplateTheme.Parse(stored.ToJson());
+        Equal("a theme written and read again is the same", stored.ToJson(), again.ToJson());
+        Check("sizes are written in points", stored.ToJson().Contains("\"gap\": " + Unit.Mm(4).ToString("R", System.Globalization.CultureInfo.InvariantCulture)), stored.ToJson());
+        Throws<InvalidDataException>("a stored theme with an unknown key", () => TemplateTheme.Parse("""{ "colours": {} }"""));
+        Throws<InvalidDataException>("a stored theme that is not JSON", () => TemplateTheme.Parse("{"));
+        try { TemplateTheme.Parse("""{ "sizes": { "gap": "4 cm" } }"""); }
+        catch (InvalidDataException e) { Check("a stored theme's mistake has its path", e.Message.Contains("$.sizes.gap"), e.Message); }
+
+        // Structure stays out of the theme: whole numbers take no "@name".
+        var r = Resources(new TemplateTheme().SetSize("n", 2));
+        Throws<InvalidDataException>("a span's columns take no theme size", () => DocumentTemplate.Parse(
+            """{"version":1,"styles":{"b":{"font":"sans"}},"content":{"type":"table","textStyle":"b","columns":[{"width":"*"},{"width":"*"}],"rows":[{"cells":[{"type":"columnSpan","columns":"@n","content":{"type":"spacer","height":1}}]}]}}""").Bind(r, new TemplateData()));
+        Throws<InvalidDataException>("a row's keepWithNext takes no theme size", () => DocumentTemplate.Parse(
+            """{"version":1,"styles":{"b":{"font":"sans"}},"content":{"type":"table","textStyle":"b","columns":[{"width":"*"}],"rows":[{"style":{"keepWithNext":"@n"},"cells":["x"]}]}}""").Bind(r, new TemplateData()));
+    }
 
     private const string Themed = """
         { "version": 1,
@@ -182,7 +222,11 @@ internal static class TemplatePartTests
                 "p6": { "type": "column", "children": [ {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"}, {"type":"part","name":"p5"} ] } },
               "content": { "type": "part", "name": "p6" } }
             """;
-        Refused("parts that multiply past the element limit are refused", bomb, "elements");
+        Refused("parts that multiply past the element limit are refused", bomb, "a part used in a part");
+
+        // A mistake in an application's part says where the part is used.
+        TemplateResources shared = Resources(new PdfDocument()).AddPart("company", """{ "type": "text", "text": "x", "style": "nope" }""");
+        Refused("a mistake in an application's part names where it is used", Letter, "The part is used at $.footer", shared);
 
         // A part used in its own table's carried-forward row: read in a scope of its own, which once forgot what it was in.
         string carried = """
@@ -195,8 +239,7 @@ internal static class TemplatePartTests
         Throws<InvalidDataException>("and so is validating it", () => DocumentTemplate.Parse(carried).Validate(resources));
 
         // A value given twice to a part is refused, as a key given twice is everywhere else.
-        Refused("a part's value given twice", Letter.Replace("\"with\": { \"name\": \"{{sellerName}}\",", "\"with\": { \"name\": \"{{sellerName}}\", \"name\": \"x\","), "given twice",
-            Resources(new PdfDocument()).AddPart("company", """{ "type": "text", "text": "x", "style": "body" }"""));
+        Refused("a part's value given twice", Letter.Replace("\"with\": { \"name\": \"{{sellerName}}\",", "\"with\": { \"name\": \"{{sellerName}}\", \"name\": \"x\","), "given twice", shared);
 
         // The rows between pages are read again on every page while rendering, each under limits of its own: a long
         // document does not run out of the binding's budget halfway through its pages.

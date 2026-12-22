@@ -23,6 +23,14 @@ public sealed partial class Table : Element
     private readonly bool _headStarted;
     private VAlign _verticalAlign;
     private readonly AutoWidths _auto = new();
+    // For each body row, its place in the count of stripes (-1 for a group's header or closing row): shared by later parts.
+    private StripeIndex _stripeIndex = new();
+
+    private sealed class StripeIndex
+    {
+        public int[]? Of;
+    }
+
     // For each column aligned on a decimal separator, the width of the widest fraction among the body rows.
     private readonly double[] _tails;
 
@@ -48,6 +56,8 @@ public sealed partial class Table : Element
         _verticalAlign = source._verticalAlign;
         _auto = source._auto;
         _tails = source._tails;
+        Stripes = source.Stripes;
+        _stripeIndex = source._stripeIndex;
         Footer = source.Footer; FooterStyle = source.FooterStyle;
         Opening = source.Opening; OpeningStyle = source.OpeningStyle;
     }
@@ -73,6 +83,16 @@ public sealed partial class Table : Element
 
     /// <summary>A rule under every row that has no <see cref="RowStyle"/> of its own.</summary>
     public Color? RowRule { get; set; }
+    /// <summary>
+    /// Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in
+    /// the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each
+    /// group's header, so every group opens with <see cref="RowStripes.First"/>. The header, footer and opening rows and a
+    /// group's header and closing rows are not counted and not striped. A row's own <see cref="RowStyle.Background"/>
+    /// and a cell's <see cref="CellFill"/> are drawn over the stripe, and such a row still counts. A cell spanning rows
+    /// takes the stripe of its first row over its whole height.
+    /// </summary>
+    public RowStripes? Stripes { get; set; }
+
     /// <summary>Width of rules in points.</summary>
     public double RuleWidth { get; set; } = 0.4;
     /// <summary>Number of body rows.</summary>

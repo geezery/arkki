@@ -39,8 +39,10 @@ Windows ships Xpdf's `pdftotext`; `External.cs` ignores tools that are not poppl
 - **House rules** (`CONTRIBUTING.md`): no dependencies in `Arkki.Pdf`; managed code only; identical on
   Windows, Linux and macOS; deterministic output; a bad file ends in `InvalidDataException`,
   `PdfPasswordException` or `NotSupportedException` and never hangs; bad arguments fail at once.
-- One public type per file, files grouped by feature, split before about 400 lines. Namespaces are
-  coarser than folders (`Arkki.Pdf`, `.Fonts`, `.Barcodes`, `.Layout`, `.Reading`).
+- One public type per file (a closed family of internal types may share one), files grouped by feature. No library
+  file is longer than 500 lines (a test checks it): divide by job, never by size. A partial class divides one job
+  by topic and never holds a second job. Namespaces are coarser than folders (`Arkki.Pdf`, `.Fonts`, `.Barcodes`,
+  `.Layout`, `.Reading`).
 - Canvas coordinates have the origin at the top-left with y down, in points; `PdfPage.ToPdfRect`
   converts to PDF space.
 - Objects are written through `ByteBuf` and `PdfWriter`; strings go through `PdfSerializer.WriteString`

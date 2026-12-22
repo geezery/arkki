@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Arkki.Pdf.Barcodes;
 
 /// <summary>
@@ -10,6 +12,9 @@ public sealed class DataMatrix : IBarcodeSymbology
     // Codewords of the ASCII encodation: a pad, a pair of digits (130 + the pair's value), FNC1 and
     // the shift that puts the next codeword in the upper half of Latin-1.
     private const int Pad = 129, DigitPair = 130, Fnc1 = 232, UpperShift = 235;
+
+    // ECC 200's field: x⁸+x⁵+x³+x²+1, with roots α¹ … αⁿ.
+    private static readonly ReedSolomon Correction = new(0x12D, firstRoot: 2);
 
     /// <summary>A square symbol size: modules on a side, data regions on a side, data and error correction codewords, blocks.</summary>
     private readonly record struct Size(int Modules, int Regions, int Data, int Ec, int Blocks);
@@ -95,7 +100,7 @@ public sealed class DataMatrix : IBarcodeSymbology
     private static byte[] AddErrorCorrection(List<byte> data, Size size)
     {
         int blocks = size.Blocks, ecPerBlock = size.Ec / blocks;
-        byte[] generator = ReedSolomon.Generator(ecPerBlock);
+        byte[] generator = Correction.Generator(ecPerBlock);
         var result = new byte[size.Data + size.Ec];
         data.CopyTo(result);
         var block = new List<byte>(size.Data / blocks + 1);
@@ -103,7 +108,7 @@ public sealed class DataMatrix : IBarcodeSymbology
         {
             block.Clear();
             for (int i = b; i < size.Data; i += blocks) block.Add(data[i]);
-            byte[] ec = ReedSolomon.Remainder(block, generator);
+            byte[] ec = Correction.Remainder(CollectionsMarshal.AsSpan(block), generator);
             for (int j = 0; j < ecPerBlock; j++) result[size.Data + j * blocks + b] = ec[j];
         }
         return result;
@@ -239,52 +244,6 @@ public sealed class DataMatrix : IBarcodeSymbology
             Module(1, columns - 3, chr, 6);
             Module(1, columns - 2, chr, 7);
             Module(1, columns - 1, chr, 8);
-        }
-    }
-
-    /// <summary>Reed-Solomon over GF(256) with the field polynomial x⁸+x⁵+x³+x²+1 and roots α¹ … αⁿ, as ECC 200 defines it.</summary>
-    private static class ReedSolomon
-    {
-        private static int Multiply(int x, int y)
-        {
-            int z = 0;
-            for (int i = 7; i >= 0; i--)
-            {
-                z = (z << 1) ^ ((z >> 7) * 0x12D);
-                z ^= (y >> i & 1) * x;
-            }
-            return z;
-        }
-
-        /// <summary>The generator polynomial's coefficients from the highest power down, the leading 1 left out.</summary>
-        public static byte[] Generator(int degree)
-        {
-            var result = new byte[degree];
-            result[degree - 1] = 1;
-            int root = 2;
-            for (int i = 0; i < degree; i++)
-            {
-                for (int j = 0; j < degree; j++)
-                {
-                    result[j] = (byte)Multiply(result[j], root);
-                    if (j + 1 < degree) result[j] ^= result[j + 1];
-                }
-                root = Multiply(root, 2);
-            }
-            return result;
-        }
-
-        public static byte[] Remainder(List<byte> data, byte[] generator)
-        {
-            var result = new byte[generator.Length];
-            foreach (byte b in data)
-            {
-                int factor = b ^ result[0];
-                Array.Copy(result, 1, result, 0, result.Length - 1);
-                result[^1] = 0;
-                for (int i = 0; i < result.Length; i++) result[i] ^= (byte)Multiply(generator[i], factor);
-            }
-            return result;
         }
     }
 }

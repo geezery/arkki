@@ -14,6 +14,8 @@ public sealed partial class Table
         public Cell[]? Head { get; set; }
         /// <summary>True when the row the next part starts with has started in this one.</summary>
         public bool HeadStarted { get; set; }
+        /// <summary>For a row that split: which of its cells the break fell in, and where.</summary>
+        public BreakNote? Cell { get; set; }
     }
 
     /// <summary>A cell spanning rows whose last row is still to come.</summary>
@@ -99,7 +101,7 @@ public sealed partial class Table
             {
                 for (int i = 0; i < placed.Length; i++)
                     if (results[i].Fragment is { } fragment) placed[i] = Settle(placed[i] with { Fragment = fragment }, height, top, bottom, align);
-                band.Rows.Add(new RowLayout(style, height, placed, group) { Y = y, BandStart = first });
+                band.Rows.Add(new RowLayout(style, height, placed, group) { Y = y, BandStart = first, Stripe = StripeOf(r) });
                 for (int s = open.Count - 1; s >= 0; s--)
                 {
                     if (open[s].Last != r) continue;
@@ -169,14 +171,21 @@ public sealed partial class Table
             {
                 if (cells[i].Rows > 1 && open.Exists(s => s.Row == r && s.Index == i)) continue;
                 bool done = results[i].Status == LayoutStatus.Full, started = done || results[i].Started;
+                // The first cell that split tells how, or else the first one that waits.
+                if (!done && (band.Cell is null || (started && band.Cell.Kind != PageBreakKind.Split)))
+                    band.Cell = new BreakNote(started ? PageBreakKind.Split : PageBreakKind.MovedWhole, this, i, cells.Length, Math.Max(0, available - y - top - bottom))
+                        { Element = cells[i].Content, Width = placed[i].Width - 2 * CellPaddingX, Page = bodyPage - top - bottom, Inner = results[i].Note };
                 placed[i] = (started ? placed[i] with { Fragment = results[i].Fragment } : placed[i]) with { Height = reach };
                 head.Add(cells[i] with { Content = done ? new Spacer(0) : results[i].Remainder ?? (started ? new Spacer(0) : cells[i].Content), Rows = 1 });
             }
-            band.Rows.Add(new RowLayout(style, reach, placed, group) { Y = y, BandStart = first });
+            band.Rows.Add(new RowLayout(style, reach, placed, group) { Y = y, BandStart = first, Stripe = StripeOf(r) });
             foreach (OpenSpan span in open)
             {
                 bool done = span.Result.Status == LayoutStatus.Full, started = done || span.Result.Started;
                 Close(band, span, first, y + reach - tops[span.Row - first], bottom, VAlign.Top);
+                if (!done && span.Result.Started && band.Cell is not { Kind: PageBreakKind.Split })
+                    band.Cell = new BreakNote(PageBreakKind.Split, this, span.Index, band.Rows[span.Row - first].Cells.Length, Math.Max(0, available - tops[span.Row - first] - span.Top - bottom))
+                        { Element = span.Cell.Content, Width = span.Width - 2 * CellPaddingX, Page = bodyPage - span.Top - bottom, Inner = span.Result.Note };
                 head.Add(span.Cell with { Content = done ? new Spacer(0) : span.Result.Remainder ?? (started ? new Spacer(0) : span.Cell.Content), Rows = span.Last - r + 1 });
             }
         }

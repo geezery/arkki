@@ -15,7 +15,10 @@ internal sealed class FormLocks
     private readonly List<(Scope Scope, HashSet<string> Names, string Why)> _rules = [];
     private readonly HashSet<int> _lengths = []; // of the names: a field's name made of a million dots has as many parents
 
-    /// <summary>More names than any real lock lists; a hostile file cannot make a lock cost more than this.</summary>
+    /// <summary>
+    /// More names than any real lock lists; a hostile file cannot make a lock cost more than this. A lock that lists
+    /// more is refused, not cut: the names left out would be fields a fill could change.
+    /// </summary>
     private const int MaxNames = 100_000;
 
     private long _work;
@@ -111,8 +114,11 @@ internal sealed class FormLocks
         if (scope is null) return;
         var names = new HashSet<string>();
         if (reader.Resolve(parameters.Find("Fields")) is PdfArray fields)
-            foreach (PdfValue v in fields.Items.Take(MaxNames))
+        {
+            if (fields.Items.Count > MaxNames) throw new InvalidDataException($"A lock in the form names more than {MaxNames} fields.");
+            foreach (PdfValue v in fields.Items)
                 if (reader.Resolve(v) is PdfString s) names.Add(PdfSerializer.DecodeText(s.Bytes));
+        }
         foreach (string name in names) _lengths.Add(name.Length);
         _rules.Add((scope.Value, names, $"{who} locked it"));
     }

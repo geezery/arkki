@@ -15,6 +15,20 @@ internal sealed class TextFragment : Fragment
         Height = count * style.LineAdvance;
     }
 
+    internal override void Walk(LayoutWalk walk, double x, double y)
+    {
+        walk.Add(this, x, y, Width, Height);
+        if (Source is DecimalCell number && _lines.Count > 1)
+        {
+            if (_start == 0) walk.Overflow(this, x, y, Width, number.OneLine, wrapped: true);
+            return;
+        }
+        // Wrapping leaves a line wider than its room only when a single letter is.
+        double widest = 0;
+        for (int i = _start; i < _start + _count; i++) widest = Math.Max(widest, _lines[i].Pieces.Sum(p => p.Width));
+        walk.Overflow(this, x, y, Width, widest);
+    }
+
     public override void Draw(PdfCanvas canvas, double x, double y)
     {
         PdfFont font = _style.Font;

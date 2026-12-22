@@ -27,7 +27,10 @@ public sealed class Column : Element
     /// <summary>The children, top to bottom.</summary>
     public List<Element> Children => _own ??= [.. Enumerable.Range(0, Count).Select(At)];
 
-    private int Count => _own?.Count ?? (_head is null ? 0 : 1) + _shared!.Count - _from;
+    /// <summary>True for the column a <see cref="ListBlock"/> lays its items out in, so that a report calls it a list.</summary>
+    internal bool IsList { get; init; }
+
+    internal int Count => _own?.Count ?? (_head is null ? 0 : 1) + _shared!.Count - _from;
 
     private Element At(int index) =>
         _own is not null ? _own[index]
@@ -43,11 +46,11 @@ public sealed class Column : Element
         {
             List<Element> copy = head is null ? [] : [head];
             copy.AddRange(Children);
-            return new Column(copy) { Spacing = Spacing };
+            return new Column(copy) { Spacing = Spacing, IsList = IsList };
         }
         return _own is not null
-            ? new Column(_own, after, head) { Spacing = Spacing }
-            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing };
+            ? new Column(_own, after, head) { Spacing = Spacing, IsList = IsList }
+            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing, IsList = IsList };
     }
     /// <summary>Vertical space between children, in points.</summary>
     public double Spacing { get; init; }
@@ -101,13 +104,15 @@ public sealed class Column : Element
             Element? keptHead = null;
             int keptAfter = 0;
             bool pulled = false;
+            int givenUp = -1;
+            BreakNote? keptNote = null;
             if (!started)
             {
                 List<Placed> left = emptyPage ? [.. placed] : placed;
-                pulled = PullKept(left, width, page, out keptHead, out keptAfter);
+                pulled = PullKept(left, width, page, out keptHead, out keptAfter, out keptNote);
                 // On an empty page, pulling everything along would leave the page empty and change nothing on
                 // the next one: the kept children stay and only keeping them with the next one is given up.
-                if (pulled && emptyPage && left.TrueForAll(p => p.Fragment.IsBlank)) pulled = false;
+                if (pulled && emptyPage && left.TrueForAll(p => p.Fragment.IsBlank)) (pulled, givenUp) = (false, keptAfter);
                 else placed = left;
             }
             if (pulled)
@@ -123,20 +128,27 @@ public sealed class Column : Element
             }
             y = placed.Count > 0 ? placed[^1].Y + placed[^1].Fragment.Height : 0;
 
-            if (placed.Count == 0) return LayoutResult.None(this);
+            if (placed.Count == 0) return LayoutResult.None(this) with { Note = r.Status == LayoutStatus.None ? r.Note : null };
             // After a page break as the last child nothing of this column is left for the next page.
             Column? rest = Rest(head, after);
+            BreakNote? note = null;
             if (rest is not null)
             {
                 int at = pulled ? (head is not null ? after - 1 : after) : i;
                 PageBreakKind kind = pulled ? PageBreakKind.KeptWithNext : child is PageBreak ? PageBreakKind.ForcedBreak
                     : started ? PageBreakKind.Split : PageBreakKind.MovedWhole;
-                rest.Note = new BreakNote(kind, $"element {at + 1} of {count} in a column", At(at), roomLeft, width, page)
-                    { Inner = kind is PageBreakKind.Split || (pulled && head is not null) ? head : null };
+                note = new BreakNote(kind, this, at, count, roomLeft) { Element = At(at), Width = width, Page = page, Inner = pulled ? keptNote : r.Note };
+                // The child above was to stay with this one, and a page has no room for both.
+                if (givenUp >= 0) note = new BreakNote(PageBreakKind.KeepGivenUp, this, givenUp, count, roomLeft) { Element = At(givenUp), WithNext = true, Inner = note };
             }
-            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y), rest);
+            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y) { Source = this }, rest) { Note = note };
         }
-        return LayoutResult.Full(new StackFragment(placed, width, y));
+        return LayoutResult.Full(new StackFragment(placed, width, y) { Source = this });
+    }
+
+    internal override IEnumerable<(Element, double, double)> Inside(double width, double page)
+    {
+        for (int i = 0; i < Count; i++) yield return (At(i), width, page);
     }
 
     private double Gap(Element above, Element below) => Math.Max(Spacing, Math.Max(above.SpaceBelow, below.SpaceAbove));
@@ -151,10 +163,12 @@ public sealed class Column : Element
     /// <param name="page">The height an empty page offers the column.</param>
     /// <param name="head">The rest of a kept child that split, to start the next page; null when none split.</param>
     /// <param name="after">The index of the first child that follows <paramref name="head"/> on the next page.</param>
+    /// <param name="note">Why a kept child split where it did; null when none split.</param>
     /// <returns>False when no kept child ends the page.</returns>
-    private bool PullKept(List<Placed> placed, double width, double page, out Element? head, out int after)
+    private bool PullKept(List<Placed> placed, double width, double page, out Element? head, out int after, out BreakNote? note)
     {
         head = null;
+        note = null;
         after = 0;
         int first = -1;
         for (int k = placed.Count - 1; k >= 0; k--)
@@ -172,6 +186,7 @@ public sealed class Column : Element
             if (s.Status == LayoutStatus.Partial && s.Fragment is { IsBlank: false } && s.Remainder is not null)
             {
                 head = s.Remainder;
+                note = s.Note;
                 after = placed[k].Index + 1;
                 placed[k] = placed[k] with { Fragment = s.Fragment };
                 placed.RemoveRange(k + 1, placed.Count - k - 1);
@@ -197,6 +212,14 @@ public sealed class Column : Element
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
             foreach (Placed p in _items) p.Fragment.Draw(canvas, x, y + p.Y);
+        }
+
+        internal override void Walk(LayoutWalk walk, double x, double y)
+        {
+            walk.Add(this, x, y, Width, Height);
+            walk.Enter();
+            foreach (Placed p in _items) walk.Visit(p.Fragment, x, y + p.Y, Width);
+            walk.Leave();
         }
     }
 }

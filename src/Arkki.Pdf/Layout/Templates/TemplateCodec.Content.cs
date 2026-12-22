@@ -19,24 +19,38 @@ internal static partial class TemplateCodec
     // {"type": "image", "image": "logo", "maxWidth": "50mm", "maxHeight": "20mm", "align": "right"}
     // {"type": "image", "graphic": "vector-logo", "maxWidth": "50mm", "maxHeight": "20mm"}
     // {"type": "image", "image": "photo", "maxWidth": "30mm", "maxHeight": "40mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0]}
+    // {"type": "image", "image": "photo", "maxWidth": "60mm", "maxHeight": "80mm", "fit": "cover", "aspectRatio": 0.75, "anchor": ["center", "top"]}
     private static ImageBox ReadImage(TemplateNode n, TemplateScope s)
     {
         double maxWidth = n.RequiredLength("maxWidth"), maxHeight = n.RequiredLength("maxHeight");
         HAlign align = n.Choice("align", HAlign.Left, Aligns);
         ImageFit fit = n.Choice("fit", ImageFit.Contain, Fits);
         ImageCrop crop = ReadCrop(n);
+        double? ratio = n.Number("aspectRatio", ImageBox.MinAspectRatio, ImageBox.MaxAspectRatio);
+        ImageAnchor anchor = ReadAnchor(n);
         if (n.Child("graphic") is { } graphicName)
         {
             if (n.Has("image")) throw n.Error("give either \"image\" or \"graphic\", not both.");
-            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align) { Fit = fit, Crop = crop }
+            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor }
                 : throw graphicName.Error($"no graphic is named '{Shorten(graphicName.Text)}'; {s.Resources.Graphics.Describe()}.");
         }
         TemplateNode name = n.Required("image");
-        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align) { Fit = fit, Crop = crop }
+        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor }
             : throw name.Error($"no image is named '{Shorten(name.Text)}'; {s.Resources.Images.Describe()}.");
     }
 
     private static readonly (string, ImageFit)[] Fits = [("contain", ImageFit.Contain), ("cover", ImageFit.Cover)];
+
+    private static readonly (string, HAlign)[] AnchorsAcross = [("left", HAlign.Left), ("center", HAlign.Center), ("right", HAlign.Right)];
+
+    // "anchor": [horizontal, vertical], as in ["center", "top"].
+    private static ImageAnchor ReadAnchor(TemplateNode n)
+    {
+        if (!n.Has("anchor")) return ImageAnchor.Center;
+        TemplateNode[] sides = [.. n.Items("anchor")];
+        if (sides.Length != 2) throw n.Error("anchor", "give two words: [horizontal, vertical], such as [\"center\", \"top\"].");
+        return new ImageAnchor(sides[0].AsChoice(AnchorsAcross), sides[1].AsChoice(VAligns));
+    }
 
     // "crop": [left, top, right, bottom], each a fraction of the picture.
     private static ImageCrop ReadCrop(TemplateNode n)
@@ -60,6 +74,14 @@ internal static partial class TemplateCodec
         w.Choice("align", e.Align, HAlign.Left, Aligns);
         w.Choice("fit", e.Fit, ImageFit.Contain, Fits);
         if (!e.Crop.IsNone) w.Numbers("crop", [e.Crop.Left, e.Crop.Top, e.Crop.Right, e.Crop.Bottom]);
+        if (e.AspectRatio is { } ratio) w.Number("aspectRatio", ratio);
+        if (e.Anchor != ImageAnchor.Center)
+        {
+            w.Json.WriteStartArray("anchor");
+            w.Json.WriteStringValue(AnchorsAcross.First(a => a.Item2 == e.Anchor.Horizontal).Item1);
+            w.Json.WriteStringValue(VAligns.First(a => a.Item2 == e.Anchor.Vertical).Item1);
+            w.Json.WriteEndArray();
+        }
         w.End();
     }
 

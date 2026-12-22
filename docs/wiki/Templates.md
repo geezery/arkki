@@ -178,9 +178,45 @@ theme takes their place where it names the same value:
     { "type": "rule", "color": "@muted" } ] } }
 ```
 
-A name the theme does not have is an error that lists the names it has. Fonts
-need no theme: a template names a font family (`"font": "sans"`) and the
-application decides which family that name is.
+A name the theme does not have is an error that lists the names it has. A
+value the theme has and the template does not use is ignored, so one theme
+serves many templates. The application's theme is looked up first, then the
+template's own `"theme"`.
+
+### Fonts by role
+
+A theme can also name font roles: `theme.SetFont("heading", "serif")`, or
+`"fonts": { "heading": "serif" }` in a `"theme"` block, and a style uses the
+role as `"font": "@heading"`. The role stands for a font family the application
+supplied with `AddFont`, never for a file. One tenant's headings can then be in
+a serif and another's in a sans-serif, from the same template.
+
+### A theme stored as data
+
+A system that keeps a template for each tenant usually keeps the tenant's theme
+beside it. `TemplateTheme.Parse(json)` reads a theme in the form of a template's
+`"theme"` block, and `theme.ToJson()` writes it back, names in order and sizes in
+points:
+
+```json
+{ "colors": { "primary": "#19416e", "muted": [0.45, 0.45, 0.45] },
+  "sizes": { "heading": 18, "gap": "4mm" },
+  "fonts": { "heading": "serif" } }
+```
+
+A stored theme is untrusted input like a template: a mistake ends in
+`InvalidDataException` with its place, such as `$.sizes.gap`.
+
+### What a theme cannot change
+
+- **Structure.** Whole numbers, such as a span's `columns`, a list's `start`
+  and a row's `keepWithNext`, take no `"@name"`: a theme changes how a document
+  looks, not how it is built.
+- **The paper.** The page's `width` and `height` take no theme size; its
+  margins do.
+
+A theme is filled once and then shared: any number of documents may bind with
+it at the same time, as long as nothing changes it meanwhile.
 
 ## Parts: elements shared by many templates
 
@@ -220,9 +256,13 @@ data around it, so the same address block shows the seller and the buyer:
   values of its `"with"` in front.
 - A part that uses itself, directly or through others, is refused with the
   chain: `the part 'a' uses itself: a → b → a`.
-- A mistake inside a part is reported at its place in the part:
-  `$.parts.address.children[1].style`, or `part 'address'.children[1].style`
-  for the application's.
+- A mistake inside a part is reported at its place in the part, and with the
+  place it is used: `$.parts.address.children[1].style … The part is used at
+  $.content.children[0]`, or `part 'address'.children[1].style …` for the
+  application's.
+- `"with"` passes texts only. A part that repeats over a list finds the list by
+  its own name, so one table part cannot serve both `lines` and `creditLines`;
+  give each its own part, or the same name in the data.
 - `Validate` reads every part the template defines, also one nothing uses yet.
 - Parts count against the element limit like repeats, so parts that use parts
   that use parts cannot multiply without end.
@@ -291,14 +331,14 @@ classes on [[Layout]].
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign` |
+| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
 | `columnSpan` | `columns`, `content` |
 | `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |
 | `spacer` | `height` |
 | `rule` | `color`, `thickness` |
 | `pageBreak` | |
-| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions) |
+| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`) |
 | `part` | `name`, `with` (values for the part, each a text with placeholders) |
 | `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
 
@@ -355,6 +395,35 @@ A paragraph that mixes styles:
 { "type": "text", "style": "body", "spans": [
   { "text": "Due " }, { "text": "{{due}}", "style": { "base": "body", "bold": true } } ] }
 ```
+
+## The format's version
+
+Every template says `"version": 1`. **The number stays 1 for keys that only
+add**, and would rise only if an existing key changed meaning, which the 1.x
+line never does. Nothing is ever misread: a library meets a key it does not
+know and refuses the template with `InvalidDataException` naming the key, and
+a template of a higher version with `NotSupportedException`.
+
+So a template that uses a newer key needs a library that reads it. The keys and
+the release that first reads each, for an editor that lets tenants write
+templates for a known library version:
+
+| Key | First read by |
+|---|---|
+| Everything else on this page | 1.1.0 |
+| `"fit"`, `"crop"` on an image | 1.2.2 |
+| `"auto"` widths, `"minWidth"`, `"maxWidth"` on a column or a row cell | 1.2.2 |
+| `"decimal"` on a column | 1.2.2 |
+| `{"group": …}` rows | 1.2.2 |
+| `"parts"`, `{"type": "part"}`, `"with"` | 1.2.2 |
+| `"theme"` with `"colors"` and `"sizes"`, `"@name"` values | 1.2.2 |
+| `"stripes"` on a table | 1.2.2 |
+| `"fonts"` in a theme, `"font": "@role"` | 1.2.2 |
+| `"anchor"`, `"aspectRatio"` on an image | 1.2.2 |
+
+Templates saved for earlier releases bind to the same document in later ones:
+the test suite keeps the SHA-256 of documents made from templates of 1.1.0
+and of 1.2, and fails if one changes.
 
 ## A template is untrusted input
 

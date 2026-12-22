@@ -5,15 +5,28 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-22
+## [1.2.2] - 2026-12-22
+
+The first 1.2 release; 1.2.0 and 1.2.1 were prepared but never published, and everything they hold is here.
 
 The reader learns what received files hold (text across runs, annotations, page labels, destinations, page boxes and
 what they could make a viewer do) and takes limits of the application's own; signatures can lock fields and say
 whether later changes were allowed; form fields write any language; tables size columns to their content, line
-numbers up and keep groups of rows together; templates get themes and shared parts; a layout says why each page
-ended; and the documentation gains a generated API reference and examples that are compiled and run.
-Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.1.0. One behaviour
-changes on purpose: signing a field that an earlier signature locked now fails instead of breaking that signature.
+numbers up, keep groups of rows together and stripe their rows; templates get themes with colours, sizes and font
+roles, shared parts and a decimal separator from the data; a layout says why each page ended, where every element
+landed and what is too wide; and the documentation gains a generated API reference and examples that are compiled
+and run. Everything new is opt-in: a document or template that uses none of it is written byte for byte as by 1.1.0,
+which a corpus of documents in the tests proves against the 1.1.0 source.
+
+Before the release every part of the library was audited by the text of Ponytail's `ponytail-audit`. The audit found
+63 problems, 19 of them serious; 60 are fixed and 3 were refused with a reason (an identifier made of the content
+would change every file's bytes, `Table.Layout` is one job, and the test folders stay as they are). One of them is a
+security hole in signature verification in 1.0.0 to 1.1.0 (see Security).
+
+A few behaviours change on purpose: signing a field that an earlier signature locked fails instead of breaking that
+signature; with `TrustedRoots` given, the time-stamping authority's root must be among them; NaN, infinity and null
+are refused at the call; and what was wrong before is refused (a form nested more than 32 deep when filled, a lock of
+more than 100 000 fields, a barcode module outside its symbol). See Changed.
 
 ### Added
 
@@ -72,6 +85,31 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   diagnostics, reading files, the security model, a cookbook, concepts, performance, migrating from PDFsharp and
   MigraDoc, and a glossary.
 
+- `Table.Stripes` (`RowStripes`): backgrounds that alternate over the body rows, counted by the row's place in the
+  table so the colours hold across page breaks, and starting again in each group. Templates take `"stripes"`.
+- `TemplateTheme.SetFont` and `"font": "@role"`: a theme maps a font role to a font the application supplies; a
+  template's `"theme"` takes `"fonts"`. `TemplateTheme.Parse` and `ToJson` keep a theme as JSON, in the form of a
+  template's `"theme"` block, with the same checks and messages.
+- `"decimal": "{{separator}}"`: a column's decimal separator from the data, so one template serves languages that
+  write `,` and `.`.
+- `FlowDocument.Diagnose` reports where every element landed (`PageReport.Elements`: `ElementBox` with page area,
+  depth, place and size) and what is wider than its room, in points (`PageReport.Overflows`: `LayoutOverflow`),
+  including decimal numbers that had to wrap. It follows a page break through rows, boxes, keeps, lists and table
+  cells, and tells of keeps given up (`PageBreakKind.KeepGivenUp`), lines moved by `MinLinesAtBreak`
+  (`KeptLines`), and widows and orphans (`PageBreakStep.LeavesWidow`, `LeavesOrphan`).
+- `FlowDocument.DiagnoseAll` reports on the sections of `RenderAll`, with page numbers over the whole document.
+- `ImageBox.AspectRatio` and `ImageBox.Anchor` (`ImageAnchor`; `"aspectRatio"`, `"anchor"` in templates): a frame that
+  keeps its shape in a column of any width, and which part of the picture it shows.
+- A performance suite of six large layouts in the tests; `--perf` runs it alone at full size.
+- `Arkki.Samples.Report`: an account statement of several pages from one template and a shared letterhead part, with
+  groups, automatic and decimal columns, stripes, carried totals and two companies' themes.
+- Documentation: the template format's version rule (it stays 1 while keys only add) and the release that first
+  reads each key; striped rows, numbers that wrap and the separator from the data; font roles, a theme stored as
+  data, and what a theme cannot change.
+- `PdfVerificationOptions.ReaderOptions` and `PdfSignatureOptions.ReaderOptions` open the file with the application's
+  password and limits, as `PdfReader.Open` does; the verifier opens every earlier version of the file with them too.
+  Null keeps the built-in limits. An encrypted file still cannot be signed.
+
 ### Changed
 
 - Links, form fields and barcodes refuse NaN and infinite numbers at the call, and barcodes refuse null, instead of
@@ -82,6 +120,25 @@ changes on purpose: signing a field that an earlier signature locked now fails i
 - `PdfSigner` refuses with `InvalidOperationException` to sign a field an earlier signature locked, and to sign a
   document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
   Document timestamps and validation data can still be added.
+- A mistake inside a part names the place the part is used as well as the place inside it; the element-limit message
+  names parts as well as repeats.
+- The exception for something that cannot break and is taller than a page names the element, its height and the page.
+- In a layout report, a table row that splits is `KeepGivenUp` instead of `Split`; the step after it names the cell.
+- A long paragraph no longer reads its whole text at every page break: the words of a break note are made only by
+  `Diagnose`, which cut the memory of a 1 000 000-character paragraph's layout by more than half.
+- Each public type is in a file of its own, and the reader's form-field walk is a reader class of its own.
+- Loading the cross-reference is a class of its own (`CrossReferenceLoader`), and so is the save pipeline
+  (`DocumentSaver`): both internal, with the same behaviour and the same bytes.
+- `CONTRIBUTING.md` says no library file is longer than 500 lines, and that a partial class divides one job by topic
+  and never holds a second job. A test checks the line limit and the one-type-per-file rule, so CI fails on every push that breaks them.
+- A form lock (FieldMDP or a field's `/Lock`) that names more than 100 000 fields is refused with
+  `InvalidDataException` instead of being cut at 100 000; the verifier reports the later changes as `Unknown`.
+- `BarcodeMatrix[x, y]` throws `ArgumentOutOfRangeException` for a column or row outside the symbol; a column past the
+  right edge returned a module of the next row.
+- `QrCode.Encode` refuses a text longer than 7 089 characters at once, with the same `ArgumentException`, instead of
+  encoding it first.
+- `HttpRevocationClient` treats an answer longer than 32 MB, or longer than the client's
+  `MaxResponseContentBufferSize` when that is lower, as no answer, and tries the next address.
 
 ### Security
 
@@ -146,6 +203,31 @@ changes on purpose: signing a field that an earlier signature locked now fails i
   `ArgumentOutOfRangeException` while it was subset. `TrueTypeFont.Load` refuses it with `InvalidDataException`.
 - AES-256 files of revision 5 (Adobe's extension level 3 to PDF 1.7) open with their password; they were checked
   with revision 6's password hash and the right password was refused.
+- A damaged encrypted file with object streams is rebuilt: the scan sets up decryption before it reads the streams.
+- Files encrypted with RC4 or AES-128 (revisions 2 to 4) open with a password that has characters such as € or –,
+  which the standard encodes in PDFDocEncoding; they were encoded as Latin-1 and the right password was refused.
+- A certificate on hold is good again when a newer list or OCSP answer says so; a revocation for any other reason
+  stays revoked.
+- An OCSP answer from a delegated responder counts only if the responder's certificate was valid when the answer was
+  made.
+- When a file's document security store lists more than 2 000 certificates, lists or responses of one kind, the
+  result's `Problem` says so, instead of the signature coming out unknown or untrusted with no reason.
+- When two merged forms use one font name for different fonts, the later font gets a new name and its fields type in
+  it; the first form's font was used for both.
+- An incremental update, such as a visible signature's appearance, copies a chain of objects of any length; one
+  deeper than 256 was refused.
+- Search no longer slows down on pages with millions of matches, and drawing thousands of different images no
+  longer compares every pair. QR codes and Data Matrix share one Reed-Solomon implementation; every symbol is module
+  for module the same.
+
+### Tests
+
+- Fonts damaged anywhere, not only in their header, are loaded and used through layout, kerning, ligatures and the
+  subset; damaged images that load are also drawn and saved, in PDF/A mode every second time.
+- Traps for small hostile files in the reader, the writer and the verifier, each a file that hung, crashed or was
+  misjudged before its fix.
+- `--scenarios` measures six workloads (an invoice, a grouped table, a template, text extraction, merging, signing);
+  the restructuring after the audit costs no more than 2 % in any of them.
 
 ## [1.1.0] - 2026-12-20
 
@@ -397,7 +479,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
-[1.2.0]: https://github.com/geezery/arkki/releases/tag/v1.2.0
+[1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
 [1.0.0-rc.2]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2
