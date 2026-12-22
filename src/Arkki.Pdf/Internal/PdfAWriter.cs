@@ -5,10 +5,10 @@ using System.Xml.Linq;
 namespace Arkki.Pdf.Internal;
 
 /// <summary>
-/// Writes what PDF/A-3b adds to a document, the XMP metadata packet and the sRGB output intent, and the packet alone
+/// Writes what PDF/A adds to a document, the XMP metadata packet and the sRGB output intent, and the packet alone
 /// for a document that is not PDF/A but has XMP properties of its own.
 /// </summary>
-internal static class PdfA3bWriter
+internal static class PdfAWriter
 {
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
     private static readonly XNamespace Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -19,12 +19,22 @@ internal static class PdfA3bWriter
     private static readonly XNamespace Schema = "http://www.aiim.org/pdfa/ns/schema#";
     private static readonly XNamespace Property = "http://www.aiim.org/pdfa/ns/property#";
 
+    /// <summary>The part of the PDF/A standard: 2 or 3.</summary>
+    public static int Part(PdfAProfile profile) => profile is PdfAProfile.A2b or PdfAProfile.A2u ? 2 : 3;
+
+    /// <summary>The level of conformance: B for how the pages look, U for text that can also be read out of them.</summary>
+    public static string Conformance(PdfAProfile profile) => profile is PdfAProfile.A2u or PdfAProfile.A3u ? "U" : "B";
+
+    /// <summary>The profile as the standard names it, such as PDF/A-3b.</summary>
+    public static string Name(PdfAProfile profile) => $"PDF/A-{Part(profile)}{Conformance(profile).ToLowerInvariant()}";
+
     /// <summary>
-    /// The XMP packet: for a PDF/A-3b document (<paramref name="archival"/>), and for any document with custom
+    /// The XMP packet: for a PDF/A document (<paramref name="profile"/>), and for any document with custom
     /// properties. Null when the document needs none.
     /// </summary>
-    public static byte[]? Metadata(PdfInfo info, DateTimeOffset created, bool archival, IReadOnlyList<PdfXmpSchema> schemas)
+    public static byte[]? Metadata(PdfInfo info, DateTimeOffset created, PdfAProfile profile, IReadOnlyList<PdfXmpSchema> schemas)
     {
+        bool archival = profile != PdfAProfile.None;
         var custom = schemas.Where(s => s.Properties.Count > 0).ToList();
         if (!archival && custom.Count == 0) return null;
         var description = new XElement(Rdf + "Description", new XAttribute(Rdf + "about", ""),
@@ -32,7 +42,7 @@ internal static class PdfA3bWriter
             new XAttribute(XNamespace.Xmlns + "dc", Dc),
             new XAttribute(XNamespace.Xmlns + "xmp", Xmp),
             new XAttribute(XNamespace.Xmlns + "pdf", Pdf),
-            archival ? new XElement(Id + "part", 3) : null, archival ? new XElement(Id + "conformance", "B") : null,
+            archival ? new XElement(Id + "part", Part(profile)) : null, archival ? new XElement(Id + "conformance", Conformance(profile)) : null,
             new XElement(Dc + "format", "application/pdf"),
             new XElement(Pdf + "Producer", PdfDocument.Producer),
             new XElement(Xmp + "CreateDate", XmlConvert.ToString(created)),
@@ -95,7 +105,7 @@ internal static class PdfA3bWriter
         }
         int metadataId = writer.Reserve(), profileId = writer.Reserve();
         writer.WriteStream(metadataId, "/Type /Metadata /Subtype /XML", metadata, compress: false);
-        using Stream profile = typeof(PdfA3bWriter).Assembly.GetManifestResourceStream("Arkki.Pdf.sRGB-v2-micro.icc")
+        using Stream profile = typeof(PdfAWriter).Assembly.GetManifestResourceStream("Arkki.Pdf.sRGB-v2-micro.icc")
             ?? throw new InvalidOperationException("The PDF/A sRGB output profile is missing.");
         using var data = new MemoryStream();
         profile.CopyTo(data);

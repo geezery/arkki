@@ -385,8 +385,7 @@ leave columns at the right empty.
 
 A `"link"` on a text or a span is the address it opens when clicked. It may
 hold placeholders, so each invoice can open its own payment page, and it must
-start with `https:`, `http:`, `mailto:` or `tel:`. A link is an annotation,
-which PDF/A-3b mode does not accept.
+start with `https:`, `http:`, `mailto:` or `tel:`.
 
 ```json
 { "type": "text", "text": "Pay online", "style": "body", "link": "https://example.com/pay/{{number}}" }

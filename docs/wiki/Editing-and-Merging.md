@@ -117,7 +117,7 @@ doc.Attach("invoice.xml", xml, "text/xml").Relationship = PdfAttachmentRelations
 ```
 
 The values are `Source`, `Data`, `Alternative`, `Supplement` and `Unspecified`.
-Left unset, a file is written as data in a PDF/A-3b document and as unspecified
+Left unset, a file is written as data in a PDF/A-3 document and as unspecified
 in any other.
 
 ## Custom XMP metadata
@@ -131,7 +131,7 @@ doc.AddXmpSchema("http://example.com/ns/orders/1.0/", "ord", "Order data")
     .Set("Status", "open");
 ```
 
-The properties are text. In a PDF/A-3b document Arkki also writes the schema
+The properties are text. In a PDF/A document Arkki also writes the schema
 description PDF/A requires for properties it does not know; the descriptions
 you give go there. The
 [Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)

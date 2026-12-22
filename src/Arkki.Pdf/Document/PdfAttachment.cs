@@ -43,7 +43,7 @@ public sealed class PdfAttachment
 
     /// <summary>
     /// What the file is to the document. Null (the default) writes <see cref="PdfAttachmentRelationship.Data"/> in a
-    /// PDF/A-3b document and <see cref="PdfAttachmentRelationship.Unspecified"/> in any other; a hybrid invoice
+    /// PDF/A document and <see cref="PdfAttachmentRelationship.Unspecified"/> in any other; a hybrid invoice
     /// usually wants <see cref="PdfAttachmentRelationship.Alternative"/>. For an attachment found in a read file it is
     /// what the file states, or null when it states nothing.
     /// </summary>

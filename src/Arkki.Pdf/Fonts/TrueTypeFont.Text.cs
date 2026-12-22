@@ -1,10 +1,11 @@
 namespace Arkki.Pdf.Fonts;
 
-// What text layout asks of a font beyond glyphs and advances: where underlines go, kerning and ligatures.
+// What is read from a font only when it is asked for, and where underlines go: kerning, ligatures and CFF outlines.
 public sealed partial class TrueTypeFont
 {
     private Lazy<KerningData?> _kerning = null!;
     private Lazy<LigatureData?> _ligatures = null!;
+    private Lazy<CffTable?> _cff = null!;
 
     /// <summary>Top edge of an underline in design units, measured up from the baseline (negative: below it).</summary>
     public short UnderlinePosition { get; private set; }
@@ -25,6 +26,9 @@ public sealed partial class TrueTypeFont
     /// <summary>Standard ligatures, read on first use; null when the font has none. Fails like <see cref="Kerning"/>.</summary>
     internal LigatureData? Ligatures => _ligatures.Value;
 
+    /// <summary>The CFF outlines, read on first use; null for a font without them, and when they cannot be read.</summary>
+    internal CffTable? Cff => _cff.Value;
+
     private TableReader? Reader(string tag) =>
         _tables.TryGetValue(tag, out var t) ? new TableReader(_d, t.Offset, t.Length, tag) : null;
 
@@ -32,6 +36,7 @@ public sealed partial class TrueTypeFont
     {
         _kerning = new(() => KerningData.Load(Reader("GPOS"), Reader("kern")));
         _ligatures = new(() => LigatureData.Load(Reader("GSUB")));
+        _cff = new(() => IsCff ? CffTable.TryRead(_d.AsMemory(_tables["CFF "].Offset, _tables["CFF "].Length)) : null);
 
         // Fonts leave these zero or absurd often enough: a twentieth of the em is the usual line, set just
         // below the baseline and at about half the height of a lowercase letter.

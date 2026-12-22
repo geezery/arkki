@@ -190,7 +190,7 @@ The rules:
 - **Templates.** `"stripes": { "first": …, "second": … }` on the table. Rows a
   `"when"` leaves out are not counted; repeated rows are counted as they come.
 
-Stripes are plain fills, so PDF/A-3b documents may have them. A table without
+Stripes are plain fills, so PDF/A documents may have them. A table without
 `Stripes` is drawn exactly as before.
 
 ## Groups of rows: headers that follow, subtotals that stay

@@ -197,7 +197,7 @@ var footer = new TextBlock([
     new TextSpan("info@example.com", link) { Link = new Uri("mailto:info@example.com") }]);
 ```
 
-A link is an annotation, so PDF/A-3b mode refuses it like any other.
+Links are allowed in PDF/A documents too.
 
 ### Tab stops and leaders
 

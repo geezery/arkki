@@ -14,6 +14,12 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>The font field text is drawn in (<see cref="PdfForm.FieldFont"/>), or null for Helvetica.</summary>
     public Fonts.TrueTypeFont? FieldFace { get; init; }
 
+    /// <summary>True in PDF/A, which wants every annotation to say that it prints.</summary>
+    public bool Archival { get; init; }
+
+    /// <summary>True when CFF fonts are subset.</summary>
+    public bool SubsetCff { get; init; }
+
     /// <inheritdoc/>
     public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, Writer.Reserve());
 
@@ -23,8 +29,9 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>Writes the field font's subset, after the last appearance that adds glyphs to it.</summary>
     public void WriteFieldFont()
     {
-        if (_fieldFont is { } f) f.Font.Write(Writer, f.Id);
+        if (_fieldFont is { } f) f.Font.Write(Writer, f.Id, SubsetCff);
     }
+
     public Func<PdfPage, int?> PageId { get; } = pageId;
 
     /// <summary>The top of the tree of fields created in this document, in creation order, for the form's /Fields.</summary>
@@ -175,7 +182,7 @@ internal sealed class LinkAnnotation(PdfPage page, double x, double y, double wi
     {
         var b = new ByteBuf(160);
         b.Ascii("<< /Type /Annot /Subtype /Link ");
-        Rect(b).Ascii(" /Border [0 0 0] /P ").Int(pageId).Ascii(" 0 R");
+        Rect(b).Ascii(" /Border [0 0 0] /P ").Int(pageId).Ascii(ctx.Archival ? " 0 R /F 4" : " 0 R");
         if (uri is not null)
         {
             b.Ascii(" /A << /S /URI /URI ");

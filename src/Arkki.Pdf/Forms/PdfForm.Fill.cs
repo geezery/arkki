@@ -71,7 +71,7 @@ public sealed partial class PdfForm
 
         public void WriteFieldFont()
         {
-            if (_fieldFont is { } f) f.Font.Write(new UpdateSink(update), f.Id);
+            if (_fieldFont is { } f) f.Font.Write(new UpdateSink(update), f.Id, subsetCff: false);
         }
 
         public int Helvetica => _helvetica != 0 ? _helvetica : _helvetica = Font("Helvetica", " /Encoding /WinAnsiEncoding");

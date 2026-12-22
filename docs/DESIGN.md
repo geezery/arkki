@@ -32,6 +32,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
+  A font with CFF outlines is subset when the document asks for it, and always in PDF/A (`Fonts/Cff/`): the
+  subset is a CID-keyed CFF whose charset is the identity, so a CID is a glyph id. Glyphs and
+  subroutines that are not used are emptied and keep their numbers, so no charstring is rewritten. What cannot be
+  followed with certainty is embedded whole.
 - **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
   `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
   script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
@@ -243,14 +247,14 @@ Open points, to be checked against a printed original:
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
 - The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
-  veraPDF checks the PDF/A-3b side in CI.
+  veraPDF checks the PDF/A side in CI.
 
 ## Roadmap
 
 Library:
 
-1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-2. Hyphenation, and subsetting of CFF-based OpenType fonts (they are embedded whole today).
+1. Extend PDF/A beyond new, unsigned documents without form fields.
+2. Hyphenation.
 3. A lambda-style builder on top of the element tree.
 4. Tagged PDF / PDF/UA.
 

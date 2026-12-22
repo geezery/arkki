@@ -168,7 +168,7 @@ internal static class WriterTrapTests
         doc.Info.Author = "A\uD800B";
         doc.Info.Subject = "\U0001F600";
         Equal("a title with control characters", "nothing thrown", Fails(() => doc.ToArray()));
-        string xmp = Encoding.UTF8.GetString(PdfA3bWriter.Metadata(doc.Info, Date, true, [])!);
+        string xmp = Encoding.UTF8.GetString(PdfAWriter.Metadata(doc.Info, Date, PdfAProfile.A3b, [])!);
         Check("the metadata has the rest of the title", xmp.Contains(">Title<") && xmp.Contains(">AB<") && xmp.Contains("\U0001F600"));
     }
 

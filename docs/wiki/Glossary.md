@@ -85,7 +85,8 @@ which can differ from its position in the file.
 
 **PDF/A.** PDF for archiving: everything needed to show the file is inside it,
 with no encryption and no dependence on outside resources. Arkki writes
-PDF/A-3b, which also allows attachments such as an invoice's XML.
+PDF/A-2 and PDF/A-3, the latter with attachments such as an invoice's XML, at
+level b (the pages look the same) or u (the text can be read out as well).
 
 **Point.** The unit of length in PDF and in Arkki: 1/72 of an inch, about
 0.353 mm.

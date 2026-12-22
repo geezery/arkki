@@ -207,7 +207,8 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 ## Fonts and images
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
-  embedded whole. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
+  embedded whole unless you set `doc.SubsetCffFonts = true`, which embeds the glyphs used: one line in Source Sans 3
+  is then a file of 9 kB and not 203 kB. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
@@ -332,10 +333,19 @@ PdfReader upload = PdfReader.Open(stream, strict);
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
 its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 
-## Archive new documents as PDF/A-3b
+## Archive new documents as PDF/A
 
-Set `doc.PdfA3b = true` on a newly generated invoice or report before saving. Arkki embeds an sRGB
-output profile and XMP metadata. For example, to archive a rendered invoice with its source data:
+Set `doc.PdfA` to a profile on a newly generated invoice or report before saving. Arkki embeds an sRGB
+output profile and XMP metadata.
+
+| Profile | What it promises | Attachments |
+|---|---|---|
+| `PdfAProfile.A2b` | The pages look the same for ever | None |
+| `PdfAProfile.A2u` | The same, and all text can be searched and copied | None |
+| `PdfAProfile.A3b` (also `doc.PdfA3b = true`) | As `A2b` | XML |
+| `PdfAProfile.A3u` | As `A2u` | XML |
+
+For example, to archive a rendered invoice with its source data:
 
 ```csharp
 doc.PdfA3b = true;
@@ -344,9 +354,10 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 ```
 
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
-validate the XML against an invoice schema. Use TrueType fonts that cover the drawn text and RGB or
-grayscale images. This mode rejects imported pages, page graphics (`PdfGraphic`), encryption, forms and other annotations. Signing
-and converting an existing PDF to PDF/A are outside this mode's scope.
+validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
+embedded as a subset) and RGB or grayscale images; links are allowed. These modes reject imported pages, page graphics
+(`PdfGraphic`), encryption and form fields. Signing
+and converting an existing PDF to PDF/A are outside their scope.
 
 Two hooks cover the standards that build on this, such as
 hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of
@@ -529,8 +540,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
-images, SVG (vector art goes in as a PDF page, with `PdfGraphic`), and CFF font subsetting.
+Tagged PDF / PDF/UA, PDF/A level A, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
+images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
 
 ## Build and test
 

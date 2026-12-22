@@ -108,7 +108,7 @@ Put soft hyphens (U+00AD) in the text, or plug in your language's rules with
 
 **An .otf font makes the file bigger than a .ttf.**
 TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with
-CFF outlines are embedded whole; CFF subsetting is not included.
+CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true`.
 
 ## Form problems
 

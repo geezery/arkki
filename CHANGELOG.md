@@ -14,8 +14,19 @@ project uses [semantic versioning](https://semver.org/).
   terminal's receipt. Templates take `"keepSpaces"`.
 - `Box.MinHeight`, `Box.VerticalAlign` and the modifier `MinHeight(points, align)`: a box at least so tall, with its
   content at the top, in the middle or at the bottom. Templates take `"minHeight"` and `"verticalAlign"` on a box.
+- `PdfDocument.SubsetCffFonts`: an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the
+  document draws, as TrueType fonts are. One line of text in Source Sans 3 is 9 kB instead of 203 kB. Off by default,
+  so files are written as before; PDF/A always subsets.
+- `PdfDocument.PdfA` with the profiles `PdfAProfile.A2b`, `A2u`, `A3b` and `A3u`. `PdfA3b` stays and means `A3b`.
+- PDF/A documents may have links, in the text and on the page, and fonts with CFF outlines.
 - `THIRD-PARTY-NOTICES.md`, also in the package: the PDF417 codeword patterns come from ZXing and Barcode4J
   (Apache License 2.0), the sRGB profile from Compact ICC Profiles (CC0 1.0).
+
+### Fixed
+
+- A CID-keyed CFF font whose character ids are not its glyph numbers, as in many Chinese, Japanese and Korean fonts
+  that were cut down from a larger one, was embedded whole, and viewers that follow the font's own table drew wrong
+  characters or none. Such a font is now always embedded as a subset that numbers its glyphs in order.
 
 ## [1.2.2] - 2026-12-22
 

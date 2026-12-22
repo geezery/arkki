@@ -90,7 +90,8 @@ document embeds it. The same file gives the same document on every machine.
 - A **`PdfFont`** is that font in one document (`doc.AddFont(face)`). It
   records which glyphs the document draws, and saving embeds a subset of just
   those, with a map back to Unicode so text can be searched and copied.
-  OpenType fonts with CFF outlines (.otf) are embedded whole.
+  OpenType fonts with CFF outlines (.otf) are embedded whole unless
+  `SubsetCffFonts` is set.
 - A **`FontFamily`** groups the regular, bold, italic and bold italic faces,
   and may name **fallback families** for characters its own font lacks.
 - A **`TextStyle`** is a family, a size, a weight, a colour and the rest of

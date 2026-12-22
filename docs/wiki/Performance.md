@@ -68,9 +68,10 @@ wide wastes megabytes: `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)`
 shrinks a PNG as it loads (about 710 pixels for 60 mm at 300 dpi). JPEGs are
 embedded as they are, never re-encoded: resize them before.
 
-**Prefer TrueType (.ttf) fonts.** They are embedded as subsets of the glyphs
+**Subset your fonts.** TrueType fonts (.ttf) are embedded as subsets of the glyphs
 used, usually tens of kilobytes. OpenType fonts with CFF outlines (.otf) are
-embedded whole, often several hundred kilobytes.
+embedded whole, often several hundred kilobytes, unless you set
+`PdfDocument.SubsetCffFonts`.
 
 **Merge what shares resources.** `PdfDocument.Merge` stores objects with
 identical bytes once: a batch of invoices with the same logo stores it once in

@@ -8,6 +8,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [LineCap](#linecap-enum) | enum | How the ends of a stroked line, and of each dash, are drawn. |
 | [LineJoin](#linejoin-enum) | enum | How the corner where two stroked segments of a path meet is drawn. |
 | [PageSize](#pagesize-static-class) | static class | Common paper sizes in points, portrait (width less than height). |
+| [PdfAProfile](#pdfaprofile-enum) | enum | The kind of archival file `PdfDocument.PdfA` asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. |
 | [PdfAttachment](#pdfattachment-class) | class | A file embedded in the document, listed by viewers among its attachments: one added with `PdfDocument.Attach`, or one found in a file that was read. |
 | [PdfAttachmentRelationship](#pdfattachmentrelationship-enum) | enum | What an attached file is to the document it is attached to (the PDF's /AFRelationship). |
 | [PdfBookmark](#pdfbookmark-class) | class | A bookmark of the document outline: a title that opens a page, with bookmarks of its own under it. |
@@ -269,6 +270,22 @@ static (double, double) Portrait((double, double) size)
 
 The size with its longer side vertical.
 
+## PdfAProfile enum
+
+```csharp
+public enum PdfAProfile
+```
+
+The kind of archival file `PdfDocument.PdfA` asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. Part 3 is part 2 that also allows attachments of any type, such as an invoice's XML.
+
+| Value | Meaning |
+|---|---|
+| `None` | An ordinary PDF. |
+| `A2b` | PDF/A-2b: the pages look the same for ever. No attachments. |
+| `A2u` | PDF/A-2u: as `PdfAProfile.A2b`, and every drawn character can be searched and copied. No attachments. |
+| `A3b` | PDF/A-3b: the pages look the same for ever. XML attachments are allowed. |
+| `A3u` | PDF/A-3u: as `PdfAProfile.A3b`, and every drawn character can be searched and copied. |
+
 ## PdfAttachment class
 
 ```csharp
@@ -307,7 +324,7 @@ The file name shown in the viewer.
 PdfAttachmentRelationship? Relationship { get; set; }
 ```
 
-What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A-3b document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
+What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
 
 ## PdfAttachmentRelationship enum
 
@@ -690,16 +707,28 @@ IReadOnlyList<PdfPage> Pages { get; }
 The pages in order.
 
 ```csharp
+PdfAProfile PdfA { get; set; }
+```
+
+Writes a new document as an archival file of this profile, with an sRGB output intent; `PdfAProfile.None` (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML attachments. Saving throws `InvalidOperationException` when the document has something the profile does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character the font has no glyph for. A CFF font is embedded as a subset, whatever `PdfDocument.SubsetCffFonts` says.
+
+```csharp
 bool PdfA3b { get; set; }
 ```
 
-Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts, RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
+True when `PdfDocument.PdfA` is `PdfAProfile.A3b`. Setting it to false ends that profile and leaves any other.
 
 ```csharp
 bool PrintAtActualSize { get; set; }
 ```
 
 When true (default) viewers are told not to scale the page when printing, which keeps forms and barcodes at their exact physical size.
+
+```csharp
+bool SubsetCffFonts { get; set; }
+```
+
+When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way. PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since viewers would draw wrong glyphs from the whole one.
 
 ```csharp
 bool ThrowOnMissingGlyph { get; set; }
@@ -727,7 +756,7 @@ The /Producer written into every document's metadata.
 PdfFont AddFont(TrueTypeFont face)
 ```
 
-Adds a font to the document; only the glyphs used are embedded.
+Adds a font to the document; only the glyphs used are embedded (for a CFF font, see `PdfDocument.SubsetCffFonts`).
 
 ```csharp
 PdfFont AddFont(byte[] trueTypeData)
@@ -757,7 +786,7 @@ Adds a page of the given size in points.
 PdfXmpSchema AddXmpSchema(string namespaceUri, string prefix, string? description = null)
 ```
 
-Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a PDF/A-3b document the packet describes the schema too, as PDF/A requires: `description` and the properties' descriptions go there.
+Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a PDF/A document the packet describes the schema too, as PDF/A requires: `description` and the properties' descriptions go there.
 
 - `namespaceUri`: The namespace that identifies the schema; by convention it ends in '/' or '#'.
 - `prefix`: The short name the properties are written with, such as "ord".
@@ -1524,7 +1553,7 @@ The value, as text.
 public sealed class PdfXmpSchema
 ```
 
-Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with `PdfDocument.AddXmpSchema`. In a PDF/A-3b document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
+Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with `PdfDocument.AddXmpSchema`. In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
 ### Properties
 

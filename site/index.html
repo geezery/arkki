@@ -328,7 +328,7 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-13h1l5 13M6 14h7M17 10h2a2 2 0 0 1 2 2v7h-3a2 2 0 0 1 0-4h3"/></svg>
         <h3>Fonts and images</h3>
-        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are embedded whole. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page, a logo that stays sharp.</p>
+        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are too when you ask for it, and whole otherwise. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page, a logo that stays sharp.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M10 9v11"/></svg>
@@ -342,8 +342,8 @@ footer .right{margin-left:auto}
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>
-        <h3>Archive as PDF/A-3b</h3>
-        <p>Set <code>PdfA3b</code> on a new invoice or report and Arkki writes the XMP metadata and an sRGB output profile, and keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the mode does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+        <h3>Archive as PDF/A</h3>
+        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
       </li>
     </ul>
   </section>
@@ -507,7 +507,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
         <tr><th scope="col">Package</th><th scope="col">Contents</th><th scope="col">Depends on</th></tr>
         <tr>
           <td><a href="https://www.nuget.org/packages/Arkki.Pdf">Arkki.Pdf</a></td>
-          <td>Writer, layout engine, fonts, images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, PDF/A-3b, encryption</td>
+          <td>Writer, layout engine, fonts, images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, PDF/A, encryption</td>
           <td>Nothing</td>
         </tr>
         <tr>
@@ -526,11 +526,10 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
     <p class="intro">Better to know before you start than after.</p>
     <ul class="limits">
       <li>Tagged PDF and PDF/UA</li>
-      <li>PDF/A for imported pages, forms, links, encrypted or signed files, and profiles other than 3b</li>
+      <li>PDF/A for imported pages, forms, encrypted or signed files, and level A</li>
       <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
       <li>Rendering pages to images</li>
       <li>SVG files (vector art goes in as a PDF page)</li>
-      <li>CFF font subsetting (CFF fonts are embedded whole)</li>
       <li>Signature policies (PAdES-EPES) and checks of certificate policies</li>
       <li>RSA-PSS signatures from an external signer</li>
       <li>Signing encrypted PDFs</li>

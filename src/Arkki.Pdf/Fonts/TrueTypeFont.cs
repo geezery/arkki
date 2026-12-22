@@ -5,8 +5,8 @@ namespace Arkki.Pdf.Fonts;
 
 /// <summary>
 /// Minimal, read-only TrueType and OpenType parser. Parses just what PDF embedding needs: metrics, the Unicode
-/// character map and, for TrueType (glyf) outlines, glyph locations for subsetting. OpenType fonts with CFF
-/// outlines are embedded whole, since Arkki does not subset CFF. Instances are immutable
+/// character map and, for TrueType (glyf) outlines, glyph locations for subsetting. CFF outlines are
+/// read when a font that has them is first subset. Instances are immutable
 /// and safe to share between threads and documents.
 /// </summary>
 public sealed partial class TrueTypeFont
@@ -125,7 +125,7 @@ public sealed partial class TrueTypeFont
         PostScriptName = ReadPostScriptName() ?? "ArkkiFont";
     }
 
-    /// <summary>True for an OpenType font with CFF outlines ('OTTO'); it is embedded whole, not subset.</summary>
+    /// <summary>True for an OpenType font with CFF outlines ('OTTO'); see <see cref="PdfDocument.SubsetCffFonts"/>.</summary>
     public bool IsCff { get; }
 
     /// <summary>Reads a .ttf or .otf file. Throws <see cref="InvalidDataException"/> for a file that is not a usable font.</summary>

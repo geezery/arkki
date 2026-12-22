@@ -21,6 +21,7 @@ if (args is ["--update-docs"])
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
+    PdfAProfileTests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
@@ -44,6 +45,7 @@ DataMatrixTests.Run();
 Pdf417Tests.Run();
 BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
+CffSubsetTests.Run();
 ShapingTests.Run();
 FontCoverageTests.Run();
 LayoutTests.Run();
@@ -91,6 +93,7 @@ DocSnippets.Run();
 PdfDocumentTests.Run();
 CorpusTests.Run();
 PdfA3bTests.Run();
+PdfAProfileTests.Run();
 XmpTests.Run();
 PdfReaderTests.Run();
 ReaderLimitTests.Run();

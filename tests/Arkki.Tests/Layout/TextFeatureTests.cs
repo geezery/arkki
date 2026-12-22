@@ -196,7 +196,7 @@ internal static class TextFeatureTests
         string? uris = External.PyPdf(pdf, "r = pypdf.PdfReader(sys.argv[1])\nprint([a.get_object()['/A']['/URI'] for a in r.pages[0]['/Annots']])");
         if (uris is not null) Check("pypdf finds the link", uris.Contains(uri.AbsoluteUri), uris);
         doc.PdfA3b = true;
-        Throws<InvalidOperationException>("PDF/A-3b mode still refuses annotations, links in text too", () => doc.ToArray());
+        Check("PDF/A takes a link in text, and the link says that it prints", System.Text.Encoding.Latin1.GetString(doc.ToArray()).Contains("/F 4 /A << /S /URI"));
     }
 
     private static void Tabs()
