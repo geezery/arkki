@@ -7,7 +7,7 @@ namespace Arkki.Pdf;
 // Writing the outline: bookmarks made here, and bookmarks an opened file brought along.
 public sealed partial class PdfDocument
 {
-    private int WriteOutline(PdfWriter w, SaveContext ctx, Func<PageImporter> importer)
+    internal int WriteOutline(PdfWriter w, SaveContext ctx, Func<PageImporter> importer)
     {
         var items = Outline.Items.Where(i => i.Page is null || ctx.PageId(i.Page) is not null).ToList();
         if (items.Count == 0) return 0;

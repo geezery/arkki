@@ -38,7 +38,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>The name dictionary's /Dests entry; empty when no name leads to a page still in the document.</summary>
-    private string NamedDestinations(Func<PageImporter> importer)
+    internal string NamedDestinations(Func<PageImporter> importer)
     {
         var b = new ByteBuf(64);
         foreach (var (key, place) in _destinations)
@@ -52,7 +52,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>The catalog's /Dests and /PageLabels.</summary>
-    private void WriteNavigation(ByteBuf b, Func<PageImporter> importer)
+    internal void WriteNavigation(ByteBuf b, Func<PageImporter> importer)
     {
         bool any = false;
         foreach (var (name, place) in _oldDestinations)

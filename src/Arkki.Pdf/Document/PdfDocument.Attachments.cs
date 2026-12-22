@@ -29,7 +29,7 @@ public sealed partial class PdfDocument
     /// <paramref name="associated"/> gets the files the catalog lists in /AF: all of them in PDF/A-3b, where every
     /// attachment must be associated with the document, otherwise the ones given a relationship.
     /// </summary>
-    private int WriteAttachments(PdfWriter w, DateTimeOffset date, Func<PageImporter> importer, string destinations, out List<int> associated)
+    internal int WriteAttachments(PdfWriter w, DateTimeOffset date, Func<PageImporter> importer, string destinations, out List<int> associated)
     {
         associated = [];
         if (_attachments.Count == 0 && destinations.Length == 0) return 0;
