@@ -17,6 +17,12 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>True in PDF/A, which wants every annotation to say that it prints.</summary>
     public bool Archival { get; init; }
 
+    /// <summary>Gives annotations their place in the structure of a tagged document; null in any other.</summary>
+    public StructureWriter? Structure { get; set; }
+
+    /// <inheritdoc/>
+    public bool Tagged => Structure is not null;
+
     /// <summary>True when CFF fonts are subset.</summary>
     public bool SubsetCff { get; init; }
 
@@ -81,7 +87,8 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>True once a signature field is written: the form then says so in its /SigFlags.</summary>
     public bool HasSignatureFields { get; set; }
 
-    public bool UsedFormFonts => _helvetica != 0 || _zapf != 0;
+    /// <summary>True once something has used Helvetica.</summary>
+    public bool UsedHelvetica => _helvetica != 0;
 
     private readonly List<(RadioGroup Group, int Id, List<(int Id, string Value)> Kids)> _radioGroups = [];
     private readonly Dictionary<RadioGroup, int> _radioIndex = [];
@@ -145,6 +152,9 @@ internal abstract class PageAnnotation(PdfPage page, double x, double y, double 
 {
     public PdfPage Page { get; } = page;
 
+    /// <summary>The element of the document's structure that holds the annotation; null in a document that is not tagged.</summary>
+    public StructureElement? Element { get; set; }
+
     private readonly double x = Finite(x, nameof(x)), y = Finite(y, nameof(y)), width = Finite(width, nameof(width)), height = Finite(height, nameof(height));
 
     private static double Finite(double value, string name) =>
@@ -165,8 +175,10 @@ internal abstract class PageAnnotation(PdfPage page, double x, double y, double 
     /// <summary>The annotation's box in PDF space.</summary>
     public (double X1, double Y1, double X2, double Y2) PdfRect => Page.ToPdfRect(x, y, width, height);
 
-    protected ByteBuf Rect(ByteBuf b)
+    /// <summary>Writes the box, and in a tagged document the key that leads to the annotation's element.</summary>
+    protected ByteBuf Rect(ByteBuf b, SaveContext ctx)
     {
+        if (ctx.Structure is { } structure) b.Ascii("/StructParent ").Int(structure.KeyOf(this)).Sp();
         var (x1, y1, x2, y2) = Page.ToPdfRect(x, y, width, height);
         return b.Ascii("/Rect [").Num(x1).Sp().Num(y1).Sp().Num(x2).Sp().Num(y2).Ascii("]");
     }
@@ -178,11 +190,16 @@ internal abstract class PageAnnotation(PdfPage page, double x, double y, double 
 internal sealed class LinkAnnotation(PdfPage page, double x, double y, double width, double height, string? uri, PdfPage? target, double top)
     : PageAnnotation(page, x, y, width, height)
 {
+    /// <summary>The address the link opens; null for a link inside the document.</summary>
+    public string? Uri => uri;
+    /// <summary>The page the link leads to; null for a link to an address.</summary>
+    public PdfPage? Target => target;
+
     public override int Write(SaveContext ctx, int pageId)
     {
         var b = new ByteBuf(160);
         b.Ascii("<< /Type /Annot /Subtype /Link ");
-        Rect(b).Ascii(" /Border [0 0 0] /P ").Int(pageId).Ascii(ctx.Archival ? " 0 R /F 4" : " 0 R");
+        Rect(b, ctx).Ascii(" /Border [0 0 0] /P ").Int(pageId).Ascii(ctx.Archival ? " 0 R /F 4" : " 0 R");
         if (uri is not null)
         {
             b.Ascii(" /A << /S /URI /URI ");
@@ -193,6 +210,11 @@ internal sealed class LinkAnnotation(PdfPage page, double x, double y, double wi
         {
             if (ctx.PageId(target!) is not int targetId) return 0; // the target page was removed
             b.Ascii(" /Dest [").Int(targetId).Ascii(" 0 R /XYZ null ").Num(target!.OriginY + target.Height - top).Ascii(" null]");
+        }
+        if (ctx.Structure is { } structure)
+        {
+            b.Ascii(" /Contents ");
+            PdfSerializer.WriteString(b, PdfSerializer.TextBytes(structure.DescriptionOf(this)), hex: true);
         }
         b.Ascii(" >>");
         int id = ctx.Writer.Reserve();

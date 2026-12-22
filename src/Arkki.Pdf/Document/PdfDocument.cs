@@ -59,12 +59,13 @@ public sealed partial class PdfDocument
     /// (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML
     /// attachments. Saving throws <see cref="InvalidOperationException"/> when the document has something the profile
     /// does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character
-    /// the font has no glyph for. A CFF font is embedded as a subset, whatever <see cref="SubsetCffFonts"/> says.
+    /// the font has no glyph for. A CFF font is embedded as a subset, whatever <see cref="SubsetCffFonts"/> says. Level A
+    /// makes the document <see cref="Tagged"/>, so set it before drawing.
     /// </summary>
     public PdfAProfile PdfA
     {
-        get;
-        set => field = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Not a PDF/A profile.");
+        get => _pdfA;
+        set => SetTagging(_taggedAsked, _pdfUA1, Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Not a PDF/A profile."));
     }
 
     /// <summary>True when <see cref="PdfA"/> is <see cref="PdfAProfile.A3b"/>. Setting it to false ends that profile and leaves any other.</summary>

@@ -79,7 +79,7 @@ internal static class TemplateFuzzTests
         return DocumentTemplate.From(flow, new TextBlock("{{name}}", body), new TextBlock("{{page}} / {{pages}}", body), TemplateSamples.Resources(sans)).ToJson();
     }
 
-    /// <summary>The keys added since 1.2: themes with fonts, parts with values, automatic, limited and decimal columns, stripes, groups, fits and crops; and those of 1.3: spaces and least heights.</summary>
+    /// <summary>The keys added since 1.2: themes with fonts, parts with values, automatic, limited and decimal columns, stripes, groups, fits and crops; and those of 1.3: spaces, least heights and what a screen reader is told.</summary>
     private const string NewKeys = """
         { "version": 1,
           "theme": { "colors": { "brand": "#19416e", "zebra": [0.95, 0.95, 0.95] }, "sizes": { "h": 14, "gap": "3mm", "m": "15mm" }, "fonts": { "head": "sans" } },
@@ -90,14 +90,15 @@ internal static class TemplateFuzzTests
             "line": { "type": "rule", "color": "@brand", "thickness": 0.5 } },
           "header": { "type": "part", "name": "address", "with": { "who": "{{seller}}" } },
           "content": { "type": "column", "spacing": "@gap", "children": [
-            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "15mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0.2] },
-            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "40mm", "fit": "cover", "aspectRatio": 1.5, "anchor": ["center", "top"] },
+            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "15mm", "fit": "cover", "crop": [0.1, 0, 0.1, 0.2], "alt": "Logo of {{seller}}" },
+            { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "40mm", "fit": "cover", "aspectRatio": 1.5, "anchor": ["center", "top"], "decorative": true },
             { "type": "row", "cells": [ { "width": "auto", "minWidth": 20, "maxWidth": 120, "content": { "type": "part", "name": "address", "with": { "who": "{{number}}" } } },
                                         { "width": "*", "minWidth": 50, "content": { "type": "spacer", "height": 4 } } ] },
             { "type": "box", "minHeight": 60, "verticalAlign": "bottom", "spaceBefore": 9, "child": { "type": "text", "text": "OSTO     {{total}}  EUR", "style": "body", "keepSpaces": true, "align": "justify" } },
             { "type": "rule", "spaceBefore": "@gap", "spaceAfter": 3 },
+            { "type": "text", "text": "{{name}}", "style": "title", "heading": 2, "language": "fi", "link": "https://example.com/", "linkDescription": "About {{seller}}" },
             { "type": "table", "textStyle": "body", "stripes": { "second": "@zebra" },
-              "columns": [ { "width": "auto", "maxWidth": 200 }, { "width": "*", "minWidth": 40 }, { "width": "30mm", "align": "right", "decimal": "," } ],
+              "columns": [ { "width": "auto", "maxWidth": 200, "rowHeader": true }, { "width": "*", "minWidth": 40 }, { "width": "30mm", "align": "right", "decimal": "," } ],
               "header": { "cells": [ "Item", "Qty", "Amount" ] },
               "rows": [
                 { "group": { "header": { "cells": [ "{{seller}}" ] }, "continued": { "cells": [ "{{seller}} (continued)" ] },

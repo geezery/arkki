@@ -67,6 +67,8 @@ public sealed partial class PdfForm
 
         public Fonts.TrueTypeFont? FieldFace { get; init; }
 
+        public bool Tagged => false;
+
         public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, update.Reserve());
 
         public void WriteFieldFont()

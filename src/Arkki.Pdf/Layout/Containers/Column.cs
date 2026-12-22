@@ -28,7 +28,13 @@ public sealed class Column : Element
     public List<Element> Children => _own ??= [.. Enumerable.Range(0, Count).Select(At)];
 
     /// <summary>True for the column a <see cref="ListBlock"/> lays its items out in, so that a report calls it a list.</summary>
-    internal bool IsList { get; init; }
+    internal bool IsList => List is not null;
+
+    /// <summary>For the column a <see cref="ListBlock"/> lays its items out in: how it marks them.</summary>
+    internal ListMarker? List { get; init; }
+
+    // What the parts of a list split over pages have in common, for the document's structure; null for one that is whole.
+    private object? _identity;
 
     internal int Count => _own?.Count ?? (_head is null ? 0 : 1) + _shared!.Count - _from;
 
@@ -38,7 +44,7 @@ public sealed class Column : Element
         : index == 0 ? _head : _shared![_from + index - 1];
 
     /// <summary>What goes on the next page: <paramref name="head"/>, if any, and then this column's children from <paramref name="after"/> on; null when that is nothing.</summary>
-    private Column? Rest(Element? head, int after)
+    private Column? Rest(Element? head, int after, object? identity)
     {
         if (head is null && after >= Count) return null;
         // The child of its own is not in the shared list, so a rest that starts with it is copied.
@@ -46,11 +52,11 @@ public sealed class Column : Element
         {
             List<Element> copy = head is null ? [] : [head];
             copy.AddRange(Children);
-            return new Column(copy) { Spacing = Spacing, IsList = IsList };
+            return new Column(copy) { Spacing = Spacing, List = List, _identity = identity };
         }
         return _own is not null
-            ? new Column(_own, after, head) { Spacing = Spacing, IsList = IsList }
-            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing, IsList = IsList };
+            ? new Column(_own, after, head) { Spacing = Spacing, List = List, _identity = identity }
+            : new Column(_shared!, _from + after - (_head is null ? 0 : 1), head) { Spacing = Spacing, List = List, _identity = identity };
     }
     /// <summary>Vertical space between children, in points.</summary>
     public double Spacing { get; init; }
@@ -129,8 +135,9 @@ public sealed class Column : Element
             y = placed.Count > 0 ? placed[^1].Y + placed[^1].Fragment.Height : 0;
 
             if (placed.Count == 0) return LayoutResult.None(this) with { Note = r.Status == LayoutStatus.None ? r.Note : null };
+            object? identity = IsList ? _identity ?? new object() : null;
             // After a page break as the last child nothing of this column is left for the next page.
-            Column? rest = Rest(head, after);
+            Column? rest = Rest(head, after, identity);
             BreakNote? note = null;
             if (rest is not null)
             {
@@ -141,9 +148,9 @@ public sealed class Column : Element
                 // The child above was to stay with this one, and a page has no room for both.
                 if (givenUp >= 0) note = new BreakNote(PageBreakKind.KeepGivenUp, this, givenUp, count, roomLeft) { Element = At(givenUp), WithNext = true, Inner = note };
             }
-            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y) { Source = this }, rest) { Note = note };
+            return new LayoutResult(LayoutStatus.Partial, new StackFragment(placed, width, y) { Source = this, List = List, Identity = identity }, rest) { Note = note };
         }
-        return LayoutResult.Full(new StackFragment(placed, width, y) { Source = this });
+        return LayoutResult.Full(new StackFragment(placed, width, y) { Source = this, List = List, Identity = _identity });
     }
 
     internal override IEnumerable<(Element, double, double)> Inside(double width, double page)
@@ -208,11 +215,18 @@ public sealed class Column : Element
             _items = items; Width = width; Height = height;
         }
 
+        /// <summary>For a list: how it marks its items, and what this part has in common with the parts on other pages.</summary>
+        public ListMarker? List { get; init; }
+        public object? Identity { get; init; }
+
         internal override bool IsBlank => _items.TrueForAll(p => p.Fragment.IsBlank);
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
+            StructureElement? list = List is null ? null : canvas.Enter("L", Identity, groups: true);
+            if (list is not null) list.Attributes = "/O /List /ListNumbering /" + ListBlock.Numbering(List!.Value);
             foreach (Placed p in _items) p.Fragment.Draw(canvas, x, y + p.Y);
+            canvas.Leave(list);
         }
 
         internal override void Walk(LayoutWalk walk, double x, double y)

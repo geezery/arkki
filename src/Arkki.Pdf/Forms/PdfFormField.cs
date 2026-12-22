@@ -45,6 +45,28 @@ public sealed class PdfFormField
     /// <summary>True for a list box in which several options can be chosen at once.</summary>
     public bool IsMultiSelect { get; internal init; }
 
+    /// <summary>
+    /// What a screen reader says for the field, such as "Your e-mail address", and most viewers show when the pointer
+    /// rests on it; null (the default) for none. A radio group has one description for all its buttons. A field of an
+    /// opened file tells the description it has, which cannot be changed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The field came with an opened file.</exception>
+    public string? Description
+    {
+        get => _description;
+        set
+        {
+            if (Reader is not null) throw new InvalidOperationException($"Field '{Name}' came with an opened file and keeps the description it has there.");
+            _description = value = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (Created is FieldAnnotation created) created.Description = value;
+            if (Group is { } group) group.Description = value;
+        }
+    }
+    private string? _description;
+
+    /// <summary>The description an opened file gives the field.</summary>
+    internal string? ReadDescription { init => _description = value; }
+
     // A choice field's values as the form stores them, one per option; null when they are the options themselves.
     internal IReadOnlyList<string>? Exports { get; init; }
     internal IReadOnlyList<string>? Selected { get; set; }

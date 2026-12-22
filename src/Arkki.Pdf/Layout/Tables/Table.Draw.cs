@@ -12,8 +12,12 @@ public sealed partial class Table
             _t = table; _rows = rows; Width = width; Height = height;
         }
 
+        /// <summary>What this part has in common with the table's parts on other pages; null for a table on one page.</summary>
+        public object? Identity { get; init; }
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
+            StructureElement? table = canvas.Enter("Table", Identity, groups: true);
             // Rows joined by a cell spanning rows are drawn in layers, so that a lower row's background does
             // not cover the cell. A row on its own is a group of one: background, cells, rules.
             for (int first = 0, end; first < _rows.Count; first = end)
@@ -62,8 +66,17 @@ public sealed partial class Table
                 for (int r = first; r < end; r++)
                 {
                     double top = y + _rows[r].Y;
-                    foreach (PlacedCell cell in _rows[r].Cells)
-                        cell.Fragment?.Draw(canvas, x + cell.X + _t.CellPaddingX, top + cell.Dy);
+                    PlacedCell[] cells = _rows[r].Cells;
+                    if (_rows[r].IsRepeat) canvas.BeginArtifact();
+                    StructureElement? row = EnterRow(canvas, _rows[r]);
+                    for (int c = 0; c < cells.Length; c++)
+                    {
+                        StructureElement? tag = row is null ? null : EnterCell(canvas, _rows[r], _rows[r].Source[c]);
+                        cells[c].Fragment?.Draw(canvas, x + cells[c].X + _t.CellPaddingX, top + cells[c].Dy);
+                        canvas.Leave(tag);
+                    }
+                    if (row is not null) LeaveRow(canvas, _rows[r]);
+                    if (_rows[r].IsRepeat) canvas.EndArtifact();
                 }
                 for (int r = first; r < end; r++)
                 {
@@ -73,6 +86,7 @@ public sealed partial class Table
                     if (s.RuleBelow is { } below) Rule(canvas, below, s.RuleWidth, x, top + _rows[r].Height, first, end, _rows[r].Y + _rows[r].Height);
                 }
             }
+            canvas.Leave(table);
         }
 
         /// <summary>Fills row <paramref name="r"/>'s background across the table, leaving out cells of rows above it that span into it.</summary>

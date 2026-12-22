@@ -69,7 +69,18 @@ public sealed class PdfPage
     public void AddLink(double x, double y, double width, double height, Uri target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        _annotations.Add(new LinkAnnotation(this, x, y, width, height, target.AbsoluteUri, null, 0));
+        AddLink(x, y, width, height, target, null, null);
+    }
+
+    /// <summary>
+    /// As <see cref="AddLink(double, double, double, double, Uri)"/>, for a link whose place in the document's structure
+    /// is known (<paramref name="element"/>), or that has a description of its own.
+    /// </summary>
+    internal void AddLink(double x, double y, double width, double height, Uri target, StructureElement? element, string? description)
+    {
+        var a = new LinkAnnotation(this, x, y, width, height, target.AbsoluteUri, null, 0);
+        Canvas.Tag(a, element, description);
+        _annotations.Add(a);
     }
 
     /// <summary>Makes the rectangle a link to a place in this document: <paramref name="top"/> points from the top of <paramref name="target"/>.</summary>
@@ -77,7 +88,9 @@ public sealed class PdfPage
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Document != Document) throw new ArgumentException("The target page belongs to another document.", nameof(target));
-        _annotations.Add(new LinkAnnotation(this, x, y, width, height, null, target, top));
+        var a = new LinkAnnotation(this, x, y, width, height, null, target, top);
+        Canvas.Tag(a, null, null);
+        _annotations.Add(a);
     }
 
     /// <summary>
@@ -93,7 +106,7 @@ public sealed class PdfPage
         var a = new TextFieldAnnotation(this, name, x, y, width, height, value, fontSize, multiline, readOnly, maxLength);
         var field = new PdfFormField(name, PdfFieldKind.Text, value, readOnly, []) { Created = a, Multiline = multiline, FontSize = fontSize };
         Document.Form.Add(field);
-        _annotations.Add(a);
+        AddField(a);
         return field;
     }
 
@@ -104,7 +117,7 @@ public sealed class PdfPage
         var a = new CheckBoxAnnotation(this, name, x, y, size, isChecked, readOnly);
         var field = new PdfFormField(name, PdfFieldKind.CheckBox, isChecked ? "Yes" : "Off", readOnly, ["Yes"]) { Created = a };
         Document.Form.Add(field);
-        _annotations.Add(a);
+        AddField(a);
         return field;
     }
 
@@ -133,7 +146,7 @@ public sealed class PdfPage
         radio.Options.Add(value);
         if (readOnly) field.ReadOnly = radio.ReadOnly = true;
         if (selected) { radio.Value = value; field.Value = value; }
-        _annotations.Add(new RadioButtonAnnotation(this, radio, value, x, y, size));
+        AddField(new RadioButtonAnnotation(this, radio, value, x, y, size));
         return field;
     }
 
@@ -166,7 +179,7 @@ public sealed class PdfPage
         var a = new SignatureFieldAnnotation(this, name, x, y, width, height);
         var field = new PdfFormField(name, PdfFieldKind.Signature, null, false, []) { Created = a };
         Document.Form.Add(field);
-        _annotations.Add(a);
+        AddField(a);
         return field;
     }
 
@@ -189,7 +202,7 @@ public sealed class PdfPage
             Selected = selected,
         };
         Document.Form.Add(field);
-        _annotations.Add(a);
+        AddField(a);
         return field;
     }
 
@@ -197,6 +210,13 @@ public sealed class PdfPage
     internal double OriginY { get; }
     internal IReadOnlyList<PageAnnotation> Annotations => _annotations;
     internal void AddAnnotation(PageAnnotation a) => _annotations.Add(a);
+
+    private void AddField(PageAnnotation a)
+    {
+        Canvas.Tag(a);
+        _annotations.Add(a);
+    }
+
     internal PdfReader? Source { get; }
     internal ReaderPage? SourcePage { get; }
 

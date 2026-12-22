@@ -13,6 +13,7 @@ public sealed partial class PdfCanvas
         FontSize(size); F(x); F(y);
         if (text.IsEmpty) return;
         font.Require(text);
+        Mark(font, size, x, y, text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
         font.EncodeShaped(text, kerning, ligatures, _b);

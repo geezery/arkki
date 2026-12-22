@@ -43,7 +43,15 @@ public sealed partial class PdfCanvas
     /// <summary>True until something is drawn.</summary>
     internal bool IsEmpty => _b.Length == _initialLength;
 
-    internal ReadOnlySpan<byte> Content => _b.Span;
+    /// <summary>What is drawn so far, with no marked-content sequence left open.</summary>
+    internal ReadOnlySpan<byte> Content
+    {
+        get
+        {
+            EndMark();
+            return _b.Span;
+        }
+    }
 
     private static double F(double v, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(v))] string? name = null) =>
         double.IsFinite(v) ? v : throw new ArgumentOutOfRangeException(name, v, "Coordinates and sizes must be finite numbers.");
@@ -85,18 +93,21 @@ public sealed partial class PdfCanvas
     /// <summary>Draws a straight line in the stroke colour.</summary>
     public void Line(double x1, double y1, double x2, double y2)
     {
+        Mark(F(x1), F(y1), F(x2) - x1, F(y2) - y1);
         _b.Num(F(x1)).Sp().Num(F(y1)).Ascii(" m ").Num(F(x2)).Sp().Num(F(y2)).Ascii(" l S\n");
     }
 
     /// <summary>Fills a rectangle (top-left corner, width, height) in the fill colour.</summary>
     public void FillRect(double x, double y, double width, double height)
     {
+        Mark(F(x), F(y), F(width), F(height));
         _b.Num(F(x)).Sp().Num(F(y)).Sp().Num(F(width)).Sp().Num(F(height)).Ascii(" re f\n");
     }
 
     /// <summary>Outlines a rectangle in the stroke colour.</summary>
     public void StrokeRect(double x, double y, double width, double height)
     {
+        Mark(F(x), F(y), F(width), F(height));
         _b.Num(F(x)).Sp().Num(F(y)).Sp().Num(F(width)).Sp().Num(F(height)).Ascii(" re S\n");
     }
 
@@ -107,6 +118,7 @@ public sealed partial class PdfCanvas
         FontSize(size); F(x); F(y);
         if (text.IsEmpty) return;
         font.Require(text);
+        Mark(font, size, x, y, text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
         font.Encode(text, _b);
@@ -153,6 +165,7 @@ public sealed partial class PdfCanvas
         if (text.IsEmpty) return;
         font.Require(text);
         double rad = degrees * Math.PI / 180, cos = Math.Cos(rad), sin = Math.Sin(rad);
+        Mark(font, size, x, y, text, cos, sin);
         BeginText(font, size);
         _b.Num(cos).Sp().Num(-sin).Sp().Num(-sin).Sp().Num(-cos).Sp().Num(x).Sp().Num(y).Ascii(" Tm ");
         font.Encode(text, _b);
@@ -174,6 +187,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(image);
         F(x); F(y); F(width); F(height);
+        Mark(x, y, width, height);
         if (image.Orientation == 1)
         {
             _b.Ascii("q ").Num(width).Ascii(" 0 0 ").Num(-height).Sp().Num(x).Sp().Num(y + height)
@@ -205,6 +219,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(graphic);
         F(x); F(y); F(width); F(height);
+        Mark(x, y, width, height);
         var (a, b, c, d, e, f) = graphic.Placement(x, y, width, height);
         _b.Ascii("q ").Num(a).Sp().Num(b).Sp().Num(c).Sp().Num(d).Sp().Num(e).Sp().Num(f)
             .Ascii(" cm /").Ascii(_document.GraphicName(graphic)).Ascii(" Do Q\n");
@@ -218,6 +233,9 @@ public sealed partial class PdfCanvas
     {
         F(x); F(y); F(moduleWidth); F(height);
         double cx = x;
+        double total = 0;
+        foreach (byte module in modules) total += module;
+        Mark(x, y, total * moduleWidth, height);
         for (int i = 0; i < modules.Length; i++)
         {
             double w = modules[i] * moduleWidth;
@@ -235,6 +253,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(matrix);
         F(x); F(y); F(width); F(height);
+        Mark(x, y, width, height);
         double mw = width / matrix.Columns, mh = height / matrix.Rows;
         for (int row = 0; row < matrix.Rows; row++)
         {
@@ -264,6 +283,7 @@ public sealed partial class PdfCanvas
     public void Save()
     {
         _depth++;
+        EndMark();
         _b.Ascii("q\n");
     }
 
@@ -272,6 +292,7 @@ public sealed partial class PdfCanvas
     {
         if (_depth == 0) return;
         _depth--;
+        EndMark();
         _b.Ascii("Q\n");
         // Graphics state is restored by the viewer; forget our cached copy so the next call re-emits it.
         _fill = _stroke = new Color(-1, -1, -1);

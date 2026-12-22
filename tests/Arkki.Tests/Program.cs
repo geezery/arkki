@@ -22,10 +22,12 @@ if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
     PdfAProfileTests.Run(validate: true);
+    PdfUATests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
+    InvoiceRenderTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -95,6 +97,8 @@ CorpusTests.Run();
 PdfA3bTests.Run();
 PdfAProfileTests.Run();
 XmpTests.Run();
+TaggedPdfTests.Run();
+PdfUATests.Run();
 PdfReaderTests.Run();
 ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();

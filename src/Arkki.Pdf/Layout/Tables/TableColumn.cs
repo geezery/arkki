@@ -8,6 +8,13 @@ public sealed record TableColumn(Len Width, HAlign Align = HAlign.Left)
     private readonly char? _decimal;
 
     /// <summary>
+    /// True when the column's cells name their rows, such as a list of products: in a tagged document
+    /// (<see cref="PdfDocument.Tagged"/>) a screen reader then says the cell with the others of its row. It changes
+    /// nothing in how the table looks. False by default.
+    /// </summary>
+    public bool RowHeader { get; init; }
+
+    /// <summary>
     /// Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the
     /// separators of every row stand one above the other, and a number without one ends where the separators are.
     /// Applies to the body rows, the <see cref="Table.Footer"/> and the <see cref="Table.Opening"/> rows, for cells

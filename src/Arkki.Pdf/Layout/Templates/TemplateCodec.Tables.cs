@@ -21,7 +21,7 @@ internal static partial class TemplateCodec
             if (column.Child("decimal") is { } given && s.Expand(given) is var d && !(s.Check && d.Length == 0))
                 separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
                     : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\".");
-            columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator });
+            columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator, RowHeader = column.Bool("rowHeader", false) });
             column.Done();
         }
         if (columns.Count == 0) throw n.Error("columns", "a table needs at least one column.");
@@ -214,6 +214,7 @@ internal static partial class TemplateCodec
             WriteWidth(column.Width, w);
             w.Choice("align", column.Align, HAlign.Left, Aligns);
             if (column.DecimalSeparator is { } separator) w.Json.WriteString("decimal", separator.ToString());
+            w.Bool("rowHeader", column.RowHeader, false);
             w.End();
         }
         w.Json.WriteEndArray();
