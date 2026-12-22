@@ -5,7 +5,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | Type | Kind | Summary |
 |---|---|---|
 | [BarcodeBox](#barcodebox-class) | class | A barcode of a fixed size. |
-| [Box](#box-class) | class | Padding, background and border around a child. |
+| [Box](#box-class) | class | Padding, background and border around a child, and a height the box has at least. |
 | [CellFill](#cellfill-class) | class | A table cell with its own background and border, painted over the cell's full width and the row's full height, so the cells of one row line up as equal boxes whatever their content. |
 | [Column](#column-class) | class | Stacks children vertically. |
 | [ColumnSpan](#columnspan-class) | class | A table cell that covers several adjacent columns. |
@@ -46,6 +46,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [RowStripes](#rowstripes-record) | record | Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. |
 | [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. |
 | [Rule](#rule-class) | class | A horizontal rule across the available width. |
+| [Spaced](#spaced-class) | class | Space above and below any element when a `Column` stacks it with others. |
 | [Spacer](#spacer-class) | class | Vertical white space. |
 | [TabAlign](#tabalign-enum) | enum | Which edge of the text after a tab sits at the `TabStop`. |
 | [TabStop](#tabstop-class) | class | A place a tab character in a paragraph moves to (`TextBlock.TabStops`). |
@@ -95,7 +96,7 @@ LayoutResult Layout(double available, double availableHeight)
 public sealed class Box : Element
 ```
 
-Padding, background and border around a child.
+Padding, background and border around a child, and a height the box has at least.
 
 ### Constructors
 
@@ -150,6 +151,12 @@ double Left { get; init; }
 Space left of the child, in points.
 
 ```csharp
+double MinHeight { get; init; }
+```
+
+The least height of the box in points, padding included; 0 (the default) for as tall as its content. Taller content makes the box taller: nothing is clipped or refused. A box whose least height does not fit in the room left moves to the next page whole; one taller than an empty page, in a `FlowDocument`, fills the page. When the content itself splits over pages, each part is as tall as its content.
+
+```csharp
 double Right { get; init; }
 ```
 
@@ -160,6 +167,12 @@ double Top { get; init; }
 ```
 
 Space above the child, in points.
+
+```csharp
+VAlign VerticalAlign { get; init; }
+```
+
+Where the child sits in a box that `Box.MinHeight` makes taller than it: at the top (the default), in the middle or at the bottom.
 
 ### Methods
 
@@ -221,7 +234,7 @@ LayoutResult Layout(double width, double height)
 public sealed class Column : Element
 ```
 
-Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it leaves the largest of `Column.Spacing`, the space below the upper child and the space above the lower one (`TextBlock.SpaceAfter`, `TextBlock.SpaceBefore`), not their sum. In a `FlowDocument`, children kept with the next one that cannot share even an empty page with it stay where they are and the next child starts the following page.
+Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it leaves the largest of `Column.Spacing`, the space below the upper child and the space above the lower one (`ElementExtensions.Space`, `TextBlock.SpaceAfter`, `TextBlock.SpaceBefore`), not their sum. In a `FlowDocument`, children kept with the next one that cannot share even an empty page with it stay where they are and the next child starts the following page.
 
 ### Constructors
 
@@ -550,6 +563,12 @@ static KeepWithNext KeepWithNext(Element e)
 Keeps the element on the same page as the start of the next element in a column.
 
 ```csharp
+static Box MinHeight(Element e, double points, VAlign align = VAlign.Top)
+```
+
+Makes the box around the element at least `points` tall, with the element at the top, in the middle or at the bottom of it (`Box.MinHeight`).
+
+```csharp
 static Box Padding(Element e, double all)
 ```
 
@@ -560,6 +579,12 @@ static Box Padding(Element e, double left, double top, double right, double bott
 ```
 
 Adds space, in points, on each side.
+
+```csharp
+static Spaced Space(Element e, double before, double after = 0)
+```
+
+Leaves space, in points, above and below the element where a `Column` stacks it with others. Two neighbours' spaces do not add up: the larger one is used, and none is left at the top or bottom of a page.
 
 ```csharp
 static ColumnSpan SpanColumns(Element e, int columns)
@@ -1969,6 +1994,48 @@ A horizontal rule across the available width.
 LayoutResult Layout(double width, double height)
 ```
 
+## Spaced class
+
+```csharp
+public sealed class Spaced : Element
+```
+
+Space above and below any element when a `Column` stacks it with others. The space behaves as `TextBlock.SpaceBefore` and `TextBlock.SpaceAfter` do: two neighbours' spaces do not add up, the larger one is used, and none is left at the top or the bottom of a column or a page. It takes the place of the space the element itself asks for. Elsewhere, in a table cell say, it lays out as its child. Create one with `ElementExtensions.Space`.
+
+### Constructors
+
+```csharp
+Spaced(Element child, double before, double after = 0)
+```
+
+Wraps `child` with `before` points of space above it and `after` below.
+
+### Properties
+
+```csharp
+double After { get; }
+```
+
+Space below the element, in points.
+
+```csharp
+double Before { get; }
+```
+
+Space above the element, in points.
+
+```csharp
+Element Child { get; }
+```
+
+The element with the space around it.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
 ## Spacer class
 
 ```csharp
@@ -2554,6 +2621,12 @@ IHyphenator? Hyphenator { get; init; }
 ```
 
 Where words may be hyphenated when they do not fit; null breaks only at soft hyphens (U+00AD) and a compound's own hyphen.
+
+```csharp
+bool KeepSpaces { get; init; }
+```
+
+Keeps every space as it is written, also at the start of a line, for text laid out in columns with spaces such as a card terminal's receipt. A run of spaces stays with the word before it and a line may wrap after the run; spaces that would reach past the right edge there are left out. False by default: a run of spaces is one space, and a line starts with none.
 
 ```csharp
 int MinLinesAtBreak { get; init; }

@@ -1,6 +1,6 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>Padding, background and border around a child.</summary>
+/// <summary>Padding, background and border around a child, and a height the box has at least.</summary>
 public sealed class Box : Element
 {
     /// <summary>Wraps <paramref name="child"/> in a box with no padding, fill or border.</summary>
@@ -37,18 +37,40 @@ public sealed class Box : Element
     }
     private readonly double _cornerRadius;
 
+    /// <summary>
+    /// The least height of the box in points, padding included; 0 (the default) for as tall as its content. Taller
+    /// content makes the box taller: nothing is clipped or refused. A box whose least height does not fit in the room
+    /// left moves to the next page whole; one taller than an empty page, in a <see cref="FlowDocument"/>, fills the
+    /// page. When the content itself splits over pages, each part is as tall as its content.
+    /// </summary>
+    public double MinHeight
+    {
+        get => _minHeight;
+        init => _minHeight = double.IsFinite(value) && value >= 0 ? value
+            : throw new ArgumentOutOfRangeException(nameof(MinHeight), value, "The least height must be zero or a positive number of points.");
+    }
+    private readonly double _minHeight;
+
+    /// <summary>Where the child sits in a box that <see cref="MinHeight"/> makes taller than it: at the top (the default), in the middle or at the bottom.</summary>
+    public VAlign VerticalAlign { get => _verticalAlign; init => _verticalAlign = value.Checked(nameof(VerticalAlign)); }
+    private readonly VAlign _verticalAlign;
+
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
+        // At the top of an empty page there is no better page to wait for: the box takes what there is.
+        bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
+        if (MinHeight > height + 0.001 && !emptyPage) return LayoutResult.None(this);
         LayoutResult r = Child.Layout(width - Left - Right, height - Top - Bottom, page - Top - Bottom);
         if (r.Status == LayoutStatus.None) return LayoutResult.None(this) with { Note = r.Note };
-        var fragment = new BoxFragment(this, r.Fragment!, width) { Source = this };
+        double least = r.Status == LayoutStatus.Full ? Math.Min(MinHeight, height) : 0;
+        var fragment = new BoxFragment(this, r.Fragment!, width, least) { Source = this };
         Element? rest = r.Remainder is null ? null : new Box(r.Remainder)
         {
             Left = Left, Top = Top, Right = Right, Bottom = Bottom,
-            Background = Background, BorderColor = BorderColor, BorderWidth = BorderWidth, CornerRadius = CornerRadius,
+            Background = Background, BorderColor = BorderColor, BorderWidth = BorderWidth, CornerRadius = CornerRadius, VerticalAlign = VerticalAlign,
         };
         return new LayoutResult(r.Status, fragment, rest) { Note = r.Note };
     }
@@ -60,11 +82,14 @@ public sealed class Box : Element
     {
         private readonly Box _box;
         private readonly Fragment _child;
+        private readonly double _childTop;
 
-        public BoxFragment(Box box, Fragment child, double width)
+        public BoxFragment(Box box, Fragment child, double width, double least)
         {
             _box = box; _child = child; Width = width;
-            Height = child.Height + box.Top + box.Bottom;
+            double content = child.Height + box.Top + box.Bottom;
+            Height = Math.Max(content, least);
+            _childTop = box.Top + box.VerticalAlign.Offset(Height - content);
         }
 
         internal override bool IsBlank => _box.Background is null && _box.BorderColor is null && _child.IsBlank;
@@ -84,14 +109,14 @@ public sealed class Box : Element
                 if (_box.CornerRadius > 0) canvas.StrokeRoundedRect(x, y, Width, Height, _box.CornerRadius);
                 else canvas.StrokeRect(x, y, Width, Height);
             }
-            _child.Draw(canvas, x + _box.Left, y + _box.Top);
+            _child.Draw(canvas, x + _box.Left, y + _childTop);
         }
 
         internal override void Walk(LayoutWalk walk, double x, double y)
         {
             walk.Add(this, x, y, Width, Height);
             walk.Enter();
-            walk.Visit(_child, x + _box.Left, y + _box.Top, Width - _box.Left - _box.Right);
+            walk.Visit(_child, x + _box.Left, y + _childTop, Width - _box.Left - _box.Right);
             walk.Leave();
         }
     }

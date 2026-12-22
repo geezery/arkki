@@ -325,10 +325,10 @@ classes on [[Layout]].
 
 | `type` | Keys |
 |---|---|
-| `text` | `text` or `spans` (each `{ "text", "style", "link" }`), `style`, `link`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak` |
+| `text` | `text` or `spans` (each `{ "text", "style", "link" }`), `style`, `link`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces` |
 | `column` | `children`, `spacing` |
 | `row` | `cells` (each `{ "width", "content" }`), `spacing`, `verticalAlign` |
-| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
+| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius`, `minHeight`, `verticalAlign` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
 | `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
@@ -341,6 +341,9 @@ classes on [[Layout]].
 | `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`) |
 | `part` | `name`, `with` (values for the part, each a text with placeholders) |
 | `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
+
+Every element also takes `spaceBefore` and `spaceAfter`, as a paragraph does:
+the space above and below it where a column or a list stacks it with others.
 
 A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optional
 `"style"` (`background`, `ruleAbove`, `ruleBelow`, `ruleWidth`, `paddingTop`,
@@ -420,6 +423,9 @@ templates for a known library version:
 | `"stripes"` on a table | 1.2.2 |
 | `"fonts"` in a theme, `"font": "@role"` | 1.2.2 |
 | `"anchor"`, `"aspectRatio"` on an image | 1.2.2 |
+| `"spaceBefore"`, `"spaceAfter"` on an element other than a text | 1.3.0 |
+| `"keepSpaces"` on a text | 1.3.0 |
+| `"minHeight"`, `"verticalAlign"` on a box | 1.3.0 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0

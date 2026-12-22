@@ -89,7 +89,7 @@ public sealed class ListBlock : Element
     {
         // A nested list is indented under the item before it, with no marker or number of its own.
         int number = 0;
-        return new Column(_items.Select(item => (Element)new Item(item, item is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing, IsList = true };
+        return new Column(_items.Select(item => (Element)new Item(item, item.Unspaced is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing, IsList = true };
     }
 
     /// <summary>One item and its marker, as the list's column holds them.</summary>
@@ -97,6 +97,10 @@ public sealed class ListBlock : Element
     {
         /// <summary>The item's own element.</summary>
         public Element Body => body;
+
+        // Only space asked for with Space: a paragraph's own SpaceBefore and SpaceAfter have never counted in a list.
+        internal override double SpaceAbove => body is Spaced ? body.SpaceAbove : 0;
+        internal override double SpaceBelow => body is Spaced ? body.SpaceBelow : 0;
 
         public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 

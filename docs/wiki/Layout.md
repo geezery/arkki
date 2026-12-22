@@ -256,6 +256,23 @@ var heading = new TextBlock("AVATAR Tooling", fine with { Size = 24 });
 - Kerning is not applied between a letter and a space.
 - The canvas (`PdfCanvas.Text`, `PdfFont.Width`) never kerns.
 
+### Spaces kept as written
+
+A paragraph makes one space of a run of spaces. A card terminal's receipt, or
+any text laid out in columns with spaces, needs them all:
+
+```csharp
+var slip = new TextBlock("OSTO          125,50 EUR", mono) { KeepSpaces = true };   // mono: a style in a fixed-pitch font
+```
+
+- Every space takes its width, also at the start of a line. Use a fixed-pitch
+  font for columns that line up.
+- A run of spaces stays with the word before it, and a line may wrap after the
+  run. Spaces that would reach past the right edge there are left out, and
+  the spaces at the end of a wrapped line do not count when the line is
+  centred, set right or justified.
+- They are ordinary spaces in the file, so extracted text has them.
+
 ## Lists
 
 Bulleted, numbered and lettered lists with hanging indents. An item that is
@@ -411,6 +428,43 @@ var framed = new Box(new TextBlock("Total 258,00", body))
     Background = Color.Gray(0.95), BorderColor = Color.Gray(0.6), CornerRadius = 4,
 };
 ```
+
+### A box with a least height
+
+`MinHeight` makes a box at least so tall, with the content at the top, in the
+middle or at the bottom:
+
+```csharp
+var header = new TextBlock("Annual report", body).MinHeight(Unit.Mm(18));
+var stamp = new Box(new TextBlock("Received", body))
+{
+    MinHeight = 60, VerticalAlign = VAlign.Bottom, Left = 6, Bottom = 6, BorderColor = Color.Black,
+};
+```
+
+- The height includes the padding. Content that needs more makes the box
+  taller; nothing is clipped.
+- A box whose least height does not fit on what is left of the page moves to
+  the next page whole. The parts of a box whose content splits are as tall as
+  their content.
+
+### Space around any element
+
+`SpaceBefore` and `SpaceAfter` belong to a paragraph. `Space(before, after)`
+gives the same to anything else a `Column` or a list stacks:
+
+```csharp
+var content = new Column(
+    new TextBlock("Terms", body with { Bold = true }).KeepWithNext().Space(12, 4),
+    new ListBlock(body).Add("Delivered within two weeks").Add("Paid within 14 days").Space(0, 8),
+    new Rule(Color.Black).Space(6, 6),
+    new TextBlock("Signed", body));
+```
+
+Two neighbours' spaces do not add up: the largest of the two and the column's
+`Spacing` is used. None is left at the top or the bottom of a column or a page,
+where a `Spacer` would leave its own. Around a paragraph, `Space` takes the
+place of the paragraph's own two spaces.
 
 A row does not split across pages: when it does not fit, it moves to the next
 page whole. A column splits between and inside its children. Cells shorter

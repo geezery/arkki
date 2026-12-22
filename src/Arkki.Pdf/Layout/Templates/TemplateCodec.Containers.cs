@@ -68,6 +68,8 @@ internal static partial class TemplateCodec
             BorderColor = n.Color("borderColor"),
             BorderWidth = n.Length("borderWidth", 0.5),
             CornerRadius = n.Length("cornerRadius", 0),
+            MinHeight = n.Length("minHeight", 0),
+            VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns),
         };
     }
 
@@ -86,6 +88,8 @@ internal static partial class TemplateCodec
         w.Color("borderColor", e.BorderColor);
         w.Number("borderWidth", e.BorderWidth, 0.5);
         w.Number("cornerRadius", e.CornerRadius, 0);
+        w.Number("minHeight", e.MinHeight, 0);
+        w.Choice("verticalAlign", e.VerticalAlign, VAlign.Top, VAligns);
         w.Element("child", e.Child);
         w.End();
     }

@@ -3,6 +3,20 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `ElementExtensions.Space(before, after)` and `Spaced`: space above and below any element a column or a list stacks,
+  under the rules paragraphs have (the larger of two neighbours' spaces, none at the top or bottom of a page).
+  Templates take `"spaceBefore"` and `"spaceAfter"` on every element.
+- `TextBlock.KeepSpaces`: every space keeps its width, for text laid out in columns with spaces, such as a card
+  terminal's receipt. Templates take `"keepSpaces"`.
+- `Box.MinHeight`, `Box.VerticalAlign` and the modifier `MinHeight(points, align)`: a box at least so tall, with its
+  content at the top, in the middle or at the bottom. Templates take `"minHeight"` and `"verticalAlign"` on a box.
+- `THIRD-PARTY-NOTICES.md`, also in the package: the PDF417 codeword patterns come from ZXing and Barcode4J
+  (Apache License 2.0), the sRGB profile from Compact ICC Profiles (CC0 1.0).
+
 ## [1.2.2] - 2026-12-22
 
 The first 1.2 release; 1.2.0 and 1.2.1 were prepared but never published, and everything they hold is here.

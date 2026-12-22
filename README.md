@@ -123,7 +123,8 @@ Text and layout:
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
   `PageBreak`, images and barcodes in the flow.
 - `PageBackground` and `PageOverlay` draw under and over every page: a letterhead, a watermark.
-- Space before and after paragraphs, where the larger of two neighbours' spaces wins.
+- Space before and after paragraphs, or around any element with `.Space(before, after)`; the larger of two neighbours'
+  spaces wins. `KeepSpaces` keeps runs of spaces as written, and `.MinHeight(points)` gives a box a least height.
 - Italic needs its own font file: `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
 Paper sizes: `PageSize.A0`–`A7`, `B4`, `B5`, `C4`–`C6`, `DL`, `Letter`, `Legal`, `Tabloid`, `Executive`,
@@ -500,7 +501,7 @@ and signing encrypted files.
   from bytes you pass in; Arkki never looks for system fonts.
 - Fonts (`TrueTypeFont`), images (`PdfImage`) and page graphics (`PdfGraphic`) are immutable and safe to share across threads. A
   `PdfDocument` or a `PdfReader` is used by one thread at a time; build documents in parallel freely.
-- Output is deterministic: the same input gives the same bytes.
+- Output is deterministic: the same input gives the same bytes. Set `doc.Info.CreationDate` for that; unset, it takes the clock's time.
 
 ## Performance and size
 
@@ -551,4 +552,5 @@ library.
 ## License
 
 MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The Liberation Sans fonts under `samples/fonts` are licensed separately
-under the SIL Open Font License 1.1. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.
+under the SIL Open Font License 1.1, and [`THIRD-PARTY-NOTICES.md`](https://github.com/geezery/arkki/blob/main/THIRD-PARTY-NOTICES.md)
+names the two pieces of data in the package that others made. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.

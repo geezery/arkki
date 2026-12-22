@@ -3,7 +3,7 @@ namespace Arkki.Pdf.Layout;
 /// <summary>
 /// Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it
 /// leaves the largest of <see cref="Spacing"/>, the space below the upper child and the space above the lower one
-/// (<see cref="TextBlock.SpaceAfter"/>, <see cref="TextBlock.SpaceBefore"/>), not their sum.
+/// (<see cref="ElementExtensions.Space"/>, <see cref="TextBlock.SpaceAfter"/>, <see cref="TextBlock.SpaceBefore"/>), not their sum.
 /// In a <see cref="FlowDocument"/>, children kept with the next one that cannot share even an empty page with it
 /// stay where they are and the next child starts the following page.
 /// </summary>
@@ -135,7 +135,7 @@ public sealed class Column : Element
             if (rest is not null)
             {
                 int at = pulled ? (head is not null ? after - 1 : after) : i;
-                PageBreakKind kind = pulled ? PageBreakKind.KeptWithNext : child is PageBreak ? PageBreakKind.ForcedBreak
+                PageBreakKind kind = pulled ? PageBreakKind.KeptWithNext : child.Unspaced is PageBreak ? PageBreakKind.ForcedBreak
                     : started ? PageBreakKind.Split : PageBreakKind.MovedWhole;
                 note = new BreakNote(kind, this, at, count, roomLeft) { Element = At(at), Width = width, Page = page, Inner = pulled ? keptNote : r.Note };
                 // The child above was to stay with this one, and a page has no room for both.
@@ -173,14 +173,15 @@ public sealed class Column : Element
         int first = -1;
         for (int k = placed.Count - 1; k >= 0; k--)
         {
-            if (At(placed[k].Index) is KeepWithNext) first = k;
+            if (At(placed[k].Index).Unspaced is KeepWithNext) first = k;
             else if (!placed[k].Fragment.IsBlank) break;
         }
         if (first < 0) return false;
 
         for (int k = placed.Count - 1; k >= first; k--)
         {
-            if (At(placed[k].Index) is not KeepWithNext keep) continue;
+            Element keep = At(placed[k].Index);
+            if (keep.Unspaced is not KeepWithNext) continue;
             // A hair less than it took leaves out its last line, or the last part of whatever it holds.
             LayoutResult s = keep.Layout(width, placed[k].Fragment.Height - 0.01, page);
             if (s.Status == LayoutStatus.Partial && s.Fragment is { IsBlank: false } && s.Remainder is not null)

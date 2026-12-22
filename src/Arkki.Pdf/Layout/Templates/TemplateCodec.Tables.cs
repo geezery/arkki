@@ -316,6 +316,7 @@ internal static partial class TemplateCodec
             if (cell is ColumnSpan c) { if (columns == 0) columns = c.Columns; cell = c.Content; }
             else if (cell is RowSpan r) { if (rows == 0) rows = r.Rows; cell = r.Content; }
             else if (cell is CellFill f) cell = f.Content;
+            else if (cell is Spaced s) cell = s.Child;
             else return (Math.Max(columns, 1), Math.Max(rows, 1));
         }
     }

@@ -68,6 +68,14 @@ public sealed class TextBlock : Element
     }
 
     /// <summary>
+    /// Keeps every space as it is written, also at the start of a line, for text laid out in columns with spaces such
+    /// as a card terminal's receipt. A run of spaces stays with the word before it and a line may wrap after the run;
+    /// spaces that would reach past the right edge there are left out. False by default: a run of spaces is one space,
+    /// and a line starts with none.
+    /// </summary>
+    public bool KeepSpaces { get; init; }
+
+    /// <summary>
     /// The fewest lines of the paragraph that may stand alone at the bottom of a page or at the top of the next
     /// when it splits (widow and orphan control). With 2, a paragraph never leaves a single line behind or sends a
     /// single line on, and one of three lines or fewer moves whole. The default, 1, splits after any line.
@@ -87,7 +95,7 @@ public sealed class TextBlock : Element
             if (_natural >= 0) return _natural;
             // Wrapped with no limit, the paragraph breaks only at its own line breaks: its widest line is what it wants.
             double widest = 0;
-            foreach (WrappedLine line in TextWrapper.Wrap(Spans, double.MaxValue, null, _tabStops))
+            foreach (WrappedLine line in TextWrapper.Wrap(Spans, double.MaxValue, null, _tabStops, KeepSpaces))
             {
                 double w = 0;
                 foreach (TextPiece piece in line.Pieces) w += piece.Width;
@@ -100,6 +108,12 @@ public sealed class TextBlock : Element
     internal override double SpaceAbove => _spaceBefore;
     internal override double SpaceBelow => _spaceAfter;
 
+    /// <summary>The same paragraph with other space above and below it.</summary>
+    internal TextBlock WithSpace(double before, double after) => new(Spans, Align)
+    {
+        Hyphenator = Hyphenator, SpaceBefore = before, SpaceAfter = after, TabStops = _tabStops, MinLinesAtBreak = _minLines, KeepSpaces = KeepSpaces,
+    };
+
     private static double CheckSpace(double value, string name) =>
         double.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(name, value, "The space must be zero or a positive number of points.");
 
@@ -110,7 +124,7 @@ public sealed class TextBlock : Element
     {
         if (_lines is null || _wrappedWidth != width)
         {
-            _lines = TextWrapper.Wrap(Spans, width, Hyphenator, _tabStops);
+            _lines = TextWrapper.Wrap(Spans, width, Hyphenator, _tabStops, KeepSpaces);
             _wrappedWidth = width;
         }
         int remaining = _lines.Count - _start;
@@ -132,7 +146,7 @@ public sealed class TextBlock : Element
         var fragment = new TextFragment(_lines, _start, take, Style, Align, width) { Source = this };
         if (take == remaining) return LayoutResult.Full(fragment);
         // The rest starts the next page, where no space is left above it.
-        var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, TabStops = _tabStops, MinLinesAtBreak = _minLines, _lines = _lines, _wrappedWidth = width, _start = _start + take };
+        var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, TabStops = _tabStops, MinLinesAtBreak = _minLines, KeepSpaces = KeepSpaces, _lines = _lines, _wrappedWidth = width, _start = _start + take };
         var note = new BreakNote(take < fits ? PageBreakKind.KeptLines : PageBreakKind.Split, this, _start + take, _lines.Count, Math.Max(0, height - take * advance)) { FirstLine = _start };
         return new LayoutResult(LayoutStatus.Partial, fragment, rest) { Note = note };
     }

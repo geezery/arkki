@@ -74,6 +74,7 @@ internal sealed record BreakNote(PageBreakKind Kind, Element Container, int Inde
         Column c => $"column of {c.Count} elements",
         Row => "row",
         Box b => $"box around {Describe(b.Child)}",
+        Spaced s => Describe(s.Child),
         KeepTogether k => $"kept together: {Describe(k.Child)}",
         KeepWithNext k => $"kept with the next: {Describe(k.Child)}",
         ImageBox => "image",

@@ -86,7 +86,7 @@ public sealed partial class FlowDocument
     {
         foreach (var (element, room, height) in container.Inside(width, page))
         {
-            if (element is PageBreak) continue;
+            if (element.Unspaced is PageBreak) continue;
             LayoutResult r = element.Layout(room, height, height);
             if (r.Status != LayoutStatus.Full && !r.Started) return (element, room, height);
         }

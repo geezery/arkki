@@ -53,6 +53,7 @@ RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
 KeepAndSpaceTests.Run();
+DocumentGapTests.Run();
 ColumnTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();

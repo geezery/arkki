@@ -104,6 +104,7 @@ public sealed partial class Table : Element
     private static Element Wrap(Cell cell)
     {
         Element e = cell.Content is DecimalCell d ? d.Original : cell.Content;
+        if (cell.Space is { } space) e = new Spaced(e, space.Before, space.After);
         if (cell.Fill is { } fill) e = new CellFill(e, fill.Background, fill.Border, fill.BorderWidth);
         if (cell.Columns > 1) e = new ColumnSpan(e, cell.Columns);
         return cell.Rows > 1 ? new RowSpan(e, cell.Rows) : e;
@@ -208,8 +209,8 @@ public sealed partial class Table : Element
 
     private RowStyle EffectiveStyle(RowStyle? style) => style ?? new RowStyle(RuleBelow: RowRule, RuleWidth: RuleWidth);
 
-    /// <summary>One cell of a row: what it holds, the columns and rows it covers, and its own fill.</summary>
-    private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill);
+    /// <summary>One cell of a row: what it holds, the columns and rows it covers, its own fill, and the space wrapper it came with, which a cell has no use for.</summary>
+    private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill, Spaced? Space);
 
     /// <summary>One body row; <paramref name="Spans"/> is true when a cell of it reaches into the rows below.</summary>
     private sealed record BodyRow(Cell[] Cells, RowStyle? Style, bool Spans)
@@ -270,18 +271,20 @@ public sealed partial class Table : Element
         return placed;
     }
 
-    /// <summary>Takes the span and fill wrappers off a cell, in whatever order they were put on; the outermost of a kind counts.</summary>
+    /// <summary>Takes the span, fill and space wrappers off a cell, in whatever order they were put on; the outermost of a kind counts.</summary>
     private static Cell Unwrap(Element cell, bool rowSpans)
     {
         int columns = 0, rows = 0;
         CellFill? fill = null;
+        Spaced? space = null;
         while (true)
         {
             if (cell is ColumnSpan c) { if (columns == 0) columns = c.Columns; cell = c.Content; }
             else if (cell is RowSpan r) { if (rows == 0) rows = r.Rows; cell = r.Content; }
             else if (cell is CellFill f) { fill ??= f; cell = f.Content; }
+            else if (cell is Spaced s) { space ??= s; cell = s.Child; }
             else break;
         }
-        return new Cell(cell, 0, Math.Max(columns, 1), rowSpans ? Math.Max(rows, 1) : 1, fill);
+        return new Cell(cell, 0, Math.Max(columns, 1), rowSpans ? Math.Max(rows, 1) : 1, fill, space);
     }
 }

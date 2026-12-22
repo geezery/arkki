@@ -7,6 +7,6 @@ Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the do
 | [[Arkki.Pdf|API-Arkki-Pdf]] | `Arkki.Pdf` | 26 | Documents and pages, the canvas, colours, images, page graphics, forms, encryption |
 | [[Arkki.Pdf.Barcodes|API-Arkki-Pdf-Barcodes]] | `Arkki.Pdf` | 9 | Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417 |
 | [[Arkki.Pdf.Fonts|API-Arkki-Pdf-Fonts]] | `Arkki.Pdf` | 1 | TrueType and OpenType fonts |
-| [[Arkki.Pdf.Layout|API-Arkki-Pdf-Layout]] | `Arkki.Pdf` | 56 | The layout engine: text, tables, containers, pagination, templates |
+| [[Arkki.Pdf.Layout|API-Arkki-Pdf-Layout]] | `Arkki.Pdf` | 57 | The layout engine: text, tables, containers, pagination, templates |
 | [[Arkki.Pdf.Reading|API-Arkki-Pdf-Reading]] | `Arkki.Pdf` | 18 | Reading existing files: text, fields, bookmarks, attachments and more |
 | [[Arkki.Pdf.Signing|API-Arkki-Pdf-Signing]] | `Arkki.Pdf.Signing` | 16 | PAdES signatures and their verification |

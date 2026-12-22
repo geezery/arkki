@@ -44,8 +44,9 @@ internal sealed class TextFragment : Fragment
             double lineWidth = 0;
             if (_align != HAlign.Left)
                 foreach (TextPiece piece in line) lineWidth += piece.Width;
+            lineWidth -= wrapped.HangingWidth;
             // A tab sets positions from the left edge, so a line with one is neither stretched nor moved.
-            int gaps = _align == HAlign.Justify && !wrapped.EndsParagraph && !wrapped.HasTab ? line.Sum(p => p.Text.Count(c => c == ' ')) : 0;
+            int gaps = _align == HAlign.Justify && !wrapped.EndsParagraph && !wrapped.HasTab ? line.Sum(p => p.Text.Count(c => c == ' ')) - wrapped.HangingSpaces : 0;
             double extra = gaps > 0 ? (Width - lineWidth) / gaps : 0;
             double dx = gaps > 0 || wrapped.HasTab ? 0 : _align switch
             {

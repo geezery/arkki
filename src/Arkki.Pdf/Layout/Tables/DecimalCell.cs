@@ -34,7 +34,7 @@ internal sealed class DecimalCell : Element
         var right = new TextBlock(block.Spans, HAlign.Right)
         {
             Hyphenator = block.Hyphenator, TabStops = block.TabStops, MinLinesAtBreak = block.MinLinesAtBreak,
-            SpaceBefore = block.SpaceBefore, SpaceAfter = block.SpaceAfter,
+            SpaceBefore = block.SpaceBefore, SpaceAfter = block.SpaceAfter, KeepSpaces = block.KeepSpaces,
         };
         return new DecimalCell(block, right, tails, column, tail);
     }

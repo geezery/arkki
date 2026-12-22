@@ -45,6 +45,7 @@ internal static partial class TemplateCodec
             SpaceBefore = n.Length("spaceBefore", 0),
             SpaceAfter = n.Length("spaceAfter", 0),
             TabStops = tabStops,
+            KeepSpaces = n.Bool("keepSpaces", false),
             MinLinesAtBreak = n.Int("minLinesAtBreak", 1, 1, 1000),
         };
     }
@@ -75,6 +76,7 @@ internal static partial class TemplateCodec
         w.Hyphenator("hyphenator", e.Hyphenator);
         w.Number("spaceBefore", e.SpaceBefore, 0);
         w.Number("spaceAfter", e.SpaceAfter, 0);
+        w.Bool("keepSpaces", e.KeepSpaces, false);
         if (e.TabStops.Count > 0)
         {
             w.Json.WriteStartArray("tabStops");

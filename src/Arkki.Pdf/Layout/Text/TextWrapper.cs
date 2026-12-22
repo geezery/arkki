@@ -7,6 +7,12 @@ internal sealed record WrappedLine(List<TextPiece> Pieces, bool EndsParagraph)
 {
     /// <summary>True when a tab positioned part of the line; such a line is set from the left edge and never stretched.</summary>
     public bool HasTab { get; init; }
+
+    /// <summary>How many kept spaces end the line where it wrapped: they hang, so aligning the line does not count them.</summary>
+    public int HangingSpaces { get; init; }
+
+    /// <summary>The width of <see cref="HangingSpaces"/>.</summary>
+    public double HangingWidth { get; init; }
 }
 
 internal static class TextWrapper
@@ -19,9 +25,10 @@ internal static class TextWrapper
     /// <paramref name="hyphenator"/> gives; a word longer than the line with no such point is broken by character.
     /// A line is a list of pieces, each in one style and font; adjacent text set the same way is one piece.
     /// Runs of spaces collapse to one, and '\n' starts a new line. With <paramref name="tabs"/> a tab character
-    /// moves to the next stop; without them it is a character like any other, as it always was.
+    /// moves to the next stop; without them it is a character like any other, as it always was. With
+    /// <paramref name="keepSpaces"/> no space collapses, and those a line wraps after stay at its end.
     /// </summary>
-    public static List<WrappedLine> Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null, IReadOnlyList<TabStop>? tabs = null)
+    public static List<WrappedLine> Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null, IReadOnlyList<TabStop>? tabs = null, bool keepSpaces = false)
     {
         var lines = new List<WrappedLine>();
         var line = new List<TextPiece>();
@@ -37,6 +44,9 @@ internal static class TextWrapper
         bool hasTab = false;
         int openTab = -1;      // index in the line of a right-aligned tab whose gap is not known yet
         double openStop = 0;
+        int hanging = 0;       // kept spaces since the last word on the line, and their width
+        double hangingWidth = 0;
+        bool full = false;     // a kept space did not fit: whatever follows goes on the next line
 
         void CloseTab()
         {
@@ -51,10 +61,29 @@ internal static class TextWrapper
         void NewLine(bool endsParagraph)
         {
             CloseTab();
-            lines.Add(new WrappedLine(line, endsParagraph) { HasTab = hasTab });
+            lines.Add(new WrappedLine(line, endsParagraph)
+            {
+                HasTab = hasTab, HangingSpaces = endsParagraph ? 0 : hanging, HangingWidth = endsParagraph ? 0 : hangingWidth,
+            });
             line = [];
             lineWidth = 0;
             hasTab = false;
+            EndSpaces();
+            full = false;
+        }
+
+        void EndSpaces() => (hanging, hangingWidth) = (0, 0);
+
+        // A kept space takes its place at once; one that would pass the right edge fills the line instead.
+        void KeepSpace(TextSpan span)
+        {
+            PdfFont font = TextRuns.FontFor(span.Style, ' ');
+            double w = TextRuns.Width(font, span.Style, " ");
+            if (full || lineWidth + w > width + Epsilon) { full = line.Count > 0; return; }
+            Append(line, " ", span.Style, font, span.Link);
+            lineWidth += w;
+            hanging++;
+            hangingWidth += w;
         }
 
         void EndChars()
@@ -83,16 +112,18 @@ internal static class TextWrapper
             {
                 PdfFont? spaceFont = space is not null && line.Count > 0 ? TextRuns.FontFor(space.Style, ' ') : null;
                 double spaceWidth = spaceFont is not null ? TextRuns.Width(spaceFont, space!.Style, " ") : 0;
-                if (lineWidth + spaceWidth + wordWidth <= width + Epsilon)
+                if (!full && lineWidth + spaceWidth + wordWidth <= width + Epsilon)
                 {
+                    EndSpaces();
                     if (spaceWidth > 0) Append(line, " ", space!.Style, spaceFont!, space.Link);
                     foreach (TextPiece piece in word) Append(line, piece.Text, piece.Style, piece.Font, piece.Link);
                     lineWidth += spaceWidth + wordWidth;
                     break;
                 }
                 breaks ??= BreakPoints(word, softBreaks, hyphenator);
-                if (TrySplit(word, breaks, width - lineWidth - spaceWidth, out var head, out var tail, out int at))
+                if (!full && TrySplit(word, breaks, width - lineWidth - spaceWidth, out var head, out var tail, out int at))
                 {
+                    EndSpaces();
                     if (spaceWidth > 0) Append(line, " ", space!.Style, spaceFont!, space.Link);
                     foreach (TextPiece piece in head) Append(line, piece.Text, piece.Style, piece.Font, piece.Link);
                     NewLine(endsParagraph: false);
@@ -148,6 +179,7 @@ internal static class TextWrapper
             bool right = stop.Align == TabAlign.Right;
             line.Add(new TextPiece("", span.Style, font, span.Link) { Gap = right ? 0 : position - lineWidth, Leader = stop.Leader });
             hasTab = true;
+            EndSpaces();
             if (right) { openTab = line.Count - 1; openStop = position; }
             else lineWidth = position;
             return true;
@@ -167,12 +199,14 @@ internal static class TextWrapper
                 else if (c == ' ')
                 {
                     EndWord();
-                    if (line.Count > 0) space ??= span;
+                    if (keepSpaces) KeepSpace(span);
+                    else if (line.Count > 0) space ??= span;
                 }
                 else if (c == '\t' && tabbed)
                 {
                     EndWord();
                     if (Tab(span)) space = null;
+                    else if (keepSpaces) KeepSpace(span);
                     else if (line.Count > 0) space ??= span;
                 }
                 else if (c == SoftHyphen)

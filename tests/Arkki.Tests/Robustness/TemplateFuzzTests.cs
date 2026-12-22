@@ -79,7 +79,7 @@ internal static class TemplateFuzzTests
         return DocumentTemplate.From(flow, new TextBlock("{{name}}", body), new TextBlock("{{page}} / {{pages}}", body), TemplateSamples.Resources(sans)).ToJson();
     }
 
-    /// <summary>The keys 1.2 added: themes with fonts, parts with values, automatic, limited and decimal columns, stripes, groups, fits and crops.</summary>
+    /// <summary>The keys added since 1.2: themes with fonts, parts with values, automatic, limited and decimal columns, stripes, groups, fits and crops; and those of 1.3: spaces and least heights.</summary>
     private const string NewKeys = """
         { "version": 1,
           "theme": { "colors": { "brand": "#19416e", "zebra": [0.95, 0.95, 0.95] }, "sizes": { "h": 14, "gap": "3mm", "m": "15mm" }, "fonts": { "head": "sans" } },
@@ -94,6 +94,8 @@ internal static class TemplateFuzzTests
             { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "40mm", "fit": "cover", "aspectRatio": 1.5, "anchor": ["center", "top"] },
             { "type": "row", "cells": [ { "width": "auto", "minWidth": 20, "maxWidth": 120, "content": { "type": "part", "name": "address", "with": { "who": "{{number}}" } } },
                                         { "width": "*", "minWidth": 50, "content": { "type": "spacer", "height": 4 } } ] },
+            { "type": "box", "minHeight": 60, "verticalAlign": "bottom", "spaceBefore": 9, "child": { "type": "text", "text": "OSTO     {{total}}  EUR", "style": "body", "keepSpaces": true, "align": "justify" } },
+            { "type": "rule", "spaceBefore": "@gap", "spaceAfter": 3 },
             { "type": "table", "textStyle": "body", "stripes": { "second": "@zebra" },
               "columns": [ { "width": "auto", "maxWidth": 200 }, { "width": "*", "minWidth": 40 }, { "width": "30mm", "align": "right", "decimal": "," } ],
               "header": { "cells": [ "Item", "Qty", "Amount" ] },
