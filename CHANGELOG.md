@@ -56,6 +56,8 @@ repaired under Fixed, and the public API only grew.
 - A CID-keyed CFF font whose character ids are not its glyph numbers, as in many Chinese, Japanese and Korean fonts
   that were cut down from a larger one, was embedded whole, and viewers that follow the font's own table drew wrong
   characters or none. Such a font is now always embedded as a subset that numbers its glyphs in order.
+- The Finvoice sample's payment QR code no longer covers the end of the message on the credit transfer form: the
+  message wraps beside the code.
 
 ## [1.2.2] - 2026-12-22
 

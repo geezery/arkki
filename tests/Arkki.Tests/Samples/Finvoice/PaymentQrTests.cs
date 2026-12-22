@@ -1,6 +1,8 @@
 using System.Text;
 using Arkki.Pdf;
+using Arkki.Pdf.Barcodes;
 using Arkki.Pdf.Layout;
+using Arkki.Pdf.Reading;
 using Arkki.Samples.Finvoice;
 using static Arkki.Tests.Assert;
 
@@ -63,10 +65,37 @@ internal static class PaymentQrTests
             Check("giro: the bank barcode reads back", found.Any(b => b.Text == barcode), string.Join(" | ", found.Select(b => b.Format + ": " + b.Text)));
         }
 
+        MessageClearOfTheCode();
+
         // The sample invoice has a payment QR with the invoice's own data.
         FinvoiceInvoice inv = TestData.LoadInvoice();
         string? fromInvoice = PaymentQr.TryBuild(inv.PaymentIban!, inv.EpiBic, inv.EpiBeneficiaryName ?? inv.Seller.Name, inv.PaymentAmount, inv.EpiReference, null, inv.PaymentDueDate);
         Equal("payment qr: the sample invoice", "BCD\n001\n1\nSCT\nNDEAFIHH\nEsimerkki Konepaja Oy\nFI2112345600000785\nEUR126600.07\n\n1004202611878\n\nReqdExctnDt/2026-12-07", fromInvoice);
+    }
+
+    /// <summary>The message wraps beside the code and keeps its 2 mm, and uses the whole box below it.</summary>
+    private static void MessageClearOfTheCode()
+    {
+        const string words = "Laskun numero / Fakturanummer 20261187 ja muuta tietoa maksajalle, joka jatkuu koodin alapuolelle asti, vaikka koodi onkin iso";
+        const double centre = 111.76, right = 203.20, bottom = 57.15; // the message box in mm: its sides, and its lower edge from the top of the form
+        string longWord = new('8', 120);
+        foreach (string message in new[] { words, longWord })
+            foreach (bool withCode in new[] { true, false })
+            {
+                string? code = withCode ? PaymentQr.TryBuild("FI2112345600000785", "NDEAFIHH", "Esimerkki Konepaja Oy", 126600.07m, "1004202611878", null, new DateOnly(2026, 12, 7)) : null;
+                var giro = new GiroData { PaymentQr = code };
+                giro.MessageLines.Add(message);
+                var doc = new PdfDocument();
+                Draw(doc, giro);
+                double top = PageSize.A4.Height - Unit.Mm(GiroSlip.HeightMm), side = code is null ? 0 : Unit.Mm(new QrCode(QrErrorCorrection.M).Encode(code).Columns * 0.5);
+                double codeLeft = Unit.Mm(right - 2) - side, codeBottom = top + Unit.Mm(2) + side;
+                var lines = PdfReader.Open(doc.ToArray()).ExtractTextRuns(0).Where(r => r.X > Unit.Mm(centre + 2.9) && r.Y < top + Unit.Mm(bottom - 2) && r.Y > top && Math.Abs(r.FontSize - 10) < 0.01).ToList();
+                string of = $"{(message == words ? "words" : "one long word")}, {(withCode ? "with" : "without")} the code";
+                Check($"giro message: all of it is printed: {of}", string.Concat(lines.Select(l => l.Text)).Replace(" ", "") == message.Replace(" ", ""), string.Join("|", lines.Select(l => l.Text)));
+                double End(PdfTextRun r) => r.X + r.Width * r.Text.TrimEnd().Length / r.Text.Length;
+                Check($"giro message: 2 mm clear of the code: {of}", !withCode || lines.All(l => l.Y > codeBottom || End(l) < codeLeft - Unit.Mm(2) + 1), string.Join("|", lines.Select(l => l.Text)));
+                Check($"giro message: within the form: {of}", lines.All(l => End(l) < Unit.Mm(right)));
+            }
     }
 
     private static string Draw(PdfDocument doc, GiroData giro)

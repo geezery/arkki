@@ -258,7 +258,7 @@ Transfer Forms* (July 2015), which applies the European Payments Council's EPC06
 | Guide texts | 7 pt; title 8 pt; legal text 6 pt | as specified |
 | Printed data | at least 9 pt | 10 pt |
 | Barcode | Code 128 set C, 54 digits, length 70–105 mm, height 10.0–12.7 mm, quiet zones 20 mm | 104.0 mm × 12.0 mm, quiet zones 20.3 / 22.3 mm |
-| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide |
+| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide, and the message wraps beside it |
 
 Open points, to be checked against a printed original:
 

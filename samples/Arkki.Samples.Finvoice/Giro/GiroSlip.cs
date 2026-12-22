@@ -36,6 +36,7 @@ public static class GiroSlip
     private const double ThinMm = 0.13, ThickMm = 0.50;
     private const double LabelSize = 7, LegalSize = 6, TitleSize = 8, DataSize = 10;
     private const double QrGapMm = 2;
+    private const double LineMm = 4.3;
 
     /// <summary>The parts of the form in the order they are read.</summary>
     private enum Part { Title, PayeeAccount, Payee, Message, Payer, Reference, FromAccount, DueDate, Amount, Signature, Barcode, Qr, LegalText }
@@ -116,7 +117,7 @@ public static class GiroSlip
         void Data(Part part, double x, double y, string text) => Write(part, regular, DataSize, Color.Black, x, y, text);
         void Lines(Part part, List<string> lines, double x, double firstBaseline, int maxLines)
         {
-            for (int i = 0; i < Math.Min(maxLines, lines.Count); i++) Data(part, x, firstBaseline + i * Unit.Mm(4.3), lines[i]);
+            for (int i = 0; i < Math.Min(maxLines, lines.Count); i++) Data(part, x, firstBaseline + i * Unit.Mm(LineMm), lines[i]);
         }
         double dataLeft = X(XLabel + 2.5);
 
@@ -131,7 +132,23 @@ public static class GiroSlip
 
         Lines(Part.Payee, data.PayeeLines, dataLeft, Y(YAccount + 5.6), maxLines: 2);
         Lines(Part.Payer, data.PayerLines, dataLeft, Y(YPayee + 5.6), maxLines: 6);
-        Lines(Part.Message, data.MessageLines, X(XCentre + 3), Y(6.0), maxLines: 12);
+
+        // Finance Finland's QR guideline: the code's top right corner goes to the form's top right
+        // corner, clear of the ruling and at least 2 mm from other marks, and the code grows to
+        // the left and downwards with its data. The EPC's definition sets error correction level M;
+        // four modules of 0.5 mm make the 2 mm, which is also the light margin a QR code needs.
+        BarcodeMatrix? qr = string.IsNullOrEmpty(data.PaymentQr) ? null : new QrCode(QrErrorCorrection.M).Encode(data.PaymentQr);
+        double qrSide = Unit.Mm((qr?.Columns ?? 0) * style.QrModuleMm);
+        double qrMargin = Unit.Mm(Math.Max(QrGapMm, (qr?.QuietZone ?? 0) * style.QrModuleMm));
+
+        // The message shares its box with the code: lines beside it wrap short of its margin, those below it at the form's edge.
+        double messageLeft = X(XCentre + 3), messageTop = Y(6.0);
+        double RoomForMessage(int line)
+        {
+            bool beside = qr is not null && messageTop + line * Unit.Mm(LineMm) - regular.Ascent * DataSize < Y(0) + 2 * qrMargin + qrSide;
+            return (beside ? X(XRight) - 2 * qrMargin - qrSide : X(XRight - 2)) - messageLeft;
+        }
+        Lines(Part.Message, Wrap(data.MessageLines, text => regular.Width(text, DataSize), RoomForMessage), messageLeft, messageTop, maxLines: 12);
 
         if (!string.IsNullOrWhiteSpace(data.Reference))
             Data(Part.Reference, X(XReferenceValue + 3), Y(YReferenceTop + 5.7), PaymentReference.Format(data.Reference));
@@ -155,19 +172,12 @@ public static class GiroSlip
         }
 
         // ---- Payment QR code -----------------------------------------------------------------
-        // Finance Finland's QR guideline: the code's top right corner goes to the form's top right
-        // corner, clear of the ruling and at least 2 mm from other marks, and the code grows to
-        // the left and downwards with its data. The EPC's definition sets error correction level M;
-        // four modules of 0.5 mm make the 2 mm, which is also the light margin a QR code needs.
-        if (!string.IsNullOrEmpty(data.PaymentQr))
+        if (qr is not null)
         {
-            BarcodeMatrix qr = new QrCode(QrErrorCorrection.M).Encode(data.PaymentQr);
-            double side = Unit.Mm(qr.Columns * style.QrModuleMm);
-            double margin = Unit.Mm(Math.Max(QrGapMm, qr.QuietZone * style.QrModuleMm));
             Add(Part.Qr, () =>
             {
                 c.SetFillColor(Color.Black);
-                c.Barcode(qr, X(XRight) - margin - side, Y(0) + margin, side, side);
+                c.Barcode(qr, X(XRight) - qrMargin - qrSide, Y(0) + qrMargin, qrSide, qrSide);
             });
         }
 
@@ -180,5 +190,31 @@ public static class GiroSlip
             c.EndTag();
         }
         c.EndTag();
+    }
+
+    /// <summary>
+    /// Breaks lines between words to the room each line of the result has. A word with more letters than a line of its
+    /// own holds is cut.
+    /// </summary>
+    private static List<string> Wrap(List<string> lines, Func<string, double> width, Func<int, double> room)
+    {
+        var wrapped = new List<string>();
+        foreach (string line in lines)
+        {
+            string rest = line.Trim();
+            while (width(rest) > room(wrapped.Count))
+            {
+                int fits = rest.Length - 1;
+                while (fits > 1 && width(rest[..fits]) > room(wrapped.Count)) fits--;
+                int space = rest.LastIndexOf(' ', fits);
+                if (space > 0) fits = space;
+                else if (fits > 1 && char.IsHighSurrogate(rest[fits - 1])) fits--;
+                if (fits <= 0) break;
+                wrapped.Add(rest[..fits].TrimEnd());
+                rest = rest[fits..].TrimStart();
+            }
+            wrapped.Add(rest);
+        }
+        return wrapped;
     }
 }
