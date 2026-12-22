@@ -111,15 +111,32 @@ internal sealed class TestPki
         return Signed(w.Encode());
     }
 
-    /// <summary>What the root signs, with its algorithm and signature.</summary>
-    private byte[] Signed(byte[] toBeSigned)
+    /// <summary>The root's revocation list as issued at <paramref name="thisUpdate"/>, its entries revoked an hour before for <paramref name="reason"/>.</summary>
+    public byte[] CrlAt(DateTimeOffset thisUpdate, X509RevocationReason? reason, params X509Certificate2[] revoked)
     {
+        var builder = new CertificateRevocationListBuilder();
+        foreach (X509Certificate2 c in revoked) builder.AddEntry(c, thisUpdate.AddHours(-1), reason);
+        return builder.Build(Root, 1, thisUpdate.AddDays(7), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, thisUpdate);
+    }
+
+    /// <summary>A certificate the root lets answer OCSP requests for it, valid from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public X509Certificate2 Responder(DateTimeOffset from, DateTimeOffset to, byte serial) =>
+        Issue("CN=Arkki Test OCSP Responder, O=Arkki Tests", RSA.Create(2048), from, to, serial, X509KeyUsageFlags.DigitalSignature, "1.3.6.1.5.5.7.3.9");
+
+    /// <summary>What the root, or <paramref name="signer"/> with its key, signs, with its algorithm and signature, and the signer's certificate after them.</summary>
+    private byte[] Signed(byte[] toBeSigned, X509Certificate2? signer = null)
+    {
+        using RSA? own = signer?.GetRSAPrivateKey();
         var w = new AsnWriter(AsnEncodingRules.DER);
         using (w.PushSequence())
         {
             w.WriteEncodedValue(toBeSigned);
             using (w.PushSequence()) { w.WriteObjectIdentifier("1.2.840.113549.1.1.11"); w.WriteNull(); }
-            w.WriteBitString(_rootKey.SignData(toBeSigned, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+            w.WriteBitString((own ?? _rootKey).SignData(toBeSigned, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+            if (signer is not null)
+                using (w.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
+                using (w.PushSequence())
+                    w.WriteEncodedValue(signer.RawData);
         }
         return w.Encode();
     }
@@ -139,12 +156,30 @@ internal sealed class TestPki
             throw new InvalidDataException("The OCSP request is not about a certificate of the test root.");
         bool isRevoked = revoked.Any(c => new System.Numerics.BigInteger(c.SerialNumberBytes.Span, isUnsigned: false, isBigEndian: true) == serial);
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        return OcspResponse(nameHash, keyHash, serial, unknown ? 2 : isRevoked ? 1 : 0, revokedAt ?? now.AddHours(-1), null, now, now.AddMinutes(-1), null);
+    }
 
+    /// <summary>
+    /// An answer about one of the root's certificates made to order: its status (0 good, 1 revoked, 2 unknown), the reason
+    /// of a revocation, when the answer was true and when it was signed, and by whom: the root, or a responder it delegated.
+    /// </summary>
+    public byte[] OcspAbout(X509Certificate2 certificate, int status = 0, X509RevocationReason? reason = null, DateTimeOffset? thisUpdate = null,
+        DateTimeOffset? producedAt = null, X509Certificate2? responder = null)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        return OcspResponse(SHA1.HashData(Root.SubjectName.RawData), SHA1.HashData(Root.PublicKey.EncodedKeyValue.RawData),
+            new System.Numerics.BigInteger(certificate.SerialNumberBytes.Span, isUnsigned: false, isBigEndian: true), status,
+            (thisUpdate ?? now).AddHours(-1), reason, producedAt ?? now, thisUpdate ?? now.AddMinutes(-1), responder);
+    }
+
+    private byte[] OcspResponse(byte[] nameHash, byte[] keyHash, System.Numerics.BigInteger serial, int status, DateTimeOffset revokedAt, X509RevocationReason? reason,
+        DateTimeOffset producedAt, DateTimeOffset thisUpdate, X509Certificate2? responder)
+    {
         var tbs = new AsnWriter(AsnEncodingRules.DER);
         using (tbs.PushSequence())
         {
             using (tbs.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 2, isConstructed: true))) tbs.WriteOctetString(keyHash); // responder by key
-            tbs.WriteGeneralizedTime(now, omitFractionalSeconds: true);
+            tbs.WriteGeneralizedTime(producedAt, omitFractionalSeconds: true);
             using (tbs.PushSequence())
             using (tbs.PushSequence())
             {
@@ -155,17 +190,21 @@ internal sealed class TestPki
                     tbs.WriteOctetString(keyHash);
                     tbs.WriteInteger(serial);
                 }
-                if (unknown) tbs.WriteNull(new Asn1Tag(TagClass.ContextSpecific, 2));
-                else if (isRevoked)
+                if (status == 2) tbs.WriteNull(new Asn1Tag(TagClass.ContextSpecific, 2));
+                else if (status == 1)
                     using (tbs.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 1, isConstructed: true)))
-                        tbs.WriteGeneralizedTime(revokedAt ?? now.AddHours(-1), omitFractionalSeconds: true);
+                    {
+                        tbs.WriteGeneralizedTime(revokedAt, omitFractionalSeconds: true);
+                        if (reason is { } why)
+                            using (tbs.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true))) tbs.WriteEnumeratedValue(why);
+                    }
                 else tbs.WriteNull(new Asn1Tag(TagClass.ContextSpecific, 0));
-                tbs.WriteGeneralizedTime(now.AddMinutes(-1), omitFractionalSeconds: true);
+                tbs.WriteGeneralizedTime(thisUpdate, omitFractionalSeconds: true);
                 using (tbs.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
-                    tbs.WriteGeneralizedTime(now.AddDays(7), omitFractionalSeconds: true);
+                    tbs.WriteGeneralizedTime(thisUpdate.AddDays(7), omitFractionalSeconds: true);
             }
         }
-        byte[] basic = Signed(tbs.Encode());
+        byte[] basic = Signed(tbs.Encode(), responder);
         var response = new AsnWriter(AsnEncodingRules.DER);
         using (response.PushSequence())
         {

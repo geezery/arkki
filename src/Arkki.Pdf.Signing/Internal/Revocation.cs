@@ -220,6 +220,9 @@ internal sealed class OcspResponse
     public List<Single> Responses { get; } = [];
     public List<X509Certificate2> Certificates { get; } = [];
 
+    /// <summary>When the responder signed the response: the time a delegated responder's certificate must be valid at.</summary>
+    public DateTimeOffset ProducedAt { get; private set; }
+
     /// <summary>The request for one certificate's status, naming it by SHA-1 hashes of its issuer as every responder accepts.</summary>
     public static byte[] BuildRequest(X509Certificate2 certificate, X509Certificate2 issuer)
     {
@@ -265,7 +268,7 @@ internal sealed class OcspResponse
             AsnReader data = new AsnReader(response._toBeSigned, AsnEncodingRules.BER).ReadSequence();
             if (data.PeekTag().HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true))) data.ReadEncodedValue(); // version
             data.ReadEncodedValue(); // responderID
-            data.ReadGeneralizedTime(); // producedAt
+            response.ProducedAt = data.ReadGeneralizedTime();
             AsnReader responses = data.ReadSequence();
             while (responses.HasData)
             {
@@ -287,15 +290,18 @@ internal sealed class OcspResponse
 
     /// <summary>
     /// True when the response is signed by the issuer itself or by a responder the issuer delegated: a certificate the
-    /// issuer signed that is marked for OCSP signing.
+    /// issuer signed that is marked for OCSP signing and was valid when the response was made. An expired responder's
+    /// key may be anyone's by now.
     /// </summary>
     public bool IsFrom(X509Certificate2 issuer)
     {
         if (X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, issuer)) return true;
+        DateTime made = ProducedAt.UtcDateTime;
         foreach (X509Certificate2 responder in Certificates)
         {
             bool delegated = responder.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(e => e.EnhancedKeyUsages.Cast<Oid>().Any(o => o.Value == OcspSigning));
-            if (delegated && X509Signature.Issued(issuer, responder) && X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, responder)) return true;
+            bool valid = responder.NotBefore.ToUniversalTime() <= made && made <= responder.NotAfter.ToUniversalTime();
+            if (delegated && valid && X509Signature.Issued(issuer, responder) && X509Signature.Verify(_toBeSigned.Span, _algorithm, _signature, responder)) return true;
         }
         return false;
     }
