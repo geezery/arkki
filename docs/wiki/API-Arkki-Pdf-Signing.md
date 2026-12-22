@@ -558,6 +558,12 @@ int PageIndex { get; init; }
 The page a new signature field is placed on, 0-based. An existing field stays on its own page.
 
 ```csharp
+PdfReaderOptions? ReaderOptions { get; init; }
+```
+
+How the file to sign is opened: limits stricter than the reader's own, for a file from a stranger. Null opens it with the built-in limits. A file over a limit is refused with `InvalidDataException`. A password does not help: an encrypted file cannot be signed, because what the signature adds would not be encrypted.
+
+```csharp
 string? Reason { get; init; }
 ```
 
@@ -615,10 +621,14 @@ static Task<IReadOnlyList<PdfSignatureInfo>> VerifyAsync(byte[] pdf, PdfVerifica
 Verifies, fetching revocation information the file lacks when `PdfVerificationOptions.Revocation` is set. What it finds wrong with a signature is in the result, not an exception.
 
 - `pdf`: The signed file.
-- `options`: The trusted roots, more issuer certificates, and where revocation information comes from.
+- `options`: The trusted roots, more issuer certificates, where revocation information comes from, and how the file is opened.
 - `cancellationToken`: Cancels the fetching.
 
 **Returns:** One result for each signature and document timestamp; empty when the file has none.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair, or goes over a limit set in `PdfVerificationOptions.ReaderOptions`.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
 
 ## PdfSigner static class
 
@@ -674,6 +684,8 @@ Signs without a timestamp. For a timestamped signature use `PdfSigner.SignAsync`
 
 **Throws** `NotSupportedException`: The PDF is encrypted.
 
+**Throws** `InvalidDataException`: The PDF is damaged beyond repair, or goes over a limit set in `PdfSignatureOptions.ReaderOptions`.
+
 ```csharp
 static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
 ```
@@ -685,6 +697,8 @@ Signs with a key held outside the process: Arkki prepares the signature and `sig
 **Throws** `InvalidOperationException`: The value the signer returned is not its certificate's signature of the hash, an earlier signature does not allow this one, or the timestamp authority's answer was refused.
 
 **Throws** `NotSupportedException`: The PDF is encrypted.
+
+**Throws** `InvalidDataException`: The PDF is damaged beyond repair, or goes over a limit set in `PdfSignatureOptions.ReaderOptions`.
 
 ```csharp
 static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
@@ -705,6 +719,8 @@ Signs, and timestamps the signature when `PdfSignatureOptions.Timestamp` is set.
 
 **Throws** `NotSupportedException`: The PDF is encrypted.
 
+**Throws** `InvalidDataException`: The PDF is damaged beyond repair, or goes over a limit set in `PdfSignatureOptions.ReaderOptions`.
+
 ## PdfVerificationOptions class
 
 ```csharp
@@ -720,6 +736,12 @@ X509Certificate2Collection? Certificates { get; init; }
 ```
 
 Issuer certificates the file does not embed: intermediates, for building chains and checking revocation.
+
+```csharp
+PdfReaderOptions? ReaderOptions { get; init; }
+```
+
+How the signed file is opened: its password, and limits stricter than the reader's own, for files from strangers. Null opens it with no password and the built-in limits, as `PdfReader.Open` does. The limits hold for every earlier version of the file the verifier reads too. A file over a limit is not a result: `PdfSignatureVerifier.VerifyAsync` refuses it with `InvalidDataException`.
 
 ```csharp
 IRevocationClient? Revocation { get; init; }
