@@ -22,14 +22,19 @@ public sealed partial class Table : Element
     private readonly Cell[]? _head;
     private readonly bool _headStarted;
     private VAlign _verticalAlign;
+    private readonly AutoWidths _auto = new();
+    // For each column aligned on a decimal separator, the width of the widest fraction among the body rows.
+    private readonly double[] _tails;
 
     /// <summary>A table with the given columns; add rows with <see cref="AddRow(Element[])"/>.</summary>
     public Table(IReadOnlyList<TableColumn> columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
+        if (columns.Contains(null!)) throw new ArgumentException("A column is null.", nameof(columns));
         Columns = columns;
         _rows = [];
         _covered = new int[columns.Count];
+        _tails = new double[columns.Count];
     }
 
     /// <summary>The rest of <paramref name="source"/> from row <paramref name="start"/> on, for the next page.</summary>
@@ -41,6 +46,8 @@ public sealed partial class Table : Element
         HeaderBackground = source.HeaderBackground; HeaderRule = source.HeaderRule;
         RowRule = source.RowRule; RuleWidth = source.RuleWidth;
         _verticalAlign = source._verticalAlign;
+        _auto = source._auto;
+        _tails = source._tails;
         Footer = source.Footer; FooterStyle = source.FooterStyle;
         Opening = source.Opening; OpeningStyle = source.OpeningStyle;
     }
@@ -76,7 +83,7 @@ public sealed partial class Table : Element
     /// <summary>A cell as an element again, with the span and fill wrappers it was added with.</summary>
     private static Element Wrap(Cell cell)
     {
-        Element e = cell.Content;
+        Element e = cell.Content is DecimalCell d ? d.Original : cell.Content;
         if (cell.Fill is { } fill) e = new CellFill(e, fill.Background, fill.Border, fill.BorderWidth);
         if (cell.Columns > 1) e = new ColumnSpan(e, cell.Columns);
         return cell.Rows > 1 ? new RowSpan(e, cell.Rows) : e;
@@ -129,7 +136,8 @@ public sealed partial class Table : Element
             spans = true;
             for (int c = cell.Column; c < cell.Column + cell.Columns; c++) _covered[c] = cell.Rows - 1;
         }
-        _rows.Add(new BodyRow(placed, style, spans));
+        Decimals(placed, register: true);
+        _rows.Add(new BodyRow(placed, style, spans) { Group = _openGroup });
         return this;
     }
 
@@ -184,7 +192,23 @@ public sealed partial class Table : Element
     private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill);
 
     /// <summary>One body row; <paramref name="Spans"/> is true when a cell of it reaches into the rows below.</summary>
-    private sealed record BodyRow(Cell[] Cells, RowStyle? Style, bool Spans);
+    private sealed record BodyRow(Cell[] Cells, RowStyle? Style, bool Spans)
+    {
+        /// <summary>The group the row belongs to (<see cref="AddGroup(RowStyle, Element[], Element[])"/>), or null.</summary>
+        public RowGroup? Group { get; init; }
+        /// <summary>True for the row that starts a group: it stays on the page of the row after it.</summary>
+        public bool IsGroupHeader { get; init; }
+        /// <summary>True for a group's closing row: it stays on the page of the row before it.</summary>
+        public bool IsGroupFooter { get; init; }
+    }
+
+    /// <summary>Aligns the single-column text cells of columns with a decimal separator on it.</summary>
+    private void Decimals(Cell[] cells, bool register)
+    {
+        for (int i = 0; i < cells.Length; i++)
+            if (cells[i].Columns == 1 && Columns[cells[i].Column].DecimalSeparator is { } separator)
+                cells[i] = cells[i] with { Content = DecimalCell.For(cells[i].Content, separator, _tails, cells[i].Column, register) };
+    }
 
     /// <summary>
     /// Gives each cell its columns, left to right, passing the columns that <paramref name="covered"/> says a

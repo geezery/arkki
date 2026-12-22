@@ -30,7 +30,7 @@ internal static partial class TemplateCodec
         var row = new Row { Spacing = n.Length("spacing", 0), VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns) };
         foreach (TemplateNode cell in n.Items("cells", required: true))
         {
-            row.Add(cell.RequiredWidth("width"), ReadChild(cell, "content", s));
+            row.Add(ReadWidth(cell), ReadChild(cell, "content", s));
             cell.Done();
         }
         return row;
@@ -45,7 +45,7 @@ internal static partial class TemplateCodec
         foreach (var (width, child) in e.Cells)
         {
             w.Json.WriteStartObject();
-            w.Width("width", width);
+            WriteWidth(width, w);
             w.Element("content", child);
             w.End();
         }

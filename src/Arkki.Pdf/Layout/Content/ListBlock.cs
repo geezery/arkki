@@ -53,6 +53,8 @@ public sealed class ListBlock : Element
     /// <summary>Alignment of items added as text.</summary>
     public HAlign Align { get; init; }
 
+    internal override double NaturalWidth => Indent + _items.Select(i => i.NaturalWidth).DefaultIfEmpty(0).Max();
+
     /// <summary>The items, in order.</summary>
     public IReadOnlyList<Element> Items => _items;
 

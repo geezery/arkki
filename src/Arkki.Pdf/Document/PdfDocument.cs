@@ -173,25 +173,6 @@ public sealed partial class PdfDocument
     private readonly HashSet<PdfReader> _readers = [];
 
     /// <summary>
-    /// Opens an existing PDF for changes: every page is imported (and can be drawn on), along with the document
-    /// information, the language, the form fields, the bookmarks and the attachments. Save writes a new file; the
-    /// input is not changed.
-    /// </summary>
-    /// <param name="pdf">The file's bytes.</param>
-    /// <param name="password">The user or owner password of an encrypted file.</param>
-    public static PdfDocument Open(byte[] pdf, string? password = null)
-    {
-        PdfReader reader = PdfReader.Open(pdf, password);
-        var doc = new PdfDocument { PrintAtActualSize = false, Language = reader.Language };
-        PdfInfo info = reader.Info;
-        doc.Info.Title = info.Title; doc.Info.Author = info.Author; doc.Info.Subject = info.Subject;
-        doc.Info.Keywords = info.Keywords; doc.Info.Creator = info.Creator; doc.Info.CreationDate = info.CreationDate;
-        doc.ImportPages(reader);
-        doc.CarryOver(reader);
-        return doc;
-    }
-
-    /// <summary>
     /// Combines whole PDF files into one, in order. Resources that are identical across the
     /// inputs, such as a logo or a font subset repeated in every invoice of a batch, are stored once.
     /// </summary>
@@ -260,7 +241,7 @@ public sealed partial class PdfDocument
         var pageIds = new int[_pages.Count];
         var index = new Dictionary<PdfPage, int>(_pages.Count);
         for (int i = 0; i < _pages.Count; i++) { pageIds[i] = w.Reserve(); index[_pages[i]] = i; }
-        var ctx = new SaveContext(w, p => index.TryGetValue(p, out int i) ? pageIds[i] : null);
+        var ctx = new SaveContext(w, p => index.TryGetValue(p, out int i) ? pageIds[i] : null) { FieldFace = Form.FieldFont };
 
         PageImporter? importer = null;
         for (int i = 0; i < _pages.Count; i++)
@@ -359,7 +340,7 @@ public sealed partial class PdfDocument
         // Bookmarks and attachments that came with an opened file are copied from it, like its pages.
         PageImporter Importer() => importer ??= new PageImporter(w, Compression);
         int outlineId = WriteOutline(w, ctx, Importer);
-        int namesId = WriteAttachments(w, created, Importer, out var associated);
+        int namesId = WriteAttachments(w, created, Importer, NamedDestinations(Importer), out var associated);
 
         b.Reset();
         b.Ascii("<< /Type /Catalog /Pages ").Int(pagesId).Ascii(" 0 R");
@@ -371,6 +352,7 @@ public sealed partial class PdfDocument
         if (PrintAtActualSize) b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) b.Ascii(" /Outlines ").Int(outlineId).Ascii(Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
+        WriteNavigation(b, Importer);
         if (metadata is not null) PdfA3bWriter.WriteCatalogEntries(w, b, metadata, outputIntent: PdfA3b);
         if (associated.Count > 0)
         {
@@ -393,6 +375,7 @@ public sealed partial class PdfDocument
         b.Ascii(" /CreationDate (").Ascii(date).Ascii(") /ModDate (").Ascii(date).Ascii(") >>");
         w.WriteObject(infoId, b);
 
+        ctx.WriteFieldFont();
         if (Encryption is not null) w.WriteObject(encryptId, w.Encryptor!.Dictionary, encrypt: false);
         w.Finish(catalogId, infoId, id16, encryptId);
     }
@@ -420,7 +403,10 @@ public sealed partial class PdfDocument
     {
         ctx.WriteFieldTree();
         var imported = new List<string>();
-        string sourceFonts = "";
+        // The fonts the fields' /DA name. When two forms use a name for different fonts, the first form's is kept.
+        var sourceFonts = new ByteBuf(64);
+        var fontNames = new HashSet<string>(StringComparer.Ordinal) { "Helv", "ZaDb" };
+        if (ctx.UsedFieldFont) fontNames.Add(AppearanceFont.ResourceName);
         if (importer is not null)
         {
             foreach (PdfReader r in _readers)
@@ -429,20 +415,19 @@ public sealed partial class PdfDocument
                 if (r.Resolve(form.Get("Fields")) is PdfArray fields)
                     foreach (PdfValue f in fields.Items)
                         if (flattening?.IsGone(r, f) != true) imported.Add(importer.MapValue(r, f));
-                if (sourceFonts.Length == 0 && r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
-                {
-                    var fb = new ByteBuf(64);
+                if (r.Resolve(form.Get("DR")) is PdfDict dr && r.Resolve(dr.Get("Font")) is PdfDict fd)
                     foreach (var e in fd.Entries)
-                        if (e.Key is not ("Helv" or "ZaDb")) fb.Ascii(" /").Ascii(e.Key).Sp().Ascii(importer.MapValue(r, e.Value));
-                    sourceFonts = Encoding.Latin1.GetString(fb.Span);
-                }
+                        if (fontNames.Add(e.Key))
+                            sourceFonts.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp().Ascii(importer.MapValue(r, e.Value));
             }
         }
         if (ctx.NewFields.Count == 0 && imported.Count == 0) return;
         b.Ascii(" /AcroForm << /Fields [");
         foreach (int id in ctx.NewFields) b.Int(id).Ascii(" 0 R ");
         foreach (string f in imported) b.Ascii(f).Sp();
-        b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R").Ascii(sourceFonts)
+        b.Ascii("] /DR << /Font << /Helv ").Int(ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(ctx.ZapfDingbats).Ascii(" 0 R");
+        if (ctx.UsedFieldFont) b.Sp().Ascii(ctx.FieldFont!.Entry);
+        b.Bytes(sourceFonts.Span)
             .Ascii(" >> >> /DA (/Helv 0 Tf 0 g)").Ascii(ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
     }
 

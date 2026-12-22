@@ -50,11 +50,33 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   on demand; stream data is never decoded except for cross-reference and object streams, a page's
   content when its text is asked for, and an attachment when its bytes are. What the reader follows
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
-  visited once and limited in depth and count.
+  visited once and limited in depth and count. What hangs off the pages has a reader class of its own beside it:
+  form fields (`FormFieldReader`), annotations, page labels, destinations, outline, attachments, active content.
+- **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
+  guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
+  over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
+  both find is reported once. Unicode compatibility folding uses a 13 kB table of Arkki's own (`UnicodeFolding`),
+  since .NET's `Normalize` depends on the machine's ICU and does nothing in invariant mode.
+- **Changes after a signature.** `LaterChanges` opens the file as it was at the end of each update (`OpenRevision`: the
+  bytes up to there are that version). `RevisionChain` first requires the update to be plain: whole objects, a
+  cross-reference that lists exactly them, nothing in between, nothing two programs could read differently
+  (`PdfParser.IsIrregular`). `UpdateJudge` then compares the two versions and has each changed object explained by a
+  rule; what is left is not permitted. An object is explained by its role only if nothing used it in another role
+  before (`References`), so a file prepared before signing, with a page's picture that is also a field's, is caught.
+- **Active content.** `ActiveContentReader` visits the places the standard gives actions, to tell where each is and what
+  sets it off, then walks every object for actions and embedded files it has not seen. The second pass is what makes
+  the report trustworthy: a new or odd place is still found. Keys and names are compared decoded, damage sets
+  `IsComplete` to false, and steps and findings are limited.
+- **Limits.** The reader's built-in limits are constants in `ReaderLimits`. The ones an application may tighten are
+  `PdfReaderOptions`, which takes its defaults and maximums from there. Damage is worked around where it can be (an
+  unreadable stream is passed over, a broken cross-reference rebuilt), but a file over a limit the application set is
+  refused: `ReaderLimit` marks that exception so no recovery path swallows it. All decoding goes through
+  `PdfReader.Decode`, which keeps the total.
 - **Opening for changes.** `PdfDocument.Open` imports the pages and takes over the bookmarks and
   attachments. They stay objects of the source and are copied when the document is saved, like the
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
-  as stored.
+  as stored. Page labels are kept with the pages they belong to and written again as ranges; named
+  destinations keep their names byte for byte, because the copied links use them.
 - **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
   attachment and four properties in the XMP. The core has the general hooks (an attachment's
   relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the
@@ -78,6 +100,25 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   whole, so `KeepTogether`, `Row`, `Table` and `Column` give up a keep exactly there, as a last
   resort, instead of waiting for a page that never comes. Elements written outside the library
   do not see the page height and behave as they always did.
+- **Column widths.** `Len.Resolve` keeps the 1.0 arithmetic for plain fixed and star columns, so old tables
+  lay out to the same bytes; automatic and limited widths take a second path. An automatic column asks its cells
+  for their `NaturalWidth` (an internal virtual on `Element`: the widest unwrapped line of a paragraph, an image
+  at its largest, containers adding or taking the widest of their children) once over the whole table, and the
+  result is cached on an object the table's later parts share, so every page agrees.
+- **Decimal alignment and groups.** A cell of a column with a decimal separator is wrapped, when the row is
+  added, in an internal `DecimalCell` that sets the text right-aligned short of the edge by the difference
+  between the widest fraction and its own; the table's row list gives the original back for templates. A group
+  is a header row and a closing row among the body rows, marked on them: keeping a header with the next row
+  and a closing row with the one before is the table's existing keep-with-next loop, and a part that starts
+  inside a group lays the group's "continued" row out with the fixed rows at its top.
+- **Why a page ended.** An element that breaks writes a `BreakNote` on the remainder it hands to the next
+  page: which child, row or line, what happened to it and the room there was. Trial layouts write notes too,
+  but on remainders nobody keeps; the one `FlowDocument` carries on with is the one that counted, so
+  `Diagnose` reads the chain from it with no state outside the layout.
+- **Field fonts.** `PdfForm.FieldFont` is one `PdfFont` outside the document's own fonts, so that the glyphs of
+  every appearance land in one subset that is written after the last appearance (new files) or as objects of
+  the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
+  update implement.
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
@@ -88,6 +129,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
   size, the nesting and the number of elements a repeat can produce are bounded. Each element's reader
   and writer stand side by side in `TemplateCodec`, so a new property is a line in each.
+  A theme is read before anything else and travels down the tree on every `TemplateNode`, where a value
+  `"@name"` is looked up as it is read. A part is a JSON element kept apart (the template's `"parts"` or the
+  application's `AddPart`) and read where it is used, with its `"with"` values pushed as a data frame and its
+  name on a stack that refuses a part using itself; it counts against the same element and depth limits.
 
 ## Source layout
 
@@ -107,9 +152,9 @@ src/Arkki.Pdf/
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
-    Tables/      Table, TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart
-    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure
-    Templates/   DocumentTemplate, TemplateResources, TemplateData, the JSON reader and writer
+    Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
+    Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and the break notes
+    Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
@@ -122,6 +167,7 @@ samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Sample
 samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
                  HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
+  Docs/          the API reference generator, the wiki's compiled recipes and the checks that keep the wiki true
 ```
 
 Printed texts are data, not code. In the sample, the invoice labels and the form's pre-printed wording are

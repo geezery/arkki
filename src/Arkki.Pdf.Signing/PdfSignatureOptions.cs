@@ -25,6 +25,13 @@ public sealed class PdfSignatureOptions
     /// </summary>
     public PdfCertificationLevel Certification { get; init; }
 
+    /// <summary>
+    /// The form fields nobody may change after this signature, for a document several people fill and sign in turn; null
+    /// locks none. It works for any signature, a certification included. The fields must be in the document. A signature
+    /// field that was made with a lock of its own takes no other.
+    /// </summary>
+    public PdfFieldLock? FieldLock { get; init; }
+
     /// <summary>Why the document is signed ("Approved"), shown by viewers.</summary>
     public string? Reason { get; init; }
 

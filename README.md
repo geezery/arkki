@@ -29,6 +29,7 @@ The same packages are attached to every [GitHub release](https://github.com/geez
 with checksums and build provenance, for installing from a local folder.
 
 [Homepage](https://geezery.github.io/arkki/) · [Wiki](https://github.com/geezery/arkki/wiki) ·
+[API reference](https://github.com/geezery/arkki/wiki/API-Reference) · [Cookbook](https://github.com/geezery/arkki/wiki/Cookbook) ·
 [Changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) · [Contributing](https://github.com/geezery/arkki/blob/main/CONTRIBUTING.md) · [Security](https://github.com/geezery/arkki/blob/main/SECURITY.md)
 
 ## Why Arkki exists
@@ -103,11 +104,19 @@ Text and layout:
 - Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
   cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
   (`VerticalAlign`). A row taller than a page splits between its lines.
+- Columns sized to their content: `new TableColumn(Len.Auto())`, held between limits with
+  `Len.Star() with { Min = Unit.Mm(40) }`. Numbers lined up on the decimal comma:
+  `new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }`.
+- Groups of rows: `table.AddGroup(bold, "Konepaja Oy", "Konepaja Oy (continued)")`, the lines, then
+  `table.EndGroup(bold, "Subtotal", "378,00")`. The header never ends a page alone, is repeated on the pages the
+  group goes on to, and the subtotal stays with the group's last line. See [Tables](https://github.com/geezery/arkki/wiki/Tables).
 - A table's `Footer` and `Opening` add a row to the bottom and the top of each page's part, for a total
   carried forward: `table.Footer = part => part.IsLast ? null : [new TextBlock("Carried forward", body), new TextBlock(Sum(part.RowsThrough), body)]`.
 - Sections: `FlowDocument.RenderAll(doc, report, appendix)` renders several flows, each with its own page size,
   margins, header and footer, as one document with one page numbering.
 - `flow.Measure()` paginates without drawing: `PageCount`, and `LastPageFree`, the room left on the last page.
+  `Console.WriteLine(flow.Diagnose())` tells why each page ended: what split or moved to the next page, at
+  which row or line, the height it needed and the room that was left.
 - What is asked to stay whole but is taller than a page breaks as a last resort instead of failing.
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
   `PageBreak`, images and barcodes in the flow.
@@ -184,6 +193,10 @@ template.Bind(resources, data).RenderTo(doc);
   when a tenant saves it.
 - `DocumentTemplate.From` writes a tree built in code as a template to start from. What is code, such as a
   `Custom` element, is refused with `NotSupportedException`.
+- One template, many brands: a theme names colours and sizes that the template uses as `"@primary"`,
+  `"@heading"`, and each tenant's `TemplateResources.Theme` supplies its own. Parts kept once and used by name
+  (`{"type": "part", "name": "address", "with": {...}}`, `TemplateResources.AddPart`) share a letterhead or an
+  address block between all your templates.
 
 The format is described in the wiki: [Templates](https://github.com/geezery/arkki/wiki/Templates).
 
@@ -194,10 +207,12 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
-  character and the font instead.
+  character and the font instead. `font.MissingCharacters(name)`, `family.Coverage(name)` and `doc.FontUsage`
+  tell before and after which letters a font lacks.
 - PNG (with transparency as a soft mask, interlaced or not) and JPEG. PNGs are stored in the cheapest lossless
   form; `PdfImage.Load(data, maxPixelWidth, maxPixelHeight)` shrinks one larger than it prints. A JPEG photo is
-  drawn upright, the way its EXIF orientation says.
+  drawn upright, the way its EXIF orientation says. `new ImageBox(photo, w, h) { Fit = ImageFit.Cover }` fills a
+  frame and cuts off the overflow; `Crop = new ImageCrop(0.1, 0, 0.1, 0)` cuts the sides away first.
 - A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
   exists only as vector art. It is stored once per document and stays sharp at any size.
 - Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
@@ -245,8 +260,8 @@ byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
 ```
 
-`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks and attachments
-come along and are saved with the pages.
+`PdfDocument.Open` keeps what the file has: its information, language, form, bookmarks, attachments, page
+labels and named destinations come along and are saved with the pages.
 
 The reader (`PdfReader`) handles cross-reference tables and streams, object streams, incremental updates,
 damaged cross-references (rebuilt by scanning) and encrypted files (RC4 40/128-bit, AES-128, AES-256 with a
@@ -267,6 +282,47 @@ foreach (PdfBookmarkInfo b in reader.GetBookmarks())
 // Text with its box, in the canvas's coordinates: put a signature field next to the words "Signature:".
 PdfTextRun label = reader.FindText(0, "Signature:")[0];
 doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20, 180, 40);
+```
+
+`SearchText` finds text also when the page draws it in pieces or wraps it onto the next line, `GetTextLines` gives a
+page in reading order, and `ExtractText` with a box reads one part of a page:
+
+```csharp
+foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", new PdfTextSearchOptions { IgnoreCase = true }))
+    Console.WriteLine($"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}");
+foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text);
+string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
+```
+
+`GetAnnotations` lists reviewers' comments, marked text and links:
+
+```csharp
+foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
+    Console.WriteLine($"{a.Kind} by {a.Author}: {a.Contents ?? a.Uri} at {a.Bounds.X}, {a.Bounds.Y}");
+```
+
+`GetActiveContent` tells what a file from outside could do beyond showing pages, without running any of it:
+
+```csharp
+PdfActiveContent active = reader.GetActiveContent();
+if (active.HasJavaScript || active.HasLaunchActions || !active.IsComplete)
+    foreach (PdfActiveContentItem item in active.Items) Console.WriteLine(item);   // what, where, and what sets it off
+```
+
+A page is also known by its label, a place by its name and a sheet by its boxes:
+
+```csharp
+string? label = reader.GetPageLabels()?[0];                               // "iv"; null when the file has no labels
+foreach (PdfDestination d in reader.GetNamedDestinations()) Console.WriteLine($"{d.Name}: page {d.PageIndex + 1}");
+PdfRectangle trim = reader.GetPageBoxes(0).TrimBox;                       // in the file's coordinates, y up
+```
+
+More in the wiki: [Reading](https://github.com/geezery/arkki/wiki/Reading). A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
+`InvalidDataException`:
+
+```csharp
+var strict = new PdfReaderOptions { MaxPages = 500, MaxTotalDecodedBytes = 256L * 1024 * 1024 };
+PdfReader upload = PdfReader.Open(stream, strict);
 ```
 
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
@@ -346,7 +402,8 @@ Text fields, check boxes, radio buttons, combo boxes and list boxes are read, fi
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
 with the same group name form one field, on one page or several. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
-Western European characters. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
+Western European characters, unless `doc.Form.FieldFont` (or `form.FieldFont` in a fill) names a TrueType font:
+then values in any language the font covers. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
 
 - **Flattening.** `Form.Flatten()` paints what every field shows into its page and removes the field. Signature
   fields stay, so the flattened file can still be signed in its box; name one in `Flatten(names)` to flatten it
@@ -407,6 +464,8 @@ SHA-256/384/512.
   the signature in its box.
 - **Certification.** `Certification = PdfCertificationLevel.FormFilling` makes the first signature the
   author's, and says which later changes keep the document valid.
+- **Locked fields.** `FieldLock = PdfFieldLock.Only("price")` (or `All`, `AllExcept`) locks what the signer agreed
+  to, while the next party fills the rest and signs in turn.
 - **Keys held elsewhere.** A smart card, an HSM, a cloud key vault or a signing service implements
   `IExternalSigner`: Arkki builds the signature and asks only for the signature of one hash.
   `PdfSigner.SignAsync(pdf, externalSigner, options)`.
@@ -418,11 +477,18 @@ SHA-256/384/512.
   timestamp, the chain to your roots, and revocation with the information in the file. `VerifyAsync`
   fetches what the file lacks. Document timestamps are reported next to the signatures.
   Unreadable issuer certificates cannot establish a revocation path.
+- **Later changes.** `LaterChanges` says whether everything added after a signature is allowed by the certification
+  and the locks in the file, and `LaterChangeProblems` says in words what is not:
+
+  ```csharp
+  foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received))
+      if (s.LaterChanges is PdfLaterChanges.NotPermitted or PdfLaterChanges.Unknown)
+          Console.WriteLine($"{s.FieldName}: {string.Join(" ", s.LaterChangeProblems)}");
+  ```
 
 A viewer shows a signature as trusted when the certificate comes from a CA it trusts (for Adobe, the AATL
 or EU trusted lists); a certificate you issued yourself gives a valid but untrusted signature. Not
 included: RSA-PSS with external signers, signature policies, judging how fresh revocation information is,
-locking fields with a signature, checking that changes after a certification stay within what it allows,
 and signing encrypted files.
 
 ## Platforms and threads
@@ -446,6 +512,16 @@ Bad arguments fail at once with `ArgumentException` and its kin. A file that can
 (a feature Arkki does not read), never with another exception or a hang. The test suite mutates every sample
 file thousands of times and tries hand-made traps: deep nesting, reference cycles, huge counts and lengths,
 and a decompression bomb (streams decoding past 256 MB are refused). A JSON template is read the same way.
+
+## Documentation
+
+- [The wiki](https://github.com/geezery/arkki/wiki): guides for layout, tables, templates, forms, reading,
+  editing, signing, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
+  a glossary, and a guide for moving from PDFsharp and MigraDoc. Its code examples are compiled and run by the
+  test suite, so they work with the version they describe.
+- [The API reference](https://github.com/geezery/arkki/wiki/API-Reference): every public type and member, generated
+  from the code and kept in step with it by a test. The same documentation ships in the packages for your IDE.
+- [`docs/DESIGN.md`](https://github.com/geezery/arkki/blob/main/docs/DESIGN.md): how the parts fit, for contributors.
 
 ## Not included
 

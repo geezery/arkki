@@ -16,6 +16,8 @@ public sealed class ColumnSpan : Element
 
     /// <summary>The cell's content.</summary>
     public Element Content { get; }
+
+    internal override double NaturalWidth => Content.NaturalWidth;
     /// <summary>How many columns the cell covers.</summary>
     public int Columns { get; }
 

@@ -106,6 +106,35 @@ public sealed partial class FlowDocument
         return new FlowMeasure(plans.Count, used, Math.Max(0, last.Available - LastPageReserve - used));
     }
 
+    /// <summary>
+    /// Paginates the content as <see cref="Measure"/> does and reports, page by page, the room there was, how much was
+    /// used, and why each page ended where it did: which element split or moved to the next page, at which row or line,
+    /// and how much room it needed and had. Nothing is drawn. <c>Console.WriteLine(flow.Diagnose())</c> prints it all.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Something that cannot break is taller than an empty page.</exception>
+    public LayoutReport Diagnose()
+    {
+        List<PagePlan> plans = Paginate(1);
+        var pages = new List<PageReport>(plans.Count);
+        for (int i = 0; i < plans.Count; i++)
+        {
+            PagePlan plan = plans[i];
+            var steps = new List<PageBreakStep>();
+            if (plan.Reason is PageBreakKind.WaitedForRoom or PageBreakKind.ReservedArea && plan.Next is { } next)
+                steps.Add(new PageBreakStep(plan.Reason.Value, BreakNote.Describe(next), "the content", plan.Available - (plan.Content?.Height ?? 0), null));
+            // Each note leads to the element that broke inside the one before; a depth limit guards against a loop.
+            for (Element? at = plan.Next; at?.Note is { } note && steps.Count < 64; at = note.Inner)
+            {
+                double? needed = note.Needed;
+                if (needed is null && note.Name is null && note.Kind is PageBreakKind.MovedWhole && double.IsFinite(note.Page))
+                    needed = note.Element.Layout(note.Width, note.Page, note.Page).Fragment?.Height;
+                steps.Add(new PageBreakStep(note.Kind, note.Name ?? BreakNote.Describe(note.Element), note.Step, note.RoomLeft, needed));
+            }
+            pages.Add(new PageReport(i + 1, plan.Available, plan.Content?.Height ?? 0, steps));
+        }
+        return new LayoutReport(pages);
+    }
+
     private void Draw(PdfDocument document, List<PagePlan> plans, int firstNumber, int pageCount)
     {
         double contentWidth = PageWidth - Margins.Left - Margins.Right;

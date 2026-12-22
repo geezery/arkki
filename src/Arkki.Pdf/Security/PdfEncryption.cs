@@ -87,7 +87,7 @@ public sealed class PdfEncryption
         d.Append("> /P ").Append(p).Append(" /Perms <").Append(Convert.ToHexString(perms)).Append('>');
         if (!EncryptMetadata) d.Append(" /EncryptMetadata false");
         d.Append(" >>");
-        return new Security.Encryptor(fileKey, Encoding.ASCII.GetBytes(d.ToString()));
+        return new Security.Encryptor(fileKey, Encoding.ASCII.GetBytes(d.ToString()), EncryptMetadata);
     }
 }
 

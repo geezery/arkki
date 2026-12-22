@@ -5,6 +5,14 @@ namespace Arkki.Pdf.Layout;
 /// (the table's <see cref="Table.CellPaddingY"/> otherwise) and a minimum height.
 /// <paramref name="KeepWithNext"/> keeps the row on the same page as that many following rows.
 /// </summary>
+/// <param name="Background">The fill behind the row; null for none.</param>
+/// <param name="RuleAbove">The colour of a line along the top of the row; null for none.</param>
+/// <param name="RuleBelow">The colour of a line along the bottom of the row; null for none.</param>
+/// <param name="RuleWidth">The width of those lines in points.</param>
+/// <param name="PaddingTop">The space above the cells' content in points; null for the table's <see cref="Table.CellPaddingY"/>.</param>
+/// <param name="PaddingBottom">The space below the cells' content in points; null for the table's <see cref="Table.CellPaddingY"/>.</param>
+/// <param name="MinHeight">The least height of the row in points.</param>
+/// <param name="KeepWithNext">How many of the rows after this one it stays on one page with.</param>
 public sealed record RowStyle(
     Color? Background = null,
     Color? RuleAbove = null,

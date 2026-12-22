@@ -19,7 +19,7 @@ internal sealed class TextFieldAnnotation(PdfPage page, string name, double x, d
         if (parent != 0) b.Ascii(" /Parent ").Int(parent).Ascii(" 0 R");
         b.Ascii(" /V ");
         PdfSerializer.WriteString(b, PdfSerializer.TextBytes(Value), hex: true);
-        b.Ascii(" /DA (/Helv ").Num(fontSize).Ascii(" Tf 0 g) /F 4 /Ff ").Int(flags);
+        b.Ascii(" /DA (/").Ascii(ctx.FieldFont is null ? "Helv" : AppearanceFont.ResourceName).Sp().Num(fontSize).Ascii(" Tf 0 g) /F 4 /Ff ").Int(flags);
         if (maxLength > 0) b.Ascii(" /MaxLen ").Int(maxLength);
         b.Ascii(" /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] >> /P ").Int(pageId).Ascii(" 0 R ");
         Rect(b).Ascii(" /AP << /N ").Int(ap).Ascii(" 0 R >> >>");
@@ -181,7 +181,7 @@ internal sealed class ChoiceFieldAnnotation(PdfPage page, string name, double x,
             foreach (int i in indices) b.Int(i).Sp();
             b.Ascii("]");
         }
-        b.Ascii(" /DA (/Helv ").Num(fontSize).Ascii(" Tf 0 g) /F 4 /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] >> /P ").Int(pageId).Ascii(" 0 R ");
+        b.Ascii(" /DA (/").Ascii(ctx.FieldFont is null ? "Helv" : AppearanceFont.ResourceName).Sp().Num(fontSize).Ascii(" Tf 0 g) /F 4 /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] >> /P ").Int(pageId).Ascii(" 0 R ");
         Rect(b).Ascii(" /AP << /N ").Int(ap).Ascii(" 0 R >> >>");
         int id = ctx.Writer.Reserve();
         ctx.Writer.WriteObject(id, b);

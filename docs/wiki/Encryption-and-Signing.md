@@ -197,7 +197,116 @@ byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions
 ```
 
 `Fill` refuses a file certified with `NoChanges`, and fields that a signature
-has locked; see [[Forms]].
+has locked; see [[Forms]]. `PdfSigner` refuses to sign them with
+`InvalidOperationException`. Document timestamps and validation data can always
+be added.
+
+## Lock fields when signing
+
+A signature can lock form fields: the values its signer agreed to.
+
+<!-- snippet: signing-lock -->
+```csharp
+byte[] sold = PdfSigner.Sign(pdf, sellerCert, new PdfSignatureOptions
+{
+    FieldName = "seller.signature",
+    FieldLock = PdfFieldLock.Only("seller.name", "price"),       // nobody may change these any more
+});
+```
+
+| `PdfFieldLock` | Locks |
+|---|---|
+| `All` | Every field, empty signature fields included |
+| `Only(names)` | The named fields |
+| `AllExcept(names)` | Every field but the named; name the signature fields others will sign |
+
+- A name is a field's full name, or a group's: "buyer" stands for `buyer.name` and
+  `buyer.signature`. A name the document does not have is refused with
+  `ArgumentException`.
+- A lock works with any signature, a certification included. Every lock in the file
+  counts, whoever made it.
+- `PdfForm.Fill` refuses to change a locked field, and `PdfSigner` refuses to sign one
+  or to add a new one when everything is locked:
+
+<!-- snippet: signing-refused -->
+```csharp
+try
+{
+    byte[] signed = PdfSigner.Sign(pdf, cert, new PdfSignatureOptions { FieldName = "buyer.signature" });
+    Console.WriteLine($"Signed: {signed.Length} bytes");
+}
+catch (InvalidOperationException e)
+{
+    Console.WriteLine(e.Message);      // an earlier signature locked the field, or allows no changes at all
+}
+```
+
+- Other programs that follow the standard refuse too, but anyone can edit the bytes.
+  The receiver finds out from `LaterChanges`, below.
+- In a file that is not signed yet, the lock is also written in the signature field,
+  as the standard asks. In a signed file it is written in the signature alone, because
+  strict verifiers take a new entry in the field for a change to the signed document.
+
+## A contract several people fill and sign
+
+The form has a name and a price for the seller, a name for the buyer, and a signature
+field for each. Every step appends to the file, so nothing signed is touched.
+
+**The seller** fills its part, certifies the document and locks what it filled in:
+
+<!-- snippet: signing-contract-seller -->
+```csharp
+// The seller fills its part, certifies the document and locks what it filled in.
+byte[] offer = PdfForm.Fill(form, f =>
+{
+    f.SetValue("seller.name", "Konepaja Oy");
+    f.SetValue("price", "12 500 €");
+});
+byte[] sold = PdfSigner.Sign(offer, sellerCert, new PdfSignatureOptions
+{
+    FieldName = "seller.signature",
+    Certification = PdfCertificationLevel.FormFilling,           // later: filling and signing, nothing else
+    FieldLock = PdfFieldLock.Only("seller.name", "price"),
+});
+```
+
+**The buyer** checks the offer, fills in its name, signs last and locks everything:
+
+<!-- snippet: signing-contract-buyer -->
+```csharp
+// The buyer checks what came, fills its own part, signs last and locks everything.
+PdfSignatureInfo seller = PdfSignatureVerifier.Verify(sold, trustedRoots).Single();
+if (!seller.IsIntact || seller.ChainTrusted != true || !seller.CoversWholeDocument)
+    throw new InvalidOperationException("This is not the offer the seller signed.");
+
+byte[] answered = PdfForm.Fill(sold, f => f.SetValue("buyer.name", "Maija Meikäläinen"));
+byte[] bought = PdfSigner.Sign(answered, buyerCert, new PdfSignatureOptions
+{
+    FieldName = "buyer.signature",
+    FieldLock = PdfFieldLock.All,
+});
+```
+
+**The receiver** decides whether the contract holds:
+
+<!-- snippet: signing-contract-receiver -->
+```csharp
+// The receiver knows who must have signed, and accepts nothing less.
+IReadOnlyList<PdfSignatureInfo> found = PdfSignatureVerifier.Verify(received, trustedRoots);
+bool accepted = true;
+foreach (string field in (string[])["seller.signature", "buyer.signature"])
+{
+    PdfSignatureInfo? s = found.SingleOrDefault(s => s.FieldName == field);
+    accepted &= s is { IsIntact: true, ChainTrusted: true }
+        && s.Revocation != PdfRevocationStatus.Revoked
+        && s.LaterChanges is PdfLaterChanges.None or PdfLaterChanges.Permitted;
+}
+```
+
+The receiver looks for the signatures by name, because a signature that was taken out
+of the form is not listed at all, and a loop over the list would not notice. It
+does not ask for `CoversWholeDocument`, which only the last signature can have. A
+stricter receiver also asks that `Certificate` is the one it expects of each party.
 
 ## Keys held elsewhere
 
@@ -300,6 +409,7 @@ repeated.
 | `FieldName` | The signature field's name, `Signature1` by default. An empty signature field of that name is signed; otherwise a new field is added, and the name must be free, so give a second signature another name. |
 | `Appearance` | Draws the signature on the page. Without it a new field is invisible, and an existing field that has a box gets the default appearance. |
 | `Certification` | Makes this a certification signature |
+| `FieldLock` | The form fields nobody may change after this signature |
 | `Reason`, `Location`, `ContactInfo` | Shown by viewers |
 | `SignerName` | The signer's name; the certificate's common name when not set |
 | `SigningTime` | The claimed signing time; now when not set |
@@ -323,6 +433,7 @@ timestamps are listed with the signatures.
 |---|---|
 | `IsIntact` | The signed bytes have not changed and the signature value matches the embedded certificate |
 | `CoversWholeDocument` | Nothing was added to the file after this signature (later signatures and validation data are added after it) |
+| `LaterChanges`, `LaterChangeProblems` | Whether what was added after this signature is allowed, and if not, why; see below |
 | `Level` | `BaselineB`, `BaselineT`, `BaselineLT`, `BaselineLTA`, or `None` when it is not a PAdES signature, is a document timestamp, or its value is broken |
 | `HasTimestamp`, `TimestampValid`, `TimestampTime` | The signature timestamp; for a document timestamp, the time it proves the file existed at |
 | `IsDocumentTimestamp` | Not anyone's signature, but an authority's proof of when the file existed |
@@ -340,6 +451,84 @@ The levels above B-T:
   lists and OCSP responses say every certificate on them was good.
 - `BaselineLTA`: B-LT plus a valid document timestamp added after the
   signature.
+
+### Changes after a signature
+
+A PDF can be added to after it is signed: that is how the next person fills in a
+field or signs. The signature stays intact, so `IsIntact` alone does not say that
+you see what the signer saw. `LaterChanges` compares every version of the file after
+the signature with the one before it, and says whether the difference is allowed:
+
+<!-- snippet: signing-later-changes -->
+```csharp
+foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(received, trustedRoots))
+{
+    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, later changes {s.LaterChanges}");
+    foreach (string problem in s.LaterChangeProblems)
+        Console.WriteLine("  " + problem);
+}
+// seller.signature: intact True, later changes NotPermitted
+//   The form field 'price' was filled in, but the signature 'seller.signature' locked it.
+```
+
+| `PdfLaterChanges` | Meaning | Treat as |
+|---|---|---|
+| `None` | Nothing was added | Good |
+| `Permitted` | Everything added is of a kind the document's signatures allow | Good |
+| `NotPermitted` | Something else was changed | Not what was signed |
+| `Unknown` | It cannot be judged: the signature is not intact, or the additions are written so that programs may read them differently | Not what was signed |
+
+What is allowed depends on the strictest certification in the file at the time of the
+change. A file with approval signatures only is judged like the last column:
+
+| Change | `NoChanges` | `FormFilling` | `FormFillingAndAnnotations` | Approval signatures only |
+|---|---|---|---|---|
+| Validation data (B-LT) | yes | yes | yes | yes |
+| An invisible document timestamp (B-LTA), also when every field is locked | yes | yes | yes | yes |
+| Filling a field no signature has locked | no | yes | yes | yes |
+| Signing an empty signature field no signature has locked | no | yes | yes | yes |
+| Adding a signature field, signed or empty, unless a lock covers its name (`All` does, and `AllExcept` when it does not name it) | no | yes | yes | yes |
+| The fonts those fields need, added to the form | no | yes | yes | yes |
+| Adding, changing and removing comments: notes, marked text, drawings, stamps | no | no | yes | yes |
+| Adding, changing and removing links to a page or an address | no | no | yes | yes |
+| Writing an object again as it was | yes | yes | yes | yes |
+| Naming an extension of the standard in the catalog | yes | yes | yes | yes |
+| Filling or signing a locked field | no | no | no | no |
+| Changing a signed signature field, or taking a field out of the form | no | no | no | no |
+| Moving, renaming or restyling a field, or adding a field that is not for a signature | no | no | no | no |
+| A page's content, size, rotation or resources; adding, removing or moving pages | no | no | no | no |
+| Scripts, attachments, bookmarks, anything else in the catalog, the certification itself | no | no | no | no |
+| The document information and XMP metadata | no | no | no | no |
+| An object nothing refers to | no | no | no | no |
+
+- The list is of what is allowed. A change it does not know is not permitted, also when
+  it is harmless: another program's new modification date in the document information,
+  for one.
+- `Unknown` is for updates that are not plain: bytes between the objects or after the
+  end of the file, an object that points back to an older version, a key given twice, a
+  damaged or doubled cross-reference, more than 500 updates.
+- A permitted change can still be seen. A new signature's picture or a comment may lie
+  over the text of a page, and a filled field shows what was filled in. Look at the
+  page, or compare it with the version that was signed.
+
+### Other verifiers
+
+Programs draw the line in different places, so two of them can disagree about the same
+honest file. Compared with pyHanko 0.38 and its default rules:
+
+| Change | Arkki | pyHanko |
+|---|---|---|
+| Comments, where the certification allows them or there is none | Permitted | Not permitted: it has no rule for them |
+| A new signature field after a certification that allows form filling | Permitted | Not permitted, until an approval signature has been made |
+| A radio group filled in | Permitted | Not permitted: its buttons are objects of their own |
+| A new entry in an existing field, such as the date it was changed | Permitted | Not permitted |
+| The document information changed | Not permitted | Permitted |
+| An object nothing refers to | Not permitted | Permitted |
+| Bytes between objects, or an object taken back to an older version | Unknown | Permitted |
+| A locked text field whose picture is older than the signature, and an unlocked field filled in | Permitted | Not permitted, though the locked field did not change |
+
+For a contract that every verifier accepts: make all the signature fields before the
+first signature, use check boxes in place of radio groups, and add no comments.
 
 ### Revocation
 
@@ -371,6 +560,10 @@ A certificate revoked *after* a time that a timestamp proves was still good
 when it signed, so the signature counts as good. Without a timestamp the
 claimed signing time proves nothing, so a later revocation counts.
 
+Give the root of the time-stamping authority among the trusted roots too. When
+roots are given, a timestamp proves a time only if its authority chains to one of
+them: otherwise anyone could make a timestamp with any time in it.
+
 ## What "trusted" means in a viewer
 
 A viewer shows a signature as trusted when the certificate comes from a CA it
@@ -383,6 +576,4 @@ yourself gives a valid but untrusted signature.
 - Signature policies (PAdES-EPES) and checks of certificate policies
 - Judging how fresh revocation information is
 - VRI dictionaries in the document security store
-- Locking fields with a signature (FieldMDP); `PdfForm.Fill` obeys the locks a file has
 - Signing encrypted PDFs
-- Checking that changes made after a certification stay within what it allows

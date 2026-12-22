@@ -31,6 +31,9 @@ internal sealed class PdfNumber(string text) : PdfValue
 internal sealed class PdfName(string encoded) : PdfValue
 {
     public string Encoded { get; } = encoded;
+
+    /// <summary>The name with its #xx escapes decoded: /Doc#4DDP is DocMDP. Compare with this where a file could hide a meaning.</summary>
+    public string Decoded => field ??= AttachmentReader.DecodeName(Encoded); // once: thousands of places can refer to a long one
 }
 
 internal sealed class PdfString(byte[] bytes, bool hex) : PdfValue
@@ -55,9 +58,35 @@ internal class PdfDict(List<KeyValuePair<string, PdfValue>> entries) : PdfValue
     /// <summary>Entries in file order; keys are encoded names without the slash.</summary>
     public List<KeyValuePair<string, PdfValue>> Entries { get; } = entries;
 
+    /// <summary>From this many keys on, a dictionary is looked up through an index: a page can ask for a font a million times.</summary>
+    public const int ManyKeys = 64;
+
+    private Dictionary<string, PdfValue>? _index;
+
     public PdfValue? Get(string key)
     {
+        if (Entries.Count > ManyKeys)
+        {
+            if (_index is null)
+            {
+                var index = new Dictionary<string, PdfValue>(Entries.Count);
+                foreach (var e in Entries) index.TryAdd(e.Key, e.Value);
+                _index = index;
+            }
+            return _index.GetValueOrDefault(key);
+        }
         foreach (var e in Entries) if (e.Key == key) return e.Value;
+        return null;
+    }
+
+    /// <summary>
+    /// The entry whose key means <paramref name="key"/> also when it is written with escapes: /J#61vaScript is
+    /// /JavaScript. Writers have no reason to do that; files that hide something do.
+    /// </summary>
+    public PdfValue? Find(string key)
+    {
+        if (Get(key) is { } plain) return plain;
+        foreach (var e in Entries) if (e.Key.Contains('#') && AttachmentReader.DecodeName(e.Key) == key) return e.Value;
         return null;
     }
 

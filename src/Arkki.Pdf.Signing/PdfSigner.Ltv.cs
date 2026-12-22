@@ -27,12 +27,13 @@ public static partial class PdfSigner
     /// The file has no signature, an issuer certificate is missing, or neither an OCSP response nor a revocation list
     /// could be had for a certificate.
     /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static async Task<byte[]> AddValidationDataAsync(byte[] pdf, IRevocationClient revocation,
         X509Certificate2Collection? certificates = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(revocation);
-        PdfReader reader = PdfReader.Open(pdf);
+        PdfReader reader = OpenPlain(pdf);
         var signatures = SignatureFields.Find(reader);
         if (signatures.Count == 0) throw new InvalidOperationException("The document has no signature to add validation data for.");
 
@@ -71,7 +72,7 @@ public static partial class PdfSigner
                 if (have.Check(certificate, issuer, DateTimeOffset.UtcNow, timeProven: false).Status != CertificateStatus.Unknown) continue;
 
                 byte[]? ocsp = await revocation.GetOcspResponseAsync(certificate, issuer, cancellationToken).ConfigureAwait(false);
-                if (ocsp is not null && OcspResponse.TryParse(ocsp) is { } parsed && parsed.Find(certificate, issuer) is not null && parsed.IsFrom(issuer))
+                if (ocsp is not null && OcspResponse.TryParse(ocsp) is { } parsed && parsed.Find(certificate, issuer) is { Status: 0 or 1 } && parsed.IsFrom(issuer))
                 {
                     newOcsps[Convert.ToHexString(SHA256.HashData(ocsp))] = ocsp;
                     foreach (X509Certificate2 responder in parsed.Certificates) needed[responder.Thumbprint] = responder;
@@ -79,7 +80,7 @@ public static partial class PdfSigner
                     continue;
                 }
                 byte[]? crl = await revocation.GetCrlAsync(certificate, cancellationToken).ConfigureAwait(false);
-                if (crl is not null && Crl.TryParse(crl) is { } list && list.IsFrom(issuer))
+                if (crl is not null && Crl.TryParse(crl) is { } list && list.Covers(certificate) && list.IsFrom(issuer))
                 {
                     newCrls[Convert.ToHexString(SHA256.HashData(crl))] = crl;
                     have.AddCrl(crl);
@@ -101,13 +102,22 @@ public static partial class PdfSigner
         foreach (var (_, crl) in newCrls.OrderBy(p => p.Key, StringComparer.Ordinal)) crlRefs.Add(Stream(update, crl));
         foreach (var (_, ocsp) in newOcsps.OrderBy(p => p.Key, StringComparer.Ordinal)) ocspRefs.Add(Stream(update, ocsp));
 
-        var dss = new StringBuilder("<< /Type /DSS");
-        if (certRefs.Count > 0) dss.Append(" /Certs [").AppendJoin(' ', certRefs).Append(']');
-        if (ocspRefs.Count > 0) dss.Append(" /OCSPs [").AppendJoin(' ', ocspRefs).Append(']');
-        if (crlRefs.Count > 0) dss.Append(" /CRLs [").AppendJoin(' ', crlRefs).Append(']');
-        dss.Append(" >>");
+        var dss = new ByteBuf(256);
+        dss.Ascii("<< /Type /DSS");
+        void List(string key, List<string> refs) { if (refs.Count > 0) dss.Ascii($" /{key} [").Ascii(string.Join(' ', refs)).Ascii("]"); }
+        List("Certs", certRefs);
+        List("OCSPs", ocspRefs);
+        List("CRLs", crlRefs);
+        // What else another program put there stays: /VRI lists the data by signature.
+        foreach (var e in (reader.Resolve(reader.Catalog?.Get("DSS")) as PdfDict)?.Entries ?? [])
+        {
+            if (e.Key is "Type" or "Certs" or "OCSPs" or "CRLs") continue;
+            dss.Ascii(" /").Bytes(Encoding.Latin1.GetBytes(e.Key)).Sp();
+            PdfSerializer.Write(dss, e.Value, IncrementalUpdate.MapRef);
+        }
+        dss.Ascii(" >>");
         int dssId = update.Reserve();
-        update.Put(dssId, Encoding.ASCII.GetBytes(dss.ToString()));
+        update.Put(dssId, dss.Span);
         update.SetCatalog(IncrementalUpdate.With(update.Catalog, "DSS", new PdfOutputRef(dssId)));
         return update.Write(out _);
 
@@ -130,13 +140,14 @@ public static partial class PdfSigner
     /// <param name="timestamp">The time-stamping authority.</param>
     /// <param name="fieldName">The timestamp field's name; null picks the first free one of Timestamp1, Timestamp2, …</param>
     /// <param name="cancellationToken">Cancels the call to the authority.</param>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> AddDocumentTimestampAsync(byte[] pdf, ITimestampClient timestamp, string? fieldName = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(timestamp);
         if (fieldName is null)
         {
-            var taken = new HashSet<string>(PdfReader.Open(pdf).GetFormFields().Select(f => f.Name));
+            var taken = new HashSet<string>(OpenPlain(pdf).GetFormFields().Select(f => f.Name));
             for (int n = 1; fieldName is null; n++)
                 if (!taken.Contains($"Timestamp{n}")) fieldName = $"Timestamp{n}";
         }

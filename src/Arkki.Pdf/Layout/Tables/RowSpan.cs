@@ -18,6 +18,8 @@ public sealed class RowSpan : Element
 
     /// <summary>The cell's content.</summary>
     public Element Content { get; }
+
+    internal override double NaturalWidth => Content.NaturalWidth;
     /// <summary>How many rows the cell covers.</summary>
     public int Rows { get; }
 

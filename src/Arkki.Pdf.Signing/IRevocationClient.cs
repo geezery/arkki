@@ -40,7 +40,14 @@ public sealed class HttpRevocationClient : IRevocationClient
         _http = http;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asks the responders the certificate names, one after another, and returns the first answer (DER). Null when it
+    /// names none or none answers. The answer is not checked here: the signer and the verifier do that.
+    /// </summary>
+    /// <param name="certificate">The certificate to ask about.</param>
+    /// <param name="issuer">The certificate of the authority that issued it.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <exception cref="OperationCanceledException">The call was cancelled, or the client's timeout ran out.</exception>
     public async Task<byte[]?> GetOcspResponseAsync(X509Certificate2 certificate, X509Certificate2 issuer, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(certificate);
@@ -60,7 +67,13 @@ public sealed class HttpRevocationClient : IRevocationClient
         return null;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Fetches the revocation list from the addresses the certificate names, one after another, and returns the first
+    /// that comes, in DER also when it is served as PEM text. Null when the certificate names none or none can be had.
+    /// </summary>
+    /// <param name="certificate">The certificate whose issuer's list is wanted.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <exception cref="OperationCanceledException">The call was cancelled, or the client's timeout ran out.</exception>
     public async Task<byte[]?> GetCrlAsync(X509Certificate2 certificate, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(certificate);
@@ -78,7 +91,7 @@ public sealed class HttpRevocationClient : IRevocationClient
         return null;
     }
 
-    /// <summary>The HTTP addresses of the OCSP responders a certificate names.</summary>
+    /// <summary>The HTTP and HTTPS addresses of the OCSP responders a certificate names. They are what the certificate says: check them before calling them from a server that can reach more than the internet.</summary>
     public static IReadOnlyList<Uri> OcspUrls(X509Certificate2 certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
@@ -88,17 +101,24 @@ public sealed class HttpRevocationClient : IRevocationClient
         return urls;
     }
 
-    /// <summary>The HTTP addresses of the revocation lists a certificate names.</summary>
+    /// <summary>The HTTP and HTTPS addresses of the revocation lists a certificate names; unchecked, as for <see cref="OcspUrls"/>.</summary>
     public static IReadOnlyList<Uri> CrlUrls(X509Certificate2 certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
         var urls = new List<Uri>();
+        foreach (string text in CrlAddresses(certificate)) AddHttp(urls, text);
+        return urls;
+    }
+
+    /// <summary>The addresses of the revocation lists a certificate names, as it writes them.</summary>
+    internal static List<string> CrlAddresses(X509Certificate2 certificate)
+    {
+        var found = new List<string>();
         X509Extension? extension = certificate.Extensions["2.5.29.31"]; // cRLDistributionPoints
-        if (extension is null) return urls;
+        if (extension is null) return found;
         try
         {
             // SEQUENCE OF DistributionPoint { [0] { [0] fullName: GeneralNames { [6] URI … } } … }
-            var uri = new Asn1Tag(TagClass.ContextSpecific, 6);
             var first = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
             AsnReader points = new AsnReader(extension.RawData, AsnEncodingRules.BER).ReadSequence();
             while (points.HasData)
@@ -107,16 +127,24 @@ public sealed class HttpRevocationClient : IRevocationClient
                 if (!point.HasData || !point.PeekTag().HasSameClassAndValue(first)) continue;
                 AsnReader name = point.ReadSequence(first);
                 if (!name.HasData || !name.PeekTag().HasSameClassAndValue(first)) continue;
-                AsnReader names = name.ReadSequence(first);
-                while (names.HasData)
-                {
-                    if (names.PeekTag().HasSameClassAndValue(uri)) AddHttp(urls, names.ReadCharacterString(UniversalTagNumber.IA5String, uri));
-                    else names.ReadEncodedValue();
-                }
+                found.AddRange(Addresses(name.ReadSequence(first)));
             }
         }
         catch (AsnContentException) { }
-        return urls;
+        return found;
+    }
+
+    /// <summary>The addresses among the names of a distribution point.</summary>
+    internal static List<string> Addresses(AsnReader names)
+    {
+        var uri = new Asn1Tag(TagClass.ContextSpecific, 6);
+        var found = new List<string>();
+        while (names.HasData)
+        {
+            if (names.PeekTag().HasSameClassAndValue(uri)) found.Add(names.ReadCharacterString(UniversalTagNumber.IA5String, uri));
+            else names.ReadEncodedValue();
+        }
+        return found;
     }
 
     private static void AddHttp(List<Uri> urls, string text)

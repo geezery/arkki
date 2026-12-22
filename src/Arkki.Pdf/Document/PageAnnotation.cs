@@ -7,8 +7,24 @@ namespace Arkki.Pdf;
 internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) : IAppearanceTarget
 {
     private int _helvetica, _zapf;
+    private AppearanceFont? _fieldFont;
 
     public PdfWriter Writer { get; } = writer;
+
+    /// <summary>The font field text is drawn in (<see cref="PdfForm.FieldFont"/>), or null for Helvetica.</summary>
+    public Fonts.TrueTypeFont? FieldFace { get; init; }
+
+    /// <inheritdoc/>
+    public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, Writer.Reserve());
+
+    /// <summary>True once an appearance has used <see cref="FieldFont"/>, which must then be written.</summary>
+    public bool UsedFieldFont => _fieldFont is not null;
+
+    /// <summary>Writes the field font's subset, after the last appearance that adds glyphs to it.</summary>
+    public void WriteFieldFont()
+    {
+        if (_fieldFont is { } f) f.Font.Write(Writer, f.Id);
+    }
     public Func<PdfPage, int?> PageId { get; } = pageId;
 
     /// <summary>The top of the tree of fields created in this document, in creation order, for the form's /Fields.</summary>
@@ -16,6 +32,8 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
 
     // A dotted name is a path: "customer.name" is the field "name" under the node "customer".
     private readonly List<(string Path, int Id, int Parent, List<int> Kids)> _fieldNodes = [];
+    private readonly Dictionary<string, int> _nodeIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, List<int>> _nodeKids = [];
 
     /// <summary>
     /// Where a field with this full name goes: the object number of its parent node (0 at the top) and its own
@@ -31,15 +49,18 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     public void AddField(int id, int parent)
     {
         if (parent == 0) NewFields.Add(id);
-        else _fieldNodes.First(n => n.Id == parent).Kids.Add(id);
+        else _nodeKids[parent].Add(id);
     }
 
     private int Node(string path)
     {
-        foreach (var n in _fieldNodes) if (n.Path == path) return n.Id;
+        if (_nodeIds.TryGetValue(path, out int known)) return known;
         var (parent, _) = FieldPlace(path);
         int id = Writer.Reserve();
-        _fieldNodes.Add((path, id, parent, []));
+        var kids = new List<int>();
+        _fieldNodes.Add((path, id, parent, kids));
+        _nodeIds.Add(path, id);
+        _nodeKids.Add(id, kids);
         AddField(id, parent);
         return id;
     }
@@ -56,19 +77,21 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     public bool UsedFormFonts => _helvetica != 0 || _zapf != 0;
 
     private readonly List<(RadioGroup Group, int Id, List<(int Id, string Value)> Kids)> _radioGroups = [];
+    private readonly Dictionary<RadioGroup, int> _radioIndex = [];
 
     /// <summary>The object number of a radio group's field, reserved when its first button is written.</summary>
     public int RadioParent(RadioGroup group)
     {
-        foreach (var g in _radioGroups) if (g.Group == group) return g.Id;
+        if (_radioIndex.TryGetValue(group, out int known)) return _radioGroups[known].Id;
         int id = Writer.Reserve();
+        _radioIndex.Add(group, _radioGroups.Count);
         _radioGroups.Add((group, id, []));
         AddField(id, FieldPlace(group.Name).Parent);
         return id;
     }
 
     /// <summary>The buttons of a radio group written so far.</summary>
-    public List<(int Id, string Value)> RadioKids(RadioGroup group) => _radioGroups.First(g => g.Group == group).Kids;
+    public List<(int Id, string Value)> RadioKids(RadioGroup group) => _radioGroups[_radioIndex[group]].Kids;
 
     /// <summary>
     /// Writes what the fields hang from, once the pages have written the fields themselves: the radio groups whose
@@ -78,6 +101,7 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     {
         foreach (var (group, id, kids) in _radioGroups) RadioButtonAnnotation.WriteGroup(this, group, id, kids);
         _radioGroups.Clear();
+        _radioIndex.Clear();
         foreach (var (path, id, parent, kids) in _fieldNodes)
         {
             var b = new ByteBuf(96);
@@ -90,6 +114,8 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
             Writer.WriteObject(id, b);
         }
         _fieldNodes.Clear();
+        _nodeIds.Clear();
+        _nodeKids.Clear();
     }
 
     public int AddStream(string dictEntries, ReadOnlySpan<byte> data)
@@ -111,6 +137,11 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
 internal abstract class PageAnnotation(PdfPage page, double x, double y, double width, double height)
 {
     public PdfPage Page { get; } = page;
+
+    private readonly double x = Finite(x, nameof(x)), y = Finite(y, nameof(y)), width = Finite(width, nameof(width)), height = Finite(height, nameof(height));
+
+    private static double Finite(double value, string name) =>
+        double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(name, value, "Coordinates and sizes must be finite numbers.");
 
     /// <summary>Writes the annotation and returns its object number, or 0 when it has nothing to write.</summary>
     public abstract int Write(SaveContext ctx, int pageId);

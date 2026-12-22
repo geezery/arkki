@@ -3,7 +3,13 @@ namespace Arkki.Pdf.Layout;
 public sealed partial class FlowDocument
 {
     /// <summary>One page's content, where it starts below the header, and the room the page had for it.</summary>
-    private sealed record PagePlan(Fragment? Content, double ContentTop, double Available);
+    private sealed record PagePlan(Fragment? Content, double ContentTop, double Available)
+    {
+        /// <summary>What goes on to the next page; null on the last page.</summary>
+        public Element? Next { get; init; }
+        /// <summary>Why the page ended, when the pagination itself decided it rather than the content.</summary>
+        public PageBreakKind? Reason { get; init; }
+    }
 
     /// <summary>Where a page's content starts and how much height it has, between the header and the footer.</summary>
     private readonly record struct Room(double Top, double Available);
@@ -31,6 +37,7 @@ public sealed partial class FlowDocument
         {
             Room room = current ??= RoomOf(firstNumber + plans.Count, contentWidth);
             double available = room.Available, page = available;
+            PageBreakKind? reason = null;
 
             // Elements learn how much an empty page offers, so that what is taller than that gives up
             // staying whole instead of waiting for a page that never comes.
@@ -44,7 +51,7 @@ public sealed partial class FlowDocument
                     // waits for it, and this page stays empty once when nothing else can start on it.
                     LayoutResult patient = pending.Layout(contentWidth, available, next.Value.Available);
                     if (patient.Status != LayoutStatus.None) (r, page) = (patient, next.Value.Available);
-                    else if (!waited) r = new LayoutResult(LayoutStatus.Partial, null, pending);
+                    else if (!waited) (r, reason) = (new LayoutResult(LayoutStatus.Partial, null, pending), PageBreakKind.WaitedForRoom);
                 }
             }
 
@@ -54,6 +61,7 @@ public sealed partial class FlowDocument
                 // lay out again in the reduced space and let the rest flow to one more page.
                 Fragment whole = r.Fragment;
                 r = pending.Layout(contentWidth, available - LastPageReserve, page);
+                reason = PageBreakKind.ReservedArea;
                 // When nothing can be left for that page, the content keeps this one and the reserved
                 // area gets a page to itself.
                 if (r.Status == LayoutStatus.None) r = new LayoutResult(LayoutStatus.Partial, whole, new Spacer(0));
@@ -71,7 +79,7 @@ public sealed partial class FlowDocument
                 continue;
             }
 
-            plans.Add(new PagePlan(r.Fragment, room.Top, available));
+            plans.Add(new PagePlan(r.Fragment, room.Top, available) { Next = r.Status == LayoutStatus.Full ? null : r.Remainder, Reason = reason });
             waited = r.Fragment is null;
             pending = r.Status == LayoutStatus.Full ? null : r.Remainder;
             (current, next) = (next, null);

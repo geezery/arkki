@@ -79,6 +79,22 @@ public sealed record PdfSignatureInfo
     public PdfRevocationStatus Revocation { get; init; }
     /// <summary>The PAdES baseline level the signature meets.</summary>
     public PadesLevel Level { get; init; }
+    /// <summary>
+    /// What was done to the file after this signature: nothing, only what the document's signatures allow, something they
+    /// do not, or something that cannot be judged. Everything that is not known to be allowed is not permitted.
+    /// <para>Always allowed are validation data and invisible document timestamps. Filling in fields that no signature has
+    /// locked, and signing, are allowed unless a certification allows no changes. Comments are allowed when the document
+    /// is not certified, or its certification allows them. A certification by a later signature, and its locks, count for
+    /// what follows it.</para>
+    /// <para>This is about the changes only: whether the signature itself holds is in <see cref="IsIntact"/>. A permitted
+    /// change can still be seen: a filled field shows its new value, and a new signature or comment may cover part of a page.</para>
+    /// </summary>
+    public PdfLaterChanges LaterChanges { get; init; }
+    /// <summary>
+    /// In words, what about the later changes is not permitted or could not be judged: "The form field 'price' was filled
+    /// in, but the signature 'Seller' locked it." Empty when nothing is.
+    /// </summary>
+    public IReadOnlyList<string> LaterChangeProblems { get; init; } = [];
     /// <summary>Why the signature is not intact, not trusted or revoked, when it is.</summary>
     public string? Problem { get; init; }
 }
@@ -86,7 +102,10 @@ public sealed record PdfSignatureInfo
 /// <summary>What <see cref="PdfSignatureVerifier.VerifyAsync"/> checks against.</summary>
 public sealed class PdfVerificationOptions
 {
-    /// <summary>Root certificates to build chains to; null skips the chain check.</summary>
+    /// <summary>
+    /// Root certificates to build chains to; null skips the chain check. Include the time-stamping authority's root: when
+    /// roots are given, a timestamp proves a time only if its authority chains to one of them too.
+    /// </summary>
     public X509Certificate2Collection? TrustedRoots { get; init; }
 
     /// <summary>

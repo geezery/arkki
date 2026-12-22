@@ -1,21 +1,43 @@
 **[[Home]]**
 
-**Getting started**
+**Start**
 - [[Getting Started]]
+- [[Concepts]]
+- [[What's New in 1.2|Whats-New-in-1-2]]
+- [[Migrating from PDFsharp]]
 
 **Creating documents**
 - [[Layout]]
+- [[Tables]]
 - [[Templates]]
 - [[Fonts Images Barcodes]]
 - [[Forms]]
+- [[Cookbook]]
 
 **Existing files**
+- [[Reading]]
 - [[Editing and Merging]]
 - [[Encryption and Signing]]
+- [[Cookbook Existing Files]]
+
+**Security**
+- [[Security Model]]
 
 **Help**
+- [[Diagnostics]]
 - [[Troubleshooting]]
+- [[Performance]]
 - [[FAQ]]
+- [[Glossary]]
+
+**Reference**
+- [[API Reference]]
+- [[Arkki.Pdf|API-Arkki-Pdf]]
+- [[Arkki.Pdf.Layout|API-Arkki-Pdf-Layout]]
+- [[Arkki.Pdf.Reading|API-Arkki-Pdf-Reading]]
+- [[Arkki.Pdf.Signing|API-Arkki-Pdf-Signing]]
+- [[Arkki.Pdf.Fonts|API-Arkki-Pdf-Fonts]]
+- [[Arkki.Pdf.Barcodes|API-Arkki-Pdf-Barcodes]]
 
 **Project**
 - [Homepage](https://geezery.github.io/arkki/)

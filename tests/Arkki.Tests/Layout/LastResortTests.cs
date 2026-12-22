@@ -30,6 +30,12 @@ internal static class LastResortTests
 
     public static void Run()
     {
+        // A page break in a row's cell ends the page once; it used to come back on every page and never end.
+        Equal("a page break in a row", "L01 | L02..L03", Shape(Pages(s => new Column(
+            new Row().Add(Len.Star(), Lines(s, 1)).Add(Len.Star(), new PageBreak()), Lines(s, 2, from: 2)))));
+        Equal("a page break between the lines of a row's cell", "L01 | L02..L03", Shape(Pages(s => new Column(
+            new Row().Add(Len.Star(), new Column(Lines(s, 1), new PageBreak(), Lines(s, 1, from: 2))).Add(Len.Star(), new Spacer(4)), Lines(s, 1, from: 3)))));
+
         // A block kept together that is taller than a page breaks instead of failing, and fills each page.
         string[][] pages = Pages(s => Lines(s, 40).KeepTogether());
         Equal("a keep-together taller than a page breaks", "L01..L16 | L17..L32 | L33..L40", Shape(pages));

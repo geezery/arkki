@@ -1,0 +1,2491 @@
+# Arkki.Pdf.Layout
+
+Generated from the code; see [[API Reference]] for the other namespaces. `using Arkki.Pdf.Layout;`
+
+| Type | Kind | Summary |
+|---|---|---|
+| [BarcodeBox](#barcodebox-class) | class | A barcode of a fixed size. |
+| [Box](#box-class) | class | Padding, background and border around a child. |
+| [CellFill](#cellfill-class) | class | A table cell with its own background and border, painted over the cell's full width and the row's full height, so the cells of one row line up as equal boxes whatever their content. |
+| [Column](#column-class) | class | Stacks children vertically. |
+| [ColumnSpan](#columnspan-class) | class | A table cell that covers several adjacent columns. |
+| [Custom](#custom-class) | class | Escape hatch: a fixed-height area drawn by a callback with direct canvas access. |
+| [DocumentTemplate](#documenttemplate-class) | class | A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. |
+| [Element](#element-class) | class | A node of the document tree. |
+| [ElementExtensions](#elementextensions-static-class) | static class | Chainable modifiers: wrap an element instead of nesting builder lambdas. |
+| [FlowDocument](#flowdocument-class) | class | Paginates an element tree. |
+| [FlowMeasure](#flowmeasure-record-struct) | record struct | What `FlowDocument.Measure` found: how many pages a flow takes and how full the last one is. |
+| [FontCoverage](#fontcoverage-class) | class | How a font family draws a text: which characters come from a fallback family, and which no family has. |
+| [FontFamily](#fontfamily-record) | record | The faces of one typeface. |
+| [Fragment](#fragment-class) | class | A laid-out, positioned-on-demand piece of an element: knows its size and how to draw itself. |
+| [HAlign](#halign-enum) | enum | Horizontal alignment. |
+| [IHyphenator](#ihyphenator-interface) | interface | Finds where a word may be hyphenated. |
+| [ImageBox](#imagebox-class) | class | An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). |
+| [ImageCrop](#imagecrop-record-struct) | record struct | The parts of a picture an `ImageBox` cuts away before fitting it, as fractions of its width and height from each side: `new ImageCrop(0.1, 0, 0.1, 0)` drops a tenth on the left and a tenth on the right. |
+| [ImageFit](#imagefit-enum) | enum | How an `ImageBox` fits its picture into its box. |
+| [KeepTogether](#keeptogether-class) | class | Keeps its child on one page: it either fits completely or moves to the next page. |
+| [KeepWithNext](#keepwithnext-class) | class | Keeps its child on the same page as the start of the next element with content in a `Column`, so a heading never ends a page alone. |
+| [LayoutReport](#layoutreport-class) | class | How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. |
+| [LayoutResult](#layoutresult-record-struct) | record struct | The outcome of laying out an element in the space offered. |
+| [LayoutStatus](#layoutstatus-enum) | enum | Outcome of asking an element to lay itself out in a given space. |
+| [Len](#len-record-struct) | record struct | A column width: a fixed size in points (`Len.Pt`, `Len.Mm`), a share of the remaining space (`Len.Star`), or the width of the content (`Len.Auto`). |
+| [ListBlock](#listblock-class) | class | A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text wraps under itself, not under the marker. |
+| [ListMarker](#listmarker-enum) | enum | How a `ListBlock` marks its items. |
+| [Margins](#margins-record-struct) | record struct | Space between the page edges and the content, in points. |
+| [PageBreak](#pagebreak-class) | class | Ends the current page: whatever follows starts on a new page. |
+| [PageBreakKind](#pagebreakkind-enum) | enum | Why one step of a page break happened, in a `LayoutReport`. |
+| [PageBreakStep](#pagebreakstep-class) | class | One step of the explanation of a page break: which element, what happened to it, and the room there was. |
+| [PageContext](#pagecontext-record-struct) | record struct | Where a header or footer is drawn: the page number and how many pages there are. |
+| [PageReport](#pagereport-class) | class | One page of a `LayoutReport`. |
+| [Row](#row-class) | class | Lays children side by side. |
+| [RowSpan](#rowspan-class) | class | A table cell that covers several rows: its own and the ones below it. |
+| [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. |
+| [Rule](#rule-class) | class | A horizontal rule across the available width. |
+| [Spacer](#spacer-class) | class | Vertical white space. |
+| [TabAlign](#tabalign-enum) | enum | Which edge of the text after a tab sits at the `TabStop`. |
+| [TabStop](#tabstop-class) | class | A place a tab character in a paragraph moves to (`TextBlock.TabStops`). |
+| [Table](#table-class) | class | A table that breaks between rows and repeats its header on every page it continues on. |
+| [TableColumn](#tablecolumn-record) | record | A table column. |
+| [TablePart](#tablepart-record-struct) | record struct | One page's part of a table, as `Table.Footer` and `Table.Opening` see it. |
+| [TemplateData](#templatedata-class) | class | The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. |
+| [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
+| [TemplateTheme](#templatetheme-class) | class | Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. |
+| [TextBlock](#textblock-class) | class | A paragraph of text in one style or several (`TextSpan`). |
+| [TextPosition](#textposition-enum) | enum | Where text sits on its line: on the baseline, or smaller and raised or lowered. |
+| [TextSpan](#textspan-record) | record | A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`. |
+| [TextStyle](#textstyle-record) | record | How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size). |
+| [VAlign](#valign-enum) | enum | Vertical alignment of content that is shorter than the row it sits in. |
+
+## BarcodeBox class
+
+```csharp
+public sealed class BarcodeBox : Element
+```
+
+A barcode of a fixed size. The size includes the symbology's quiet zone on the left and right (and above and below for a 2D code), so the light margin scanners need is always kept.
+
+### Constructors
+
+```csharp
+BarcodeBox(BarcodeMatrix matrix, double width, double height, HAlign align = HAlign.Left)
+```
+
+A barcode of a fixed size. The size includes the symbology's quiet zone on the left and right (and above and below for a 2D code), so the light margin scanners need is always kept.
+
+```csharp
+BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height, HAlign align = HAlign.Left)
+```
+
+A box that encodes `text` with `symbology` and fits it, quiet zone included, into width × height points.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double available, double availableHeight)
+```
+
+## Box class
+
+```csharp
+public sealed class Box : Element
+```
+
+Padding, background and border around a child.
+
+### Constructors
+
+```csharp
+Box(Element child)
+```
+
+Wraps `child` in a box with no padding, fill or border.
+
+### Properties
+
+```csharp
+Color? Background { get; init; }
+```
+
+Fill behind the box, padding included; null for none.
+
+```csharp
+Color? BorderColor { get; init; }
+```
+
+Colour of the border around the box; null for none.
+
+```csharp
+double BorderWidth { get; init; }
+```
+
+Border width in points.
+
+```csharp
+double Bottom { get; init; }
+```
+
+Space below the child, in points.
+
+```csharp
+Element Child { get; }
+```
+
+The boxed element.
+
+```csharp
+double CornerRadius { get; init; }
+```
+
+Radius of the rounded corners of the background and the border, in points; 0 (the default) gives square corners. It is at most half the box's shorter side. The child is not clipped to the corners.
+
+```csharp
+double Left { get; init; }
+```
+
+Space left of the child, in points.
+
+```csharp
+double Right { get; init; }
+```
+
+Space right of the child, in points.
+
+```csharp
+double Top { get; init; }
+```
+
+Space above the child, in points.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## CellFill class
+
+```csharp
+public sealed class CellFill : Element
+```
+
+A table cell with its own background and border, painted over the cell's full width and the row's full height, so the cells of one row line up as equal boxes whatever their content. Create one with `ElementExtensions.CellFill`; outside a table it lays out as its content.
+
+### Constructors
+
+```csharp
+CellFill(Element content, Color? background, Color? border = null, double borderWidth = 0.5)
+```
+
+A cell with its own fill and border.
+
+### Properties
+
+```csharp
+Color? Background { get; }
+```
+
+The cell's fill; null for none.
+
+```csharp
+Color? Border { get; }
+```
+
+The cell's border colour; null for none.
+
+```csharp
+double BorderWidth { get; }
+```
+
+The border width in points.
+
+```csharp
+Element Content { get; }
+```
+
+The cell's content.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## Column class
+
+```csharp
+public sealed class Column : Element
+```
+
+Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it leaves the largest of `Column.Spacing`, the space below the upper child and the space above the lower one (`TextBlock.SpaceAfter`, `TextBlock.SpaceBefore`), not their sum. In a `FlowDocument`, children kept with the next one that cannot share even an empty page with it stay where they are and the next child starts the following page.
+
+### Constructors
+
+```csharp
+Column(IEnumerable<Element> children)
+```
+
+A column of the given children, top to bottom.
+
+```csharp
+Column(params Element[] children)
+```
+
+A column of the given children, top to bottom.
+
+### Properties
+
+```csharp
+List<Element> Children { get; }
+```
+
+The children, top to bottom.
+
+```csharp
+double Spacing { get; init; }
+```
+
+Vertical space between children, in points.
+
+### Methods
+
+```csharp
+Column Add(Element child)
+```
+
+Adds a child at the bottom.
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## ColumnSpan class
+
+```csharp
+public sealed class ColumnSpan : Element
+```
+
+A table cell that covers several adjacent columns. Create one with `ElementExtensions.SpanColumns`; outside a table it lays out as its content.
+
+### Constructors
+
+```csharp
+ColumnSpan(Element content, int columns)
+```
+
+A cell covering `columns` columns.
+
+### Properties
+
+```csharp
+int Columns { get; }
+```
+
+How many columns the cell covers.
+
+```csharp
+Element Content { get; }
+```
+
+The cell's content.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## Custom class
+
+```csharp
+public sealed class Custom : Element
+```
+
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+
+### Constructors
+
+```csharp
+Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw)
+```
+
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## DocumentTemplate class
+
+```csharp
+public sealed class DocumentTemplate
+```
+
+A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. It is for layouts that live in a database and not in code, such as an invoice that each tenant of a system adjusts. Binding gives the same `FlowDocument` and elements that code builds.
+
+```csharp
+DocumentTemplate template = DocumentTemplate.Parse(json);          // once; safe to share between threads
+var resources = new TemplateResources().AddFont("sans", fonts);    // for each document
+var data = new TemplateData().Set("number", "1187");
+template.Bind(resources, data).RenderTo(document);
+```
+
+A template names its fonts and images and never a file to open; the application supplies the objects. It has placeholders (`{{name}}`), repeated entries (`"repeat"`) and elements that are present only `"when"` a value is, and no expressions or formats: the application passes finished texts.
+
+A template is treated as untrusted input. One that is not valid JSON, has a key or a value the format does not know, names something the application did not supply, is larger than 4 MiB or grows past the limits on nesting, elements and text is refused with `InvalidDataException` and a message that says where, as a JSON path. The same template, resources and data always give the same document.
+
+### Methods
+
+```csharp
+FlowDocument Bind(TemplateResources resources, TemplateData data)
+```
+
+Fills the template with `data` and gives the document to render. The content is built now; the header and the footer are built again for each page while rendering. The page background and the overlays, which are code, come from the resources.
+
+- `resources`: The fonts, styles, images and hyphenators the template names, made for the document it is rendered to.
+- `data`: The values for the placeholders and the lists for the repeats. Do not change it before the document is rendered.
+
+**Throws** `InvalidDataException`: The template has a mistake, or names a value, a font or an image that was not supplied; the message says where.
+
+**Throws** `NotSupportedException`: The template is of a newer format version than this library reads.
+
+```csharp
+static DocumentTemplate From(FlowDocument document, Element? header, Element? footer, TemplateResources resources)
+```
+
+Makes a template from a document built in code, with a header and a footer given as elements. In their texts `{{page}}` and `{{pages}}` stand for the page number and the page count.
+
+- `document`: The page set-up and the content. Its header, footer, background and overlays must be unset: they are code.
+- `header`: The element at the top of every page; null for none.
+- `footer`: The element at the bottom of every page; null for none.
+- `resources`: Names for every font family, image, page graphic and hyphenator the tree uses. A text style the resources do not name is defined in the template.
+
+**Throws** `NotSupportedException`: The tree holds something that is code and not data, such as a `Custom` element.
+
+**Throws** `ArgumentException`: The tree uses an object the resources do not name, or a value a template cannot hold.
+
+```csharp
+static DocumentTemplate From(FlowDocument document, TemplateResources resources)
+```
+
+Makes a template from a document built in code: the starting point that tenants then adjust. Texts keep their placeholders, so write `"Invoice {{number}}"` where the data goes. Repeats and `"when"` have no element in code and are added to the JSON afterwards.
+
+- `document`: The page set-up and the content. Its header, footer, background and overlays must be unset: they are code.
+- `resources`: Names for every font family, image, page graphic and hyphenator the tree uses. A text style the resources do not name is defined in the template.
+
+**Throws** `NotSupportedException`: The tree holds something that is code and not data, such as a `Custom` element.
+
+**Throws** `ArgumentException`: The tree uses an object the resources do not name, or a value a template cannot hold.
+
+```csharp
+static DocumentTemplate Parse(ReadOnlySpan<byte> utf8Json)
+```
+
+Reads a template from UTF-8 JSON. Only the JSON itself is checked here; the elements are checked by `DocumentTemplate.Validate` and `DocumentTemplate.Bind`, which know the fonts.
+
+**Throws** `InvalidDataException`: The text is not a JSON object, or is larger than 4 MiB.
+
+```csharp
+static DocumentTemplate Parse(string json)
+```
+
+Reads a template from JSON text. See `DocumentTemplate.Parse`.
+
+**Throws** `InvalidDataException`: The text is not a JSON object, or is larger than 4 MiB.
+
+```csharp
+string ToJson()
+```
+
+The template as indented JSON text.
+
+```csharp
+byte[] ToUtf8Json()
+```
+
+The template as indented JSON in UTF-8, with line feeds on every platform.
+
+```csharp
+void Validate(TemplateResources resources)
+```
+
+Checks the whole template against the resources without any data, as when a tenant saves one: every element is read, also those a `"when"` would leave out. Names of values cannot be checked, since only the data knows them; bind sample data to check those.
+
+**Throws** `InvalidDataException`: The template has a mistake; the message says where.
+
+**Throws** `NotSupportedException`: The template is of a newer format version than this library reads.
+
+## Element class
+
+```csharp
+public abstract class Element
+```
+
+A node of the document tree. Elements are plain data: they can be built in code, by a fluent chain of modifiers, or from a stored template. Layout is a pure function of the element and the space offered, which is what makes pagination and testing simple.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
+
+## ElementExtensions static class
+
+```csharp
+public static class ElementExtensions
+```
+
+Chainable modifiers: wrap an element instead of nesting builder lambdas.
+
+### Methods
+
+```csharp
+static Box Background(Element e, Color color)
+```
+
+Puts a fill behind the element.
+
+```csharp
+static Box Background(Element e, Color color, double cornerRadius)
+```
+
+Puts a fill with rounded corners behind the element; `cornerRadius` is in points.
+
+```csharp
+static Box Border(Element e, Color color, double width = 0.5)
+```
+
+Draws a border around the element.
+
+```csharp
+static Box Border(Element e, Color color, double width, double cornerRadius)
+```
+
+Draws a border with rounded corners around the element; `cornerRadius` is in points.
+
+```csharp
+static CellFill CellFill(Element e, Color? background, Color? border = null, double borderWidth = 0.5)
+```
+
+Gives a table cell its own background and border over the whole cell, the row's full height.
+
+```csharp
+static KeepTogether KeepTogether(Element e)
+```
+
+Keeps the element on one page: moved to the next page whole rather than split.
+
+```csharp
+static KeepWithNext KeepWithNext(Element e)
+```
+
+Keeps the element on the same page as the start of the next element in a column.
+
+```csharp
+static Box Padding(Element e, double all)
+```
+
+Adds the same space, in points, on all four sides.
+
+```csharp
+static Box Padding(Element e, double left, double top, double right, double bottom)
+```
+
+Adds space, in points, on each side.
+
+```csharp
+static ColumnSpan SpanColumns(Element e, int columns)
+```
+
+Makes a table cell cover `columns` adjacent columns.
+
+```csharp
+static RowSpan SpanRows(Element e, int rows)
+```
+
+Makes a table cell cover `rows` rows: its own and the ones below it, which then leave its columns out.
+
+## FlowDocument class
+
+```csharp
+public sealed class FlowDocument
+```
+
+Paginates an element tree. Layout runs first and produces positioned fragments for every page; drawing happens afterwards, when the total page count is known, so headers and footers can say "page 2 of 5" without a second layout pass.
+
+Content that was asked to stay whole but is taller than an empty page breaks as a last resort instead of failing: first what is kept with the next element lets go, then a `KeepTogether`, a `Row` or a table row breaks where it can. Only what cannot break at all, such as an image or one line of text taller than the page, ends in `InvalidOperationException`.
+
+### Properties
+
+```csharp
+Element Content { get; init; }
+```
+
+What flows over the pages.
+
+```csharp
+Func<PageContext, Element?>? Footer { get; init; }
+```
+
+Builds the footer for a page. Its height must not depend on `PageContext.PageCount`.
+
+```csharp
+double? FooterGap { get; init; }
+```
+
+Gap between content and footer, in points; null (the default) uses `FlowDocument.HeaderGap`.
+
+```csharp
+Func<PageContext, Element?>? Header { get; init; }
+```
+
+Builds the header for a page. Its height must not depend on `PageContext.PageCount`.
+
+```csharp
+double HeaderGap { get; init; }
+```
+
+Gap between header and content, and between content and footer unless `FlowDocument.FooterGap` is set.
+
+```csharp
+Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
+```
+
+Draws directly on the last page after its content, e.g. a pre-printed style form.
+
+```csharp
+double LastPageReserve { get; init; }
+```
+
+Extra space kept free at the bottom of the last page (below the footer), for a form such as a payment slip that `FlowDocument.LastPageOverlay` draws at a fixed position.
+
+```csharp
+Margins Margins { get; init; }
+```
+
+Space between the page edge and the content.
+
+```csharp
+Action<PdfCanvas, PageContext>? PageBackground { get; init; }
+```
+
+Draws directly on every page before its header, content and footer, so those lie on top: a letterhead (see `PdfCanvas.Graphic`), a tinted page, a frame.
+
+```csharp
+double PageHeight { get; init; }
+```
+
+Page height in points (A4 by default).
+
+```csharp
+Action<PdfCanvas, PageContext>? PageOverlay { get; init; }
+```
+
+Draws directly on every page after its content, header and footer, e.g. a watermark.
+
+```csharp
+double PageWidth { get; init; }
+```
+
+Page width in points (A4 by default).
+
+### Methods
+
+```csharp
+LayoutReport Diagnose()
+```
+
+Paginates the content as `FlowDocument.Measure` does and reports, page by page, the room there was, how much was used, and why each page ended where it did: which element split or moved to the next page, at which row or line, and how much room it needed and had. Nothing is drawn. `Console.WriteLine(flow.Diagnose())` prints it all.
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+```csharp
+FlowMeasure Measure()
+```
+
+Paginates the content without drawing it or adding pages anywhere, and tells how many pages it takes and how full the last one is: the answer to "does this fit on one page, and how much room is left?".
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+```csharp
+static void RenderAll(PdfDocument document, params IReadOnlyList<FlowDocument> sections)
+```
+
+Renders several flows into `document` as the sections of one document: each keeps its own page size, margins, header and footer, while `PageContext.PageNumber` and `PageContext.PageCount` run over all of them. A portrait report followed by a landscape appendix is two sections. Each section starts on a new page, and its `FlowDocument.LastPageReserve` and `FlowDocument.LastPageOverlay` apply to its own last page.
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+```csharp
+void RenderTo(PdfDocument document)
+```
+
+Lays out the content and adds as many pages to `document` as it needs.
+
+**Throws** `InvalidOperationException`: Something that cannot break is taller than an empty page.
+
+## FlowMeasure record struct
+
+```csharp
+public record struct FlowMeasure
+```
+
+What `FlowDocument.Measure` found: how many pages a flow takes and how full the last one is.
+
+- `PageCount`: The number of pages.
+- `LastPageUsed`: The height of the content on the last page, in points, without the header and the footer.
+- `LastPageFree`: The height left for content below it on the last page, in points, after the footer and `FlowDocument.LastPageReserve`.
+
+### Constructors
+
+```csharp
+FlowMeasure(int PageCount, double LastPageUsed, double LastPageFree)
+```
+
+What `FlowDocument.Measure` found: how many pages a flow takes and how full the last one is.
+
+- `PageCount`: The number of pages.
+- `LastPageUsed`: The height of the content on the last page, in points, without the header and the footer.
+- `LastPageFree`: The height left for content below it on the last page, in points, after the footer and `FlowDocument.LastPageReserve`.
+
+### Properties
+
+```csharp
+double LastPageFree { get; init; }
+```
+
+The height left for content below it on the last page, in points, after the footer and `FlowDocument.LastPageReserve`.
+
+```csharp
+double LastPageUsed { get; init; }
+```
+
+The height of the content on the last page, in points, without the header and the footer.
+
+```csharp
+int PageCount { get; init; }
+```
+
+The number of pages.
+
+## FontCoverage class
+
+```csharp
+public sealed class FontCoverage
+```
+
+How a font family draws a text: which characters come from a fallback family, and which no family has. Returned by `FontFamily.Coverage`.
+
+### Properties
+
+```csharp
+IReadOnlyList<(Rune, PdfFont)> FromFallbacks { get; }
+```
+
+The characters the family's own face lacks and a fallback family draws, each once in the order they first occur, with the face that draws it.
+
+```csharp
+bool IsComplete { get; }
+```
+
+True when every character is drawn by the family's own face.
+
+```csharp
+IReadOnlyList<Rune> Missing { get; }
+```
+
+The characters neither the family nor any fallback has, each once in the order they first occur. They are drawn as the face's empty box, or fail when `PdfDocument.ThrowOnMissingGlyph` is set.
+
+## FontFamily record
+
+```csharp
+public sealed record FontFamily
+```
+
+The faces of one typeface. A missing italic face falls back to the upright one.
+
+- `Regular`: The upright face of normal weight.
+- `Bold`: The upright bold face.
+- `Italic`: The italic face; null to use `Regular`.
+- `BoldItalic`: The bold italic face; null to use `Bold`.
+
+### Constructors
+
+```csharp
+FontFamily(PdfFont Regular, PdfFont Bold, PdfFont? Italic = null, PdfFont? BoldItalic = null)
+```
+
+The faces of one typeface. A missing italic face falls back to the upright one.
+
+- `Regular`: The upright face of normal weight.
+- `Bold`: The upright bold face.
+- `Italic`: The italic face; null to use `Regular`.
+- `BoldItalic`: The bold italic face; null to use `Bold`.
+
+### Properties
+
+```csharp
+PdfFont Bold { get; init; }
+```
+
+The upright bold face.
+
+```csharp
+PdfFont? BoldItalic { get; init; }
+```
+
+The bold italic face; null to use `Bold`.
+
+```csharp
+IReadOnlyList<FontFamily> Fallbacks { get; init; }
+```
+
+Families to try, in order, for a character this family's face has no glyph for: a Cyrillic name in a Latin font, a check mark, an arrow. The fallback face has the same weight and slant. Only these families are tried, not their own fallbacks. The choice is made character by character and nothing is reshaped, so this does not make right-to-left or complex scripts work.
+
+```csharp
+PdfFont? Italic { get; init; }
+```
+
+The italic face; null to use `Regular`.
+
+```csharp
+PdfFont Regular { get; init; }
+```
+
+The upright face of normal weight.
+
+### Methods
+
+```csharp
+FontCoverage Coverage(string text, bool bold = false, bool italic = false)
+```
+
+Says how this family would draw `text` in the given weight and slant: which characters its fallback families draw and which no family has. Line breaks, tabs and other control characters are left out. Ask before laying out text from outside, such as names in an address block, to choose fonts or to warn early.
+
+- `text`: The text to check.
+- `bold`: Check the bold face.
+- `italic`: Check the italic face (the upright one when the family has no italic).
+
+```csharp
+PdfFont Select(bool bold, bool italic)
+```
+
+The face for the weight and slant; a missing italic falls back to the upright face.
+
+## Fragment class
+
+```csharp
+public abstract class Fragment
+```
+
+A laid-out, positioned-on-demand piece of an element: knows its size and how to draw itself.
+
+### Properties
+
+```csharp
+double Height { get; }
+```
+
+Height in points.
+
+```csharp
+double Width { get; }
+```
+
+Width in points.
+
+### Methods
+
+```csharp
+void Draw(PdfCanvas canvas, double x, double y)
+```
+
+Draws the fragment with its top-left corner at (x, y).
+
+## HAlign enum
+
+```csharp
+public enum HAlign
+```
+
+Horizontal alignment. `HAlign.Justify` applies to text: every wrapped line is stretched to the full width by widening its spaces, except the last line of a paragraph; boxes treat it as `HAlign.Left`.
+
+| Value | Meaning |
+|---|---|
+| `Left` | Flush left. |
+| `Center` | Centred. |
+| `Right` | Flush right. |
+| `Justify` | Both edges flush; the last line of a paragraph flush left. |
+
+## IHyphenator interface
+
+```csharp
+public interface IHyphenator
+```
+
+Finds where a word may be hyphenated. Arkki ships no language dictionaries: plug in your own rules for the language you set. A soft hyphen (U+00AD) in the text is always a break point and needs no hyphenator; a word that holds soft hyphens is broken only at them.
+
+### Methods
+
+```csharp
+IEnumerable<int> BreakPoints(string word)
+```
+
+The positions inside `word` (1 to length-1) before which a hyphen may break it, e.g. "kirjasto" → [3, 5] for "kir-jas-to". Positions out of range are ignored.
+
+## ImageBox class
+
+```csharp
+public sealed class ImageBox : Element
+```
+
+An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box (`ImageFit.Contain`, the default), or the box filled and the overflow cut off (`ImageFit.Cover`). `ImageBox.Crop` cuts away the sides of the picture first.
+
+### Constructors
+
+```csharp
+ImageBox(PdfGraphic graphic, double maxWidth, double maxHeight, HAlign align = HAlign.Left)
+```
+
+Places a page graphic, such as a vector logo, at most `maxWidth` wide and `maxHeight` tall, in points.
+
+```csharp
+ImageBox(PdfImage image, double maxWidth, double maxHeight, HAlign align = HAlign.Left)
+```
+
+Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
+
+### Properties
+
+```csharp
+ImageCrop Crop { get; init; }
+```
+
+The sides cut away from the picture before it is fitted; `ImageCrop.None` by default.
+
+```csharp
+ImageFit Fit { get; init; }
+```
+
+How the picture fits the box: `ImageFit.Contain` (the default) keeps all of it and shrinks the box to it; `ImageFit.Cover` fills a box as wide as the room allows, up to the maximum width, and exactly the maximum height, cutting off what overflows.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## ImageCrop record struct
+
+```csharp
+public record struct ImageCrop
+```
+
+The parts of a picture an `ImageBox` cuts away before fitting it, as fractions of its width and height from each side: `new ImageCrop(0.1, 0, 0.1, 0)` drops a tenth on the left and a tenth on the right. The fractions apply to the picture as it is shown, after a JPEG's EXIF orientation has turned it upright.
+
+- `Left`: The fraction of the width cut from the left side.
+- `Top`: The fraction of the height cut from the top.
+- `Right`: The fraction of the width cut from the right side.
+- `Bottom`: The fraction of the height cut from the bottom.
+
+### Constructors
+
+```csharp
+ImageCrop(double Left, double Top, double Right, double Bottom)
+```
+
+The parts of a picture an `ImageBox` cuts away before fitting it, as fractions of its width and height from each side: `new ImageCrop(0.1, 0, 0.1, 0)` drops a tenth on the left and a tenth on the right. The fractions apply to the picture as it is shown, after a JPEG's EXIF orientation has turned it upright.
+
+- `Left`: The fraction of the width cut from the left side.
+- `Top`: The fraction of the height cut from the top.
+- `Right`: The fraction of the width cut from the right side.
+- `Bottom`: The fraction of the height cut from the bottom.
+
+### Properties
+
+```csharp
+double Bottom { get; init; }
+```
+
+The fraction of the height cut from the bottom.
+
+```csharp
+bool IsNone { get; }
+```
+
+True when nothing is cut away.
+
+```csharp
+double Left { get; init; }
+```
+
+The fraction of the width cut from the left side.
+
+```csharp
+static ImageCrop None { get; }
+```
+
+Nothing is cut away.
+
+```csharp
+double Right { get; init; }
+```
+
+The fraction of the width cut from the right side.
+
+```csharp
+double Top { get; init; }
+```
+
+The fraction of the height cut from the top.
+
+## ImageFit enum
+
+```csharp
+public enum ImageFit
+```
+
+How an `ImageBox` fits its picture into its box.
+
+| Value | Meaning |
+|---|---|
+| `Contain` | The whole picture, as large as fits inside the box, keeping its shape (the default). The box shrinks to the picture, so one side may be smaller than the box asks for. |
+| `Cover` | The box filled exactly, keeping the picture's shape: the picture is scaled until it covers the box and centred, and what reaches past the box is cut off. For a photo that must fill a frame, such as an ID card's portrait or a product tile. |
+
+## KeepTogether class
+
+```csharp
+public sealed class KeepTogether : Element
+```
+
+Keeps its child on one page: it either fits completely or moves to the next page. A child taller than an empty page cannot be kept whole, so in a `FlowDocument` it breaks where it can instead.
+
+### Constructors
+
+```csharp
+KeepTogether(Element child)
+```
+
+Keeps its child on one page: it either fits completely or moves to the next page. A child taller than an empty page cannot be kept whole, so in a `FlowDocument` it breaks where it can instead.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## KeepWithNext class
+
+```csharp
+public sealed class KeepWithNext : Element
+```
+
+Keeps its child on the same page as the start of the next element with content in a `Column`, so a heading never ends a page alone. White space between them, such as a `Spacer`, moves along. When the child can split, at least its last line stays with the next element and the rest may remain on the page before. Elsewhere it lays out as its child.
+
+### Constructors
+
+```csharp
+KeepWithNext(Element child)
+```
+
+Keeps its child on the same page as the start of the next element with content in a `Column`, so a heading never ends a page alone. White space between them, such as a `Spacer`, moves along. When the child can split, at least its last line stays with the next element and the rest may remain on the page before. Elsewhere it lays out as its child.
+
+### Properties
+
+```csharp
+Element Child { get; }
+```
+
+The element kept with the one after it.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## LayoutReport class
+
+```csharp
+public sealed class LayoutReport
+```
+
+How a `FlowDocument` fills its pages, from `FlowDocument.Diagnose`: for each page the room it had, how much was used, and why it ended where it did. For finding out why a table moved to the next page, why a page ends with white space, or how close a one-page invoice is to a second page. `LayoutReport.ToString` gives the whole report as text for a log.
+
+### Properties
+
+```csharp
+int PageCount { get; }
+```
+
+The number of pages.
+
+```csharp
+IReadOnlyList<PageReport> Pages { get; }
+```
+
+The pages, first to last.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The report as lines of text, one block per page.
+
+## LayoutResult record struct
+
+```csharp
+public record struct LayoutResult
+```
+
+The outcome of laying out an element in the space offered.
+
+- `Status`: Whether all, part or none of the element fit.
+- `Fragment`: What fit, ready to draw; null when nothing did.
+- `Remainder`: What did not fit, to lay out on the next page; null when everything fit.
+
+### Constructors
+
+```csharp
+LayoutResult(LayoutStatus Status, Fragment? Fragment, Element? Remainder)
+```
+
+The outcome of laying out an element in the space offered.
+
+- `Status`: Whether all, part or none of the element fit.
+- `Fragment`: What fit, ready to draw; null when nothing did.
+- `Remainder`: What did not fit, to lay out on the next page; null when everything fit.
+
+### Properties
+
+```csharp
+Fragment? Fragment { get; init; }
+```
+
+What fit, ready to draw; null when nothing did.
+
+```csharp
+Element? Remainder { get; init; }
+```
+
+What did not fit, to lay out on the next page; null when everything fit.
+
+```csharp
+LayoutStatus Status { get; init; }
+```
+
+Whether all, part or none of the element fit.
+
+### Methods
+
+```csharp
+static LayoutResult Full(Fragment fragment)
+```
+
+Everything fits in this fragment.
+
+```csharp
+static LayoutResult None(Element self)
+```
+
+Nothing fits: the whole element waits for the next page.
+
+## LayoutStatus enum
+
+```csharp
+public enum LayoutStatus
+```
+
+Outcome of asking an element to lay itself out in a given space.
+
+| Value | Meaning |
+|---|---|
+| `Full` | Everything fitted. |
+| `Partial` | Part of the element fitted; `LayoutResult.Remainder`, if any, continues on the next page. |
+| `None` | Nothing fitted; the element must move to the next page as a whole. |
+
+## Len record struct
+
+```csharp
+public record struct Len
+```
+
+A column width: a fixed size in points (`Len.Pt`, `Len.Mm`), a share of the remaining space (`Len.Star`), or the width of the content (`Len.Auto`). A share and an automatic width can be kept between a smallest and a largest width with `Len.Min` and `Len.Max`.
+
+- `Value`: Points for a fixed width, the weight for a share; 0 for an automatic width.
+- `IsStar`: True for a share of the remaining space.
+
+### Constructors
+
+```csharp
+Len(double Value, bool IsStar)
+```
+
+A column width: a fixed size in points (`Len.Pt`, `Len.Mm`), a share of the remaining space (`Len.Star`), or the width of the content (`Len.Auto`). A share and an automatic width can be kept between a smallest and a largest width with `Len.Min` and `Len.Max`.
+
+- `Value`: Points for a fixed width, the weight for a share; 0 for an automatic width.
+- `IsStar`: True for a share of the remaining space.
+
+### Properties
+
+```csharp
+bool IsAuto { get; init; }
+```
+
+True for a width taken from the content (`Len.Auto`).
+
+```csharp
+bool IsStar { get; init; }
+```
+
+True for a share of the remaining space.
+
+```csharp
+double Max { get; init; }
+```
+
+The largest width in points a share or an automatic width may get; positive infinity (the default) for no limit. Setting one on a fixed width throws `ArgumentException`.
+
+```csharp
+double Min { get; init; }
+```
+
+The smallest width in points a share or an automatic width may get; 0 by default. Setting one on a fixed width throws `ArgumentException`: set the fixed width itself instead.
+
+```csharp
+double Value { get; init; }
+```
+
+Points for a fixed width, the weight for a share; 0 for an automatic width.
+
+### Methods
+
+```csharp
+static Len Auto(double min = 0, double max = double.PositiveInfinity)
+```
+
+As wide as the content needs without wrapping (the widest cell of a table column, padding included), within `min` and `max`. When the automatic columns together want more than the room left by the fixed ones, each gives up width in proportion to what it can spare above its minimum, and its text wraps. Shares (`Len.Star`) get what the automatic columns leave. Text, images, barcodes and the containers that hold them say how wide they are; other elements count as zero.
+
+- `min`: The smallest width in points.
+- `max`: The largest width in points; positive infinity for no limit.
+
+```csharp
+static Len Mm(double mm)
+```
+
+A fixed width in millimetres.
+
+```csharp
+static Len Pt(double points)
+```
+
+A fixed width in points.
+
+```csharp
+static Len Star(double weight = 1)
+```
+
+A share of the width the fixed columns leave; a weight of 2 takes twice as much as 1.
+
+## ListBlock class
+
+```csharp
+public sealed class ListBlock : Element
+```
+
+A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text wraps under itself, not under the marker. An item can be any element (a nested list too) and splits across pages like its content; the marker is drawn with the item's first part only. An item that is itself a list is a nested list: indented, with no marker of its own.
+
+```csharp
+new ListBlock(body, ListMarker.Number).Add("First step").Add("Second step")
+```
+
+### Constructors
+
+```csharp
+ListBlock(TextStyle style, ListMarker marker = ListMarker.Bullet, double indent = 14)
+```
+
+- `style`: The style of the markers, and of items added as text.
+- `marker`: How items are marked.
+- `indent`: The width of the marker column in points; items start this far right.
+
+### Properties
+
+```csharp
+HAlign Align { get; init; }
+```
+
+Alignment of items added as text.
+
+```csharp
+double Indent { get; }
+```
+
+Width of the marker column in points.
+
+```csharp
+IReadOnlyList<Element> Items { get; }
+```
+
+The items, in order.
+
+```csharp
+ListMarker Marker { get; }
+```
+
+How items are marked.
+
+```csharp
+double Spacing { get; init; }
+```
+
+Vertical space between items, in points.
+
+```csharp
+int Start { get; init; }
+```
+
+The number the first item gets in a numbered or lettered list.
+
+```csharp
+TextStyle Style { get; }
+```
+
+The style of the markers and of items added as text.
+
+### Methods
+
+```csharp
+ListBlock Add(Element item)
+```
+
+Adds an item of any content.
+
+```csharp
+ListBlock Add(string text)
+```
+
+Adds an item in the list's style.
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+```csharp
+string MarkerText(int index)
+```
+
+The marker text of the item at `index` (0-based).
+
+## ListMarker enum
+
+```csharp
+public enum ListMarker
+```
+
+How a `ListBlock` marks its items.
+
+| Value | Meaning |
+|---|---|
+| `Bullet` | A bullet (•). |
+| `Dash` | An en dash (–). |
+| `Number` | 1. 2. 3. |
+| `LowerLetter` | a) b) c) |
+| `None` | No marker; the indent stays. |
+
+## Margins record struct
+
+```csharp
+public record struct Margins
+```
+
+Space between the page edges and the content, in points.
+
+- `Left`: Left margin.
+- `Top`: Top margin; the header sits inside it.
+- `Right`: Right margin.
+- `Bottom`: Bottom margin; the footer sits inside it.
+
+### Constructors
+
+```csharp
+Margins(double Left, double Top, double Right, double Bottom)
+```
+
+Space between the page edges and the content, in points.
+
+- `Left`: Left margin.
+- `Top`: Top margin; the header sits inside it.
+- `Right`: Right margin.
+- `Bottom`: Bottom margin; the footer sits inside it.
+
+### Properties
+
+```csharp
+double Bottom { get; init; }
+```
+
+Bottom margin; the footer sits inside it.
+
+```csharp
+double Left { get; init; }
+```
+
+Left margin.
+
+```csharp
+double Right { get; init; }
+```
+
+Right margin.
+
+```csharp
+double Top { get; init; }
+```
+
+Top margin; the header sits inside it.
+
+### Methods
+
+```csharp
+static Margins Mm(double left, double top, double right, double bottom)
+```
+
+Margins given in millimetres.
+
+## PageBreak class
+
+```csharp
+public sealed class PageBreak : Element
+```
+
+Ends the current page: whatever follows starts on a new page.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## PageBreakKind enum
+
+```csharp
+public enum PageBreakKind
+```
+
+Why one step of a page break happened, in a `LayoutReport`.
+
+| Value | Meaning |
+|---|---|
+| `Split` | The element began on this page and goes on on the next: a paragraph between lines, a table between rows. |
+| `MovedWhole` | The element did not fit in the room left and moves whole to the next page. |
+| `KeptWithNext` | The element moves to the next page to stay with what follows it (`KeepWithNext`, a row's `KeepWithNext`, a group's header). |
+| `ForcedBreak` | A `PageBreak` ended the page. |
+| `ReservedArea` | The content fitted, but not together with `FlowDocument.LastPageReserve`, so its end moved to one more page. |
+| `WaitedForRoom` | The page stayed empty because what comes next fits whole only on the next page, which has more room. |
+
+## PageBreakStep class
+
+```csharp
+public sealed class PageBreakStep
+```
+
+One step of the explanation of a page break: which element, what happened to it, and the room there was.
+
+### Properties
+
+```csharp
+string Detail { get; }
+```
+
+Where in its container it is, or which of its own rows or lines the break fell at.
+
+```csharp
+string Element { get; }
+```
+
+The element, named by its kind and the start of its text, such as `text "Terms of payment"`.
+
+```csharp
+PageBreakKind Kind { get; }
+```
+
+What happened.
+
+```csharp
+double? Needed { get; }
+```
+
+For an element that moved whole: the height it takes on an empty page, in points; null otherwise.
+
+```csharp
+double RoomLeft { get; }
+```
+
+The room left on the page where the element stood, in points.
+
+### Methods
+
+```csharp
+string ToString()
+```
+
+The step as one line of text.
+
+## PageContext record struct
+
+```csharp
+public record struct PageContext
+```
+
+Where a header or footer is drawn: the page number and how many pages there are.
+
+- `PageNumber`: The page number, from 1.
+- `PageCount`: The number of pages in the flow.
+
+### Constructors
+
+```csharp
+PageContext(int PageNumber, int PageCount)
+```
+
+Where a header or footer is drawn: the page number and how many pages there are.
+
+- `PageNumber`: The page number, from 1.
+- `PageCount`: The number of pages in the flow.
+
+### Properties
+
+```csharp
+bool IsFirst { get; }
+```
+
+True on the first page.
+
+```csharp
+bool IsLast { get; }
+```
+
+True on the last page.
+
+```csharp
+int PageCount { get; init; }
+```
+
+The number of pages in the flow.
+
+```csharp
+int PageNumber { get; init; }
+```
+
+The page number, from 1.
+
+## PageReport class
+
+```csharp
+public sealed class PageReport
+```
+
+One page of a `LayoutReport`.
+
+### Properties
+
+```csharp
+double Available { get; }
+```
+
+The height the page had for content, in points, between the header and the footer.
+
+```csharp
+IReadOnlyList<PageBreakStep> Break { get; }
+```
+
+Why the page ended, from the outermost element in to the one where the break fell: "the column's third element, a table, split; its row 41 moved whole: it needs 28.4 points and 12.1 were left". Empty on the last page.
+
+```csharp
+double Free { get; }
+```
+
+The height left below the content, in points.
+
+```csharp
+int PageNumber { get; }
+```
+
+The page's number in the flow, from 1.
+
+```csharp
+double Used { get; }
+```
+
+The height the content takes on the page, in points.
+
+## Row class
+
+```csharp
+public sealed class Row : Element
+```
+
+Lays children side by side. A row does not split across pages: when it does not fit it moves to the next page whole. Only a row taller than an empty page breaks, in a `FlowDocument`, and then each cell continues on the next page.
+
+### Properties
+
+```csharp
+double Spacing { get; init; }
+```
+
+Horizontal space between cells, in points.
+
+```csharp
+VAlign VerticalAlign { get; init; }
+```
+
+Where a cell shorter than the row sits in it: at the top (the default), in the middle or at the bottom.
+
+### Methods
+
+```csharp
+Row Add(Len width, Element child)
+```
+
+Adds a cell of the given width: points, millimetres or a share of what is left (`Len.Star`).
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## RowSpan class
+
+```csharp
+public sealed class RowSpan : Element
+```
+
+A table cell that covers several rows: its own and the ones below it. The rows below leave the cell's columns out, and the rows a cell joins stay on one page. Create one with `ElementExtensions.SpanRows`; outside a table it lays out as its content.
+
+### Constructors
+
+```csharp
+RowSpan(Element content, int rows)
+```
+
+A cell covering `rows` rows.
+
+### Properties
+
+```csharp
+Element Content { get; }
+```
+
+The cell's content.
+
+```csharp
+int Rows { get; }
+```
+
+How many rows the cell covers.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## RowStyle record
+
+```csharp
+public sealed record RowStyle
+```
+
+How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. `KeepWithNext` keeps the row on the same page as that many following rows.
+
+- `Background`: The fill behind the row; null for none.
+- `RuleAbove`: The colour of a line along the top of the row; null for none.
+- `RuleBelow`: The colour of a line along the bottom of the row; null for none.
+- `RuleWidth`: The width of those lines in points.
+- `PaddingTop`: The space above the cells' content in points; null for the table's `Table.CellPaddingY`.
+- `PaddingBottom`: The space below the cells' content in points; null for the table's `Table.CellPaddingY`.
+- `MinHeight`: The least height of the row in points.
+- `KeepWithNext`: How many of the rows after this one it stays on one page with.
+
+### Constructors
+
+```csharp
+RowStyle(Color? Background = null, Color? RuleAbove = null, Color? RuleBelow = null, double RuleWidth = 0.5, double? PaddingTop = null, double? PaddingBottom = null, double MinHeight = 0, int KeepWithNext = 0)
+```
+
+How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. `KeepWithNext` keeps the row on the same page as that many following rows.
+
+- `Background`: The fill behind the row; null for none.
+- `RuleAbove`: The colour of a line along the top of the row; null for none.
+- `RuleBelow`: The colour of a line along the bottom of the row; null for none.
+- `RuleWidth`: The width of those lines in points.
+- `PaddingTop`: The space above the cells' content in points; null for the table's `Table.CellPaddingY`.
+- `PaddingBottom`: The space below the cells' content in points; null for the table's `Table.CellPaddingY`.
+- `MinHeight`: The least height of the row in points.
+- `KeepWithNext`: How many of the rows after this one it stays on one page with.
+
+### Properties
+
+```csharp
+Color? Background { get; init; }
+```
+
+The fill behind the row; null for none.
+
+```csharp
+int KeepWithNext { get; init; }
+```
+
+How many of the rows after this one it stays on one page with.
+
+```csharp
+double MinHeight { get; init; }
+```
+
+The least height of the row in points.
+
+```csharp
+double? PaddingBottom { get; init; }
+```
+
+The space below the cells' content in points; null for the table's `Table.CellPaddingY`.
+
+```csharp
+double? PaddingTop { get; init; }
+```
+
+The space above the cells' content in points; null for the table's `Table.CellPaddingY`.
+
+```csharp
+Color? RuleAbove { get; init; }
+```
+
+The colour of a line along the top of the row; null for none.
+
+```csharp
+Color? RuleBelow { get; init; }
+```
+
+The colour of a line along the bottom of the row; null for none.
+
+```csharp
+double RuleWidth { get; init; }
+```
+
+The width of those lines in points.
+
+```csharp
+VAlign? VerticalAlign { get; init; }
+```
+
+Where cells shorter than the row sit in it; null (the default) uses the table's `Table.VerticalAlign`.
+
+## Rule class
+
+```csharp
+public sealed class Rule : Element
+```
+
+A horizontal rule across the available width.
+
+### Constructors
+
+```csharp
+Rule(Color color, double thickness = 0.5)
+```
+
+A horizontal rule across the available width.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## Spacer class
+
+```csharp
+public sealed class Spacer : Element
+```
+
+Vertical white space. Collapses at the bottom of a page instead of forcing a break.
+
+### Constructors
+
+```csharp
+Spacer(double height)
+```
+
+Vertical white space. Collapses at the bottom of a page instead of forcing a break.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double available)
+```
+
+## TabAlign enum
+
+```csharp
+public enum TabAlign
+```
+
+Which edge of the text after a tab sits at the `TabStop`.
+
+| Value | Meaning |
+|---|---|
+| `Left` | The text starts at the stop. |
+| `Right` | The text ends at the stop: a page number in a table of contents, an amount. |
+
+## TabStop class
+
+```csharp
+public sealed class TabStop
+```
+
+A place a tab character in a paragraph moves to (`TextBlock.TabStops`). A table of contents line is text, a tab and a page number, with a right-aligned stop at the right edge and dots as the leader: `new TextBlock("Terms of delivery\t12", body) { TabStops = [new TabStop(double.MaxValue, TabAlign.Right, ".")] }`.
+
+### Constructors
+
+```csharp
+TabStop(double position, TabAlign align = TabAlign.Left, string? leader = null)
+```
+
+- `position`: Distance from the paragraph's left edge in points. A stop past the right edge sits at the edge.
+- `align`: Whether the text after the tab starts or ends at the stop.
+- `leader`: Text repeated to fill the gap the tab leaves, such as "." for a row of dots; null leaves it empty.
+
+### Properties
+
+```csharp
+TabAlign Align { get; }
+```
+
+Whether the text after the tab starts or ends at the stop.
+
+```csharp
+string? Leader { get; }
+```
+
+Text repeated to fill the gap, or null.
+
+```csharp
+double Position { get; }
+```
+
+Distance from the paragraph's left edge in points.
+
+## Table class
+
+```csharp
+public sealed class Table : Element
+```
+
+A table that breaks between rows and repeats its header on every page it continues on. Cells are ordinary elements, so a cell can hold wrapped text, an image or a nested layout. A cell made with `ElementExtensions.SpanColumns` covers several columns, one made with `ElementExtensions.SpanRows` several rows, and a `RowStyle` gives one row its own background, rules and padding. `Table.Footer` and `Table.Opening` add a row to the bottom and the top of each page's part, for a total carried from page to page.
+
+A row moves to the next page whole when it does not fit. In a `FlowDocument`, a row taller than an empty page splits between the lines of its cells and continues under the repeated header.
+
+### Constructors
+
+```csharp
+Table(IReadOnlyList<TableColumn> columns)
+```
+
+A table with the given columns; add rows with `Table.AddRow`.
+
+### Properties
+
+```csharp
+double CellPaddingX { get; set; }
+```
+
+Space left and right inside each cell, in points.
+
+```csharp
+double CellPaddingY { get; set; }
+```
+
+Space above and below inside each cell, in points.
+
+```csharp
+IReadOnlyList<TableColumn> Columns { get; }
+```
+
+The columns, left to right.
+
+```csharp
+Func<TablePart, Element[]?>? Footer { get; set; }
+```
+
+Builds a row for the bottom of each page's part of the table, such as a total carried forward; null, or a null result, for none. It is called more than once for a part, first before the part's rows are known: the height of what it returns may depend on `TablePart.IsLast` but not on `TablePart.RowsThrough`. The cells cover the columns from the left, like a header's.
+
+```csharp
+RowStyle? FooterStyle { get; set; }
+```
+
+The style of the `Table.Footer` row; null for the style of an ordinary row.
+
+```csharp
+Element[]? Header { get; set; }
+```
+
+The header cells, repeated at the top of every page; null for none.
+
+```csharp
+Color? HeaderBackground { get; set; }
+```
+
+Fill behind the header row; null for none.
+
+```csharp
+Color? HeaderRule { get; set; }
+```
+
+Colour of the line under the header; null for none.
+
+```csharp
+RowStyle? HeaderStyle { get; set; }
+```
+
+The header row's style. A background or a rule below that it leaves unset comes from `Table.HeaderBackground` and `Table.HeaderRule`.
+
+```csharp
+Func<TablePart, Element[]?>? Opening { get; set; }
+```
+
+Builds a row for the top of each page's part of the table, under the header, such as a total brought forward; null, or a null result, for none. It is called more than once for a part, first before the part's rows are known: the height of what it returns may depend on `TablePart.RowsBefore` but not on `TablePart.RowsThrough` or `TablePart.IsLast`.
+
+```csharp
+RowStyle? OpeningStyle { get; set; }
+```
+
+The style of the `Table.Opening` row; null for the style of an ordinary row.
+
+```csharp
+int RowCount { get; }
+```
+
+Number of body rows.
+
+```csharp
+Color? RowRule { get; set; }
+```
+
+A rule under every row that has no `RowStyle` of its own.
+
+```csharp
+double RuleWidth { get; set; }
+```
+
+Width of rules in points.
+
+```csharp
+VAlign VerticalAlign { get; set; }
+```
+
+Where a cell shorter than its row sits in it: at the top (the default), in the middle or at the bottom. A row's `RowStyle.VerticalAlign` overrides it. The parts of a row split across pages hang from the top.
+
+### Methods
+
+```csharp
+Table AddGroup(RowStyle? style, Element[] header, Element[]? continued = null)
+```
+
+Starts a group of rows, such as one customer's lines in a report, with a header row that names it. The rows added after it belong to the group until `Table.EndGroup` or the next group starts.
+
+The header row never stands alone at the bottom of a page: it moves to the next page with the group's first row. When the group goes on over a page break, the next page repeats `continued` (the header itself when null), such as "Customer A (continued)", under the table's header and its `Table.Opening` row. A group ended with `Table.EndGroup` keeps its closing row, such as a subtotal, on the page of its last row.
+
+The header and the closing row cover the columns from the left like the table's header, and may leave columns at the right empty; span one cell over all of them with `ElementExtensions.SpanColumns`. Both count as body rows in `TablePart`.
+
+- `style`: The header row's style, also used for the repeated header; null for an ordinary row's.
+- `header`: The cells of the group's header row.
+- `continued`: The cells repeated at the top of a page the group goes on to; null repeats `header`.
+
+**Throws** `InvalidOperationException`: A cell spanning rows still covers rows to come: a group starts after it ends.
+
+```csharp
+Table AddGroup(TextStyle style, string header, string? continued = null, RowStyle? rowStyle = null)
+```
+
+Starts a group of rows whose header is one line of text across the whole table; `continued`, when given, is repeated instead on the pages the group goes on to. See `Table.AddGroup`.
+
+```csharp
+Table AddRow(RowStyle? style, params Element[] cells)
+```
+
+Adds a row with its own style.
+
+```csharp
+Table AddRow(TextStyle style, params string[] cells)
+```
+
+Adds a row of text cells, each aligned according to its column.
+
+```csharp
+Table AddRow(params Element[] cells)
+```
+
+Adds a row. Its cells must cover every column exactly once, counting spans; columns that a cell spanning rows covers from above are left out.
+
+```csharp
+Table EndGroup()
+```
+
+Ends the group of rows started last, with no closing row. Rows added after it belong to no group.
+
+```csharp
+Table EndGroup(RowStyle? style, params Element[] footer)
+```
+
+Ends the group of rows started last with a closing row, such as the group's subtotal, which stays on the page of the group's last row. Its cells cover the columns from the left and may leave columns at the right empty.
+
+**Throws** `InvalidOperationException`: No group is open, or a cell spanning rows still covers rows to come.
+
+```csharp
+Table EndGroup(TextStyle style, params string[] cells)
+```
+
+Ends the group of rows started last with a closing row of text cells, each aligned as its column says.
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+```csharp
+Table SetHeader(RowStyle style, params Element[] cells)
+```
+
+Sets the header row with a row style.
+
+```csharp
+Table SetHeader(TextStyle style, params string[] cells)
+```
+
+Sets a header row of text cells in one style.
+
+```csharp
+Table SetHeader(params Element[] cells)
+```
+
+Sets the header row, repeated on every page.
+
+## TableColumn record
+
+```csharp
+public sealed record TableColumn
+```
+
+A table column.
+
+- `Width`: Fixed (`Len.Pt`, `Len.Mm`), a share of what is left (`Len.Star`), or the width of the content (`Len.Auto`).
+- `Align`: How text added to the column as strings is aligned.
+
+### Constructors
+
+```csharp
+TableColumn(Len Width, HAlign Align = HAlign.Left)
+```
+
+A table column.
+
+- `Width`: Fixed (`Len.Pt`, `Len.Mm`), a share of what is left (`Len.Star`), or the width of the content (`Len.Auto`).
+- `Align`: How text added to the column as strings is aligned.
+
+### Properties
+
+```csharp
+HAlign Align { get; init; }
+```
+
+How text added to the column as strings is aligned.
+
+```csharp
+char? DecimalSeparator { get; init; }
+```
+
+Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the separators of every row stand one above the other, and a number without one ends where the separators are. Applies to the body rows, the `Table.Footer` and the `Table.Opening` rows, for cells that are one line of text in one style (a `TextBlock` of one span, as `Table.AddRow` makes them); the header and other cells keep `TableColumn.Align`. The column's numbers end where the widest fraction of the body rows needs them to, at the right edge. Null (the default) aligns as `TableColumn.Align` says.
+
+```csharp
+Len Width { get; init; }
+```
+
+Fixed (`Len.Pt`, `Len.Mm`), a share of what is left (`Len.Star`), or the width of the content (`Len.Auto`).
+
+## TablePart record struct
+
+```csharp
+public record struct TablePart
+```
+
+One page's part of a table, as `Table.Footer` and `Table.Opening` see it. A row counts from the part it starts on, so a total carried forward at the bottom of a part is the sum of the first `RowsThrough` rows, and the total brought forward at the top of the next part is the sum of its first `RowsBefore` rows: the same number.
+
+- `RowsBefore`: How many body rows started on the parts before this one.
+- `RowsThrough`: How many body rows have started by the end of this part.
+- `IsLast`: True on the part that ends the table.
+
+### Constructors
+
+```csharp
+TablePart(int RowsBefore, int RowsThrough, bool IsLast)
+```
+
+One page's part of a table, as `Table.Footer` and `Table.Opening` see it. A row counts from the part it starts on, so a total carried forward at the bottom of a part is the sum of the first `RowsThrough` rows, and the total brought forward at the top of the next part is the sum of its first `RowsBefore` rows: the same number.
+
+- `RowsBefore`: How many body rows started on the parts before this one.
+- `RowsThrough`: How many body rows have started by the end of this part.
+- `IsLast`: True on the part that ends the table.
+
+### Properties
+
+```csharp
+bool IsFirst { get; }
+```
+
+True on the part that starts the table.
+
+```csharp
+bool IsLast { get; init; }
+```
+
+True on the part that ends the table.
+
+```csharp
+int RowsBefore { get; init; }
+```
+
+How many body rows started on the parts before this one.
+
+```csharp
+int RowsThrough { get; init; }
+```
+
+How many body rows have started by the end of this part.
+
+## TemplateData class
+
+```csharp
+public sealed class TemplateData
+```
+
+The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. Texts arrive formatted. Dates, numbers and money look different in every country and a template has no formatting language, so the application formats them and passes strings.
+
+```csharp
+var data = new TemplateData()
+.Set("number", "1187")
+.Set("lines", order.Lines.Select(l => new TemplateData().Set("name", l.Name).Set("total", l.Total.ToString("N2", fi))));
+```
+
+Inside a repeated row a name is looked up in the row's item first and then in the data around it, so a row can also show a value of the whole document.
+
+### Methods
+
+```csharp
+TemplateData Set(string name, IEnumerable<TemplateData> items)
+```
+
+Sets the list a `"repeat"` entry of the template goes through: one item for each row. An empty list gives no rows, and an element present `"when"` the list is, is left out.
+
+- `name`: Letters, digits, '_', '.' and '-'.
+- `items`: The values of each row. The list is copied now; later changes to it are not seen.
+
+```csharp
+TemplateData Set(string name, string? value)
+```
+
+Sets the text for the placeholder `{{name}}`. Null counts as an empty text: the placeholder prints nothing and an element that is present `"when"` the value is, is left out.
+
+- `name`: Letters, digits, '_', '.' and '-'; `page` and `pages` are taken by the page number and the page count.
+- `value`: The text, already formatted.
+
+## TemplateResources class
+
+```csharp
+public sealed class TemplateResources
+```
+
+The objects a template names: font families, text styles, images, page graphics and hyphenators. A template holds names only, never a file path; the application loads the objects and hands them over here. Fonts belong to one `PdfDocument`, so a set of resources is made for each document. What only code can draw, the page background and the overlays, is given here too.
+
+```csharp
+var resources = new TemplateResources().AddFont("sans", fonts).AddImage("logo", logo);
+```
+
+### Properties
+
+```csharp
+Action<PdfCanvas, PageContext>? LastPageOverlay { get; set; }
+```
+
+Becomes `FlowDocument.LastPageOverlay` of the bound document: drawn on the last page, such as a payment slip in the space the template keeps free with `"lastPageReserve"`.
+
+```csharp
+Action<PdfCanvas, PageContext>? PageBackground { get; set; }
+```
+
+Becomes `FlowDocument.PageBackground` of the bound document: drawn on every page under its content, such as a letterhead.
+
+```csharp
+Action<PdfCanvas, PageContext>? PageOverlay { get; set; }
+```
+
+Becomes `FlowDocument.PageOverlay` of the bound document: drawn on every page over its content, such as a watermark.
+
+```csharp
+TemplateTheme? Theme { get; set; }
+```
+
+The colours and sizes that `"@name"` stands for in a template; they take the place of the template's own `"theme"` values of the same name. Null (the default) leaves the template's own.
+
+### Methods
+
+```csharp
+TemplateResources AddFont(string name, FontFamily family)
+```
+
+Supplies the font family a template calls `name`.
+
+```csharp
+TemplateResources AddGraphic(string name, PdfGraphic graphic)
+```
+
+Supplies the page graphic, such as a vector logo, that a template calls `name`.
+
+```csharp
+TemplateResources AddHyphenator(string name, IHyphenator hyphenator)
+```
+
+Supplies the hyphenation rules a template calls `name`.
+
+```csharp
+TemplateResources AddImage(string name, PdfImage image)
+```
+
+Supplies the image a template calls `name`.
+
+```csharp
+TemplateResources AddPart(string name, string json)
+```
+
+Supplies a part that templates use by `name` with `{"type": "part", "name": "…"}`: an element kept once and shared by many templates, such as a letterhead, an address block or a footer with the company's details. `json` is one element as a template writes it, and may use placeholders, repeats, `"when"`, theme values and other parts. A template's own `"parts"` of the same name take its place. The part is checked when a template that uses it is validated or bound; only its JSON is checked here.
+
+**Throws** `InvalidDataException`: The text is not a JSON object, or is larger than 4 MiB.
+
+```csharp
+TemplateResources AddStyle(string name, TextStyle style)
+```
+
+Supplies a ready text style a template may use by `name`. A template can also define styles of its own from the fonts; one of those with the same name takes the place of this one.
+
+## TemplateTheme class
+
+```csharp
+public sealed class TemplateTheme
+```
+
+Named colours and sizes that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`. One template then serves several brands, or every tenant of a system, with each one's colours and sizes supplied by the application through `TemplateResources.Theme`. A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. Fonts are themed the same way already: a template names a font family, and the application decides which family that name is (`TemplateResources.AddFont`).
+
+```csharp
+var theme = new TemplateTheme().SetColor("primary", new Color(0.1, 0.25, 0.43)).SetSize("heading", 18);
+var resources = new TemplateResources { Theme = theme }.AddFont("sans", fonts);
+```
+
+### Properties
+
+```csharp
+IReadOnlyList<KeyValuePair<string, Color>> Colors { get; }
+```
+
+The colours named so far, in name order.
+
+```csharp
+IReadOnlyList<KeyValuePair<string, double>> Sizes { get; }
+```
+
+The sizes named so far, in name order.
+
+### Methods
+
+```csharp
+TemplateTheme SetColor(string name, Color color)
+```
+
+Names a colour, used in a template as `"@name"` wherever a colour goes. A second call with the name replaces it.
+
+```csharp
+TemplateTheme SetSize(string name, double points)
+```
+
+Names a size in points, used in a template as `"@name"` wherever a length or a number goes: a font size, a spacing, a column width, a margin. A second call with the name replaces it.
+
+## TextBlock class
+
+```csharp
+public sealed class TextBlock : Element
+```
+
+A paragraph of text in one style or several (`TextSpan`). Wraps to the offered width and can split between lines.
+
+### Constructors
+
+```csharp
+TextBlock(IReadOnlyList<TextSpan> spans, HAlign align = HAlign.Left)
+```
+
+A paragraph that mixes styles. Line spacing and the baseline follow the first span's style.
+
+```csharp
+TextBlock(string text, TextStyle style, HAlign align = HAlign.Left)
+```
+
+A paragraph in one style.
+
+### Properties
+
+```csharp
+HAlign Align { get; }
+```
+
+Horizontal alignment of the lines.
+
+```csharp
+IHyphenator? Hyphenator { get; init; }
+```
+
+Where words may be hyphenated when they do not fit; null breaks only at soft hyphens (U+00AD) and a compound's own hyphen.
+
+```csharp
+int MinLinesAtBreak { get; init; }
+```
+
+The fewest lines of the paragraph that may stand alone at the bottom of a page or at the top of the next when it splits (widow and orphan control). With 2, a paragraph never leaves a single line behind or sends a single line on, and one of three lines or fewer moves whole. The default, 1, splits after any line.
+
+```csharp
+double SpaceAfter { get; init; }
+```
+
+Space below the paragraph, in points, when a `Column` stacks another element below it. The larger of this and the space before the element below is used. None is left at the bottom of a column or a page.
+
+```csharp
+double SpaceBefore { get; init; }
+```
+
+Space above the paragraph, in points, when a `Column` stacks it below another element. Two neighbours' spaces do not add up: the larger of this and the space after the element above is used. None is left at the top of a column or a page.
+
+```csharp
+IReadOnlyList<TextSpan> Spans { get; }
+```
+
+The runs of text and their styles.
+
+```csharp
+TextStyle Style { get; }
+```
+
+The first span's style, which sets line spacing.
+
+```csharp
+IReadOnlyList<TabStop> TabStops { get; init; }
+```
+
+Where a tab character ('\t') in the text moves to: the first stop to the right of the text before it. With a left-aligned stop the text after the tab starts there; with a right-aligned one it ends there, as far as the next tab or the end of the line. A tab with no stop to its right is a space. A line with a tab is set from the left edge whatever the paragraph's alignment. With no stops (the default) a tab is not handled at all: it is a character like any other, which most fonts have no glyph for.
+
+```csharp
+string Text { get; }
+```
+
+The whole text.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
+## TextPosition enum
+
+```csharp
+public enum TextPosition
+```
+
+Where text sits on its line: on the baseline, or smaller and raised or lowered.
+
+| Value | Meaning |
+|---|---|
+| `Normal` | On the baseline, at the style's size. |
+| `Superscript` | Smaller and raised: the 2 of "m²", a footnote mark. |
+| `Subscript` | Smaller and lowered: the 2 of "H₂O". |
+
+## TextSpan record
+
+```csharp
+public sealed record TextSpan
+```
+
+A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`.
+
+- `Text`: The text of the run.
+- `Style`: How the run looks.
+
+### Constructors
+
+```csharp
+TextSpan(string Text, TextStyle Style)
+```
+
+A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`.
+
+- `Text`: The text of the run.
+- `Style`: How the run looks.
+
+### Properties
+
+```csharp
+Uri? Link { get; init; }
+```
+
+The address the text opens when clicked, e.g. `new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") }`. The link covers exactly the span's text, on every line it wraps to. It must be an absolute URI.
+
+```csharp
+TextStyle Style { get; init; }
+```
+
+How the run looks.
+
+```csharp
+string Text { get; init; }
+```
+
+The text of the run.
+
+## TextStyle record
+
+```csharp
+public sealed record TextStyle
+```
+
+How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size).
+
+- `Family`: The fonts to draw with.
+- `Size`: The font size in points.
+- `Bold`: True to draw with the family's bold face.
+- `Ink`: The colour of the text; null for black.
+- `LineHeight`: The distance between baselines as a multiple of the size.
+- `Italic`: True to draw with the family's italic face (its upright one when it has none).
+
+### Constructors
+
+```csharp
+TextStyle(FontFamily Family, double Size = 9, bool Bold = false, Color? Ink = null, double LineHeight = 1.25, bool Italic = false)
+```
+
+How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size).
+
+- `Family`: The fonts to draw with.
+- `Size`: The font size in points.
+- `Bold`: True to draw with the family's bold face.
+- `Ink`: The colour of the text; null for black.
+- `LineHeight`: The distance between baselines as a multiple of the size.
+- `Italic`: True to draw with the family's italic face (its upright one when it has none).
+
+### Properties
+
+```csharp
+bool Bold { get; init; }
+```
+
+True to draw with the family's bold face.
+
+```csharp
+FontFamily Family { get; init; }
+```
+
+The fonts to draw with.
+
+```csharp
+PdfFont Font { get; }
+```
+
+The face this style draws with. A character it lacks is drawn with a face of the family's `FontFamily.Fallbacks`.
+
+```csharp
+Color? Ink { get; init; }
+```
+
+The colour of the text; null for black.
+
+```csharp
+Color InkColor { get; }
+```
+
+The text colour (black when `TextStyle.Ink` is null).
+
+```csharp
+bool Italic { get; init; }
+```
+
+True to draw with the family's italic face (its upright one when it has none).
+
+```csharp
+bool Kerning { get; init; }
+```
+
+Applies the font's pair kerning (its GPOS `kern` feature, or its `kern` table), so that pairs such as "AV" and "To" sit closer. Off by default: kerning changes the width of text, and with it where lines break.
+
+```csharp
+bool Ligatures { get; init; }
+```
+
+Replaces letter groups such as "fi" and "fl" with the font's standard ligatures (its GSUB `liga` feature). The text still searches and copies as its letters. Off by default, like `TextStyle.Kerning`.
+
+```csharp
+double LineAdvance { get; }
+```
+
+Distance from one baseline to the next, in points.
+
+```csharp
+double LineHeight { get; init; }
+```
+
+Line height as a multiple of the size.
+
+```csharp
+TextPosition Position { get; init; }
+```
+
+Sets the text as a superscript ("m²", a footnote mark) or a subscript: smaller and moved off the baseline. The line keeps its height.
+
+```csharp
+double Size { get; init; }
+```
+
+Font size in points.
+
+```csharp
+bool Strikethrough { get; init; }
+```
+
+Draws a line through the text, placed and sized as the font says.
+
+```csharp
+bool Underline { get; init; }
+```
+
+Draws a line under the text, placed and sized as the font says.
+
+## VAlign enum
+
+```csharp
+public enum VAlign
+```
+
+Vertical alignment of content that is shorter than the row it sits in.
+
+| Value | Meaning |
+|---|---|
+| `Top` | At the top of the row. |
+| `Middle` | Centred between the top and the bottom of the row. |
+| `Bottom` | At the bottom of the row. |

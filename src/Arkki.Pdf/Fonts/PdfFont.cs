@@ -13,9 +13,9 @@ public sealed partial class PdfFont
 {
     private readonly SortedDictionary<int, int> _used = new(); // glyph id -> code point
     private readonly double _scale;
-    private readonly PdfDocument _document;
+    private readonly PdfDocument? _document;
 
-    internal PdfFont(TrueTypeFont face, string resourceName, PdfDocument document)
+    internal PdfFont(TrueTypeFont face, string resourceName, PdfDocument? document)
     {
         Face = face;
         ResourceName = resourceName;
@@ -59,21 +59,43 @@ public sealed partial class PdfFont
     }
 
     internal bool IsUsed => _used.Count > 0;
-    internal bool HasMissingGlyph { get; private set; }
+    internal bool HasMissingGlyph => _missing.Count > 0;
+    private readonly SortedSet<int> _missing = [];
+
+    /// <summary>The characters drawn with this font so far, in code point order (a ligature counts as its letters).</summary>
+    internal string DrawnCharacters
+    {
+        get
+        {
+            var set = new SortedSet<int>(_used.Values);
+            // A ligature's glyph stands for several letters; each of them was drawn.
+            if (_ligatures is not null)
+                foreach (string letters in _ligatures.Values)
+                    foreach (Rune r in letters.EnumerateRunes()) set.Add(r.Value);
+            var sb = new StringBuilder(set.Count);
+            foreach (int cp in set) sb.Append(char.ConvertFromUtf32(cp));
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>The characters drawn with this font that it has no glyph for, in code point order.</summary>
+    internal IReadOnlyList<Rune> MissingDrawn => [.. _missing.Select(cp => new Rune(cp))];
+
+    internal int GlyphCount => _used.Count;
 
     /// <summary>Writes the Type0 font, its CID descendant, descriptor, subset font program and ToUnicode map.</summary>
-    internal void Write(PdfWriter w, int fontId)
+    internal void Write(IObjectSink w, int fontId)
     {
         int cidId = w.Reserve(), descId = w.Reserve(), fileId = w.Reserve(), toUnicodeId = w.Reserve();
         // A CFF-outline OpenType font is embedded whole (FontFile3 /OpenType); TrueType outlines are subset.
         string name = Face.IsCff ? Face.PostScriptName : SubsetTag() + "+" + Face.PostScriptName;
         double k = 1000.0 / Face.UnitsPerEm;
 
-        if (Face.IsCff) w.WriteStream(fileId, "/Subtype /OpenType", Face.FileData, compress: true);
+        if (Face.IsCff) w.Stream(fileId, "/Subtype /OpenType", Face.FileData, compress: true);
         else
         {
             byte[] program = Face.BuildSubset(_used.Keys);
-            w.WriteStream(fileId, "/Length1 " + program.Length, program, compress: true);
+            w.Stream(fileId, "/Length1 " + program.Length, program, compress: true);
         }
 
         var b = new ByteBuf(512);
@@ -84,7 +106,7 @@ public sealed partial class PdfFont
             .Ascii(" /Ascent ").Num(Face.Ascender * k).Ascii(" /Descent ").Num(Face.Descender * k)
             .Ascii(" /CapHeight ").Num(Face.CapHeight * k).Ascii(" /StemV ").Int(Face.WeightClass >= 600 ? 140 : 80)
             .Ascii(Face.IsCff ? " /FontFile3 " : " /FontFile2 ").Int(fileId).Ascii(" 0 R >>");
-        w.WriteObject(descId, b);
+        w.Object(descId, b.Span);
 
         b.Reset();
         b.Ascii(Face.IsCff ? "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /" : "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /").Ascii(name)
@@ -104,15 +126,15 @@ public sealed partial class PdfFont
         }
         if (previous >= 0) b.Byte((byte)']');
         b.Ascii("] >>");
-        w.WriteObject(cidId, b);
+        w.Object(cidId, b.Span);
 
-        w.WriteStream(toUnicodeId, "", BuildToUnicode(), compress: true);
+        w.Stream(toUnicodeId, "", BuildToUnicode(), compress: true);
 
         b.Reset();
         b.Ascii("<< /Type /Font /Subtype /Type0 /BaseFont /").Ascii(name)
             .Ascii(" /Encoding /Identity-H /DescendantFonts [").Int(cidId).Ascii(" 0 R] /ToUnicode ")
             .Int(toUnicodeId).Ascii(" 0 R >>");
-        w.WriteObject(fontId, b);
+        w.Object(fontId, b.Span);
     }
 
     private byte[] BuildToUnicode()

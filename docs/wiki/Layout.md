@@ -275,8 +275,14 @@ The markers are `Bullet`, `Dash`, `Number`, `LowerLetter` and `None`.
 
 ## Tables
 
+[[Tables]] has everything about tables: automatic column widths, numbers
+lined up on the decimal separator, groups of rows with headers that follow
+them over pages, totals carried forward, and finding out why a row moved. In
+short:
+
 A table's header repeats on every page the table reaches. Columns are a fixed
-width or a share of what is left (`Len.Star()`):
+width, a share of what is left (`Len.Star()`) or the width of their content
+(`Len.Auto()`):
 
 ```csharp
 var bold = body with { Bold = true };
@@ -446,6 +452,10 @@ var content = new Column(
     new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)),
     new BarcodeBox(new Code128(), "A-1187", width: 150, height: 36));
 ```
+
+An `ImageBox` shows the whole picture by default; `Fit = ImageFit.Cover`
+fills its box and cuts off the overflow, and `Crop` cuts the sides away
+first. More in [[Fonts Images Barcodes]].
 
 More in [[Fonts Images Barcodes]].
 

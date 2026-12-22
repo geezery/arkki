@@ -11,6 +11,14 @@ namespace Arkki.Pdf.Reading;
 internal sealed class TextFonts(PdfReader reader)
 {
     private readonly Dictionary<PdfDict, FontInfo> _fonts = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PdfStream, (Dictionary<int, string>? Map, int CodeBytes)> _maps = new(ReferenceEqualityComparer.Instance);
+
+    // A few bytes can name a range of 65 536 codes, and thousands of fonts one map: this many characters and widths are
+    // read for a page's fonts, and the rest are left out.
+    private int _left = ReaderLimits.FontEntries;
+
+    /// <summary>Counts what is about to be kept; false when there is too much.</summary>
+    private bool Keep(int size) => _left > 0 && (_left -= size) >= 0;
 
     public FontInfo Get(PdfDict dict)
     {
@@ -20,8 +28,17 @@ internal sealed class TextFonts(PdfReader reader)
         int codeBytes = composite ? 2 : 1;
         if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
         {
-            try { (map, int bytes) = ParseCMap(StreamDecoder.Decode(cmap, reader.Resolve)); if (bytes > 0) codeBytes = bytes; }
-            catch (Exception e) when (e is NotSupportedException or InvalidDataException) { }
+            // The map's codespace range counts only where nothing better says how long a code is: programs write a
+            // two-byte range for simple fonts too, whose codes are always one byte.
+            bool known = !composite || reader.Resolve(dict.Get("Encoding")) is PdfName { Encoded: "Identity-H" or "Identity-V" };
+            if (!_maps.TryGetValue(cmap, out var read))
+            {
+                try { read = ParseCMap(reader.Decode(cmap)); }
+                catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { }
+                _maps[cmap] = read;
+            }
+            map = read.Map;
+            if (read.CodeBytes > 0 && !known) codeBytes = read.CodeBytes;
         }
 
         var widths = new Dictionary<int, double>();
@@ -37,7 +54,7 @@ internal sealed class TextFonts(PdfReader reader)
         else if (reader.Resolve(dict.Get("Widths")) is PdfArray ws)
         {
             int first = reader.Resolve(dict.Get("FirstChar")) is PdfNumber fc ? fc.IntValue : 0;
-            for (int i = 0; i < ws.Items.Count; i++)
+            for (int i = 0; i < ws.Items.Count && Keep(1); i++)
                 if (reader.Resolve(ws.Items[i]) is PdfNumber n) widths[first + i] = n.Value;
         }
 
@@ -58,19 +75,20 @@ internal sealed class TextFonts(PdfReader reader)
 
     private void ReadCidWidths(PdfArray w, Dictionary<int, double> widths)
     {
+        if (!Keep(w.Items.Count)) return;
         var items = w.Items.Select(reader.Resolve).ToList();
         for (int i = 0; i < items.Count;)
         {
             if (items[i] is not PdfNumber start) { i++; continue; }
             if (i + 1 < items.Count && items[i + 1] is PdfArray list)
             {
-                for (int k = 0; k < list.Items.Count; k++)
+                for (int k = 0; k < list.Items.Count && Keep(1); k++)
                     if (reader.Resolve(list.Items[k]) is PdfNumber n) widths[start.IntValue + k] = n.Value;
                 i += 2;
             }
             else if (i + 2 < items.Count && items[i + 1] is PdfNumber end && items[i + 2] is PdfNumber value)
             {
-                for (int c = start.IntValue; c <= end.IntValue && c - start.IntValue < 65536; c++) widths[c] = value.Value;
+                for (int c = start.IntValue; c <= end.IntValue && c - start.IntValue < 65536 && Keep(1); c++) widths[c] = value.Value;
                 i += 3;
             }
             else i++;
@@ -78,7 +96,7 @@ internal sealed class TextFonts(PdfReader reader)
     }
 
     /// <summary>Reads bfchar and bfrange mappings, and the code length from the codespace range.</summary>
-    private static (Dictionary<int, string> Map, int CodeBytes) ParseCMap(byte[] data)
+    private (Dictionary<int, string> Map, int CodeBytes) ParseCMap(byte[] data)
     {
         var map = new Dictionary<int, string>();
         var p = new PdfParser(data);
@@ -106,27 +124,30 @@ internal sealed class TextFonts(PdfReader reader)
                     section = null; break;
                 case "endbfchar":
                     for (int i = 0; i + 1 < operands.Count; i += 2)
-                        if (operands[i] is PdfString src && operands[i + 1] is PdfString dst) map[Code(src.Bytes)] = Utf16(dst.Bytes);
+                        if (operands[i] is PdfString src && operands[i + 1] is PdfString dst && Keep(1 + dst.Bytes.Length / 2)) map[Code(src.Bytes)] = Utf16(dst.Bytes);
                     section = null; break;
                 case "endbfrange":
                     for (int i = 0; i + 2 < operands.Count; i += 3)
                     {
                         if (operands[i] is not PdfString lo || operands[i + 1] is not PdfString hi) continue;
-                        int from = Code(lo.Bytes), to = Code(hi.Bytes);
-                        if (to - from > 65535) continue;
+                        int from = Code(lo.Bytes);
+                        long count = (long)Code(hi.Bytes) - from + 1; // as a number of codes: the last one may be the last there is
+                        if (count > 65536) continue;
                         if (operands[i + 2] is PdfString first)
                         {
                             byte[] dst = (byte[])first.Bytes.Clone();
-                            for (int c = from; c <= to; c++)
+                            for (int k = 0; k < count && Keep(1 + dst.Length / 2); k++)
                             {
-                                map[c] = Utf16(dst);
-                                if (dst.Length > 0) dst[^1]++; // the last byte counts up through the range
+                                map[from + k] = Utf16(dst);
+                                // The last character counts up through the range. Its last byte alone should, but programs
+                                // write ranges longer than 256 too.
+                                if (dst.Length > 0 && ++dst[^1] == 0 && dst.Length > 1) dst[^2]++;
                             }
                         }
                         else if (operands[i + 2] is PdfArray list)
                         {
-                            for (int c = from; c <= to && c - from < list.Items.Count; c++)
-                                if (list.Items[c - from] is PdfString d) map[c] = Utf16(d.Bytes);
+                            for (int k = 0; k < count && k < list.Items.Count; k++)
+                                if (list.Items[k] is PdfString d && Keep(1 + d.Bytes.Length / 2)) map[from + k] = Utf16(d.Bytes);
                         }
                     }
                     section = null; break;

@@ -1,3 +1,4 @@
+using System.Text;
 using Arkki.Pdf;
 using Arkki.Pdf.Reading;
 using static Arkki.Tests.Assert;
@@ -9,8 +10,8 @@ internal static class EncryptionTests
 {
     public static void Run()
     {
-        // Files qpdf encrypted, every standard algorithm: RC4 40 and 128, AES-128, AES-256.
-        foreach (string name in new[] { "encrypted-rc4-40", "encrypted-rc4-128", "encrypted-aes-128", "encrypted" })
+        // Files qpdf and pypdf encrypted, every standard algorithm: RC4 40 and 128, AES-128, AES-256 (revisions 5 and 6).
+        foreach (string name in new[] { "encrypted-rc4-40", "encrypted-rc4-128", "encrypted-aes-128", "encrypted-aes-256-r5", "encrypted" })
         {
             byte[] file = TestData.Pdf(name);
             PdfReader user = PdfReader.Open(file, "user");
@@ -66,6 +67,20 @@ internal static class EncryptionTests
         var nordic = new PdfDocument { Encryption = new PdfEncryption("sälasana€") };
         nordic.AddPage();
         Check("non-ASCII password round-trips", PdfReader.Open(nordic.ToArray(), "sälasana€").PageCount == 1);
+        OldDictionaries();
+    }
+
+    /// <summary>Encryption dictionaries of other programs: a length left out, and permissions without a sign.</summary>
+    private static void OldDictionaries()
+    {
+        static byte[] Edited(string name, string from, string to)
+        {
+            string text = Encoding.Latin1.GetString(TestData.Pdf(name));
+            Check($"{name} says {from.Trim()}", text.Contains(from));
+            return Encoding.Latin1.GetBytes(text.Replace(from, to));
+        }
+        Check("AES-128 without /Length", PdfReader.Open(Edited("encrypted-aes-128", " /Length 128", "            "), "user").ExtractText(0).Contains("First page"));
+        Check("permissions as an unsigned number", PdfReader.Open(Edited("encrypted-rc4-128", "/P -4 ", "/P 4294967292 "), "user").ExtractText(0).Contains("First page"));
     }
 
     private static byte[] PdfDocumentFrom(byte[] file, string password) => PdfDocument.Open(file, password).ToArray();

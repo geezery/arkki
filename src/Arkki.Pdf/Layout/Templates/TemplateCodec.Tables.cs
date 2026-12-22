@@ -15,7 +15,12 @@ internal static partial class TemplateCodec
         var columns = new List<TableColumn>();
         foreach (TemplateNode column in n.Items("columns", required: true))
         {
-            columns.Add(new TableColumn(column.RequiredWidth("width"), column.Choice("align", HAlign.Left, Aligns)));
+            Len width = ReadWidth(column);
+            char? separator = null;
+            if (column.String("decimal") is { } d)
+                separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
+                    : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\".");
+            columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator });
             column.Done();
         }
         if (columns.Count == 0) throw n.Error("columns", "a table needs at least one column.");
@@ -54,8 +59,19 @@ internal static partial class TemplateCodec
         TemplateData[] around = s.Frames();
         // For each column, how many of the rows to come a cell spanning rows covers, as Table counts it.
         int[] covered = new int[columns.Count];
-        s.Each(n, "rows", row =>
+        void Remember()
         {
+            if (rowData is null) return;
+            TemplateData[] own = s.Frames();
+            rowData.Add(own.Length > around.Length ? own : rowData.Count > 0 ? rowData[^1] : around);
+        }
+        void Visit(TemplateNode row)
+        {
+            if (row.Child("group") is { } g)
+            {
+                ReadGroup(row, g);
+                return;
+            }
             s.Count(row);
             var (cells, style) = ReadTableRow(row, columns, textStyle, s, covered);
             try
@@ -66,11 +82,7 @@ internal static partial class TemplateCodec
             {
                 throw row.Error(e.Message, e);
             }
-            if (rowData is not null)
-            {
-                TemplateData[] own = s.Frames();
-                rowData.Add(own.Length > around.Length ? own : rowData.Count > 0 ? rowData[^1] : around);
-            }
+            Remember();
             // The cells sit in the columns free for this row; what they cover below is known only after that.
             var below = new int[covered.Length];
             int at = 0;
@@ -82,7 +94,39 @@ internal static partial class TemplateCodec
                 at += wide;
             }
             for (int c = 0; c < covered.Length; c++) covered[c] = Math.Max(covered[c] - 1, below[c]);
-        });
+        }
+
+        // {"group": {"header": {"cells": […]}, "continued": {"cells": […]}, "rows": […], "footer": {"cells": […]}}}
+        void ReadGroup(TemplateNode row, TemplateNode g)
+        {
+            row.Done();
+            s.Count(g);
+            if (covered.Any(c => c > 0)) throw g.Error("a group cannot start while a cell spanning rows still covers rows to come.");
+            TemplateNode headerNode = g.Required("header");
+            var (header, headerStyle) = ReadTableRow(headerNode, columns, textStyle, s, null);
+            Element[]? continued = g.Child("continued") is { } c ? ReadTableRow(c, columns, textStyle, s, null).Cells : null;
+            try { table.AddGroup(headerStyle, header, continued); }
+            catch (ArgumentException e) { throw headerNode.Error(e.Message, e); }
+            Remember();
+            s.Each(g, "rows", inner =>
+            {
+                if (inner.Has("group")) throw inner.Error("a group cannot hold another group.");
+                Visit(inner);
+            });
+            if (covered.Any(x => x > 0)) throw g.Error("rows", "a cell spanning rows reaches past the end of its group.");
+            if (g.Child("footer") is { } footerNode)
+            {
+                s.Count(footerNode);
+                var (footer, footerStyle) = ReadTableRow(footerNode, columns, textStyle, s, null);
+                try { table.EndGroup(footerStyle, footer); }
+                catch (ArgumentException e) { throw footerNode.Error(e.Message, e); }
+                Remember();
+            }
+            else table.EndGroup();
+            g.Done();
+        }
+
+        s.Each(n, "rows", Visit);
 
         if (carried is not null)
         {
@@ -109,11 +153,41 @@ internal static partial class TemplateCodec
     private static Func<int, Element[]> PartRow(TemplateNode node, List<TableColumn> columns, TextStyle? textStyle, TemplateScope s,
         List<TemplateData[]> rowData, TemplateData[] around, out RowStyle? style)
     {
-        (Element[] Cells, RowStyle? Style) Build(int row) =>
-            ReadTableRow(node.Again(), columns, textStyle, s.Fork(row >= 0 && row < rowData.Count ? rowData[row] : around), null);
-        Build(-1);
-        style = Build(rowData.Count - 1).Style;
-        return row => Build(row).Cells;
+        (Element[] Cells, RowStyle? Style) Build(TemplateScope scope, int row) =>
+            ReadTableRow(node.Again(), columns, textStyle, scope.Fork(row >= 0 && row < rowData.Count ? rowData[row] : around), null);
+        // Read now under the binding's limits, so a mistake or a part that uses itself stops the binding.
+        Build(s, -1);
+        style = Build(s, rowData.Count - 1).Style;
+        // Read again for each page while rendering: one row's worth each time, under limits of its own, so a long
+        // document does not run out of the binding's budget halfway through its pages.
+        TemplateScope later = s.Detached();
+        return row => Build(later.Detached(), row).Cells;
+    }
+
+    // "width": "*", "auto" or a length, with "minWidth" and "maxWidth" for a share or "auto": a table column or a row cell.
+    private static Len ReadWidth(TemplateNode n)
+    {
+        Len width = n.RequiredWidth("width");
+        try
+        {
+            if (n.Length("minWidth") is { } min) width = width with { Min = min };
+            if (n.Length("maxWidth") is { } max) width = width with { Max = max };
+        }
+        catch (ArgumentException e)
+        {
+            throw n.Error(e.Message, e);
+        }
+        if ((width.Min > 0 || !double.IsPositiveInfinity(width.Max)) && !width.IsStar && !width.IsAuto)
+            throw n.Error("minWidth", "a smallest or largest width applies to a share (\"*\") or an \"auto\" width.");
+        return width;
+    }
+
+    private static void WriteWidth(Len width, TemplateOutput w)
+    {
+        w.Width("width", width);
+        if (!width.IsStar && !width.IsAuto) return;
+        w.Number("minWidth", width.Min, 0);
+        if (!double.IsPositiveInfinity(width.Max)) w.Number("maxWidth", width.Max);
     }
 
     private static void WriteTable(Table e, TemplateOutput w)
@@ -126,8 +200,9 @@ internal static partial class TemplateCodec
         foreach (TableColumn column in e.Columns)
         {
             w.Json.WriteStartObject();
-            w.Width("width", column.Width);
+            WriteWidth(column.Width, w);
             w.Choice("align", column.Align, HAlign.Left, Aligns);
+            if (column.DecimalSeparator is { } separator) w.Json.WriteString("decimal", separator.ToString());
             w.End();
         }
         w.Json.WriteEndArray();
@@ -144,8 +219,50 @@ internal static partial class TemplateCodec
             WriteTableRow(e.Header, e.HeaderStyle, w);
         }
         w.Json.WriteStartArray("rows");
-        foreach (var (cells, style) in e.Rows) WriteTableRow(cells, style, w);
+        bool inGroup = false;
+        foreach (var (cells, style, isHeader, isFooter, endsGroup, continued) in e.RowsWithGroups())
+        {
+            if (isHeader)
+            {
+                if (inGroup) CloseGroup(null);
+                // A group's header row: the group opens, and its rows follow in "rows".
+                w.Json.WriteStartObject();
+                w.Json.WriteStartObject("group");
+                w.Json.WritePropertyName("header");
+                WriteTableRow(cells, style, w);
+                if (continued is not null)
+                {
+                    w.Json.WritePropertyName("continued");
+                    WriteTableRow(continued, style, w);
+                }
+                w.Json.WriteStartArray("rows");
+                inGroup = true;
+                if (endsGroup) CloseGroup(null);
+                continue;
+            }
+            if (isFooter)
+            {
+                CloseGroup((cells, style));
+                continue;
+            }
+            WriteTableRow(cells, style, w);
+            if (inGroup && endsGroup) CloseGroup(null);
+        }
+        if (inGroup) CloseGroup(null);
         w.Json.WriteEndArray();
+
+        void CloseGroup((Element[] Cells, RowStyle? Style)? footer)
+        {
+            w.Json.WriteEndArray();
+            if (footer is { } f)
+            {
+                w.Json.WritePropertyName("footer");
+                WriteTableRow(f.Cells, f.Style, w);
+            }
+            w.Json.WriteEndObject();
+            w.Json.WriteEndObject();
+            inGroup = false;
+        }
         w.End();
     }
 

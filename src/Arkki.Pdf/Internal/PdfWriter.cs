@@ -6,7 +6,7 @@ namespace Arkki.Pdf.Internal;
 /// Low-level PDF file writer: indirect objects, streams, cross-reference table and trailer.
 /// Objects are written straight to the output stream; only byte offsets are kept in memory.
 /// </summary>
-internal sealed class PdfWriter
+internal sealed class PdfWriter : IObjectSink
 {
     private readonly Stream _out;
     private readonly List<long> _offsets = [0];
@@ -61,7 +61,7 @@ internal sealed class PdfWriter
     /// <summary>Writes a stream from its dictionary (opening "&lt;&lt;" and entries, no /Length and no closing) and its stored data.</summary>
     public void WriteRawStream(int id, ReadOnlySpan<byte> dictHead, ReadOnlySpan<byte> data)
     {
-        byte[]? encrypted = Encryptor?.EncryptData(data);
+        byte[]? encrypted = Encryptor is null || Encryptor.LeavesOpen(dictHead) ? null : Encryptor.EncryptData(data);
         ReadOnlySpan<byte> payload = encrypted ?? data;
         Begin(id);
         _head.Reset();
@@ -101,6 +101,10 @@ internal sealed class PdfWriter
         head.Ascii("<< ").Ascii(dictEntries);
         WriteRawStream(id, head.Span, encoded);
     }
+
+    void IObjectSink.Object(int id, ReadOnlySpan<byte> body) => WriteObject(id, body);
+
+    void IObjectSink.Stream(int id, string dictEntries, ReadOnlySpan<byte> data, bool compress) => WriteStream(id, dictEntries, data, compress);
 
     public void Finish(int rootId, int infoId, ReadOnlySpan<byte> documentId, int encryptId = 0)
     {

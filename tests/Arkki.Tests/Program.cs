@@ -1,5 +1,17 @@
 using Arkki.Tests;
 
+if (args is ["--api-docs"])
+{
+    ApiReference.Write();
+    return 0;
+}
+
+if (args is ["--update-docs"])
+{
+    DocSnippets.Update();
+    return 0;
+}
+
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
@@ -18,6 +30,7 @@ Pdf417Tests.Run();
 BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
 ShapingTests.Run();
+FontCoverageTests.Run();
 LayoutTests.Run();
 CanvasPathTests.Run();
 SpanAndBreakTests.Run();
@@ -30,34 +43,53 @@ TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();
 TableFlowTests.Run();
+TableColumnTests.Run();
+TableGroupTests.Run();
 SectionTests.Run();
+LayoutDiagnosticsTests.Run();
 TemplateTests.Run();
+TemplatePartTests.Run();
+ImageFitTests.Run();
 SigningTests.Run();
 VisibleSignatureTests.Run();
 LongTermTests.Run();
+SignatureTrapTests.Run();
 SignedFormFillTests.Run();
+FieldLockTests.Run();
+LaterChangesTests.Run();
+SecurityClaimTests.Run();
 FuzzTests.Run();
+SmallFileTrapTests.Run();
 TemplateFuzzTests.Run();
 ProductionTests.Run();
 ValidationTests.Run();
 ReadmeTests.Run();
+ApiReference.Run();
+DocSnippets.Run();
 PdfDocumentTests.Run();
 PdfA3bTests.Run();
 XmpTests.Run();
 PdfReaderTests.Run();
+ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();
+NavigationTests.Run();
+AnnotationTests.Run();
+ActiveContentTests.Run();
 MergeTests.Run();
 PageGraphicTests.Run();
 StampNameTests.Run();
 TextExtractionTests.Run();
 TextPositionTests.Run();
+TextSearchTests.Run();
 FileSizeTests.Run();
 ImageTests.Run();
 EditingTests.Run();
 FormTests.Run();
 FormChoiceTests.Run();
 FormFlattenTests.Run();
+FormFontTests.Run();
 EncryptionTests.Run();
+WriterTrapTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();

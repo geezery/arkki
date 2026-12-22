@@ -1,8 +1,49 @@
 namespace Arkki.Pdf.Reading;
 
-// What a reader hands out besides pages, text and form fields: attachments, bookmarks, and text with positions.
+// What a reader hands out besides pages, plain text and form fields: the document information, attachments, bookmarks,
+// and text with positions.
 public sealed partial class PdfReader
 {
+    /// <summary>The document information: title, author and the rest, as the file states them.</summary>
+    public PdfInfo Info
+    {
+        get
+        {
+            var info = new PdfInfo();
+            if (Resolve(_trailer.Get("Info")) is not PdfDict d) return info;
+            string? Text(string key) => Resolve(d.Get(key)) is PdfString str ? Internal.PdfSerializer.DecodeText(str.Bytes) : null;
+            info.Title = Text("Title"); info.Author = Text("Author"); info.Subject = Text("Subject");
+            info.Keywords = Text("Keywords"); info.Creator = Text("Creator"); info.Producer = Text("Producer");
+            info.CreationDate = ParseDate(Text("CreationDate"));
+            info.ModificationDate = ParseDate(Text("ModDate"));
+            return info;
+        }
+    }
+
+    /// <summary>The natural language the catalog declares, such as "fi-FI"; null when none.</summary>
+    public string? Language => Resolve(Catalog?.Get("Lang")) is PdfString s ? Internal.PdfSerializer.DecodeText(s.Bytes) : null;
+
+    /// <summary>Parses a PDF date (D:YYYYMMDDHHmmSSOHH'mm'); null when absent or malformed.</summary>
+    internal static DateTimeOffset? ParseDate(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        string t = text.StartsWith("D:", StringComparison.Ordinal) ? text[2..] : text;
+        int Part(int at, int len, int fallback) => t.Length >= at + len && int.TryParse(t.AsSpan(at, len), out int v) ? v : fallback;
+        try
+        {
+            int year = Part(0, 4, -1);
+            if (year < 1) return null;
+            var offset = TimeSpan.Zero;
+            if (t.Length > 14 && t[14] is '+' or '-')
+            {
+                int oh = Part(15, 2, 0), om = t.Length >= 20 ? Part(18, 2, 0) : 0;
+                offset = new TimeSpan(oh, om, 0) * (t[14] == '-' ? -1 : 1);
+            }
+            return new DateTimeOffset(year, Part(4, 2, 1), Part(6, 2, 1), Part(8, 2, 0), Part(10, 2, 0), Part(12, 2, 0), offset);
+        }
+        catch (ArgumentException) { return null; }
+    }
+
     /// <summary>
     /// The files embedded in the document, in the order the file lists them: each with its name, description, MIME
     /// type and relationship to the document. An attachment's bytes are read when its
@@ -40,6 +81,9 @@ public sealed partial class PdfReader
     /// just the found text and its box: for putting a signature field next to "Signature:", say. The text is looked
     /// for inside each run of <see cref="ExtractTextRuns"/>, so it is found when it lies on one line; letters are
     /// compared one by one, with or without regard to case.
+    /// <para>Use this for a short label that is written in one go. For text that the page may draw in several pieces or
+    /// wrap onto the next line, for a whole document, or for whole words, use
+    /// <see cref="SearchText(int, string, PdfTextSearchOptions?)"/>.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
     public IReadOnlyList<PdfTextRun> FindText(int pageIndex, string text, bool ignoreCase = false)

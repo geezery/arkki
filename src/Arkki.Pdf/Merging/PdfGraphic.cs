@@ -186,8 +186,8 @@ public sealed class PdfGraphic
             using var joined = new MemoryStream();
             foreach (PdfStream part in parts)
             {
-                byte[] decoded = StreamDecoder.Decode(part, reader.Resolve);
-                if (joined.Length + decoded.Length > StreamDecoder.MaxDecodedLength)
+                byte[] decoded = reader.Decode(part);
+                if (joined.Length + decoded.Length > ReaderLimits.DecodedStreamBytes)
                     throw new InvalidDataException("The page's content is larger than Arkki reads.");
                 joined.Write(decoded);
                 // Operators must not run together where one stream ends and the next begins.

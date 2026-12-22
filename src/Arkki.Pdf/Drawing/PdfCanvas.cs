@@ -216,6 +216,7 @@ public sealed partial class PdfCanvas
     /// </summary>
     public void Bars(ReadOnlySpan<byte> modules, double x, double y, double moduleWidth, double height)
     {
+        F(x); F(y); F(moduleWidth); F(height);
         double cx = x;
         for (int i = 0; i < modules.Length; i++)
         {
@@ -232,6 +233,8 @@ public sealed partial class PdfCanvas
     /// </summary>
     public void Barcode(Barcodes.BarcodeMatrix matrix, double x, double y, double width, double height)
     {
+        ArgumentNullException.ThrowIfNull(matrix);
+        F(x); F(y); F(width); F(height);
         double mw = width / matrix.Columns, mh = height / matrix.Rows;
         for (int row = 0; row < matrix.Rows; row++)
         {

@@ -1,6 +1,9 @@
 namespace Arkki.Pdf;
 
 /// <summary>An RGB color with components in the 0..1 range.</summary>
+/// <param name="R">Red, from 0 (none) to 1 (full).</param>
+/// <param name="G">Green, from 0 (none) to 1 (full).</param>
+/// <param name="B">Blue, from 0 (none) to 1 (full).</param>
 public readonly record struct Color(double R, double G, double B)
 {
     /// <summary>Black.</summary>

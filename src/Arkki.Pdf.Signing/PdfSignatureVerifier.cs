@@ -5,6 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using Arkki.Pdf.Internal;
 using Arkki.Pdf.Reading;
 using Arkki.Pdf.Signing.Internal;
+using Arkki.Pdf.Signing.Internal.Changes;
 
 namespace Arkki.Pdf.Signing;
 
@@ -17,6 +18,9 @@ namespace Arkki.Pdf.Signing;
 /// </summary>
 public static class PdfSignatureVerifier
 {
+    /// <summary>More signatures than a document has. Each is hashed over most of the file, so thousands of them would take hours.</summary>
+    private const int MaxSignatures = 500;
+
     /// <summary>Verifies with the file's own data only; nothing is fetched.</summary>
     /// <param name="pdf">The signed file.</param>
     /// <param name="trustedRoots">Root certificates to build chains to; null skips the chain check.</param>
@@ -24,29 +28,61 @@ public static class PdfSignatureVerifier
         // Without a revocation client nothing is awaited: the task is already complete.
         VerifyAsync(pdf, new PdfVerificationOptions { TrustedRoots = trustedRoots }).GetAwaiter().GetResult();
 
-    /// <summary>Verifies, fetching revocation information the file lacks when <see cref="PdfVerificationOptions.Revocation"/> is set.</summary>
+    /// <summary>
+    /// Verifies, fetching revocation information the file lacks when <see cref="PdfVerificationOptions.Revocation"/> is
+    /// set. What it finds wrong with a signature is in the result, not an exception.
+    /// </summary>
+    /// <param name="pdf">The signed file.</param>
+    /// <param name="options">The trusted roots, more issuer certificates, and where revocation information comes from.</param>
+    /// <param name="cancellationToken">Cancels the fetching.</param>
+    /// <returns>One result for each signature and document timestamp; empty when the file has none.</returns>
     public static async Task<IReadOnlyList<PdfSignatureInfo>> VerifyAsync(byte[] pdf, PdfVerificationOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(options);
         var reader = PdfReader.Open(pdf);
         Dss dss = Dss.Read(reader);
-        var checkedSignatures = new List<(PdfSignatureInfo Info, long End)>();
+        var checkedSignatures = new List<Checked>();
+        var dictionaries = new List<PdfDict>();
         foreach (var (name, field, sig) in SignatureFields.Find(reader))
-            checkedSignatures.Add(await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false));
+        {
+            checkedSignatures.Add(checkedSignatures.Count < MaxSignatures
+                ? await CheckAsync(reader, pdf, name, field, sig, dss, options, cancellationToken).ConfigureAwait(false)
+                : new Checked(new PdfSignatureInfo { FieldName = name, Problem = $"The file has more signatures than the {MaxSignatures} that are checked." }, 0));
+            dictionaries.Add(sig);
+        }
+        JudgeLaterChanges(reader, pdf, checkedSignatures, dictionaries);
 
-        // B-LTA: a valid document timestamp made after the signature protects it and its validation data.
+        // B-LTA: a valid document timestamp made after the signature protects it and the validation data that was there by then.
+        var dataBefore = new Dictionary<long, RevocationData>();
+        RevocationData DataBefore(long end) => dataBefore.TryGetValue(end, out RevocationData? known) ? known : dataBefore[end] = dss.ToRevocationData(end);
         var result = new List<PdfSignatureInfo>(checkedSignatures.Count);
-        foreach (var (info, end) in checkedSignatures)
+        foreach (var (info, end, isGood) in checkedSignatures)
         {
             bool archived = info.Level == PadesLevel.BaselineLT
-                && checkedSignatures.Any(t => t.Info.IsDocumentTimestamp && t.Info.IsIntact && t.End > end);
+                && checkedSignatures.Any(t => t.Info.IsDocumentTimestamp && t.Info.IsIntact && t.End > end && isGood!(DataBefore(t.End)));
             result.Add(archived ? info with { Level = PadesLevel.BaselineLTA } : info);
         }
         return result;
     }
 
-    private static async Task<(PdfSignatureInfo Info, long End)> CheckAsync(PdfReader reader, byte[] pdf, string name, PdfDict field, PdfDict sig,
+    /// <summary>A signature, where what it covers ends, and whether given revocation information says its certificates were good.</summary>
+    private readonly record struct Checked(PdfSignatureInfo Info, long End, Func<RevocationData, bool>? IsGood = null);
+
+    /// <summary>What followed each signature that holds. One that does not says nothing about any version of the file.</summary>
+    private static void JudgeLaterChanges(PdfReader reader, byte[] pdf, List<Checked> signatures, List<PdfDict> dictionaries)
+    {
+        var changes = new LaterChanges(reader, pdf);
+        for (int i = 0; i < signatures.Count; i++)
+        {
+            var (info, end, _) = signatures[i];
+            var (verdict, problems) = info.IsIntact ? changes.After(info.FieldName, dictionaries[i], end)
+                : (PdfLaterChanges.Unknown, ["The signature is not intact, so what it was made for is not known."]);
+            signatures[i] = signatures[i] with { Info = info with { LaterChanges = verdict, LaterChangeProblems = problems } };
+        }
+    }
+
+    private static async Task<Checked> CheckAsync(PdfReader reader, byte[] pdf, string name, PdfDict field, PdfDict sig,
         Dss dss, PdfVerificationOptions options, CancellationToken ct)
     {
         string? Text(string key) => reader.Resolve(sig.Get(key)) is PdfString s ? PdfSerializer.DecodeText(s.Bytes) : null;
@@ -63,7 +99,7 @@ public static class PdfSignatureVerifier
             IsVisible = IsVisible(reader, field),
             Certification = Certification(reader, sig),
         };
-        (PdfSignatureInfo, long) Fail(string problem, long end = 0) => (info with { Problem = problem }, end);
+        Checked Fail(string problem, long end = 0) => new(info with { Problem = problem }, end);
 
         if (reader.Resolve(sig.Get("ByteRange")) is not PdfArray { Items.Count: 4 } br || br.Items.Any(v => v is not PdfNumber))
             return Fail("The signature has no valid /ByteRange.");
@@ -74,6 +110,9 @@ public static class PdfSignatureVerifier
             return Fail("The /ByteRange gap is not exactly the /Contents string.");
         long end = range[2] + range[3];
         if (reader.Resolve(sig.Get("Contents")) is not PdfString contents) return Fail("The signature has no /Contents.", end);
+        // The only bytes no signature covers: whatever else stood there could be anything, other pages included.
+        if (!IsHexOf(pdf.AsSpan((int)range[1], (int)(range[2] - range[1])), contents.Bytes))
+            return Fail("The /ByteRange leaves out more than the /Contents string.", end);
         info = info with { CoversWholeDocument = end == pdf.Length };
         if (!docTimestamp && info.SubFilter is not ("ETSI.CAdES.detached" or "adbe.pkcs7.detached"))
             return Fail($"Sub-filter '{info.SubFilter}' is not supported.", end);
@@ -133,36 +172,20 @@ public static class PdfSignatureVerifier
             return Fail("The signature does not match the signed bytes: " + e.Message, end);
         }
 
-        DateTimeOffset at = info.TimestampTime ?? info.ClaimedSigningTime ?? DateTimeOffset.UtcNow;
-        bool proven = info.TimestampTime is not null;
+        // Anyone can make an authority that gives any time: with roots to check against, only a trusted one's time is proof.
+        bool proven = info.TimestampTime is { } stampedAt && (docTimestamp ? cert : authority) is { } stamper
+            && (options.TrustedRoots is null || IsTrusted(stamper, options.TrustedRoots, pool, stampedAt, out _));
+        DateTimeOffset at = (proven || docTimestamp ? info.TimestampTime : null) ?? info.ClaimedSigningTime ?? DateTimeOffset.UtcNow;
         if (options.TrustedRoots is not null && cert is not null)
         {
-            using var chain = new X509Chain();
-            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-            chain.ChainPolicy.CustomTrustStore.AddRange(options.TrustedRoots);
-            foreach (X509Certificate2 extra in pool) chain.ChainPolicy.ExtraStore.Add(extra);
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // revocation is checked below, with the file's own data
-            chain.ChainPolicy.DisableCertificateDownloads = true;
-            chain.ChainPolicy.VerificationTime = at.UtcDateTime;
-            // A damaged certificate in the file can make the platform's chain builder throw instead of answering.
-            bool trusted;
-            string reason;
-            try
-            {
-                trusted = chain.Build(cert);
-                reason = string.Join("; ", chain.ChainStatus.Select(s => s.StatusInformation.Trim()));
-            }
-            catch (Exception e) when (e is CryptographicException or ArgumentException)
-            {
-                trusted = false;
-                reason = e.Message;
-            }
+            bool trusted = IsTrusted(cert, options.TrustedRoots, pool, at, out string reason);
             info = info with { ChainTrusted = trusted };
             if (!trusted) info = info with { Problem = "The certificate does not chain to a trusted root: " + reason };
         }
 
         // Revocation: first with what the file carries, which is what makes a signature long-term; then with what can be fetched.
         PdfRevocationStatus embedded = PdfRevocationStatus.NotChecked;
+        Func<RevocationData, bool>? isGood = null;
         if (cert is not null)
         {
             RevocationData data = dss.ToRevocationData();
@@ -172,6 +195,7 @@ public static class PdfSignatureVerifier
 
             (PdfRevocationStatus status, string? problem) = Revocation(paths, data, at, proven);
             embedded = status;
+            isGood = known => Revocation(paths, known, at, proven).Status == PdfRevocationStatus.Good;
             if (options.Revocation is not null && status is PdfRevocationStatus.NotChecked or PdfRevocationStatus.Unknown)
             {
                 foreach (var path in paths) await FetchAsync(options.Revocation, path, data, ct).ConfigureAwait(false);
@@ -181,13 +205,52 @@ public static class PdfSignatureVerifier
             if (status == PdfRevocationStatus.Revoked) info = info with { Problem = problem };
         }
 
-        if (docTimestamp) return (info, end);
+        if (docTimestamp) return new Checked(info, end);
         bool baseline = info.SubFilter == "ETSI.CAdES.detached" && info.HasSigningCertificateV2 && !info.HasSigningTimeAttribute;
         PadesLevel level = !baseline ? PadesLevel.None
             : !info.TimestampValid ? PadesLevel.BaselineB
             : embedded != PdfRevocationStatus.Good ? PadesLevel.BaselineT
             : PadesLevel.BaselineLT;
-        return (info with { Level = level }, end);
+        return new Checked(info with { Level = level }, end, isGood);
+    }
+
+    /// <summary>True when the bytes are one hex string, brackets included, that holds this value and nothing else.</summary>
+    private static bool IsHexOf(ReadOnlySpan<byte> text, ReadOnlySpan<byte> value)
+    {
+        int digits = 0;
+        foreach (byte b in text[1..^1])
+        {
+            if (PdfParser.IsWhite(b)) continue;
+            if (!char.IsAsciiHexDigit((char)b) || digits / 2 >= value.Length) return false;
+            int digit = digits % 2 == 0 ? value[digits / 2] >> 4 : value[digits / 2] & 15;
+            if ("0123456789abcdef"[digit] != (b | 0x20)) return false;
+            digits++;
+        }
+        return (digits + 1) / 2 == value.Length;
+    }
+
+    /// <summary>Whether a certificate chains to one of the roots at a moment, and why not. Revocation is checked apart, with the file's own data.</summary>
+    private static bool IsTrusted(X509Certificate2 certificate, X509Certificate2Collection roots, List<X509Certificate2> pool, DateTimeOffset at, out string reason)
+    {
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.CustomTrustStore.AddRange(roots);
+        foreach (X509Certificate2 extra in pool) chain.ChainPolicy.ExtraStore.Add(extra);
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.ChainPolicy.VerificationTime = at.UtcDateTime;
+        // A damaged certificate in the file can make the platform's chain builder throw instead of answering.
+        try
+        {
+            bool trusted = chain.Build(certificate);
+            reason = string.Join("; ", chain.ChainStatus.Select(s => s.StatusInformation.Trim()));
+            return trusted;
+        }
+        catch (Exception e) when (e is CryptographicException or ArgumentException)
+        {
+            reason = e.Message;
+            return false;
+        }
     }
 
     /// <summary>The status of every certificate on the paths below their roots, as one answer.</summary>

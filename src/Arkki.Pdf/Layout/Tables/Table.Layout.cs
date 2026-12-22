@@ -7,14 +7,14 @@ public sealed partial class Table
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
-        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
+        double[] widths = ColumnWidths(width);
         var rows = new List<RowLayout>();
         double y = 0;
         int group = 0;
 
         if (Header is not null)
         {
-            RowLayout? header = FixedRow(Header, EffectiveHeaderStyle, widths, height, group++);
+            RowLayout? header = FixedRow(Header, EffectiveHeaderStyle, widths, height, group++, decimals: false);
             if (header is null) return LayoutResult.None(this);
             rows.Add(header);
             y = header.Height;
@@ -33,6 +33,16 @@ public sealed partial class Table
             openingAt = rows.Count;
             rows.Add(opening);
             y += opening.Height;
+        }
+        // A group that goes on from the page before is named again at the top of this part.
+        if (ContinuedGroup(_start) is { } continuing)
+        {
+            RowLayout? named = FitRow(continuing.Continued, EffectiveStyle(continuing.Style), widths, height - y, double.PositiveInfinity, group++,
+                continuing.Style?.VerticalAlign ?? VerticalAlign);
+            if (named is null) return LayoutResult.None(this);
+            named.Y = y;
+            rows.Add(named);
+            y += named.Height;
         }
         int fixedRows = rows.Count;
         double top = y;
@@ -106,7 +116,8 @@ public sealed partial class Table
         }
 
         Cell[]? head = null;
-        bool headStarted = false;
+        bool headStarted = false, keptBack = false;
+        double roomAtBreak = room - y;
         if (index < _rows.Count)
         {
             int end = BandEnd(index);
@@ -129,7 +140,7 @@ public sealed partial class Table
                 // Rows that keep with the next ones move to the next page together with them, whole bands at a time.
                 int keep = index;
                 for (int j = index - 1; j >= _start; j--)
-                    if (j < keep && j + (_rows[j].Style?.KeepWithNext ?? 0) >= keep) keep = rows[fixedRows + (j - _start)].BandStart;
+                    if (j < keep && j + KeepCount(j) >= keep) keep = rows[fixedRows + (j - _start)].BandStart;
                 // On an empty page that would move every row and leave the same problem for the next page:
                 // the rows stay, and keeping them with the next ones is given up.
                 bool emptyPage = !double.IsPositiveInfinity(page) && height >= page - 0.001;
@@ -137,6 +148,7 @@ public sealed partial class Table
                 {
                     rows.RemoveRange(fixedRows + (keep - _start), index - keep);
                     index = keep;
+                    keptBack = true;
                     y = rows.Count > 0 ? rows[^1].Y + rows[^1].Height : 0;
                 }
             }
@@ -160,9 +172,88 @@ public sealed partial class Table
         }
 
         var fragment = new TableFragment(this, rows, width, y);
-        return last
-            ? LayoutResult.Full(fragment)
-            : new LayoutResult(LayoutStatus.Partial, fragment, new Table(this, index, head, headStarted));
+        if (last) return LayoutResult.Full(fragment);
+        var next = new Table(this, index, head, headStarted);
+        PageBreakKind kind = head is not null ? PageBreakKind.Split : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
+        double? needed = kind == PageBreakKind.MovedWhole && !HasSpans(index)
+            ? FitRow(CellsOf(index), StyleOf(index), widths, double.PositiveInfinity, bodyPage, 0, AlignOf(index))?.Height : null;
+        next.Note = new BreakNote(kind, $"in {BreakNote.Describe(this)}", this, Math.Max(0, roomAtBreak), width, page)
+            { Name = $"row {index + 1} of {_rows.Count}", Needed = needed };
+        return new LayoutResult(LayoutStatus.Partial, fragment, next);
+    }
+
+    /// <summary>
+    /// The columns' widths for a table <paramref name="width"/> wide. Automatic columns are measured once over every
+    /// row and the header, so the widths stay the same on every page the table takes.
+    /// </summary>
+    private double[] ColumnWidths(double width)
+    {
+        if (!Columns.Any(c => c.Width.IsAuto)) return Len.Resolve(Columns.Select(c => c.Width).ToList(), width);
+        AutoWidths cache = _auto;
+        if (cache.Width == width && cache.Rows == _rows.Count && cache.Padding == CellPaddingX && ReferenceEquals(cache.Header, Header)
+            && cache.Widths is { } known) return known;
+        double[] natural = NaturalColumns(c => c.Width.IsAuto);
+        double[] widths = Len.Resolve(Columns.Select(c => c.Width).ToList(), width, i => natural[i]);
+        (cache.Width, cache.Rows, cache.Padding, cache.Header, cache.Widths) = (width, _rows.Count, CellPaddingX, Header, widths);
+        return widths;
+    }
+
+    /// <summary>
+    /// The table as wide as its content wants, for an automatic column or cell it sits in: fixed columns at their width,
+    /// the others at their widest cell, held between their limits.
+    /// </summary>
+    internal override double NaturalWidth
+    {
+        get
+        {
+            double[] natural = NaturalColumns(_ => true);
+            double sum = 0;
+            for (int i = 0; i < Columns.Count; i++)
+            {
+                Len w = Columns[i].Width;
+                sum += w.IsStar || w.IsAuto ? Math.Clamp(natural[i], w.Min, Math.Max(w.Min, w.Max)) : w.Value;
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>The widest content of each column <paramref name="which"/> picks, padding included; zero for the others.</summary>
+    private double[] NaturalColumns(Func<TableColumn, bool> which)
+    {
+        var natural = new double[Columns.Count];
+        void Measure(Cell cell)
+        {
+            if (cell.Columns != 1 || !which(Columns[cell.Column])) return;
+            natural[cell.Column] = Math.Max(natural[cell.Column], cell.Content.NaturalWidth + 2 * CellPaddingX);
+        }
+        void MeasureRow(Element[]? cells)
+        {
+            if (cells is null) return;
+            Cell[] placed = Place(cells, null, exact: false);
+            Decimals(placed, register: false);
+            foreach (Cell cell in placed) Measure(cell);
+        }
+        MeasureRow(Header);
+        foreach (BodyRow row in _rows)
+        {
+            foreach (Cell cell in row.Cells) Measure(cell);
+            if (row.IsGroupHeader && !ReferenceEquals(row.Group!.Continued, row.Cells)) foreach (Cell cell in row.Group.Continued) Measure(cell);
+        }
+        // A total carried forward is often wider than the amounts it adds up: the rows between pages count too, as the
+        // functions give them for a part in the middle of the table and for its last part.
+        MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, false)));
+        MeasureRow(Footer?.Invoke(new TablePart(0, _rows.Count, true)));
+        MeasureRow(Opening?.Invoke(new TablePart(_rows.Count, _rows.Count, false)));
+        return natural;
+    }
+
+    /// <summary>The automatic column widths last worked out, shared by the parts of a table on later pages.</summary>
+    private sealed class AutoWidths
+    {
+        public double Width = double.NaN, Padding = double.NaN;
+        public int Rows = -1;
+        public Element[]? Header;
+        public double[]? Widths;
     }
 
     private Cell[] CellsOf(int row) => row == _start && _head is not null ? _head : _rows[row].Cells;
@@ -196,8 +287,12 @@ public sealed partial class Table
     }
 
     /// <summary>A header, opening or footer row: laid out whole, with no cells spanning rows.</summary>
-    private RowLayout? FixedRow(Element[] cells, RowStyle style, double[] widths, double available, int group) =>
-        FitRow(Place(cells, null, exact: false), style, widths, available, double.PositiveInfinity, group, style.VerticalAlign ?? VerticalAlign);
+    private RowLayout? FixedRow(Element[] cells, RowStyle style, double[] widths, double available, int group, bool decimals = true)
+    {
+        Cell[] placed = Place(cells, null, exact: false);
+        if (decimals) Decimals(placed, register: false);
+        return FitRow(placed, style, widths, available, double.PositiveInfinity, group, style.VerticalAlign ?? VerticalAlign);
+    }
 
     /// <summary>Lays out one row that no cell joins to another; null when it does not fit whole.</summary>
     private RowLayout? FitRow(Cell[] cells, RowStyle style, double[] widths, double available, double bodyPage, int group, VAlign align)

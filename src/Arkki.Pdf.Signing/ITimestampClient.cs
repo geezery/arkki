@@ -28,7 +28,10 @@ public sealed class HttpTimestampClient : ITimestampClient
         _url = url;
     }
 
-    /// <inheritdoc />
+    /// <summary>Posts the request to the authority and returns its answer, both in DER. The signer checks the answer.</summary>
+    /// <param name="timestampRequest">The TimeStampReq to send.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <exception cref="HttpRequestException">The authority could not be reached, or answered with an error.</exception>
     public async Task<byte[]> RequestAsync(byte[] timestampRequest, CancellationToken cancellationToken = default)
     {
         using var content = new ByteArrayContent(timestampRequest);

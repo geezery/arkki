@@ -11,12 +11,13 @@ internal static class SignatureFields
     public static List<(string Name, PdfDict Field, PdfDict Signature)> Find(PdfReader reader)
     {
         var found = new List<(string, PdfDict, PdfDict)>();
+        long work = 0;
         if (reader.Resolve(reader.AcroForm?.Get("Fields")) is PdfArray fields)
-            Collect(reader, fields, "", null, new HashSet<int>(), 0, found);
+            Collect(reader, fields, "", null, new HashSet<int>(), ref work, 0, found);
         return found;
     }
 
-    private static void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> seen, int depth,
+    private static void Collect(PdfReader reader, PdfArray kids, string prefix, string? inheritedType, HashSet<int> seen, ref long work, int depth,
         List<(string, PdfDict, PdfDict)> found)
     {
         if (depth > 32) return;
@@ -25,10 +26,13 @@ internal static class SignatureFields
             if (item is PdfRef r && !seen.Add(r.Number)) continue;
             if (reader.Resolve(item) is not PdfDict field) continue;
             string? partial = reader.Resolve(field.Get("T")) is PdfString t ? PdfSerializer.DecodeText(t.Bytes) : null;
+            // A list of children may be its own grandchild, and a name of a million characters be taken over by thousands.
+            work += partial is null ? 1 : 1 + prefix.Length + partial.Length;
+            if (work > ReaderLimits.FieldWork) throw new InvalidDataException("The form's fields share too much between them.");
             string name = partial is null ? prefix : prefix.Length == 0 ? partial : prefix + "." + partial;
             string? type = reader.Resolve(field.Get("FT")) is PdfName ft ? ft.Encoded : inheritedType;
             if (type == "Sig" && reader.Resolve(field.Get("V")) is PdfDict sig) found.Add((name, field, sig));
-            if (reader.Resolve(field.Get("Kids")) is PdfArray children) Collect(reader, children, name, type, seen, depth + 1, found);
+            if (reader.Resolve(field.Get("Kids")) is PdfArray children) Collect(reader, children, name, type, seen, ref work, depth + 1, found);
         }
     }
 
@@ -47,8 +51,8 @@ internal sealed class Dss
     private const int MaxItems = 2000;
 
     public List<X509Certificate2> Certificates { get; } = [];
-    public List<byte[]> Crls { get; } = [];
-    public List<byte[]> Ocsps { get; } = [];
+    public List<(byte[] Data, long Offset)> Crls { get; } = [];
+    public List<(byte[] Data, long Offset)> Ocsps { get; } = [];
 
     /// <summary>The references the store already lists, kept when it is extended.</summary>
     public List<PdfValue> CertificateRefs { get; } = [];
@@ -59,36 +63,39 @@ internal sealed class Dss
     {
         var dss = new Dss();
         if (reader.Resolve(reader.Catalog?.Get("DSS")) is not PdfDict dict) return dss;
-        foreach (var (item, data) in Streams(reader, dict, "Certs", dss.CertificateRefs))
+        foreach (var (data, _) in Streams(reader, dict, "Certs", dss.CertificateRefs))
         {
             try { dss.Certificates.Add(X509CertificateLoader.LoadCertificate(data)); }
             catch (CryptographicException) { }
-            _ = item;
         }
-        foreach (var (_, data) in Streams(reader, dict, "CRLs", dss.CrlRefs)) dss.Crls.Add(data);
-        foreach (var (_, data) in Streams(reader, dict, "OCSPs", dss.OcspRefs)) dss.Ocsps.Add(data);
+        dss.Crls.AddRange(Streams(reader, dict, "CRLs", dss.CrlRefs));
+        dss.Ocsps.AddRange(Streams(reader, dict, "OCSPs", dss.OcspRefs));
         return dss;
     }
 
-    private static IEnumerable<(PdfValue Item, byte[] Data)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
+    /// <summary>The streams a list of the store names, and where in the file each one is.</summary>
+    private static IEnumerable<(byte[] Data, long Offset)> Streams(PdfReader reader, PdfDict dss, string key, List<PdfValue> refs)
     {
         if (reader.Resolve(dss.Get(key)) is not PdfArray array) yield break;
+        var seen = new HashSet<int>();
         foreach (PdfValue item in array.Items.Take(MaxItems))
         {
+            if (item is PdfRef named && !seen.Add(named.Number)) continue;
             refs.Add(item);
             if (reader.Resolve(item) is not PdfStream stream) continue;
             byte[]? data = null;
-            try { data = StreamDecoder.Decode(stream, reader.Resolve); }
-            catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
-            if (data is not null) yield return (item, data);
+            try { data = reader.Decode(stream); }
+            catch (Exception e) when (e is InvalidDataException or NotSupportedException && !ReaderLimit.IsLimit(e)) { }
+            if (data is not null) yield return (data, item is PdfRef r ? reader.EntryOf(r.Number).Offset : 0);
         }
     }
 
-    public RevocationData ToRevocationData()
+    /// <summary>The store's lists and responses, or only those in the first <paramref name="end"/> bytes of the file.</summary>
+    public RevocationData ToRevocationData(long end = long.MaxValue)
     {
         var data = new RevocationData();
-        foreach (byte[] crl in Crls) data.AddCrl(crl);
-        foreach (byte[] ocsp in Ocsps) data.AddOcsp(ocsp);
+        foreach (var (crl, offset) in Crls) if (offset < end) data.AddCrl(crl);
+        foreach (var (ocsp, offset) in Ocsps) if (offset < end) data.AddOcsp(ocsp);
         return data;
     }
 }

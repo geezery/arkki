@@ -1,0 +1,242 @@
+# Security model
+
+What Arkki trusts, what it does not, every limit it has, and what a signature does and
+does not prove. How to report a problem is in
+[SECURITY.md](https://github.com/geezery/arkki/blob/main/SECURITY.md).
+
+## What is not trusted
+
+| Input | Treated as | Ends in |
+|---|---|---|
+| A PDF file, signed or not | Hostile | `InvalidDataException`, `PdfPasswordException` or `NotSupportedException` |
+| A font file | Hostile | `InvalidDataException` or `NotSupportedException` |
+| A PNG or JPEG picture | Hostile | `InvalidDataException` or `NotSupportedException` |
+| A JSON template and its data | Hostile | `InvalidDataException`, which names the place in the template |
+| Certificates, revocation lists, OCSP responses and timestamps in a PDF | Hostile | A verdict in `PdfSignatureInfo` |
+| What your code passes: numbers, names, options | A mistake, if wrong | `ArgumentException` and its kin, at once |
+| The callbacks and clients you give (`Draw`, `IExternalSigner`, `IRevocationClient`) | Yours | Their exceptions reach you |
+
+Text that comes out of a file is still the file's: titles, authors, addresses, names of
+attachments. Escape it before you put it in a web page, and never use an attachment's name as a
+path.
+
+## What the library never does
+
+- **No files.** `Arkki.Pdf` works on the bytes and streams you hand it. It does not look
+  for fonts on the machine.
+- **No network.** Only two classes call out, both in `Arkki.Pdf.Signing`, both only when
+  you make one and hand it your own `HttpClient`: `HttpTimestampClient` and
+  `HttpRevocationClient`. Verifying with `Verify` fetches nothing.
+- **No scripts.** JavaScript, launch actions and form calculations in a file are never
+  run. `GetActiveContent` reports them.
+- **No native code**, no `unsafe` code and no calls into the system's libraries by the
+  library's own code. .NET's cryptography uses the operating system's.
+- **No hidden clock in documents.** The one time a saved document takes from the clock is
+  its creation date, when you leave `Info.CreationDate` unset. A signature takes its
+  claimed time so when `SigningTime` is unset.
+- **No settings from the machine.** Language and region do not change the output.
+- **No logging and no telemetry.**
+
+Set the creation date and the same input gives the same bytes everywhere. There are two
+exceptions, because their security needs chance: an encrypted file, and a signature with an
+elliptic-curve key or a timestamp.
+
+## Limits
+
+They are far above any real document. Those marked "can be tightened" are properties of
+`PdfReaderOptions`; see [[Reading]] for values that suit a web service.
+
+### PDF files
+
+| What | Limit | Over it | Where |
+|---|---|---|---|
+| One stream, decoded | 256 MB, can be tightened | Refused | `Reading/ReaderLimits.cs` |
+| All streams, decoded | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
+| Objects, pages | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
+| Objects in a cross-reference | 10 000 000 | Refused | `Reading/ReaderLimits.cs` |
+| Arrays and dictionaries inside one another | 256, can be tightened | Refused | `Reading/ReaderLimits.cs` |
+| Characters on a page | 4 000 000, can be tightened | Refused | `Reading/ReaderLimits.cs` |
+| Depth of the page tree | 64 | Left out | `Reading/ReaderLimits.cs` |
+| Name and number trees: entries, depth | 1 000 000, 32 | Left out | `Reading/ReaderLimits.cs` |
+| Bookmarks: count, depth | 200 000, 64 | Left out | `Reading/ReaderLimits.cs` |
+| Annotations on a page | 100 000 | Left out | `Reading/ReaderLimits.cs` |
+| Form fields: depth, options of one field | 32, 100 000 | Left out | `Reading/ReaderLimits.cs` |
+| Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
+| Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
+| Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
+| Field names in one signature's lock | 100 000 | Left out | `Forms/FormLocks.cs` |
+
+### Fonts, pictures and templates
+
+| What | Limit | Over it | Where |
+|---|---|---|---|
+| Work in one layout table of a font (kerning, ligatures) | 4 000 000 entries | Refused | `Fonts/TableReader.cs` |
+| Pixels a PNG claims | What its data can hold: about 1 100 bytes of pixels for each byte of data | Refused before memory is taken | `Images/PdfImage.Png.cs` |
+| A page's side | 14 400 points (5.08 m) | Refused | `Document/PdfPage.cs` |
+| A template's JSON | 4 MiB | Refused | `Layout/Templates/DocumentTemplate.cs` |
+| Elements inside one another in a template | 64 | Refused | `Layout/Templates/TemplateScope.cs` |
+| Elements, rows and repeated items in one document | 250 000 | Refused | `Layout/Templates/TemplateScope.cs` |
+| Characters after the placeholders are filled | 16 000 000 | Refused | `Layout/Templates/TemplateScope.cs` |
+| A length in a template | 100 000 points | Refused | `Layout/Templates/TemplateNode.cs` |
+
+A small PNG can still ask for a thousand times its size in memory. Limit the size of
+pictures you take from strangers.
+
+### Signatures
+
+| What | Limit | Over it | Where |
+|---|---|---|---|
+| Signatures checked in one file | 500 | Listed with `IsIntact` false | `PdfSignatureVerifier.cs` |
+| Bytes of a file's versions: read to judge updates, opened to find each signature | 64 MB, 1 GB | `LaterChanges` is `Unknown` | `Internal/Changes/LaterChanges.cs` |
+| Updates after the first signature | 500 | `LaterChanges` is `Unknown` | `Internal/Changes/RevisionChain.cs` |
+| Updates times objects | 5 000 000 | `Unknown` | `Internal/Changes/RevisionChain.cs` |
+| Steps in judging one update | 3 000 000 | `Unknown` | `Internal/Changes/UpdateJudge.cs` |
+| Certificates, lists and responses, of each kind, in the file | 2 000 | Left out | `Internal/SignatureStore.cs` |
+
+## Process files from the internet
+
+1. Limit the size of the upload before you read it.
+2. Open it with limits, and check it for active content.
+3. Catch the three exceptions around everything you do with the file, not only `Open`.
+4. Run it where a mistake is cheap: with a limit on memory and time for the process or
+   the container. Reading cannot be cancelled halfway, so a time limit has to come from
+   outside.
+5. Do not serve the file back from the address of your own application without
+   `Content-Disposition: attachment`.
+
+<!-- snippet: security-upload -->
+```csharp
+// The answer is the text, or the reason for turning the file away.
+static (string? Text, string? Refused) ReadUpload(Stream upload)
+{
+    // Never read an upload to its end before you know its size: 20 MB is plenty for a document.
+    const int MaxFile = 20 * 1024 * 1024;
+    var file = new MemoryStream();
+    var buffer = new byte[81920];
+    for (int n; (n = upload.Read(buffer)) > 0;)
+    {
+        if (file.Length + n > MaxFile) return (null, "The file is too large.");
+        file.Write(buffer, 0, n);
+    }
+    file.Position = 0;
+    try
+    {
+        PdfReader reader = PdfReader.Open(file, new PdfReaderOptions
+        {
+            MaxPages = 500,
+            MaxObjects = 200_000,
+            MaxDecodedStreamBytes = 32 * 1024 * 1024,
+            MaxTotalDecodedBytes = 256L * 1024 * 1024,
+            MaxNestingDepth = 64,
+            MaxCharactersPerPage = 200_000,
+        });
+        PdfActiveContent active = reader.GetActiveContent();
+        if (!active.IsComplete || active.HasJavaScript || active.HasLaunchActions || active.HasEmbeddedFiles)
+            return (null, "The file holds more than pages.");
+        return (reader.ExtractText(), null);
+    }
+    catch (PdfPasswordException) { return (null, "The file needs a password."); }
+    catch (InvalidDataException) { return (null, "The file is damaged or too heavy."); }
+    catch (NotSupportedException) { return (null, "The file uses something that is not read here."); }
+}
+```
+
+To keep nothing of the file but its pages, import them into a new document with
+`PdfDocument.Merge([bytes])`: bookmarks, attachments and document scripts are left
+behind. Annotations come along with their pages, and so do the actions in them: run
+`GetActiveContent` on the result.
+
+### Verify signatures from strangers
+
+A certificate names the addresses to ask about revocation, and whoever made the file chose
+the certificate. A server that follows them can be made to call addresses inside its own
+network. Let it reach the authorities you know and nothing else:
+
+<!-- snippet: security-http-handler -->
+```csharp
+/// <summary>Lets requests through to the named hosts only, whatever address a certificate gives.</summary>
+sealed class OnlyHosts(params string[] hosts) : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        hosts.Contains(request.RequestUri!.Host, StringComparer.OrdinalIgnoreCase)
+            ? base.SendAsync(request, cancellationToken)
+            : throw new HttpRequestException($"{request.RequestUri.Host} is not a host this service calls.");
+}
+```
+
+<!-- snippet: security-http -->
+```csharp
+var http = new HttpClient(new OnlyHosts("ocsp.example-ca.com", "crl.example-ca.com"))
+{
+    Timeout = TimeSpan.FromSeconds(10),
+    MaxResponseContentBufferSize = 10 * 1024 * 1024,         // the largest answer it takes in
+};
+var revocation = new HttpRevocationClient(http);
+```
+
+A host that is not on the list counts as one that does not answer. `Revocation` is then
+`NotChecked` when nothing was learned about any certificate, and `Unknown` when something was
+learned about some: neither is `Good`. A timeout ends the call with `OperationCanceledException`.
+
+## Encryption
+
+| Scheme | Arkki writes | Arkki reads | Strength |
+|---|---|---|---|
+| AES-256, revision 6 (PDF 2.0) | Yes, the only one | Yes | As good as the password |
+| AES-256, revision 5 (an Adobe extension) | No | Yes | Its password check is fast, so passwords can be guessed quickly |
+| AES-128 | No | Yes | The key is made with MD5; guessing passwords is fast |
+| RC4, 128 bits | No | Yes | RC4 is broken by design: do not rely on it |
+| RC4, 40 bits | No | Yes | None: every key can be tried |
+
+RC4 is read because old files exist. To bring one up to date, open it and save it with a
+new `PdfEncryption`; [[Cookbook Existing Files]] has the recipe.
+
+- **A password is all there is.** Whoever has the file can guess offline for as long as
+  they like. Use a long random one, and send it another way than the file.
+- **Permissions are a request.** A file that opens without a password but forbids
+  printing or copying can be read by any program, Arkki included; only polite viewers obey.
+- **Encryption does not show changes.** PDF encryption hides the content but does not
+  protect it from being altered. That is what a signature is for.
+- **Some things stay visible** without the password: the number and sizes of the pages, and
+  how the file is built.
+
+## What a signature proves
+
+`PdfSignatureVerifier` answers separate questions. A signature is worth trusting when all
+the answers are good:
+
+| Question | Answer | Without it |
+|---|---|---|
+| Are the signed bytes unchanged? | `IsIntact` | Nothing else means anything |
+| Is what I see what was signed? | `LaterChanges` is `None` or `Permitted` | Pages may have been swapped after signing |
+| Who signed? | `ChainTrusted` is true for the roots *you* gave, and `Certificate` is whom you expect | Anyone can make a certificate in any name |
+| Had the certificate been revoked? | `Revocation` is `Good` | A stolen key may have signed |
+| When? | `TimestampValid`, `TimestampTime` | `ClaimedSigningTime` is only what the signer's computer said |
+| Are all the signatures there? | You look for each by its `FieldName` | One that was taken out of the form is not listed |
+
+What verification does **not** prove:
+
+- **That the signer read or understood the document**, or was allowed to sign it.
+- **That a box on the page is a signature.** Anyone can draw one. The page's picture and
+  the signature are separate things.
+- **That the document looks the same everywhere.** A signed file can hold scripts, or
+  fonts it does not embed: check a file for active content before you sign it.
+- **That permitted changes are harmless.** A comment or a new signature's picture may
+  cover text.
+- **That `SignerName`, `Reason` or `Location` are true.** They are what the signer wrote.
+- **How fresh the revocation information is**, or what policy the certificate was issued
+  under. Arkki does not judge these.
+- **Legal validity.** Whether a signature is, say, a qualified one under eIDAS depends on
+  the certificate and the device, which the file's bytes alone do not settle.
+
+The rules for later changes, and how they differ from other verifiers', are in
+[[Encryption and Signing]].
+
+## How this is tested
+
+- Every run of the tests mutates every sample file, fonts, pictures and templates in
+  thousands of ways, and checks that each ends in a result or a documented exception.
+- Traps made by hand: decompression bombs, reference cycles, huge counts, deep nesting,
+  objects used in two roles, and files prepared before signing so that an innocent change
+  afterwards would show something else.
+- What Arkki writes is checked in CI with qpdf, poppler, pypdf and pyHanko.

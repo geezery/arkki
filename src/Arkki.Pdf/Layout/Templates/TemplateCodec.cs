@@ -25,7 +25,7 @@ internal static partial class TemplateCodec
     private static readonly (string, QrErrorCorrection)[] QrLevels =
         [("L", QrErrorCorrection.L), ("M", QrErrorCorrection.M), ("Q", QrErrorCorrection.Q), ("H", QrErrorCorrection.H)];
 
-    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode";
+    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode, part";
 
     /// <summary>
     /// Reads the element a JSON object describes. Null when the object has a <c>"when"</c> whose value is
@@ -56,6 +56,7 @@ internal static partial class TemplateCodec
                 "pageBreak" => new PageBreak(),
                 "image" => ReadImage(n, s),
                 "barcode" => ReadBarcode(n, s),
+                "part" => ReadPart(n, s),
                 _ => throw n.Error("type", $"must be one of: {Types}."),
             };
             n.Done();

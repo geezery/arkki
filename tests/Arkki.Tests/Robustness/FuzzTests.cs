@@ -36,29 +36,18 @@ internal static class FuzzTests
         seeds.Add(TextPositionTests.OnePage("/MediaBox [0 0 600 800] /CropBox [10 10 500 700] /Rotate 90",
             "q 2 0 0 2 5 5 cm BT /F1 10 Tf 2 Tc 50 Tz 10 20 Td [(Sig) -20 (nature)] TJ ET /Fm Do Q",
             HandMadePdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Matrix [1 0 0 1 30 40] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 10 Tf (In) Tj ET")));
-        var failures = new List<string>();
         int fuzzSeed = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261124;
         var rng = new Random(fuzzSeed);
         var watch = Stopwatch.StartNew();
-        int cases = 0;
-        foreach (byte[] seed in seeds)
-        {
-            for (int i = 0; i < iterations; i++)
-            {
-                byte[] mutated = Mutate(seed, rng);
-                cases++;
-                string? problem = Exercise(mutated);
-                if (problem is not null && failures.Count < 10) failures.Add(problem);
-            }
-        }
+        var (cases, failures) = ExerciseMutations(seeds, iterations, rng, ReadEverything);
         Check($"fuzz: {cases} mutated files end in a result or a documented exception", failures.Count == 0, string.Join("\n", failures));
         Console.WriteLine($"      fuzz: {cases} cases in {watch.Elapsed.TotalSeconds:0.0} s");
 
-        foreach (var (name, data) in Traps())
-        {
-            string? problem = Exercise(data);
-            Check($"trap: {name}", problem is null, problem);
-        }
+        // Three at a time: a decompression bomb takes a quarter of a gigabyte before it is refused.
+        var traps = Traps().ToList();
+        var outcomes = new string?[traps.Count];
+        Parallel.For(0, traps.Count, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => outcomes[i] = Exercise(traps[i].Item2));
+        for (int i = 0; i < traps.Count; i++) Check($"trap: {traps[i].Item1}", outcomes[i] is null, outcomes[i]);
     }
 
     /// <summary>
@@ -69,14 +58,26 @@ internal static class FuzzTests
     {
         int iterations = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_ITERATIONS"), out int n) ? n : 150;
         var rng = new Random(int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261124);
+        var (cases, failures) = ExerciseMutations(seeds, iterations, rng, exercise);
+        Check($"{name}: {cases} mutated files end in a result or a documented exception", failures.Count == 0, string.Join("\n", failures));
+    }
+
+    /// <summary>
+    /// Mutates each seed in turn, so a fuzz seed gives the same files every time, and exercises a seed's mutations four
+    /// at a time. Returns how many there were and the first ten problems, in order.
+    /// </summary>
+    private static (int Cases, List<string> Failures) ExerciseMutations(IReadOnlyList<byte[]> seeds, int iterations, Random rng, Action<byte[]> exercise)
+    {
         var failures = new List<string>();
-        int cases = 0;
         foreach (byte[] seed in seeds)
         {
-            for (int i = 0; i < iterations; i++, cases++)
-                if (Exercise(Mutate(seed, rng), exercise) is { } problem && failures.Count < 10) failures.Add(problem);
+            var mutations = new byte[iterations][];
+            for (int i = 0; i < iterations; i++) mutations[i] = Mutate(seed, rng);
+            var problems = new string?[iterations];
+            Parallel.For(0, iterations, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => problems[i] = Exercise(mutations[i], exercise));
+            failures.AddRange(problems.OfType<string>().Take(10 - failures.Count));
         }
-        Check($"{name}: {cases} mutated files end in a result or a documented exception", failures.Count == 0, string.Join("\n", failures));
+        return (seeds.Count * iterations, failures);
     }
 
     /// <summary>Runs every reading path on the file; null when it ended acceptably.</summary>
@@ -93,6 +94,10 @@ internal static class FuzzTests
                 reader.ExtractText(p);
                 reader.ExtractTextRuns(p);
                 reader.FindText(p, "a", ignoreCase: true);
+                reader.SearchText(p, "a b", new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true, WholeWords = true });
+                reader.GetTextLines(p);
+                reader.GetAnnotations(p);
+                reader.ExtractText(p, new PdfBox(0, 0, 300, 400));
             }
             foreach (PdfAttachment a in reader.GetAttachments().Take(8))
             {

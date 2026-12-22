@@ -48,6 +48,7 @@ public sealed class QrCode(QrErrorCorrection level = QrErrorCorrection.M) : IBar
     /// <inheritdoc />
     public BarcodeMatrix Encode(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         var (mode, data, count) = Segment(text);
         int lvl = (int)Level;
         int version = 1;

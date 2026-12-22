@@ -14,7 +14,7 @@ internal static class AttachmentReader
         // The catalog's /AF array names the attachments that are associated with the document as a whole.
         var associated = new HashSet<int>();
         if (reader.Resolve(reader.Catalog?.Get("AF")) is PdfArray af)
-            foreach (PdfValue item in af.Items.Take(NameTree.MaxEntries)) if (item is PdfRef r) associated.Add(r.Number);
+            foreach (PdfValue item in af.Items.Take(ReaderLimits.TreeEntries)) if (item is PdfRef r) associated.Add(r.Number);
 
         foreach (var (key, value) in NameTree.Read(reader, names.Get("EmbeddedFiles")))
         {
@@ -22,9 +22,9 @@ internal static class AttachmentReader
             // A file specification without an embedded stream points to a file somewhere else: not an attachment.
             if (reader.Resolve(ef.Get("UF") ?? ef.Get("F")) is not PdfStream stream) continue;
 
-            string? Text(string k) => reader.Resolve(spec.Get(k)) is PdfString s && s.Bytes.Length > 0 ? PdfSerializer.DecodeText(s.Bytes) : null;
+            string? Text(string k) => reader.Resolve(spec.Get(k)) is PdfString s && s.Bytes.Length > 0 ? reader.TextOf(s) : null;
             string name = Text("UF") ?? Text("F") ?? (key.Length > 0 ? PdfSerializer.DecodeText(key) : "unnamed");
-            string? mimeType = reader.Resolve(stream.Get("Subtype")) is PdfName subtype ? DecodeName(subtype.Encoded) : null;
+            string? mimeType = reader.Resolve(stream.Get("Subtype")) is PdfName subtype ? subtype.Decoded : null;
             var relationship = PdfAttachment.ParseRelationship((reader.Resolve(spec.Get("AFRelationship")) as PdfName)?.Encoded);
             list.Add(new PdfAttachment(name, mimeType, Text("Desc"), relationship, reader, value, stream,
                 value is PdfRef vr && associated.Contains(vr.Number)));

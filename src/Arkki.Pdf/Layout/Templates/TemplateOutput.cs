@@ -72,6 +72,18 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
         json.WriteNumber(key, value);
     }
 
+    /// <summary>Writes an array of numbers.</summary>
+    public void Numbers(string key, ReadOnlySpan<double> values)
+    {
+        json.WriteStartArray(key);
+        foreach (double v in values)
+        {
+            if (!double.IsFinite(v)) throw new ArgumentException($"\"{key}\" holds a number that is not finite and cannot be stored in a template.");
+            json.WriteNumberValue(v);
+        }
+        json.WriteEndArray();
+    }
+
     /// <summary>Writes a number unless it is the default.</summary>
     public void Number(string key, double value, double fallback)
     {
@@ -102,10 +114,11 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
         if (value != fallback) json.WriteBoolean(key, value);
     }
 
-    /// <summary>Writes a width: points as a number, a share of the rest as "*" or "2*".</summary>
+    /// <summary>Writes a width: points as a number, a share of the rest as "*" or "2*", the content's width as "auto".</summary>
     public void Width(string key, Len width)
     {
-        if (!width.IsStar) Number(key, width.Value);
+        if (width.IsAuto) json.WriteString(key, "auto");
+        else if (!width.IsStar) Number(key, width.Value);
         else if (!double.IsFinite(width.Value)) throw new ArgumentException($"\"{key}\" is not a finite share of the width.");
         else json.WriteString(key, width.Value == 1 ? "*" : width.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "*");
     }

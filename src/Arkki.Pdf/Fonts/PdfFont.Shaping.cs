@@ -52,14 +52,14 @@ public sealed partial class PdfFont
     /// </summary>
     internal void Require(ReadOnlySpan<char> text)
     {
-        if (!_document.ThrowOnMissingGlyph) return;
+        if (_document?.ThrowOnMissingGlyph != true) return;
         foreach (Rune r in text.EnumerateRunes())
             if (Face.GlyphIndex(r.Value) == 0) Missing(r.Value);
     }
 
     private void Missing(int codePoint)
     {
-        if (_document.ThrowOnMissingGlyph)
+        if (_document?.ThrowOnMissingGlyph == true)
         {
             // A control character has no shape to show in a message; its number says which it is.
             string shown = codePoint < 0x20 || codePoint is >= 0x7F and < 0xA0 || codePoint is >= 0xD800 and < 0xE000 ? "" : $"'{char.ConvertFromUtf32(codePoint)}' ";
@@ -67,6 +67,7 @@ public sealed partial class PdfFont
                 $"The font '{Face.PostScriptName}' has no glyph for the character {shown}(U+{codePoint:X4}). " +
                 "Use a font that has it, or give the font family a fallback family that does.");
         }
-        HasMissingGlyph = true;
+        if (Rune.IsValid(codePoint)) _missing.Add(codePoint);
+        else _missing.Add(0xFFFD);
     }
 }

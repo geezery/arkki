@@ -148,6 +148,87 @@ from. `"carriedForward"` is left out of the part that ends the table and
 `"broughtForward"` out of the part that starts it. Both are rows like any
 other, with `"style"` and `"textStyle"`.
 
+## Themes: one template, many brands
+
+A theme names colours and sizes, and a template uses them as `"@name"`
+wherever a colour, a length or a number goes: `"ink": "@primary"`,
+`"size": "@heading"`, `"spacing": "@gap"`. The application supplies the
+tenant's theme with the resources, so one template serves every brand:
+
+<!-- snippet: templates-theme -->
+```csharp
+var theme = new TemplateTheme()
+    .SetColor("primary", new Color(0.10, 0.25, 0.43))
+    .SetColor("muted", Color.Gray(0.45))
+    .SetSize("heading", 18)
+    .SetSize("gap", Unit.Mm(4));
+var resources = new TemplateResources { Theme = theme }.AddFont("sans", fonts);
+```
+
+A template may give defaults of its own under `"theme"`; the application's
+theme takes their place where it names the same value:
+
+```json
+{ "version": 1,
+  "theme": { "colors": { "primary": "#19416e", "muted": [0.45, 0.45, 0.45] },
+             "sizes": { "heading": 18, "gap": "4mm" } },
+  "styles": { "h1": { "font": "sans", "size": "@heading", "ink": "@primary", "bold": true } },
+  "content": { "type": "column", "spacing": "@gap", "children": [
+    { "type": "text", "text": "Invoice {{number}}", "style": "h1" },
+    { "type": "rule", "color": "@muted" } ] } }
+```
+
+A name the theme does not have is an error that lists the names it has. Fonts
+need no theme: a template names a font family (`"font": "sans"`) and the
+application decides which family that name is.
+
+## Parts: elements shared by many templates
+
+A system with fifty templates should not keep fifty copies of its letterhead,
+its address block and its footer. A part is an element kept once and used by
+name, `{"type": "part", "name": "address"}`. The application supplies parts
+with the resources:
+
+<!-- snippet: templates-parts -->
+```csharp
+// Kept once by the application, used by every template that names it.
+var resources = new TemplateResources()
+    .AddFont("sans", fonts)
+    .AddPart("address", """
+        { "type": "column", "children": [
+            { "type": "text", "text": "{{name}}", "style": { "font": "sans", "size": 10, "bold": true } },
+            { "type": "text", "text": "{{street}}\n{{city}}", "style": { "font": "sans", "size": 10 } } ] }
+        """);
+```
+
+`"with"` gives a part values of its own where it is used, filled from the
+data around it, so the same address block shows the seller and the buyer:
+
+```json
+{ "type": "row", "spacing": 20, "cells": [
+  { "width": "*", "content": { "type": "part", "name": "address",
+      "with": { "name": "{{sellerName}}", "street": "{{sellerStreet}}", "city": "{{sellerCity}}" } } },
+  { "width": "*", "content": { "type": "part", "name": "address",
+      "with": { "name": "{{buyerName}}", "street": "{{buyerStreet}}", "city": "{{buyerCity}}" } } } ] }
+```
+
+- A template can define parts of its own under `"parts"`, an object of names
+  and elements. They come before the application's parts of the same name, so
+  a tenant can replace a shared part in one template.
+- A part may use placeholders, repeats, `"when"`, theme values and other
+  parts. It is read where it is used, with the data in view there and the
+  values of its `"with"` in front.
+- A part that uses itself, directly or through others, is refused with the
+  chain: `the part 'a' uses itself: a → b → a`.
+- A mistake inside a part is reported at its place in the part:
+  `$.parts.address.children[1].style`, or `part 'address'.children[1].style`
+  for the application's.
+- `Validate` reads every part the template defines, also one nothing uses yet.
+- Parts count against the element limit like repeats, so parts that use parts
+  that use parts cannot multiply without end.
+- A template written from code (`From`) has no parts: what code builds is
+  written out in full.
+
 ## The page
 
 All keys of `"page"` are optional; without them the page is `FlowDocument`'s
@@ -174,8 +255,13 @@ them.
 
 - **Length:** a number of points, or a text with a unit: `"20mm"`, `"12pt"`.
   From 0 to 100 000 points.
-- **Width** of a table column or a row cell: a length, or a share of what the
-  fixed widths leave: `"*"`, `"2*"`.
+- **Width** of a table column or a row cell: a length, a share of what the
+  fixed widths leave (`"*"`, `"2*"`), or `"auto"`, the width of the content.
+  A table column's `"minWidth"` and `"maxWidth"` hold a share or `"auto"`
+  between limits.
+- **Theme value:** `"@name"` wherever a colour, a length or a number goes,
+  except the page's own `width` and `height`: a theme changes how a document
+  looks, not the paper. The margins take theme sizes.
 - **Colour:** `"#RRGGBB"`, or `[red, green, blue]` with numbers from 0 to 1.
 - **Alignment:** `"left"`, `"center"`, `"right"`, `"justify"`.
 - **Style:** the name of a style, or an object that defines one in place.
@@ -205,14 +291,15 @@ classes on [[Layout]].
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign` |
+| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign` |
 | `columnSpan` | `columns`, `content` |
 | `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |
 | `spacer` | `height` |
 | `rule` | `color`, `thickness` |
 | `pageBreak` | |
-| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align` |
+| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions) |
+| `part` | `name`, `with` (values for the part, each a text with placeholders) |
 | `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
 
 A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optional
@@ -221,6 +308,37 @@ A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optiona
 `"textStyle"`. A cell is an element, or just a text: that becomes a paragraph
 in the row's `textStyle`, or else the table's, aligned as its column says.
 `verticalAlign` is `top`, `middle` or `bottom`.
+
+A column's `"decimal": ","` lines its numbers up on the comma; see
+[[Tables]].
+
+### Groups of rows
+
+Among a table's `"rows"`, an entry `{"group": {...}}` is a group of rows with a
+header that stays with its first row and is repeated on the pages it goes on
+to, and a closing row that stays with its last row. Repeat the group to make
+one for each customer:
+
+<!-- snippet: templates-groups -->
+```csharp
+const string json = """
+    { "version": 1,
+      "content": { "type": "table", "textStyle": "body",
+        "columns": [ { "width": "auto" }, { "width": "*" }, { "width": "30mm", "align": "right", "decimal": "," } ],
+        "header": { "textStyle": "bold", "cells": [ "Code", "Item", "Amount" ] },
+        "rows": [
+          { "repeat": "customers", "item": { "group": {
+              "header": { "textStyle": "bold", "cells": [ "{{name}}" ] },
+              "continued": { "textStyle": "bold", "cells": [ "{{name}} (continued)" ] },
+              "rows": [ { "repeat": "lines", "item": { "cells": [ "{{code}}", "{{item}}", "{{amount}}" ] } } ],
+              "footer": { "style": { "ruleAbove": "#000000" }, "cells": [ "", "Subtotal", "{{subtotal}}" ] } } } } ] } }
+    """;
+```
+
+The group's keys: `"header"` (required), `"continued"` (the row repeated on
+later pages; the header when absent), `"rows"` (rows, repeats and `"when"` as
+anywhere else; no groups inside) and `"footer"`. The header and footer may
+leave columns at the right empty.
 
 A `"link"` on a text or a span is the address it opens when clicked. It may
 hold placeholders, so each invoice can open its own payment page, and it must
@@ -263,7 +381,8 @@ The limits, so that no template can grow without end:
 | | Limit |
 |---|---|
 | The template | 4 MiB of UTF-8 |
-| Elements nested | 64 deep |
+| Elements nested | 64 deep, parts included |
+| Keys of one object | 64; so at most 64 colours and 64 sizes in a template's theme |
 | Elements, rows and repeated items in one document | 250 000 |
 | Text in one document, placeholders filled | 16 000 000 characters |
 | A barcode's text | 8 000 characters |

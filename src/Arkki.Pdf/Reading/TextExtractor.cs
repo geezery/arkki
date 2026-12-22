@@ -11,14 +11,10 @@ namespace Arkki.Pdf.Reading;
 /// </summary>
 internal sealed class TextExtractor(PdfReader reader)
 {
-    // A form may draw forms, and a file may nest or repeat them without end: both are limited.
-    private const int MaxFormDepth = 12;
-    private const int MaxFormPaintings = 100_000;
-    private const int MaxSavedStates = 256;
-
     private readonly TextFonts _fonts = new(reader);
     private readonly HashSet<PdfStream> _activeForms = new(ReferenceEqualityComparer.Instance);
-    private long _formBudget = StreamDecoder.MaxDecodedLength;
+    private long _contentBudget = ReaderLimits.DecodedStreamBytes, _formBudget = ReaderLimits.DecodedStreamBytes;
+    private int _characters;
     private int _formPaintings;
     private TextRunBuilder? _runs;
 
@@ -50,14 +46,21 @@ internal sealed class TextExtractor(PdfReader reader)
         IEnumerable<PdfValue> parts = value is PdfArray a ? a.Items : value is null ? [] : [value];
         foreach (PdfValue part in parts)
         {
-            if (reader.Resolve(part) is PdfStream s && Decode(s) is { } data) yield return data;
+            if (reader.Resolve(part) is not PdfStream s) continue;
+            byte[]? data = Decode(s);
+            // A page can list one stream any number of times, and each costs its decoding.
+            if ((_contentBudget -= Cost(s, data)) < 0) throw new InvalidDataException("A page's content streams hold more than 256 MB together; it is refused.");
+            if (data is not null) yield return data;
         }
     }
 
+    /// <summary>What decoding a stream cost: a stream can be long and decode to nothing.</summary>
+    private static long Cost(PdfStream stream, byte[]? decoded) => Math.Max(stream.Data.Length, decoded?.Length ?? 0);
+
     private byte[]? Decode(PdfStream stream)
     {
-        try { return StreamDecoder.Decode(stream, reader.Resolve); }
-        catch (Exception e) when (e is NotSupportedException or InvalidDataException) { return null; }
+        try { return reader.Decode(stream); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
     }
 
     // The interpreter's state. The text matrix and the line matrix belong to a text object; the rest is graphics
@@ -80,7 +83,7 @@ internal sealed class TextExtractor(PdfReader reader)
 
     private void Run(byte[] content, StringBuilder output)
     {
-        var p = new PdfParser(content);
+        var p = new PdfParser(content) { MaxDepth = reader.Options.MaxNestingDepth };
         var operands = new List<PdfValue>();
         while (true)
         {
@@ -107,7 +110,7 @@ internal sealed class TextExtractor(PdfReader reader)
         {
             case "q":
                 // Deeper than any real page nests: the state is not kept, and the matching Q restores nothing.
-                if (_saved.Count - _savedFloor >= MaxSavedStates) _unsaved++;
+                if (_saved.Count - _savedFloor >= ReaderLimits.SavedStates) _unsaved++;
                 else _saved.Add((_ctm, _charSpace, _wordSpace, _scale, _rise));
                 break;
             case "Q":
@@ -189,6 +192,10 @@ internal sealed class TextExtractor(PdfReader reader)
             int code = 0;
             for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
             string text = font.ToText(code);
+            if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
+                throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage
+                    ? ReaderLimit.Exceeded($"A page has more than {reader.Options.MaxCharactersPerPage} characters of text", nameof(PdfReaderOptions.MaxCharactersPerPage))
+                    : new InvalidDataException($"A page has more than {ReaderLimits.CharactersPerPage} characters of text; it is refused.");
             output.Append(text);
             double width = font.Width(code) / 1000 * _size * _scale;
             // Word spacing applies to the single-byte code 32 only (ISO 32000-1, 9.3.3).
@@ -206,7 +213,7 @@ internal sealed class TextExtractor(PdfReader reader)
     /// </summary>
     private void Form(string name, StringBuilder output)
     {
-        if (_formDepth >= MaxFormDepth || _formBudget <= 0 || _formPaintings >= MaxFormPaintings) return;
+        if (_formDepth >= ReaderLimits.FormDepth || _formBudget <= 0 || _formPaintings >= ReaderLimits.FormPaintings) return;
         if (reader.Resolve((reader.Resolve(_resources?.Get("XObject")) as PdfDict)?.Get(name)) is not PdfStream form) return;
         if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" }) return;
         if (!_activeForms.Add(form)) return; // a form that draws itself
@@ -214,7 +221,8 @@ internal sealed class TextExtractor(PdfReader reader)
         {
             // Every painting counts, by number and by size, so forms that paint each other over and over end in time.
             _formPaintings++;
-            if (Decode(form) is not { } content || (_formBudget -= content.Length) < 0) return;
+            byte[]? content = Decode(form);
+            if ((_formBudget -= Cost(form, content)) < 0 || content is null) return;
             var state = (_ctm, _tm, _lm, _leading, _size, _charSpace, _wordSpace, _scale, _rise, _resources, _font, _savedFloor, _unsaved);
             if (reader.Resolve(form.Get("Matrix")) is PdfArray { Items.Count: 6 } m)
             {

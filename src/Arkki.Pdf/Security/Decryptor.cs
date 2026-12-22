@@ -32,8 +32,10 @@ internal sealed class Decryptor
         if (filter != "Standard") throw new NotSupportedException($"PDF files encrypted with the '{filter}' security handler are not supported.");
         int v = (resolve(enc.Get("V")) as PdfNumber)?.IntValue ?? 0;
         _revision = (resolve(enc.Get("R")) as PdfNumber)?.IntValue ?? 0;
-        int lengthBits = (resolve(enc.Get("Length")) as PdfNumber)?.IntValue ?? 40;
-        Permissions = (resolve(enc.Get("P")) as PdfNumber)?.IntValue ?? 0;
+        // 40 bits is the standard's default for the old ciphers; AES-128 (V 4) has one length, which not every program repeats.
+        int lengthBits = (resolve(enc.Get("Length")) as PdfNumber)?.IntValue ?? (v == 4 ? 128 : 40);
+        // Thirty-two bits, which some programs write without a sign: 4294967292 is -4.
+        Permissions = unchecked((int)((resolve(enc.Get("P")) as PdfNumber)?.LongValue ?? 0));
         EncryptMetadata = resolve(enc.Get("EncryptMetadata")) is not PdfBool { Value: false };
         byte[] o = (resolve(enc.Get("O")) as PdfString)?.Bytes ?? [];
         byte[] u = (resolve(enc.Get("U")) as PdfString)?.Bytes ?? [];
@@ -58,13 +60,16 @@ internal sealed class Decryptor
             if (o.Length < 48 || u.Length < 48) throw new InvalidDataException("The encryption dictionary is malformed.");
             byte[] oe = (resolve(enc.Get("OE")) as PdfString)?.Bytes ?? [], ue = (resolve(enc.Get("UE")) as PdfString)?.Bytes ?? [];
             byte[] u48 = u[..48];
-            if (PasswordR6.Hash(pw, o.AsSpan(32, 8), u48).AsSpan().SequenceEqual(o.AsSpan(0, 32)))
+            // Revision 5, Adobe's extension to PDF 1.7, hashes the password once; revision 6 made the hash slow to guess.
+            byte[] Hash(ReadOnlySpan<byte> salt, byte[] userKey) =>
+                _revision == 5 ? SHA256.HashData([.. pw, .. salt, .. userKey]) : PasswordR6.Hash(pw, salt, userKey);
+            if (Hash(o.AsSpan(32, 8), u48).AsSpan().SequenceEqual(o.AsSpan(0, 32)))
             {
-                _key = PasswordR6.AesNoIv(PasswordR6.Hash(pw, o.AsSpan(40, 8), u48), oe[..32], encrypt: false);
+                _key = PasswordR6.AesNoIv(Hash(o.AsSpan(40, 8), u48), oe[..32], encrypt: false);
                 IsOwner = true;
             }
-            else if (PasswordR6.Hash(pw, u.AsSpan(32, 8), []).AsSpan().SequenceEqual(u.AsSpan(0, 32)))
-                _key = PasswordR6.AesNoIv(PasswordR6.Hash(pw, u.AsSpan(40, 8), []), ue[..32], encrypt: false);
+            else if (Hash(u.AsSpan(32, 8), []).AsSpan().SequenceEqual(u.AsSpan(0, 32)))
+                _key = PasswordR6.AesNoIv(Hash(u.AsSpan(40, 8), []), ue[..32], encrypt: false);
             else
                 throw new PdfPasswordException(password is null ? "The PDF file is encrypted: a password is needed to open it." : "The password does not open this PDF file.");
             return;

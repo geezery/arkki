@@ -5,6 +5,148 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+The reader learns what received files hold (text across runs, annotations, page labels, destinations, page boxes and
+what they could make a viewer do) and takes limits of the application's own; signatures can lock fields and say
+whether later changes were allowed; form fields write any language; tables size columns to their content, line
+numbers up and keep groups of rows together; templates get themes and shared parts; a layout says why each page
+ended; and the documentation gains a generated API reference and examples that are compiled and run.
+Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.1.0. One behaviour
+changes on purpose: signing a field that an earlier signature locked now fails instead of breaking that signature.
+
+### Added
+
+- `PdfForm.FieldFont`: text fields, combo boxes and list boxes draw their values in a TrueType font, embedded once
+  as a subset, instead of Helvetica's Western European characters, in new files, in opened files and in the
+  appearances `PdfForm.Fill` appends. Created fields also type in it; a fill leaves a field's typing font as it was,
+  so it stays within what form filling allows.
+- `TrueTypeFont.MissingCharacters`, `FontFamily.Coverage` (`FontCoverage`) and `PdfDocument.FontUsage`
+  (`PdfFontUsage`): which characters a font lacks, which a fallback family draws, and what each font of a document
+  drew and lacked.
+- `ImageBox.Fit = ImageFit.Cover` fills the box and cuts off the overflow; `ImageBox.Crop` (`ImageCrop`) cuts
+  fractions off each side first. Templates take `"fit"` and `"crop"`.
+- `Len.Auto` sizes a table column, or a `Row` cell, to its content, measured once over the whole table; `Len.Min`
+  and `Len.Max` hold a share or an automatic width between limits.
+- `TableColumn.DecimalSeparator` lines numbers up on ',' or '.' in the body, footer and opening rows.
+- `Table.AddGroup` and `Table.EndGroup`: groups of rows whose header stays with the first row and is repeated (or a
+  "continued" row) on the pages the group goes on to, and whose closing row, such as a subtotal, stays with the last.
+- Templates: `"auto"`, `"minWidth"`, `"maxWidth"` and `"decimal"` on table columns, and `{"group": {...}}` rows.
+- `TemplateTheme`: named colours and sizes a template uses as `"@name"` wherever a colour, a length or a number goes;
+  a template may give defaults under `"theme"`, and `TemplateResources.Theme` overrides them for each brand or tenant.
+- Template parts: an element kept once and used by name with `{"type": "part"}`, from the template's own `"parts"` or
+  the application's `TemplateResources.AddPart`, with `"with"` for values of its own. A part that uses itself is
+  refused, and parts count against the element limit.
+- `FlowDocument.Diagnose` (`LayoutReport`, `PageReport`, `PageBreakStep`, `PageBreakKind`): each page's room and use,
+  and why it ended: what split or moved, at which row or line, the height it needed and the room left.
+- `PdfReaderOptions`: limits stricter than the reader's own, for a service that takes files from anywhere. It
+  limits the bytes one stream and all streams together may decode to, the objects, the pages, the nesting and the
+  characters of a page, and carries the password. `PdfReader.Open` and `PdfDocument.Open` take it. A file over a
+  limit is refused with `InvalidDataException` that names the limit.
+- `PdfDocument.Open(Stream)`.
+- `PdfReader.SearchText` finds text the page draws in several pieces or wraps onto the next line, on one page or in the
+  whole document, and gives each match a box for every line it touches. `PdfTextSearchOptions` ignores case and
+  character forms (ligatures, full-width digits) and asks for whole words. `FindText` stays as it was.
+- `PdfReader.GetTextLines`: a page's text as lines in reading order. `ExtractText(pageIndex, PdfBox)`: the text
+  inside a rectangle of the page.
+- `PdfReader.GetAnnotations`: a page's comments, marked text, links and form field places, with their text, author,
+  date, colour, flags, the boxes they mark, the comment they reply to, and the address or place a link opens.
+- `PdfReader.GetActiveContent`: a report of what a file could make a viewer do (scripts, programs to start, addresses,
+  form submission, media, embedded files, XFA, data kept elsewhere), with the place and the trigger of each. Every
+  object is looked at, names written with escapes are recognised, and a part that cannot be read makes the report
+  incomplete instead of clean. Nothing is run.
+- `PdfReader.GetPageLabels` ("iv", "A-1"), `GetNamedDestinations` (the places links name, with page and position) and
+  `GetPageBoxes` (media, crop, bleed, trim and art box, with the standard's defaults).
+- A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps
+  its label when pages are moved or removed; a name whose page is removed goes with it.
+
+- `PdfSignatureOptions.FieldLock`: a signature can lock all form fields, the named ones or all but the named
+  (`PdfFieldLock.All`, `Only`, `AllExcept`; FieldMDP), also together with a certification. `PdfForm.Fill` already
+  refused to change locked fields.
+- `PdfSignatureInfo.LaterChanges` tells whether what was added to a file after a signature is allowed by its
+  signatures: `None`, `Permitted`, `NotPermitted` or `Unknown`, with the reasons in `LaterChangeProblems`. Every
+  update is compared with the version before it, object by object, against a list of what is allowed.
+
+- Documentation: `docs/wiki/API-*.md`, an API reference of every public type and member generated from the code and
+  kept in step with it by a test; wiki examples that are compiled and run by the tests; new pages on tables,
+  diagnostics, reading files, the security model, a cookbook, concepts, performance, migrating from PDFsharp and
+  MigraDoc, and a glossary.
+
+### Changed
+
+- Links, form fields and barcodes refuse NaN and infinite numbers at the call, and barcodes refuse null, instead of
+  writing them into the file.
+- With `PdfVerificationOptions.TrustedRoots` given, include the time-stamping authority's root: a timestamp proves a
+  time only when its authority chains to one of the roots.
+- Positional records (`Color`, `TextStyle`, `TextSpan`, `FontFamily`, `Len`, `RowStyle`) document their parameters.
+- `PdfSigner` refuses with `InvalidOperationException` to sign a field an earlier signature locked, and to sign a
+  document certified with no changes allowed. It used to make a file whose earlier signature no longer stood.
+  Document timestamps and validation data can still be added.
+
+### Security
+
+- **`PdfSignatureVerifier` accepted a forged file as intact, covering the whole document.** It checked only that the
+  gap the `/ByteRange` leaves unsigned begins with `<` and ends with `>`. Anyone holding a signed file could widen the
+  gap in a new signature dictionary and put new pages, that dictionary and a cross-reference inside it: the signed
+  bytes did not change and the signed `startxref` pointed at the new cross-reference, so the file showed other
+  content while `IsIntact` and `CoversWholeDocument` were true. The gap must now hold exactly the hex string of the
+  signature's `/Contents` and nothing else. Versions 1.0.0 to 1.1.0 are affected; signing is not.
+- With `PdfVerificationOptions.TrustedRoots` given, a timestamp counts as proof of time only when its authority
+  chains to one of them. A timestamp from an authority anyone could make proved a time before a revocation, so a
+  certificate revoked before the signing passed. A caller who gives only the signer's root no longer gets a proven
+  time from another authority; a revocation after signing then counts as `Revoked`.
+- One revocation answer that says revoked is enough: the first list or OCSP answer in the file used to decide, so an
+  older "good" list could hide a revocation. A list that covers only part of the certificates (a delta list, one for
+  authorities only, some reasons only, another part's address) no longer makes a certificate not on it `Good`.
+- `PadesLevel.BaselineLTA` is reported only when the document timestamp covers the validation data.
+- `LaterChanges` is `Unknown`, not `Permitted`, for an update that lists an object twice, which readers may take
+  either way.
+- Small hostile files no longer keep the verifier or a form fill busy: a field list that contains itself, a
+  signature field with thousands of widgets, a lock that names many fields; at most 500 signatures of a file are
+  checked, and the rest are reported as not intact, with the reason.
+
+- Small crafted files can no longer keep the reader busy for minutes or fill the memory: overlapping objects, huge
+  dictionaries, shared page and name tree nodes, shared streams, character maps, texts and form fields. A
+  cross-reference of more than 10 000 000 objects is refused.
+- Saving many attachments or dotted field names takes linear time; 40 000 attachments took 11 seconds.
+
+### Fixed
+
+- A damaged file that is rebuilt gives the newest version of its compressed objects, and the compressed objects of
+  hybrid files are found.
+- Text extraction follows the font's code length and character ranges longer than 256, and keeps the documented
+  limit of 4 000 000 characters on a page.
+- A number too large for an object number no longer ends in `OverflowException`.
+- AES-128 files without `/Length`, and files with permissions written as an unsigned number, open with the right
+  password.
+- A title with control characters no longer stops saving with XMP metadata or PDF/A.
+- Merged forms keep the fonts of every file, not only the first one's.
+- A form whose fields nest more than 32 deep is refused when filled (`InvalidDataException`), so a lock deeper than
+  that cannot go unseen.
+- A repeated attachment name never gets a key already in use.
+- Filling a form or signing a file whose trailer `/Size` is too small gave new objects the numbers of old ones, which
+  replaced them (a page's content, for example). New objects now come after the highest number in the file.
+- With `EncryptMetadata` off, the metadata stream was written encrypted while the file said it was plain, so readers
+  got unreadable metadata.
+- Text strings are read in PDFDocEncoding: dashes, quotes, the euro sign and some letters in titles, bookmarks and
+  field values came out as control characters.
+- Adding validation data to a store another program made dropped its `/VRI` entries. Validation data for an encrypted
+  file is refused with `NotSupportedException`, as signing is, instead of being written unencrypted.
+- An OCSP responder that does not know the certificate no longer counts as an answer, so the revocation list is
+  asked for and the file reaches B-LT.
+- A signature field keeps its object's generation; a new field cannot take the name of a field group; a signature box
+  that is not a number is refused; a limit passed while reading validation data is reported.
+- A stream with decoding parameters no image has (`/Columns 0`, a negative number) could hang the reader or fail
+  with an undocumented exception, and an object stream claiming billions of objects could exhaust the memory. Both
+  are treated as damage.
+- A page break inside a cell of a `Row` made pagination add pages without end, so a template could hang `RenderTo`.
+  The break now ends one page, as elsewhere. The bug was as old as rows that break.
+- A coordinate of 1e36 or more, which the canvas takes as finite, made saving fail with `IndexOutOfRangeException`.
+- A font whose glyph locations were out of order or past its glyph data loaded, and then made saving fail with
+  `ArgumentOutOfRangeException` while it was subset. `TrueTypeFont.Load` refuses it with `InvalidDataException`.
+- AES-256 files of revision 5 (Adobe's extension level 3 to PDF 1.7) open with their password; they were checked
+  with revision 6's password hash and the right password was refused.
+
 ## [1.1.0] - 2026-12-20
 
 Tables that split and carry totals, text and font features, canvas paths, a PDF page as a graphic, form
@@ -255,6 +397,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.2.0]: https://github.com/geezery/arkki/releases/tag/v1.2.0
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0
 [1.0.0-rc.2]: https://github.com/geezery/arkki/releases/tag/v1.0.0-rc.2

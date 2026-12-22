@@ -18,6 +18,8 @@ public sealed class CellFill : Element
 
     /// <summary>The cell's content.</summary>
     public Element Content { get; }
+
+    internal override double NaturalWidth => Content.NaturalWidth;
     /// <summary>The cell's fill; null for none.</summary>
     public Color? Background { get; }
     /// <summary>The cell's border colour; null for none.</summary>

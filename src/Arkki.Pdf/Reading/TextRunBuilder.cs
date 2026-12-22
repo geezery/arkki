@@ -24,9 +24,6 @@ internal readonly record struct Affine(double A, double B, double C, double D, d
 /// </summary>
 internal sealed class TextRunBuilder(double originX, double top)
 {
-    /// <summary>More characters than a page holds; a file cannot make the reader keep more.</summary>
-    public const int MaxCharacters = 4_000_000;
-
     private readonly List<PdfTextRun> _runs = [];
     private readonly StringBuilder _text = new();
     private readonly List<double> _points = [];
@@ -73,8 +70,8 @@ internal sealed class TextRunBuilder(double originX, double top)
     /// <summary>A glyph's characters share its stretch of the baseline evenly (a ligature is one glyph of two letters).</summary>
     private void Add(string text, double sx, double sy, double ex, double ey)
     {
-        if ((_total += text.Length) > MaxCharacters)
-            throw new InvalidDataException($"A page has more than {MaxCharacters} characters of text; it is refused.");
+        if ((_total += text.Length) > ReaderLimits.CharactersPerPage)
+            throw new InvalidDataException($"A page has more than {ReaderLimits.CharactersPerPage} characters of text; it is refused.");
         _text.Append(text);
         for (int i = 0; i < text.Length; i++)
         {

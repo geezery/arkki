@@ -27,6 +27,9 @@ public static partial class PdfSigner
 
     /// <summary>Signs without a timestamp. For a timestamped signature use <see cref="SignAsync(byte[], X509Certificate2, PdfSignatureOptions?, CancellationToken)"/>.</summary>
     /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+    /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static byte[] Sign(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null)
     {
@@ -36,6 +39,17 @@ public static partial class PdfSigner
     }
 
     /// <summary>Signs, and timestamps the signature when <see cref="PdfSignatureOptions.Timestamp"/> is set.</summary>
+    /// <param name="pdf">The file to sign; it may be signed already.</param>
+    /// <param name="certificate">The signer's certificate with its private key.</param>
+    /// <param name="options">The field, the look, the timestamp and the rest; null signs invisibly in a field named Signature1.</param>
+    /// <param name="cancellationToken">Cancels the call to the timestamp authority.</param>
+    /// <returns>The signed file: the bytes given, with the signature appended.</returns>
+    /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// An earlier signature does not allow this one (it certified the document with no changes allowed, or locked the
+    /// field), or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, X509Certificate2 certificate, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -51,7 +65,12 @@ public static partial class PdfSigner
     /// Signs with a key held outside the process: Arkki prepares the signature and <paramref name="signer"/> signs its
     /// hash. The signature is timestamped when <see cref="PdfSignatureOptions.Timestamp"/> is set.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The value the signer returned is not its certificate's signature of the hash.</exception>
+    /// <exception cref="ArgumentException">The signer has no certificate, the page does not exist or the field name is taken.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The value the signer returned is not its certificate's signature of the hash, an earlier signature does not allow
+    /// this one, or the timestamp authority's answer was refused.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     public static Task<byte[]> SignAsync(byte[] pdf, IExternalSigner signer, PdfSignatureOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -79,10 +98,10 @@ public static partial class PdfSigner
         if (options.ReservedSize < 0) throw new ArgumentException("The reserved size cannot be negative.", nameof(options));
         if (!Enum.IsDefined(options.Certification)) throw new ArgumentException("Unknown certification level.", nameof(options));
 
-        PdfReader reader;
-        try { reader = PdfReader.Open(pdf); }
-        catch (PdfPasswordException e) { throw new NotSupportedException("Signing an encrypted PDF is not supported.", e); }
-        if (reader.IsEncrypted) throw new NotSupportedException("Signing an encrypted PDF is not supported.");
+        if (options.Appearance is { } box && !(double.IsFinite(box.X) && double.IsFinite(box.Y) && double.IsFinite(box.Width) && double.IsFinite(box.Height) && double.IsFinite(box.FontSize)))
+            throw new ArgumentException("The appearance's box and text size must be finite numbers.", nameof(options));
+
+        PdfReader reader = OpenPlain(pdf);
         if ((uint)options.PageIndex >= (uint)reader.PageCount) throw new ArgumentException($"The document has no page {options.PageIndex}.", nameof(options));
 
         DateTimeOffset signingTime = options.SigningTime ?? DateTimeOffset.Now;
@@ -96,6 +115,14 @@ public static partial class PdfSigner
                 throw new InvalidOperationException($"The signature needs {container.Length} bytes but {reserved} were reserved; raise ReservedSize.");
             reserved = container.Length + 2048;
         }
+    }
+
+    /// <summary>Opens a file to add to. What is added is not encrypted, so an encrypted file cannot take it.</summary>
+    private static PdfReader OpenPlain(byte[] pdf)
+    {
+        const string refusal = "Signing an encrypted PDF is not supported.";
+        try { return PdfReader.Open(pdf) is { IsEncrypted: false } reader ? reader : throw new NotSupportedException(refusal); }
+        catch (PdfPasswordException e) { throw new NotSupportedException(refusal, e); }
     }
 
     private static int EstimateSize(X509Certificate2 certificate, PdfSignatureOptions options)
@@ -215,6 +242,20 @@ public static partial class PdfSigner
         if (options.Certification != PdfCertificationLevel.None && signedBefore)
             throw new InvalidOperationException("A certification signature must be the document's first signature, and this document is already signed.");
 
+        // The lock is written twice, as the standard asks: in the signature, where it is signed, and in its field. A field
+        // of a file that is already signed is left as it is but for its value: to a strict verifier a new entry in it is
+        // a change the earlier signature did not allow, and the signature's own copy is the one that counts.
+        PdfFieldLock? fieldLock = docTimestamp ? null : options.FieldLock;
+        fieldLock?.Validate(fields, options.FieldName);
+
+        // Signing against an earlier signature's word would only make a file whose earlier signature no longer stands. A
+        // document timestamp changes nothing the signatures speak of, and is always allowed.
+        void RefuseLocked()
+        {
+            if (!docTimestamp && FormLocks.Read(reader).For(options.FieldName) is { } why)
+                throw new InvalidOperationException($"The field '{options.FieldName}' cannot be signed: {why}.");
+        }
+
         int Appearance(PdfSignatureAppearance look, double width, double height) =>
             AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options));
 
@@ -226,6 +267,16 @@ public static partial class PdfSigner
                 throw new ArgumentException($"The document already has a field named '{options.FieldName}'.", nameof(options));
             if (reader.Resolve(field.Get("V")) is not (null or PdfNull))
                 throw new ArgumentException($"The signature field '{options.FieldName}' is already signed.", nameof(options));
+            RefuseLocked();
+            if (fieldLock is not null)
+            {
+                if (reader.Resolve(field.Get("Lock")) is not PdfDict ownLock)
+                {
+                    if (!signedBefore) field = IncrementalUpdate.With(field, "Lock", PutLock(update, fieldLock));
+                }
+                else if (!fieldLock.Matches(reader, ownLock))
+                    throw new ArgumentException($"The signature field '{options.FieldName}' was made with a lock of its own, which is not the one given.", nameof(options));
+            }
             int widgetId = existing.Widgets.Count > 0 ? existing.Widgets[0] : existing.ObjectNumber;
             PdfDict widget = widgetId == existing.ObjectNumber ? field : reader.GetObject(widgetId) as PdfDict ?? field;
             double[] rect = reader.ReadRect(widget.Get("Rect")) ?? [0, 0, 0, 0];
@@ -249,17 +300,20 @@ public static partial class PdfSigner
                 changed = IncrementalUpdate.With(changed, "AP", new PdfDict([new("N", new PdfOutputRef(Appearance(look, width, height)))]));
             }
             changed = IncrementalUpdate.With(changed, "F", new PdfNumber("132")); // print, locked
-            if (widgetId == existing.ObjectNumber) update.Put(widgetId, 0, IncrementalUpdate.With(changed, "V", sigRef));
+            if (widgetId == existing.ObjectNumber) update.Put(widgetId, reader.GenerationOf(widgetId), IncrementalUpdate.With(changed, "V", sigRef));
             else
             {
-                update.Put(existing.ObjectNumber, 0, IncrementalUpdate.With(field, "V", sigRef));
-                update.Put(widgetId, 0, changed);
+                update.Put(existing.ObjectNumber, reader.GenerationOf(existing.ObjectNumber), IncrementalUpdate.With(field, "V", sigRef));
+                update.Put(widgetId, reader.GenerationOf(widgetId), changed);
             }
             SetForm(update, null);
         }
         else
         {
             if (options.FieldName.Contains('.')) throw new ArgumentException("A new signature field's name cannot contain '.'.", nameof(options));
+            if (fields.Any(f => f.Name.StartsWith(options.FieldName + ".", StringComparison.Ordinal)))
+                throw new ArgumentException($"The document already has a group of fields named '{options.FieldName}'.", nameof(options));
+            RefuseLocked();
             ReaderPage page = reader.Pages[options.PageIndex];
             PdfSignatureAppearance? look = docTimestamp ? null : options.Appearance;
             if (look is not null && (look.Width <= 0 || look.Height <= 0))
@@ -277,6 +331,7 @@ public static partial class PdfSigner
                 PdfSerializer.Write(widget, RectArray(page, look), IncrementalUpdate.MapRef);
                 widget.Ascii(" /AP << /N ").Int(Appearance(look, look.Width, look.Height)).Ascii(" 0 R >>");
             }
+            if (fieldLock is not null) widget.Ascii(" /Lock ").Int(PutLock(update, fieldLock).Id).Ascii(" 0 R");
             widget.Ascii(" /F 132 /P ").Ascii(IncrementalUpdate.MapRef(page.Ref)).Ascii(" >>");
             update.Put(widgetId, widget.Span);
 
@@ -315,9 +370,16 @@ public static partial class PdfSigner
             Text(sig, "Reason", options.Reason);
             Text(sig, "Location", options.Location);
             Text(sig, "ContactInfo", options.ContactInfo);
-            if (options.Certification != PdfCertificationLevel.None)
-                sig.Ascii(" /Reference [<< /Type /SigRef /TransformMethod /DocMDP /TransformParams << /Type /TransformParams /P ")
-                    .Int((int)options.Certification).Ascii(" /V /1.2 >> >>]");
+            bool certifies = options.Certification != PdfCertificationLevel.None;
+            if (certifies || fieldLock is not null) sig.Ascii(" /Reference [");
+            if (certifies)
+                sig.Ascii("<< /Type /SigRef /TransformMethod /DocMDP /TransformParams << /Type /TransformParams /P ")
+                    .Int((int)options.Certification).Ascii(" /V /1.2 >> >>");
+            if (fieldLock is not null)
+                sig.Ascii(certifies ? " " : "").Ascii("<< /Type /SigRef /TransformMethod /FieldMDP /DigestMethod /SHA256 /Data ")
+                    .Ascii(IncrementalUpdate.MapRef(update.RootRef)).Ascii(" /TransformParams << /Type /TransformParams ")
+                    .Bytes(Encoding.Latin1.GetBytes(fieldLock.Entries())).Ascii(" /V /1.2 >> >>");
+            if (certifies || fieldLock is not null) sig.Ascii("]");
         }
         sig.Ascii(" >>");
         update.Put(sigId, sig.Span);
@@ -326,6 +388,13 @@ public static partial class PdfSigner
         long contentsStart = bodyStart[sigId] + contentsOffset;
         long contentsEnd = contentsStart + reserved * 2 + 2;
         return new Placeholder(file, contentsStart, contentsEnd, bodyStart[sigId] + byteRangeOffset, byteRangeLength);
+    }
+
+    private static PdfOutputRef PutLock(IncrementalUpdate update, PdfFieldLock fieldLock)
+    {
+        int id = update.Reserve();
+        update.Put(id, Encoding.Latin1.GetBytes($"<< /Type /SigFieldLock {fieldLock.Entries()} >>"));
+        return new PdfOutputRef(id);
     }
 
     /// <summary>
