@@ -34,11 +34,13 @@ internal static partial class Recipes
         RunCookbook();
         RunReadingRecipes();
         RunSigningRecipes();
+        RunRedactionRecipes();
     }
 
-    // The reader's and the signatures' recipes live in Recipes.Reading.cs and Recipes.Signing.cs.
+    // The reader's, the signatures' and redaction's recipes live in Recipes.Reading.cs, Recipes.Signing.cs and Recipes.Redaction.cs.
     static partial void RunReadingRecipes();
     static partial void RunSigningRecipes();
+    static partial void RunRedactionRecipes();
 
     // What the examples take as given: a document, a font family of a regular and a bold face, and a body style.
     private static (PdfDocument Doc, FontFamily Fonts, TextStyle Body) Given()

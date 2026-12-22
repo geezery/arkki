@@ -233,6 +233,24 @@ What verification does **not** prove:
 The rules for later changes, and how they differ from other verifiers', are in
 [[Encryption and Signing]].
 
+## What redaction removes
+
+`PdfRedactor.Redact` makes one promise and checks it before it returns: no glyph, image sample or path
+segment that lay in a marked area is in the page's content, the document items that could repeat removed
+words are absent unless kept, and nothing of an earlier revision is in the file.
+
+| It does | It does not |
+|---|---|
+| Interpret each redacted page as ISO 32000-2 defines it, and write it back from what it understood | Guess: a stream it cannot follow exactly ends the call with an exception and no file |
+| Remove invisible text too: OCR layers, clipped text, hidden layers, text of size zero | Find words drawn as pictures or outlines; `plan.Text` finds text |
+| Remove whole what it cannot place: text without exact widths when its line can reach an area, images it cannot blank in part | Hide the length of what was removed: the gap and the box show it |
+| Rewrite a form or image shared with other pages in a copy for the redacted page | Remove the same words from other pages, or from a page you did not mark |
+| Drop metadata, information, bookmarks, named destinations, attachments, signatures, the structure tree | Redact inside attachments you keep |
+| Read the new file back: interpret each page again, extract its text, search every marked text again | Say anything about what the rest of the page gives away by context |
+
+Redaction is never an incremental update: an update keeps the old bytes, so the redacted file is always
+written new, and a signature can only be checked before redaction.
+
 ## How this is tested
 
 - Every run of the tests mutates every sample file, fonts, pictures and templates in
@@ -241,3 +259,6 @@ The rules for later changes, and how they differ from other verifiers', are in
   objects used in two roles, and files prepared before signing so that an innocent change
   afterwards would show something else.
 - What Arkki writes is checked in CI with qpdf, poppler, pypdf and pyHanko.
+- Redaction is tested against content streams made to mislead (unbalanced state, operators inside
+  strings, forms that paint themselves, mutated streams by the thousand) and hostile JPEGs; each ends in a
+  refusal or a file in which neither Arkki, poppler nor pypdf finds the marked text.

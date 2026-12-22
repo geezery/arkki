@@ -27,6 +27,10 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfPage](#pdfpage-class) | class | One page of a `PdfDocument`: a new page drawn with `PdfPage.Canvas`, or a page imported from another PDF, which can be drawn on too (stamping: whatever the canvas draws lies on top of the page's own content). |
 | [PdfPasswordException](#pdfpasswordexception-class) | class | The password given does not open the encrypted document. |
 | [PdfPermissions](#pdfpermissions-enum) | enum | What a reader of an encrypted document may do without the owner password. |
+| [PdfRedactionAreaReport](#pdfredactionareareport-class) | class | What was removed for one marked area. |
+| [PdfRedactionPlan](#pdfredactionplan-class) | class | What `PdfRedactor.Redact` removes: areas of pages, every place a text is written, and which items of the document to keep. |
+| [PdfRedactionResult](#pdfredactionresult-class) | class | The redacted file and what was removed to make it. |
+| [PdfRedactor](#pdfredactor-static-class) | static class | Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. |
 | [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for `PdfCanvas.BeginTag`: the standard structure types of a tagged PDF that Arkki writes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a `PdfXmpSchema`: a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
@@ -1580,6 +1584,244 @@ What a reader of an encrypted document may do without the owner password.
 | `Assemble` | Insert, rotate and delete pages. |
 | `PrintHighQuality` | Print at full quality. |
 | `All` | Everything. |
+
+## PdfRedactionAreaReport class
+
+```csharp
+public sealed class PdfRedactionAreaReport
+```
+
+What was removed for one marked area. Something that lay in two areas is counted in the first.
+
+### Properties
+
+```csharp
+int Annotations { get; }
+```
+
+Annotations removed because their box touches the area, form field widgets included.
+
+```csharp
+PdfBox Box { get; }
+```
+
+The area, in the coordinates of the page's canvas.
+
+```csharp
+int Fields { get; }
+```
+
+Form fields removed with their values because one of their widgets touches the area.
+
+```csharp
+int Glyphs { get; }
+```
+
+Glyphs taken out of the page's text, including text in forms the page paints and text no one sees.
+
+```csharp
+int ImagesBlanked { get; }
+```
+
+Images whose samples or blocks were blanked where the area covers them.
+
+```csharp
+int ImagesRemoved { get; }
+```
+
+Images removed whole: inline images, images the area covers wholly, and images whose coding cannot be blanked in part.
+
+```csharp
+int OtherRemoved { get; }
+```
+
+Shadings and other painting operations removed whole because they reach the area.
+
+```csharp
+int PageIndex { get; }
+```
+
+The zero-based page of the area.
+
+```csharp
+int Paths { get; }
+```
+
+Paths cut at the area's edge, or not painted when their paint could not be cut.
+
+```csharp
+bool RemovedAnything { get; }
+```
+
+True when anything was removed for the area.
+
+```csharp
+string? Text { get; }
+```
+
+The text given to `PdfRedactionPlan.Text` that this area is a match of; null for an area marked by place.
+
+```csharp
+int TextsRemovedWhole { get; }
+```
+
+Pieces of text removed whole because their places could not be known exactly (a font without exact widths, a Type 3 font, vertical writing) and their line could reach the area.
+
+## PdfRedactionPlan class
+
+```csharp
+public sealed class PdfRedactionPlan
+```
+
+What `PdfRedactor.Redact` removes: areas of pages, every place a text is written, and which items of the document to keep. Areas are in the coordinates `PdfTextRun` boxes use (points from the top-left corner of the page's crop box, y down, before the page's rotation), so a box that `PdfReader.FindText` or `PdfReader.SearchText` returns can be marked as it is.
+
+### Properties
+
+```csharp
+bool KeepAttachments { get; set; }
+```
+
+Keeps the document's attached files. They are kept as they are: nothing inside them is redacted.
+
+```csharp
+bool KeepBookmarks { get; set; }
+```
+
+Keeps the bookmarks, as titles and the places they open; their actions are not kept. A bookmark whose title holds a text given to `PdfRedactionPlan.Text` is left out, and its children take its place.
+
+```csharp
+bool KeepDocumentInfo { get; set; }
+```
+
+Keeps the document information (title, author, subject, keywords and the rest) in the redacted file. An entry that holds a text given to `PdfRedactionPlan.Text` is left out all the same.
+
+### Methods
+
+```csharp
+PdfRedactionPlan Area(int pageIndex, PdfBox box, Color? color = null)
+```
+
+Marks an area of a page given as a box, such as one that text search returned.
+
+- `pageIndex`: The zero-based page.
+- `box`: The area, in the coordinates of the page's canvas.
+- `color`: The colour the area is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentOutOfRangeException`: The page index is negative, or the box is not finite or has no size.
+
+```csharp
+PdfRedactionPlan Area(int pageIndex, double x, double y, double width, double height, Color? color = null)
+```
+
+Marks an area of a page; what lies in it is removed and the area is painted over.
+
+- `pageIndex`: The zero-based page.
+- `x`: Points from the left edge of the page's crop box.
+- `y`: Points down from the top edge of the page's crop box.
+- `width`: The area's width in points; more than zero.
+- `height`: The area's height in points; more than zero.
+- `color`: The colour the area is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentOutOfRangeException`: The page index is negative, or a number is not finite or the size not positive.
+
+```csharp
+PdfRedactionPlan Text(string text, Color? color = null)
+```
+
+Marks every place a text is written, on every page, as `PdfReader.SearchText` finds it with case and character forms ignored; each line a match touches becomes an area. Annotations and form fields whose text holds it are removed, and the result is searched again for it.
+
+Only text is found: a picture of the words, or text a page draws as outlines, is not.
+
+- `text`: What to remove; not empty or only white space.
+- `color`: The colour each match is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentException`: The text is empty or only white space.
+
+## PdfRedactionResult class
+
+```csharp
+public sealed class PdfRedactionResult
+```
+
+The redacted file and what was removed to make it.
+
+### Properties
+
+```csharp
+int AnnotationsWithText { get; }
+```
+
+Annotations removed anywhere in the document because their text holds a text given to `PdfRedactionPlan.Text`.
+
+```csharp
+IReadOnlyList<PdfRedactionAreaReport> Areas { get; }
+```
+
+One report for each marked area, in the order the plan marked them; areas of a text follow, page by page.
+
+```csharp
+int FieldsWithText { get; }
+```
+
+Form fields removed with their widgets because their value or names hold a text given to `PdfRedactionPlan.Text`.
+
+```csharp
+byte[] Pdf { get; }
+```
+
+The new file. It holds none of the source's earlier revisions and is not encrypted.
+
+```csharp
+IReadOnlyList<string> RemovedFromDocument { get; }
+```
+
+The items of the document the source had and the new file does not, such as "XMP metadata", "Document information", "Bookmarks", "Named destinations", "Attachments", "Signatures" and "Structure tree".
+
+## PdfRedactor static class
+
+```csharp
+public static class PdfRedactor
+```
+
+Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. Afterwards no glyph, image sample or path segment that lay in an area is in the page's content, the document-level items that could repeat removed words are absent unless kept, and nothing of an earlier revision is in the file. The result is read back and checked before it is returned; what cannot be checked, or placed, fails closed.
+
+### Methods
+
+```csharp
+static PdfRedactionResult Redact(byte[] pdf, Action<PdfRedactionPlan> plan, PdfReaderOptions? options = null)
+```
+
+Redacts a file. `plan` marks areas and texts; the call removes what lies in them, paints each area with a filled box, writes a new file and checks it.
+
+- Text: every glyph whose box reaches into an area is taken out of its string, in the page's content and in every form it paints, visible or not; the glyphs that stay keep their places. Text whose place cannot be known exactly (a font without exact widths, a Type 3 font, vertical writing) is removed whole when its line can reach an area.
+- Images: blanked where an area covers them when they are stored as samples (unfiltered or Flate) or as sequential Huffman JPEG, with their masks; removed whole otherwise, and always when inline.
+- Drawings: paths are cut at the area's edge; what lies outside is painted as before.
+- Annotations whose box touches an area go, and form fields go with their values.
+- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments, signatures and structure tree, unless the plan keeps the information, bookmarks or attachments.
+
+It does not hide the length of removed text, find words drawn as pictures or outlines, or remove the same words elsewhere: the caller marks them.
+
+- `pdf`: The file's bytes; they are not changed.
+- `plan`: Marks what to remove.
+- `options`: The password and limits to open the file with; null opens it with the built-in limits.
+
+**Returns:** The new file, which is not encrypted, and a report of what was removed.
+
+**Throws** `ArgumentOutOfRangeException`: An area names a page the file does not have.
+
+**Throws** `InvalidDataException`: The file is damaged, or a redacted page's content cannot be read to its end or exactly; or a limit is reached.
+
+**Throws** `NotSupportedException`: A redacted page's content is coded with a filter Arkki does not decode.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+
+**Throws** `InvalidOperationException`: The new file still holds something in an area, or a marked text: nothing is returned.
 
 ## PdfTag enum
 

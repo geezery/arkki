@@ -80,6 +80,33 @@ Addresses in a certificate are data from whoever made the file. `HttpRevocationC
 that cannot reach your internal network. Keep signing keys out of source control; the tests make their own
 throw-away certificates.
 
+## Redaction
+
+`PdfRedactor.Redact` removes what lies in marked areas from the file itself, not only from view. After it returns:
+
+- **No glyph, image sample or path segment that lay in a marked area is in the page's content**, in the content of
+  any form the page paints, or in a soft mask. Text no one sees counts: an OCR layer, clipped text, text in a
+  hidden layer, text of size zero. Text whose place Arkki cannot know exactly (a font without exact widths, a Type 3
+  font, vertical writing) is removed whole when its line can reach an area. An image is blanked where an area
+  covers it when it is stored as samples or as a sequential Huffman JPEG, its masks with it; any other image the
+  area touches is removed whole, as every inline image is. A path is cut at the area's edge. An annotation whose
+  box touches an area is removed, and a form field goes with its value.
+- **The document-level items that could repeat removed words are absent**: XMP metadata, document information,
+  bookmarks, named destinations, attachments, signatures, the structure tree and document actions, unless the plan
+  keeps the information, the bookmarks or the attachments by name. A kept entry or bookmark that holds a marked text
+  is still left out; kept attachments are not redacted.
+- **Nothing of an earlier revision is in the file.** The new file is written from scratch with only the objects its
+  pages reference; redaction is never an incremental update, which would keep the old bytes.
+
+Before the call returns, the new file is opened and checked: each redacted page is interpreted again and its text
+extracted again, and nothing may lie in an area; every text given to `plan.Text` is searched for again on every page
+and in the annotations, fields, bookmarks and information the file still has. A content stream that cannot be read
+to its end or followed exactly, or a limit that is reached, ends the call with an exception and no file.
+
+It does **not** claim that the same words are gone elsewhere (the caller marks them, and `plan.Text` finds text, not
+pictures of text or text drawn as outlines), that the length of the removed text is hidden (the gap and the box show
+it), or anything about what the rest of the page gives away by context.
+
 ## Check it yourself
 
 **No file, network or native access in the core.** Search the source; nothing turns up:
