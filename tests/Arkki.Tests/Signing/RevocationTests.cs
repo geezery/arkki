@@ -1,4 +1,6 @@
+using System.Net;
 using System.Security.Cryptography.X509Certificates;
+using Arkki.Pdf.Signing;
 using Arkki.Pdf.Signing.Internal;
 using static Arkki.Tests.Assert;
 
@@ -12,6 +14,7 @@ internal static class RevocationTests
         var pki = new TestPki();
         DelegatedResponders(pki);
         LiftedHolds(pki);
+        LongDownloads(pki);
     }
 
     /// <summary>The status of the test signer that the lists and answers give, now, with no time proven.</summary>
@@ -62,5 +65,57 @@ internal static class RevocationTests
             Status(pki, [pki.OcspAbout(pki.Signer, status: 1, reason: X509RevocationReason.CertificateHold, thisUpdate: before, producedAt: before)], newEmpty));
         Equal("a hold told by the responder, newer than the list", CertificateStatus.Revoked,
             Status(pki, [pki.OcspAbout(pki.Signer, status: 1, reason: X509RevocationReason.CertificateHold)], oldEmpty));
+    }
+
+    /// <summary>An address that sends more than any answer has gives no answer, whether it says how much it sends or not.</summary>
+    private static void LongDownloads(TestPki pki)
+    {
+        const long over = HttpRevocationClient.MaxResponseBytes + 1L;
+        using (var http = new HttpClient(new Sending(over, sayLength: false)))
+        {
+            var client = new HttpRevocationClient(http);
+            Equal("a list longer than the limit, of no stated length", null, Wait(client.GetCrlAsync(pki.Addressed))?.Length);
+            Equal("an OCSP answer longer than the limit, of no stated length", null, Wait(client.GetOcspResponseAsync(pki.Addressed, pki.Root))?.Length);
+        }
+        using (var http = new HttpClient(new Sending(over, sayLength: true)))
+            Equal("a list that says it is longer than the limit is not read", null, Wait(new HttpRevocationClient(http).GetCrlAsync(pki.Addressed))?.Length);
+        using (var http = new HttpClient(new Sending(HttpRevocationClient.MaxResponseBytes, sayLength: false)))
+            Equal("a list as long as the limit", HttpRevocationClient.MaxResponseBytes, Wait(new HttpRevocationClient(http).GetCrlAsync(pki.Addressed))?.Length);
+    }
+
+    private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
+
+    /// <summary>Answers every request with this many zero bytes, saying how many or not; a stated length is not checked here.</summary>
+    private sealed class Sending(long length, bool sayLength) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            HttpContent content = sayLength ? new ByteArrayContent([0x30]) : new StreamContent(new Zeros(length));
+            if (sayLength) content.Headers.ContentLength = length;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    /// <summary>A stream of zero bytes of a length, made as it is read.</summary>
+    private sealed class Zeros(long length) : Stream
+    {
+        private long _left = length;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = (int)Math.Min(count, _left);
+            Array.Clear(buffer, offset, n);
+            _left -= n;
+            return n;
+        }
     }
 }
