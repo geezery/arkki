@@ -4,6 +4,17 @@
 bookmarks, attachments and named places. It changes nothing and runs nothing.
 Ready-made examples for whole tasks are in [[Cookbook Existing Files]].
 
+<!-- contents -->
+**On this page:** [Find text](#find-text) ·
+[Text in reading order, and in one part of a page](#text-in-reading-order-and-in-one-part-of-a-page) ·
+[Comments, marked text and links](#comments-marked-text-and-links) ·
+[Check a file from outside for active content](#check-a-file-from-outside-for-active-content) ·
+[Page labels](#page-labels) ·
+[Named places](#named-places) ·
+[Page boxes](#page-boxes) ·
+[Limits for files from strangers](#limits-for-files-from-strangers) ·
+[Damaged files](#damaged-files)
+
 `using Arkki.Pdf;` and `using Arkki.Pdf.Reading;` bring in everything on this page.
 
 <!-- snippet: reading-open -->
@@ -25,6 +36,7 @@ string everything = reader.ExtractText();
 | Scripts, launches, addresses and files inside | `GetActiveContent()` |
 | Form fields and their values | `GetFormFields()`, see [[Forms]] |
 | Bookmarks and attachments | `GetBookmarks()`, `GetAttachments()`, see [[Editing and Merging]] |
+| The document's language, a page's rotation | `Language`, `GetPageRotation(page)` |
 | Page labels, named places, page boxes | `GetPageLabels()`, `GetNamedDestinations()`, `GetPageBoxes(page)` |
 | Signatures | `PdfSignatureVerifier`, see [[Encryption and Signing]] |
 
@@ -55,7 +67,12 @@ next line. This puts a signature field under a label that takes two lines:
 
 <!-- snippet: reading-search-label -->
 ```csharp
-var loose = new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true, WholeWords = true };
+var loose = new PdfTextSearchOptions
+{
+    IgnoreCase = true,
+    IgnoreCharacterForms = true,
+    WholeWords = true,
+};
 PdfTextMatch label = reader.SearchText(0, "signature of the authorised representative", loose)[0];
 
 // The label wraps, so it has two boxes. The field goes under the last one.
@@ -132,7 +149,8 @@ ILookup<int?, int> replies = Enumerable.Range(0, notes.Count).ToLookup(i => note
 void Print(int index, int depth)
 {
     PdfAnnotationInfo note = notes[index];
-    if (note.Contents is not null) Console.WriteLine($"{new string(' ', depth * 2)}{note.Author}: {note.Contents}");
+    string indent = new(' ', depth * 2);
+    if (note.Contents is not null) Console.WriteLine($"{indent}{note.Author}: {note.Contents}");
     if (depth < 50) foreach (int reply in replies[index]) Print(reply, depth + 1);
 }
 foreach (int start in replies[null]) Print(start, 0);
@@ -151,8 +169,9 @@ Marked text is read from its boxes, one for each line it covers:
 ```csharp
 foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
 {
+    string words = string.Join(" ", a.Boxes.Select(b => reader.ExtractText(0, b)));
     if (a.Kind is PdfAnnotationKind.Highlight or PdfAnnotationKind.StrikeOut)
-        Console.WriteLine($"{a.Kind}: \"{string.Join(" ", a.Boxes.Select(b => reader.ExtractText(0, b)))}\"");
+        Console.WriteLine($"{a.Kind}: \"{words}\"");
     if (a.Kind == PdfAnnotationKind.Link)
         Console.WriteLine($"Link to {a.Uri ?? $"page {a.Destination?.PageIndex + 1}"}");
 }
@@ -190,7 +209,7 @@ bool hold = !report.IsComplete                       // something could not be r
 Console.WriteLine(hold ? "Hold this file for a closer look." : "Nothing found.");
 
 foreach (PdfActiveContentItem item in report.Items)
-    Console.WriteLine(item);          // "JavaScript in document, when the document is opened: 12 characters"
+    Console.WriteLine(item);   // "JavaScript in document, when the document is opened: 12 characters"
 ```
 
 A checklist for a file from outside:
@@ -210,8 +229,8 @@ A checklist for a file from outside:
 - Arkki runs, opens and fetches nothing, also not to make this report. A script is
   told by its length.
 - `Place` says where a thing is, `PageIndex` and `Name` which page, field or
-  bookmark. What stands in an object that nothing refers to is reported with `Place`
-  `Elsewhere` and the object's number.
+  bookmark. What none of these places leads to, and every stream whose data is
+  kept outside the file, is reported with `Place` `Elsewhere` and the object's number.
 - It is not a virus scanner: it does not judge scripts or embedded files, nor find
   attacks through damaged fonts and images. An empty report is no promise.
 - Removing active content is not supported.
@@ -227,7 +246,8 @@ appendix.
 ```csharp
 IReadOnlyList<string>? labels = reader.GetPageLabels();       // "i", "ii", "1", "2", "A-1", "A-2"
 string shown = labels?[4] ?? "5";                             // null: the pages have numbers only
-int index = labels is null ? 3 : labels.ToList().IndexOf("2"); // the page a person calls "2"; -1 when there is none
+// The page a person calls "2"; -1 when there is none.
+int index = labels is null ? 3 : labels.ToList().IndexOf("2");
 ```
 
 `null` means the document labels no pages. A label can be empty, and two pages can
@@ -265,7 +285,8 @@ They lie inside one another, from the media box inwards: sheet, bleed, trim, art
 <!-- snippet: reading-boxes -->
 ```csharp
 PdfPageBoxes boxes = reader.GetPageBoxes(0);
-Console.WriteLine($"finished size {boxes.TrimBox.Width} x {boxes.TrimBox.Height} points, turned {boxes.Rotation} degrees");
+Console.WriteLine($"finished size {boxes.TrimBox.Width} x {boxes.TrimBox.Height} points, "
+    + $"turned {boxes.Rotation} degrees");
 
 PdfBox trim = boxes.ToCanvas(boxes.TrimBox);                  // where to draw on the page's canvas
 doc.Pages[0].Canvas.StrokeRect(trim.X, trim.Y, trim.Width, trim.Height);
@@ -316,8 +337,9 @@ catch (InvalidDataException e)
 The values for a web service leave room for long reports and scanned documents. A
 print shop or an archive needs more for the first two.
 
-- A limit can only be tightened. A value above the built-in one, or below 1, throws
-  `ArgumentOutOfRangeException` at once.
+- A limit can only be tightened. A value below 1, or above the built-in one, throws
+  `ArgumentOutOfRangeException` at once. Only `MaxObjects` takes a higher value, and a
+  file with more than 10 000 000 objects is refused all the same.
 - A file over a limit is refused with `InvalidDataException`, whose message names the
   limit. The pages and objects are counted when the file is opened, a page's text
   when it is asked for: put both inside the `try`.
@@ -351,7 +373,7 @@ try
 }
 catch (PdfPasswordException) { Console.WriteLine("The file needs a password, or another one."); }
 catch (InvalidDataException e) { Console.WriteLine($"The file is damaged or refused: {e.Message}"); }
-catch (NotSupportedException e) { Console.WriteLine($"The file uses something Arkki does not read: {e.Message}"); }
+catch (NotSupportedException e) { Console.WriteLine($"Arkki does not read this: {e.Message}"); }
 ```
 
 Reading ends in a result or in one of these three exceptions, and never in a hang. The

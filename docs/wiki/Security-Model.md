@@ -1,8 +1,18 @@
 # Security model
 
-What Arkki trusts, what it does not, every limit it has, and what a signature does and
+What Arkki trusts, what it does not, its limits, and what a signature does and
 does not prove. How to report a problem is in
 [SECURITY.md](https://github.com/geezery/arkki/blob/main/SECURITY.md).
+
+<!-- contents -->
+**On this page:** [What is not trusted](#what-is-not-trusted) ·
+[What the library never does](#what-the-library-never-does) ·
+[Limits](#limits) ·
+[Process files from the internet](#process-files-from-the-internet) ·
+[Encryption](#encryption) ·
+[What a signature proves](#what-a-signature-proves) ·
+[What redaction removes](#what-redaction-removes) ·
+[How this is tested](#how-this-is-tested)
 
 ## What is not trusted
 
@@ -52,8 +62,8 @@ They are far above any real document. Those marked "can be tightened" are proper
 |---|---|---|---|
 | One stream, decoded | 256 MB, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | All streams, decoded | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
-| Objects, pages | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
-| Objects in a cross-reference | 10 000 000 | Refused | `Reading/ReaderLimits.cs` |
+| Pages | None, can be set | Refused | `Reading/PdfReaderOptions.cs` |
+| Objects in a cross-reference | 10 000 000, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | Arrays and dictionaries inside one another | 256, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | Characters on a page | 4 000 000, can be tightened | Refused | `Reading/ReaderLimits.cs` |
 | Depth of the page tree | 64 | Left out | `Reading/ReaderLimits.cs` |
@@ -64,6 +74,8 @@ They are far above any real document. Those marked "can be tightened" are proper
 | Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
 | Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
 | Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
+| Redaction: operands before one operator | 4 096 | Refused | `Redaction/ContentTokenizer.cs` |
+| Redaction: a JPEG blanked in part | 67 108 864 coefficients | The image is removed whole | `Redaction/JpegBlanker.cs` |
 | Field names in one signature's lock | 100 000 | Refused (`InvalidDataException`) | `Forms/FormLocks.cs` |
 
 ### Fonts, pictures and templates
@@ -99,6 +111,8 @@ pictures you take from strangers.
 1. Limit the size of the upload before you read it.
 2. Open it with limits, and check it for active content.
 3. Catch the three exceptions around everything you do with the file, not only `Open`.
+   `PdfRedactor.Redact` can also end in `InvalidOperationException`, when its own check of
+   the new file fails.
 4. Run it where a mistake is cheap: with a limit on memory and time for the process or
    the container. Reading cannot be cancelled halfway, so a time limit has to come from
    outside.
@@ -132,7 +146,8 @@ static (string? Text, string? Refused) ReadUpload(Stream upload)
             MaxCharactersPerPage = 200_000,
         });
         PdfActiveContent active = reader.GetActiveContent();
-        if (!active.IsComplete || active.HasJavaScript || active.HasLaunchActions || active.HasEmbeddedFiles)
+        if (!active.IsComplete || active.HasJavaScript
+            || active.HasLaunchActions || active.HasEmbeddedFiles)
             return (null, "The file holds more than pages.");
         return (reader.ExtractText(), null);
     }
@@ -144,8 +159,8 @@ static (string? Text, string? Refused) ReadUpload(Stream upload)
 
 To keep nothing of the file but its pages, import them into a new document with
 `PdfDocument.Merge([bytes])`: bookmarks, attachments and document scripts are left
-behind. Annotations come along with their pages, and so do the actions in them: run
-`GetActiveContent` on the result.
+behind. Annotations and form fields come along with their pages, and so do the actions in
+them: run `GetActiveContent` on the result.
 
 ### Verify signatures from strangers
 
@@ -155,13 +170,15 @@ network. Let it reach the authorities you know and nothing else:
 
 <!-- snippet: security-http-handler -->
 ```csharp
-/// <summary>Lets requests through to the named hosts only, whatever address a certificate gives.</summary>
-sealed class OnlyHosts(params string[] hosts) : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
+/// <summary>Lets requests through to the named hosts only, whatever a certificate says.</summary>
+sealed class OnlyHosts(params string[] hosts)
+    : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken) =>
         hosts.Contains(request.RequestUri!.Host, StringComparer.OrdinalIgnoreCase)
             ? base.SendAsync(request, cancellationToken)
-            : throw new HttpRequestException($"{request.RequestUri.Host} is not a host this service calls.");
+            : throw new HttpRequestException($"{request.RequestUri.Host} is not an allowed host.");
 }
 ```
 
@@ -245,7 +262,7 @@ words are absent unless kept, and nothing of an earlier revision is in the file.
 | Remove invisible text too: OCR layers, clipped text, hidden layers, text of size zero | Find words drawn as pictures or outlines; `plan.Text` finds text |
 | Remove whole what it cannot place: text without exact widths when its line can reach an area, images it cannot blank in part | Hide the length of what was removed: the gap and the box show it |
 | Rewrite a form or image shared with other pages in a copy for the redacted page | Remove the same words from other pages, or from a page you did not mark |
-| Drop metadata, information, bookmarks, named destinations, attachments, signatures, the structure tree | Redact inside attachments you keep |
+| Drop metadata, information, bookmarks, named destinations, page labels, attachments, signatures, the structure tree, document actions, an XFA form | Redact inside attachments you keep |
 | Keep for each page and form only the resources its content names, and drop a font whose text all went | Take the removed letters out of a font that other text still uses: the font holds their shapes, not their places |
 | Refuse a `plan.Text` when a page is coded so that it cannot be read | Find text whose font does not say which letters its glyphs are; text extraction does not find it either |
 | Read the new file back: interpret each page again, extract its text, search every marked text again | Say anything about what the rest of the page gives away by context |
@@ -260,7 +277,8 @@ written new, and a signature can only be checked before redaction.
 - Traps made by hand: decompression bombs, reference cycles, huge counts, deep nesting,
   objects used in two roles, and files prepared before signing so that an innocent change
   afterwards would show something else.
-- What Arkki writes is checked in CI with qpdf, poppler, pypdf and pyHanko.
+- What Arkki writes is checked in CI with qpdf, poppler, pypdf, pyHanko and
+  veraPDF, and its barcodes are read back with zxing-cpp.
 - Redaction is tested against content streams made to mislead (unbalanced state, operators inside
   strings, forms that paint themselves, mutated streams by the thousand) and hostile JPEGs; each ends in a
   refusal or a file in which neither Arkki, poppler nor pypdf finds the marked text.

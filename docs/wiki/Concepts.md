@@ -91,7 +91,7 @@ document embeds it. The same file gives the same document on every machine.
   records which glyphs the document draws, and saving embeds a subset of just
   those, with a map back to Unicode so text can be searched and copied.
   OpenType fonts with CFF outlines (.otf) are embedded whole unless
-  `SubsetCffFonts` is set.
+  `SubsetCffFonts` is set or the document is PDF/A.
 - A **`FontFamily`** groups the regular, bold, italic and bold italic faces,
   and may name **fallback families** for characters its own font lacks.
 - A **`TextStyle`** is a family, a size, a weight, a colour and the rest of
@@ -113,13 +113,14 @@ immutable and shareable like fonts.
 
 ## New files, rewritten files and updated files
 
-There are three ways a file comes out of Arkki:
+There are four ways a file comes out of Arkki:
 
 | How | Gives | Signatures in the file |
 |---|---|---|
 | `new PdfDocument()`, then `Save` | A new file | None yet |
 | `PdfDocument.Open(bytes)`, then `Save` | A new file with the old one's pages, form, bookmarks, attachments, labels and destinations | **End**: the bytes they covered are gone |
 | `PdfForm.Fill`, `PdfSigner.SignAsync`, `AddValidationDataAsync`, `AddDocumentTimestampAsync` | The old file with an **incremental update** appended | **Stay valid**: every earlier byte is kept |
+| `PdfRedactor.Redact` | A new file without what lay in the marked areas ([[Editing and Merging]]) | **End**: they are left out |
 
 An incremental update is how PDF lets several parties work on one file: each
 fill or signature appends its changes, and each signature covers everything
@@ -166,5 +167,5 @@ the thousand. See [[Security Model]] and [[Troubleshooting]].
   byte for byte as by the release before. Features that move existing
   documents, such as kerning, are off by default.
 - **The documentation is part of the release.** The [[API Reference]] is
-  generated from the code, and the wiki's examples are compiled and run by
-  the test suite of the version they describe.
+  generated from the code, and the recipes in the wiki's cookbooks are
+  compiled and run by the test suite of the version they describe.

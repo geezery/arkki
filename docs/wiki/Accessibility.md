@@ -6,6 +6,17 @@ description, or decoration. A screen reader needs that to read a document
 aloud in the right order, to move from heading to heading and to say which
 column a number is in. PDF/UA-1 (ISO 14289-1) is the standard for such files.
 
+<!-- contents -->
+**On this page:** [Three switches](#three-switches) ·
+[What Arkki claims, and what is yours](#what-arkki-claims-and-what-is-yours) ·
+[What becomes what](#what-becomes-what) ·
+[What PDF/UA-1 refuses](#what-pdfua-1-refuses) ·
+[What you draw by hand](#what-you-draw-by-hand) ·
+[Form fields](#form-fields) ·
+[In templates](#in-templates) ·
+[Check the result](#check-the-result) ·
+[Not included](#not-included)
+
 Arkki's layout already knows what most things are, so it writes the tags
 itself. You add what it cannot know: which texts are headings, and what the
 pictures show.
@@ -20,14 +31,18 @@ var bold = body with { Bold = true };
 
 new FlowDocument
 {
-    Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body),   // not read aloud
+    Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body), // not read aloud
     Content = new Column(
         new TextBlock("Annual report 2026", bold with { Size = 18 }) { HeadingLevel = 1 },
         new TextBlock("Sales grew in every region.", body),
         new ImageBox(chart, 300, 150) { Alt = "Sales by region: north 40 %, south 35 %, west 25 %" },
         new TextBlock("Regions", bold) { HeadingLevel = 2 },
-        new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Star(), HAlign.Right)])
-            .SetHeader(bold, "Region", "Sales").AddRow(body, "North", "400").AddRow(body, "South", "350")),
+        new Table([
+                new TableColumn(Len.Star()) { RowHeader = true },
+                new TableColumn(Len.Star(), HAlign.Right)])
+            .SetHeader(bold, "Region", "Sales")
+            .AddRow(body, "North", "400")
+            .AddRow(body, "South", "350")),
 }.RenderTo(doc);
 ```
 
@@ -116,10 +131,13 @@ canvas.StrokeRect(50, 100, 200, 10);
 canvas.EndTag();
 ```
 
-Tags nest as in the finished document: a `TR` belongs in a `Table`, a `TD` in a
-`TR`, an `LI` in an `L`. Those, `Sect` and `Div` only group: text drawn straight
-into one is refused, because no reader would say it. What does not fit, and a tag that is never ended,
-throws `InvalidOperationException`. End a line of text with a space when the
+Tags nest as in the finished document: a `Table` holds `TR`, and a `TR` holds
+`TH` and `TD`; an `L` holds `LI`, and an `LI` holds `Lbl` (the bullet or the
+number) and `LBody`. `Table`, `TR`, `L`, `LI`, `Sect` and `Div` only group: text
+drawn straight into one is refused, because no reader would say it. All tags are
+listed under `PdfTag` in [[Arkki.Pdf|API-Arkki-Pdf]].
+
+A tag that does not fit where it is begun, and one that is never ended, throws `InvalidOperationException`. End a line of text with a space when the
 next line goes on with the same paragraph, or the two words will be read as one.
 
 In a document that is not tagged the four calls do nothing, so one drawing
@@ -157,8 +175,11 @@ The same things are keys: `"heading"` and `"language"` on a text,
 or a barcode, `"rowHeader"` on a column. See [[Templates]].
 
 ```json
-{ "type": "text", "text": "Invoice {{number}}", "style": "title", "heading": 1 },
-{ "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "12mm", "alt": "Logo of {{company}}" }
+[
+  { "type": "text", "text": "Invoice {{number}}", "style": "title", "heading": 1 },
+  { "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "12mm",
+    "alt": "Logo of {{company}}" }
+]
 ```
 
 The switches stay in code, on the `PdfDocument` the template is rendered to.
@@ -170,8 +191,9 @@ The switches stay in code, on the `PdfDocument` the template is rendered to.
 - PAC, the PDF Accessibility Checker, shows the document as a screen reader
   meets it.
 
-`samples/Arkki.Samples.Invoice -- --accessible` makes a whole invoice, PDF/UA-1
-and PDF/A-3a at once, with a credit transfer form tagged by hand.
+In a clone of the repository,
+`dotnet run --project samples/Arkki.Samples.Invoice -- --accessible` makes a
+whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged by hand.
 
 ## Not included
 

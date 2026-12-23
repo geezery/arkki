@@ -1,5 +1,25 @@
 # Encryption and signing
 
+Arkki encrypts documents and opens encrypted ones, and the package `Arkki.Pdf.Signing`
+signs them with PAdES signatures and verifies the signatures of others.
+
+<!-- contents -->
+**On this page:** [Encrypt a document](#encrypt-a-document) ·
+[Open an encrypted file](#open-an-encrypted-file) ·
+[Sign a document](#sign-a-document) ·
+[Visible signatures](#visible-signatures) ·
+[Sign an existing signature field](#sign-an-existing-signature-field) ·
+[Certification signatures](#certification-signatures) ·
+[Lock fields when signing](#lock-fields-when-signing) ·
+[A contract several people fill and sign](#a-contract-several-people-fill-and-sign) ·
+[Keys held elsewhere](#keys-held-elsewhere) ·
+[Timestamps (PAdES B-T)](#timestamps-pades-b-t) ·
+[Long-term signatures (PAdES B-LT and B-LTA)](#long-term-signatures-pades-b-lt-and-b-lta) ·
+[Options](#options) ·
+[Verify signatures](#verify-signatures) ·
+[What "trusted" means in a viewer](#what-trusted-means-in-a-viewer) ·
+[Not included](#not-included)
+
 ## Encrypt a document
 
 Set `Encryption` before saving:
@@ -17,7 +37,10 @@ var reader = PdfReader.Open(bytes, password: "open");
 - The **user password** opens the document. The **owner password** opens it
   with every permission.
 - An empty user password lets anyone open the file but keeps the permissions,
-  which viewers honour.
+  which well-behaved viewers honour and nothing enforces.
+- Without an owner password Arkki makes a random one, so nobody can lift the
+  permissions with it.
+- `EncryptMetadata = false` leaves the XMP metadata readable for search tools.
 - The permissions are `Print`, `Modify`, `Copy`, `Annotate`, `FillForms`,
   `ExtractForAccessibility`, `Assemble`, `PrintHighQuality`, and `All` or
   `None`.
@@ -45,7 +68,8 @@ A reader tells you what it opened:
 
 ```csharp
 PdfReader reader = PdfReader.Open(pdf, password);
-Console.WriteLine($"encrypted {reader.IsEncrypted}, may print {reader.Permissions.HasFlag(PdfPermissions.Print)}");
+bool mayPrint = reader.Permissions.HasFlag(PdfPermissions.Print);
+Console.WriteLine($"encrypted {reader.IsEncrypted}, may print {mayPrint}");
 ```
 
 ## Sign a document
@@ -54,8 +78,17 @@ Signing is in the `Arkki.Pdf.Signing` package. It writes PAdES signatures and
 depends only on Microsoft's `System.Security.Cryptography.Pkcs`.
 
 ```csharp
+using Arkki.Pdf;
+using Arkki.Pdf.Reading;
+using Arkki.Pdf.Signing;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+```
+
+```csharp
 X509Certificate2 cert = X509CertificateLoader.LoadPkcs12FromFile("signer.p12", password);
-byte[] signed = PdfSigner.Sign(pdf, cert, new PdfSignatureOptions { Reason = "Approved", Location = "Helsinki" });
+byte[] signed = PdfSigner.Sign(pdf, cert,
+    new PdfSignatureOptions { Reason = "Approved", Location = "Helsinki" });
 ```
 
 Every signing method appends an incremental update, so the original bytes, and
@@ -193,7 +226,8 @@ saving it writes a new file, in which no earlier signature is valid.
 
 ```csharp
 byte[] filled = PdfForm.Fill(certified, form => form.SetValue("buyer.name", "Maija Meikäläinen"));
-byte[] countersigned = PdfSigner.Sign(filled, buyerCert, new PdfSignatureOptions { FieldName = "buyer.signature" });
+byte[] countersigned = PdfSigner.Sign(filled, buyerCert,
+    new PdfSignatureOptions { FieldName = "buyer.signature" });
 ```
 
 `Fill` refuses a file certified with `NoChanges`, and fields that a signature
@@ -237,15 +271,19 @@ try
 }
 catch (InvalidOperationException e)
 {
-    Console.WriteLine(e.Message);      // an earlier signature locked the field, or allows no changes at all
+    // An earlier signature locked the field, or allows no changes at all.
+    Console.WriteLine(e.Message);
 }
 ```
 
 - Other programs that follow the standard refuse too, but anyone can edit the bytes.
   The receiver finds out from `LaterChanges`, below.
 - In a file that is not signed yet, the lock is also written in the signature field,
-  as the standard asks. In a signed file it is written in the signature alone, because
-  strict verifiers take a new entry in the field for a change to the signed document.
+  as the standard asks. In a signed file a signature field that was there before is left
+  without it, because strict verifiers take a new entry in the field for a change to the
+  signed document; the lock is then in the signature alone.
+- A field that was made with a lock of its own can only be signed with that lock;
+  another `FieldLock` ends in `ArgumentException`.
 
 ## A contract several people fill and sign
 
@@ -265,7 +303,7 @@ byte[] offer = PdfForm.Fill(form, f =>
 byte[] sold = PdfSigner.Sign(offer, sellerCert, new PdfSignatureOptions
 {
     FieldName = "seller.signature",
-    Certification = PdfCertificationLevel.FormFilling,           // later: filling and signing, nothing else
+    Certification = PdfCertificationLevel.FormFilling,   // later: filling and signing only
     FieldLock = PdfFieldLock.Only("seller.name", "price"),
 });
 ```
@@ -315,22 +353,24 @@ cloud key vault or a remote signing service, implement `IExternalSigner`. Arkki
 builds the signature and asks only for the one operation that needs the key:
 
 ```csharp
-sealed class VaultSigner(X509Certificate2 certificate, System.Security.Cryptography.RSA key) : IExternalSigner
+sealed class VaultSigner(X509Certificate2 certificate, RSA key) : IExternalSigner
 {
     // Only the public part is used; the certificate needs no private key.
     public X509Certificate2 Certificate { get; } = certificate;
 
-    public Task<byte[]> SignHashAsync(byte[] hash, System.Security.Cryptography.HashAlgorithmName hashAlgorithm,
+    public Task<byte[]> SignHashAsync(byte[] hash, HashAlgorithmName hashAlgorithm,
         CancellationToken cancellationToken = default)
     {
         // Here the key is local; a real implementation sends the hash to the device or service.
-        return Task.FromResult(key.SignHash(hash, hashAlgorithm, System.Security.Cryptography.RSASignaturePadding.Pkcs1));
+        return Task.FromResult(key.SignHash(hash, hashAlgorithm, RSASignaturePadding.Pkcs1));
     }
 }
 ```
 
 ```csharp
-byte[] signed = await PdfSigner.SignAsync(pdf, signer, new PdfSignatureOptions { Reason = "Approved" });
+var signer = new VaultSigner(certificate, key);
+byte[] signed = await PdfSigner.SignAsync(pdf, signer,
+    new PdfSignatureOptions { Reason = "Approved" });
 ```
 
 - An RSA key returns a PKCS #1 v1.5 signature, as `RSA.SignHash` gives with
@@ -418,12 +458,17 @@ repeated.
 | `ExtraCertificates` | Intermediate certificates to embed, so a verifier can build the chain |
 | `Timestamp` | An RFC 3161 client; setting it makes the signature B-T |
 | `ReservedSize` | Bytes reserved for the signature container; 0 picks a size |
+| `ReaderOptions` | The limits the file is opened with; see [[Reading]] |
 
 ## Verify signatures
 
 ```csharp
+// trustedRoots: an X509Certificate2Collection of the root certificates you trust
 foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(pdf, trustedRoots))
-    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}, trusted {s.ChainTrusted}, revocation {s.Revocation}");
+{
+    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, whole {s.CoversWholeDocument}, {s.Level}");
+    Console.WriteLine($"  trusted {s.ChainTrusted}, revocation {s.Revocation}");
+}
 ```
 
 `Verify` works with the file's own data only; nothing is fetched. Document
@@ -442,6 +487,7 @@ timestamps are listed with the signatures.
 | `IsVisible` | The signature has a box on a page |
 | `Certification` | For a certification signature, the changes it allows afterwards |
 | `Certificate`, `SignerName`, `Reason`, `Location`, `ClaimedSigningTime` | What the signature says about itself; for a document timestamp `Certificate` is the authority's |
+| `SubFilter`, `HasSigningCertificateV2`, `HasSigningTimeAttribute` | The technical details that decide whether it is a PAdES signature |
 | `Problem` | Why the signature is not intact, not trusted or revoked, when it is |
 
 The levels above B-T:
@@ -588,7 +634,7 @@ yourself gives a valid but untrusted signature.
 
 ## Not included
 
-- RSA-PSS signatures from an external signer (it signs with PKCS #1 v1.5)
+- RSA-PSS signatures: an RSA key, local or external, signs with PKCS #1 v1.5
 - Signature policies (PAdES-EPES) and checks of certificate policies
 - Judging how fresh revocation information is
 - VRI dictionaries in the document security store

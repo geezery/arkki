@@ -1,5 +1,15 @@
 # Troubleshooting
 
+What goes wrong most often, what the message means, and what to do about it.
+
+<!-- contents -->
+**On this page:** [Exceptions and what they mean](#exceptions-and-what-they-mean) ·
+[Threads](#threads) ·
+[Text problems](#text-problems) ·
+[Form problems](#form-problems) ·
+[Signature problems](#signature-problems) ·
+[Still stuck](#still-stuck)
+
 ## Exceptions and what they mean
 
 Arkki fails early and says why. Bad arguments fail at once, and a file that
@@ -13,7 +23,7 @@ hang.
 | `PdfPasswordException` | The file is encrypted and the password does not open it. | Ask for the password, then pass it to `Open`. |
 | `NotSupportedException` | The file, font or image uses a feature Arkki does not read. The message names the feature. | See the cases below. |
 | `KeyNotFoundException` | A form has no field with the name you gave. | List `doc.Form.Fields` to see the names. |
-| `InvalidOperationException` | The field is not of the kind the call is for, or a signature in the file has locked it; or a PDF/A or PDF/UA document has something the standard does not allow. | See [[Forms]] and [[Accessibility]]; the message says what to set. |
+| `InvalidOperationException` | The field is not of the kind the call is for, or a signature in the file has locked it; a PDF/A or PDF/UA document has something the standard does not allow; something that cannot break is taller than a page; or a redacted file did not pass its check. | See [[Forms]], [[Accessibility]], [[Diagnostics]] and [[Editing and Merging]]; the message says what is wrong. |
 
 Catching the three reading failures apart:
 
@@ -35,6 +45,12 @@ catch (NotSupportedException e) { Console.WriteLine($"Not supported: {e.Message}
 - **An image that is neither PNG nor JPEG.** Convert it first.
 - **A PDF encrypted with something other than the standard security handler**,
   such as a certificate.
+- **Signing an encrypted PDF, or filling one with `PdfForm.Fill`.** Save it
+  without encryption first.
+- **Filling an XFA form with `PdfForm.Fill`.** The values would differ from the
+  form's XML.
+- **Redacting a page whose content is coded with a filter Arkki does not
+  decode.** No file is returned.
 
 ### Hostile files
 
@@ -108,7 +124,8 @@ Put soft hyphens (U+00AD) in the text, or plug in your language's rules with
 
 **An .otf font makes the file bigger than a .ttf.**
 TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with
-CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true`.
+CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true` or
+make a PDF/A document, which always subsets.
 
 ## Form problems
 

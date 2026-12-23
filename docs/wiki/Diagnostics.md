@@ -5,6 +5,15 @@ calls: a name prints as empty boxes, a one-page invoice grows a second page,
 a table jumps to the next page and leaves half a page white. Arkki answers
 these questions in code, before the document leaves.
 
+<!-- contents -->
+**On this page:** [Letters a font does not have](#letters-a-font-does-not-have) ·
+[Will it fit? Measure](#will-it-fit-measure) ·
+[Why did the page end here? Diagnose](#why-did-the-page-end-here-diagnose) ·
+[Where is everything? Elements](#where-is-everything-elements) ·
+[Is anything too wide? Overflows](#is-anything-too-wide-overflows) ·
+[Templates](#templates) ·
+[In tests](#in-tests)
+
 | Question | Ask |
 |---|---|
 | Does the font have every letter of this name? | `TrueTypeFont.MissingCharacters(text)` |
@@ -20,7 +29,7 @@ these questions in code, before the document leaves.
 
 The examples take a document `doc`, a `FontFamily` named `fonts`, a
 `TrueTypeFont` named `regular` and a `FlowDocument` named `flow` as given.
-They are compiled and run by the test suite.
+All but the last are compiled and run by the test suite.
 
 ## Letters a font does not have
 
@@ -37,7 +46,8 @@ if (missing.Count > 0) Console.WriteLine($"Not in the font: {string.Join(" ", mi
 
 // With fallbacks: which letters another family draws, and which none does.
 FontCoverage coverage = fonts.Coverage(customerName, bold: true);
-foreach (var (character, font) in coverage.FromFallbacks) Console.WriteLine($"{character} from {font.Face.PostScriptName}");
+foreach (var (character, font) in coverage.FromFallbacks)
+    Console.WriteLine($"{character} from {font.Face.PostScriptName}");
 
 // After: what each font of the document drew, and what it lacked.
 foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
@@ -48,9 +58,10 @@ foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
   in the order it first appears.
 - `FontUsage` lists the fonts that drew something, in the order they were
   added, with the characters they drew (`Characters`), how many glyphs will be
-  embedded (`GlyphCount`; a TrueType font is subset to these, a CFF font is
-  embedded whole unless `SubsetCffFonts` is set) and the characters they lacked (`MissingCharacters`). Read it
-  after layout, before or after saving.
+  embedded (`GlyphCount`; a TrueType font is subset to these, and so is a CFF
+  font when `SubsetCffFonts` or PDF/A is set; otherwise it is embedded whole)
+  and the characters they lacked (`MissingCharacters`). Read it after layout,
+  before or after saving.
 - In the layout engine a character a fallback family drew counts against the
   fallback's font, not the style's.
 - To make a missing letter an error instead, set `doc.ThrowOnMissingGlyph =
@@ -88,7 +99,7 @@ A report reads like this:
 Page 1: 742.1 of 755.4 pt used, 13.3 pt free
   element 3 of 5 in a column: table of 120 rows ("Item" …) split here (402.6 pt were left)
   in table of 120 rows ("Item" …): row 31 of 120 moved whole to the next page: needs 28.4 pt, 13.3 pt were left
-Page 2: 755 of 755.4 pt used, 0.4 pt free
+Page 2: 726.3 of 755.4 pt used, 29.1 pt free
   element 1 of 3 in a column: table of 120 rows ("Item" …) split here (755.4 pt were left)
   in table of 120 rows ("Item" …): row 77 of 120 moved to the next page to stay with what follows it (12.6 pt were left)
 Page 3: 301.5 of 755.4 pt used, 453.9 pt free
@@ -137,7 +148,8 @@ with page numbers that run over the whole document:
 
 <!-- snippet: layout-diagnose-all -->
 ```csharp
-LayoutReport whole = FlowDocument.DiagnoseAll(flow, appendix);   // as FlowDocument.RenderAll(doc, flow, appendix)
+// The sections FlowDocument.RenderAll(doc, flow, appendix) would render.
+LayoutReport whole = FlowDocument.DiagnoseAll(flow, appendix);
 ```
 
 ## Where is everything? Elements
@@ -151,15 +163,15 @@ The header's elements come first, then the content's, then the footer's
 ```csharp
 foreach (ElementBox box in report.Pages[0].Elements)
     if (box.Area == PageArea.Content && box.Element.StartsWith("text \"Total"))
-        Console.WriteLine($"The total is {box.X:0} pt from the left and {box.Y:0} pt from the top, {box.Height:0} pt tall");
+        Console.WriteLine($"The total is {box.X:0} pt from the left, {box.Y:0} pt from the top");
 ```
 
 - An element that goes on over a page break has a box on each page, with the
   height of its part there.
 - The width is the one the element was given, and for an image or a barcode the
   frame it is drawn in.
-- White space, page breaks, and `KeepTogether` and `KeepWithNext`, which only
-  wrap an element, have no box of their own. A table's rows have none either;
+- White space, page breaks, and `KeepTogether`, `KeepWithNext` and `.Space(…)`,
+  which only wrap an element, have no box of their own. A table's rows have none either;
   its cells' contents do.
 - An element written outside the library is one box, named by its type.
 
@@ -173,7 +185,8 @@ to more than the table has, or such a `Row`, reaches past its right edge, and
 ```csharp
 foreach (PageReport page in report.Pages)
     foreach (LayoutOverflow overflow in page.Overflows)
-        Console.WriteLine($"Page {page.PageNumber}: {overflow.Element} is {overflow.Excess:0.#} pt too wide");
+        Console.WriteLine(
+            $"Page {page.PageNumber}: {overflow.Element} is {overflow.Excess:0.#} pt too wide");
 ```
 
 | What is reported | What to do about it |
@@ -195,7 +208,8 @@ tenant saves a template. See [[Templates]].
 
 ## In tests
 
-The same tools make good regression tests for document layouts:
+The same tools make good regression tests for document layouts, here with xUnit
+and with `invoiceFlow`, a `FlowDocument` that was rendered to `doc`:
 
 ```csharp
 FlowMeasure m = invoiceFlow.Measure();

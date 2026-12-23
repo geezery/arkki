@@ -9,6 +9,7 @@ The examples take a document `doc`, a `FontFamily` named `fonts` and a
 `bold` is `body with { Bold = true }`. Every example on this page is
 compiled and run by the test suite.
 
+<!-- contents: full -->
 - [How a table breaks over pages](#how-a-table-breaks-over-pages)
 - [Columns: fixed, shares and automatic widths](#columns-fixed-shares-and-automatic-widths)
 - [Numbers lined up on the decimal separator](#numbers-lined-up-on-the-decimal-separator)
@@ -84,11 +85,11 @@ An automatic column is measured once over every row, so it is the same width
 on every page of the table. Text, images, barcodes and the containers that
 hold them (`Box`, `Column`, `Row`, `ListBlock`, and a nested `Table`) report
 their natural width; an element written outside the library counts as zero, so
-give its column a
-`Min`.
+give its column a `Min`.
 
-`Row` takes the same widths for its cells: `new Row().Add(Len.Auto(), logo)`
-makes the first cell as wide as the logo.
+`Row` takes the same widths for its cells: 
+`new Row().Add(Len.Auto(), new ImageBox(logo, 120, 40))` makes the first cell as
+wide as the logo.
 
 A table without automatic or limited columns lays out exactly as in earlier
 versions, byte for byte.
@@ -121,7 +122,7 @@ amounts.AddRow(body, "Materials", "312,125");
 - The separator is the **last** occurrence of the character. Signs, brackets,
   grouping and units need no rule of their own: `-1 234,50`, `(12,5)`,
   `12,50 €` and `1,5 %` line up, since only the widths on either side of the
-  separator count. A number without one ends where the separators stand.
+  separator count.
 - **A number wider than its column wraps** like any text and loses the
   alignment. Give number columns `Len.Auto()` (with a `Min` if you like), so
   they are as wide as their widest number; `Diagnose` reports what overflows.
@@ -156,6 +157,13 @@ padding, a minimum height, a vertical alignment and `KeepWithNext`. The
 table's `VerticalAlign` places cells shorter than their row: at the top (the
 default), in the middle or at the bottom.
 
+For the whole table, `CellPaddingX` (3 points) and `CellPaddingY` (2.5) set the
+space inside the cells, `RuleWidth` (0.4) the thickness of the rules, and
+`HeaderBackground` the fill behind the header. `HeaderStyle`, `FooterStyle` and
+`OpeningStyle` give those rows a `RowStyle`. A row with a style of its own does
+not get the table's `RowRule`. `RowHeader = true` on a column tells a screen
+reader that its cells name their rows; see [[Accessibility]].
+
 ## Striped rows
 
 `Stripes` gives the body rows two backgrounds that alternate. Either may be
@@ -163,8 +171,8 @@ null for no fill:
 
 <!-- snippet: tables-stripes -->
 ```csharp
-// Every second line on a light grey, counted by the line's place in the table, so the colours do not jump
-// where a page breaks; each group starts again with the first colour.
+// Every second line on a light grey, counted by the line's place in the table, so the
+// colours do not jump where a page breaks; each group starts again with the first colour.
 var lines = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)])
 {
     Stripes = new RowStripes(First: null, Second: Color.Gray(0.94)),
@@ -201,15 +209,19 @@ it, with or without a closing row:
 
 <!-- snippet: tables-groups -->
 ```csharp
-var report = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }])
+var report = new Table([
+        new TableColumn(Len.Star()),
+        new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }])
     .SetHeader(bold, "Item", "Amount");
 foreach (var (customer, lines, subtotal) in customers)
 {
     // The header stays with the group's first line and is repeated, as "(continued)", on later pages.
-    report.AddGroup(bold, customer, $"{customer} (continued)", new RowStyle(Background: Color.Gray(0.93)));
+    report.AddGroup(bold, customer, $"{customer} (continued)",
+        new RowStyle(Background: Color.Gray(0.93)));
     foreach (var (item, amount) in lines) report.AddRow(body, item, amount);
     // The subtotal stays on the page of the group's last line.
-    report.EndGroup(new RowStyle(RuleAbove: Color.Black), new TextBlock("Subtotal", bold), new TextBlock(subtotal, bold));
+    report.EndGroup(new RowStyle(RuleAbove: Color.Black),
+        new TextBlock("Subtotal", bold), new TextBlock(subtotal, bold));
 }
 ```
 
@@ -272,9 +284,11 @@ than was left, or it stayed with the rows it is kept with. See [[Diagnostics]].
 
 ## Tables in templates
 
-Everything on this page is available in [[Templates]]: `"width": "auto"`,
-`"minWidth"`, `"maxWidth"`, `"decimal": ","` on a column, and
-`{"group": {...}}` entries among the rows.
+[[Templates]] have the same: `"width": "auto"`, `"minWidth"`, `"maxWidth"` and
+`"decimal": ","` on a column, `"stripes"`, `{"group": {...}}` entries among the
+rows, and `"carriedForward"` and `"broughtForward"` in place of `Footer` and
+`Opening`. Those two stand only where a page break divides the table, so a
+closing total is an ordinary last row.
 
 ## Performance
 

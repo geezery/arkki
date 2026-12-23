@@ -6,6 +6,14 @@ appearance, so its value shows in every viewer, not only in the ones that redraw
 fields themselves. A filled form can be flattened into a finished paper, and a
 signed file can be filled without breaking its signatures.
 
+<!-- contents -->
+**On this page:** [Read the fields of any file](#read-the-fields-of-any-file) ·
+[Fill a form](#fill-a-form) ·
+[Flatten a form](#flatten-a-form) ·
+[Fill a signed file](#fill-a-signed-file) ·
+[Create fields](#create-fields) ·
+[Limits](#limits)
+
 ## Read the fields of any file
 
 ```csharp
@@ -75,6 +83,7 @@ if (country is { Kind: PdfFieldKind.Choice })
 | Gave a combo or list box a value that is not an option | `ArgumentException`, naming the options |
 | Gave several values to a field that takes one | `InvalidOperationException` |
 | Called `SetChecked` on something that is not a check box, or `SetValues` on something that is not a combo or list box | `InvalidOperationException` |
+| Set a value on a push button or a signature field | `InvalidOperationException` |
 | Filled a field that a signature has locked, with `PdfForm.Fill` | `InvalidOperationException`, naming the field and the signature |
 
 ## Flatten a form
@@ -107,7 +116,7 @@ doc.Form.Flatten("customer.name", "agree");
 - A field that is hidden, or shown only in print, is removed without being
   painted.
 - A text field, combo box or list box without an appearance gets one first, in
-  Helvetica as for a filled field. The same happens in a form that tells
+  `Form.FieldFont`, or in Helvetica when none is set, as for a filled field. The same happens in a form that tells
   viewers to draw the values themselves (`/NeedAppearances`), because the
   appearances stored in such a file may be stale.
 - **Signature fields stay** when you flatten everything: an empty one is still
@@ -180,7 +189,8 @@ var doc = new PdfDocument();
 PdfPage page = doc.AddPage();
 
 page.AddTextField("customer.name", x: 50, y: 100, width: 200, height: 18);
-page.AddTextField("notes", x: 50, y: 130, width: 300, height: 60, value: "Line 1\nLine 2", fontSize: 9, multiline: true);
+page.AddTextField("notes", x: 50, y: 130, width: 300, height: 60,
+    value: "Line 1\nLine 2", fontSize: 9, multiline: true);
 page.AddTextField("code", x: 50, y: 200, width: 60, height: 18, maxLength: 6);
 page.AddCheckBox("newsletter", x: 50, y: 230, size: 12, isChecked: true);
 ```
@@ -219,8 +229,10 @@ A combo box is a drop-down list showing the chosen option:
 var doc = new PdfDocument();
 PdfPage page = doc.AddPage();
 
-page.AddComboBox("language", x: 50, y: 100, width: 120, height: 18, ["Suomi", "Svenska", "English"], value: "Suomi");
-page.AddComboBox("title", x: 50, y: 130, width: 120, height: 18, ["Mr", "Ms"], value: "Dr", editable: true);
+page.AddComboBox("language", x: 50, y: 100, width: 120, height: 18,
+    ["Suomi", "Svenska", "English"], value: "Suomi");
+page.AddComboBox("title", x: 50, y: 130, width: 120, height: 18,
+    ["Mr", "Ms"], value: "Dr", editable: true);
 ```
 
 With `editable: true` the reader can also type text that is not an option, and
@@ -261,7 +273,8 @@ page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
 
 `Description` is what a screen reader says for a field, and a viewer shows it
 when the pointer rests on it. The fields of an opened file have it too, when
-the file gives one. An accessible form needs one for every field; see
+the file gives one, but there it cannot be changed: setting it throws
+`InvalidOperationException`. An accessible form needs one for every field; see
 [[Accessibility]].
 
 ```csharp
@@ -271,9 +284,9 @@ page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
 ### Field text in any language: a TrueType font
 
 By default the appearance of a field is drawn in Helvetica with the WinAnsi
-character set: Latin letters including å, ä, ö, é, ü and the euro sign, but
-not Ł, Č, Š (only Š and Ž of Central European letters), Greek, Cyrillic or the
-Sámi letters. Other characters are stored in the field's value but show as
+character set: Latin letters including å, ä, ö, é, ü, Š, Ž and the euro sign, but
+not Ł, Č, Ř and most other Central European letters, nor Greek, Cyrillic or most
+of the Sámi letters. Other characters are stored in the field's value but show as
 `?` in the appearance. Give the form a TrueType font, and text fields, combo
 boxes and list boxes draw their values in it:
 

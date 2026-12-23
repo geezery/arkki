@@ -129,15 +129,19 @@ internal static partial class Recipes
         var bold = body with { Bold = true };
         var customers = new[] { ("Konepaja Oy", new[] { ("Machining", "258,00"), ("Welding", "120,00") }, "378,00") };
         #region tables-groups
-        var report = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }])
+        var report = new Table([
+                new TableColumn(Len.Star()),
+                new TableColumn(Len.Mm(30), HAlign.Right) { DecimalSeparator = ',' }])
             .SetHeader(bold, "Item", "Amount");
         foreach (var (customer, lines, subtotal) in customers)
         {
             // The header stays with the group's first line and is repeated, as "(continued)", on later pages.
-            report.AddGroup(bold, customer, $"{customer} (continued)", new RowStyle(Background: Color.Gray(0.93)));
+            report.AddGroup(bold, customer, $"{customer} (continued)",
+                new RowStyle(Background: Color.Gray(0.93)));
             foreach (var (item, amount) in lines) report.AddRow(body, item, amount);
             // The subtotal stays on the page of the group's last line.
-            report.EndGroup(new RowStyle(RuleAbove: Color.Black), new TextBlock("Subtotal", bold), new TextBlock(subtotal, bold));
+            report.EndGroup(new RowStyle(RuleAbove: Color.Black),
+                new TextBlock("Subtotal", bold), new TextBlock(subtotal, bold));
         }
         #endregion
         new FlowDocument { Content = report }.RenderTo(doc);
@@ -149,8 +153,8 @@ internal static partial class Recipes
     {
         var (doc, _, body) = Given();
         #region tables-stripes
-        // Every second line on a light grey, counted by the line's place in the table, so the colours do not jump
-        // where a page breaks; each group starts again with the first colour.
+        // Every second line on a light grey, counted by the line's place in the table, so the
+        // colours do not jump where a page breaks; each group starts again with the first colour.
         var lines = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right)])
         {
             Stripes = new RowStripes(First: null, Second: Color.Gray(0.94)),
@@ -170,7 +174,10 @@ internal static partial class Recipes
         var portrait = new ImageBox(photo, Unit.Mm(30), Unit.Mm(40)) { Fit = ImageFit.Cover };
 
         // A product shot without its white margins: a tenth off each side, then fitted whole.
-        var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center) { Crop = new ImageCrop(0.1, 0.1, 0.1, 0.1) };
+        var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center)
+        {
+            Crop = new ImageCrop(0.1, 0.1, 0.1, 0.1),
+        };
         #endregion
         new FlowDocument { Content = new Column(portrait, product) }.RenderTo(doc);
         Check("recipe images-fit renders", doc.ToArray().Length > 0);
@@ -204,7 +211,8 @@ internal static partial class Recipes
 
         // With fallbacks: which letters another family draws, and which none does.
         FontCoverage coverage = fonts.Coverage(customerName, bold: true);
-        foreach (var (character, font) in coverage.FromFallbacks) Console.WriteLine($"{character} from {font.Face.PostScriptName}");
+        foreach (var (character, font) in coverage.FromFallbacks)
+            Console.WriteLine($"{character} from {font.Face.PostScriptName}");
 
         // After: what each font of the document drew, and what it lacked.
         foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
@@ -261,8 +269,10 @@ internal static partial class Recipes
             .AddFont("sans", fonts)
             .AddPart("address", """
                 { "type": "column", "children": [
-                    { "type": "text", "text": "{{name}}", "style": { "font": "sans", "size": 10, "bold": true } },
-                    { "type": "text", "text": "{{street}}\n{{city}}", "style": { "font": "sans", "size": 10 } } ] }
+                    { "type": "text", "text": "{{name}}",
+                      "style": { "font": "sans", "size": 10, "bold": true } },
+                    { "type": "text", "text": "{{street}}\n{{city}}",
+                      "style": { "font": "sans", "size": 10 } } ] }
                 """);
         #endregion
         string json = """
@@ -286,14 +296,17 @@ internal static partial class Recipes
         const string json = """
             { "version": 1,
               "content": { "type": "table", "textStyle": "body",
-                "columns": [ { "width": "auto" }, { "width": "*" }, { "width": "30mm", "align": "right", "decimal": "," } ],
+                "columns": [ { "width": "auto" }, { "width": "*" },
+                             { "width": "30mm", "align": "right", "decimal": "," } ],
                 "header": { "textStyle": "bold", "cells": [ "Code", "Item", "Amount" ] },
                 "rows": [
                   { "repeat": "customers", "item": { "group": {
                       "header": { "textStyle": "bold", "cells": [ "{{name}}" ] },
                       "continued": { "textStyle": "bold", "cells": [ "{{name}} (continued)" ] },
-                      "rows": [ { "repeat": "lines", "item": { "cells": [ "{{code}}", "{{item}}", "{{amount}}" ] } } ],
-                      "footer": { "style": { "ruleAbove": "#000000" }, "cells": [ "", "Subtotal", "{{subtotal}}" ] } } } } ] } }
+                      "rows": [ { "repeat": "lines",
+                                  "item": { "cells": [ "{{code}}", "{{item}}", "{{amount}}" ] } } ],
+                      "footer": { "style": { "ruleAbove": "#000000" },
+                                  "cells": [ "", "Subtotal", "{{subtotal}}" ] } } } } ] } }
             """;
         #endregion
         var data = new TemplateData().Set("customers", [new TemplateData().Set("name", "Konepaja Oy").Set("subtotal", "378,00")

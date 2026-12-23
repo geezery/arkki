@@ -1,11 +1,27 @@
 # What's new in 1.2
 
-Arkki 1.2, released as 1.2.2, is about the whole life of a document: reading what others send,
-signing in turns, writing any language into forms, laying out reports, and
+Arkki 1.2, released as 1.2.2, is about the whole life of a document: reading what
+others send, signing in turns, writing any language into forms, laying out reports, and
 keeping many templates in one style. Every addition is opt-in: a document that
 uses none of it is written byte for byte as by 1.1.0, and the public API only
-grew. Signing and verification change on purpose; see [Upgrading from 1.1](#upgrading-from-11). The [changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
+grew. Signing and verification change on purpose; see
+[Upgrading from 1.1](#upgrading-from-11). The
+[changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 lists every change.
+
+<!-- contents -->
+**On this page:** [An audit of the whole library](#an-audit-of-the-whole-library) ·
+[Stripes, font roles and themes as data](#stripes-font-roles-and-themes-as-data) ·
+[Reading files from others](#reading-files-from-others) ·
+[Signing in turns](#signing-in-turns) ·
+[Forms in any language](#forms-in-any-language) ·
+[Tables for reports](#tables-for-reports) ·
+[Templates for many brands](#templates-for-many-brands) ·
+[Pictures and fonts](#pictures-and-fonts) ·
+[Knowing why a page ended](#knowing-why-a-page-ended) ·
+[Documentation](#documentation) ·
+[Fixed](#fixed) ·
+[Upgrading from 1.1](#upgrading-from-11)
 
 ## An audit of the whole library
 
@@ -93,7 +109,9 @@ See [[Templates]].
 ## Pictures and fonts
 
 - `ImageBox.Fit = ImageFit.Cover` fills a frame; `ImageBox.Crop` cuts the
-  sides away first. See [[Fonts Images Barcodes]].
+  sides away first. `ImageBox.AspectRatio` keeps a frame's shape in a column of
+  any width, and `ImageBox.Anchor` says which part of the picture it shows. See
+  [[Fonts Images Barcodes]].
 - `TrueTypeFont.MissingCharacters`, `FontFamily.Coverage` and
   `PdfDocument.FontUsage` find the letters a font lacks. See [[Diagnostics]].
 
@@ -101,7 +119,10 @@ See [[Templates]].
 
 `FlowDocument.Diagnose()` reports every page's room and use, and why it
 ended: what split or moved, at which row or line, the height it needed and the
-room left. See [[Diagnostics]].
+room left. The report also says where every element landed
+(`PageReport.Elements`) and what is too wide (`PageReport.Overflows`), and
+`FlowDocument.DiagnoseAll` covers the sections of `RenderAll`. See
+[[Diagnostics]].
 
 ## Documentation
 

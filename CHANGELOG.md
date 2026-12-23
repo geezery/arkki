@@ -3,6 +3,17 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- The whole wiki read against the code and corrected: wrong and missing statements, examples that left a name
+  undefined, code lines that ran out of the page, contents lists on the long pages, and links the wiki did not show.
+- The API reference links every type and member it mentions, gives each member a heading, shows the text of inherited
+  members, and writes `this`, `required`, `abstract`, tuple names, constants and flag values in the signatures.
+- XML comments say which exceptions, defaults and units they left out. `PdfFontUsage.IsSubset` says that it is false for
+  every font with CFF outlines, also one embedded as a subset.
+
 ## [1.3.0] - 2026-12-23
 
 Documents that a screen reader can read and an archive can take, and redaction that removes instead of covering.
@@ -126,19 +137,16 @@ more than 100 000 fields, a barcode module outside its symbol). See Changed.
   `GetPageBoxes` (media, crop, bleed, trim and art box, with the standard's defaults).
 - A file opened with `PdfDocument.Open` keeps its page labels and named destinations when it is saved. A page keeps
   its label when pages are moved or removed; a name whose page is removed goes with it.
-
 - `PdfSignatureOptions.FieldLock`: a signature can lock all form fields, the named ones or all but the named
   (`PdfFieldLock.All`, `Only`, `AllExcept`; FieldMDP), also together with a certification. `PdfForm.Fill` already
   refused to change locked fields.
 - `PdfSignatureInfo.LaterChanges` tells whether what was added to a file after a signature is allowed by its
   signatures: `None`, `Permitted`, `NotPermitted` or `Unknown`, with the reasons in `LaterChangeProblems`. Every
   update is compared with the version before it, object by object, against a list of what is allowed.
-
 - Documentation: `docs/wiki/API-*.md`, an API reference of every public type and member generated from the code and
   kept in step with it by a test; wiki examples that are compiled and run by the tests; new pages on tables,
   diagnostics, reading files, the security model, a cookbook, concepts, performance, migrating from PDFsharp and
   MigraDoc, and a glossary.
-
 - `Table.Stripes` (`RowStripes`): backgrounds that alternate over the body rows, counted by the row's place in the
   table so the colours hold across page breaks, and starting again in each group. Templates take `"stripes"`.
 - `TemplateTheme.SetFont` and `"font": "@role"`: a theme maps a font role to a font the application supplies; a
@@ -215,7 +223,6 @@ more than 100 000 fields, a barcode module outside its symbol). See Changed.
 - Small hostile files no longer keep the verifier or a form fill busy: a field list that contains itself, a
   signature field with thousands of widgets, a lock that names many fields; at most 500 signatures of a file are
   checked, and the rest are reported as not intact, with the reason.
-
 - Small crafted files can no longer keep the reader busy for minutes or fill the memory: overlapping objects, huge
   dictionaries, shared page and name tree nodes, shared streams, character maps, texts and form fields. A
   cross-reference of more than 10 000 000 objects is refused.

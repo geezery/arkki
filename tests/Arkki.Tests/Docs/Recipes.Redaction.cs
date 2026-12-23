@@ -38,7 +38,8 @@ internal static partial class Recipes
             plan.Area(0, 72, 108, 200, 16);            // and an area of the first page, in canvas points
         });
         foreach (PdfRedactionAreaReport area in result.Areas)
-            Console.WriteLine($"page {area.PageIndex + 1}: {area.Glyphs} glyphs, {area.ImagesBlanked} images blanked, {area.Paths} paths cut");
+            Console.WriteLine($"page {area.PageIndex + 1}: {area.Glyphs} glyphs, "
+                + $"{area.ImagesBlanked} images blanked, {area.Paths} paths cut");
         Console.WriteLine("removed: " + string.Join(", ", result.RemovedFromDocument));
         File.WriteAllBytes("redacted.pdf", result.Pdf);
         #endregion

@@ -180,7 +180,7 @@ DocumentTemplate template = DocumentTemplate.Parse(json);     // once; safe to s
 var resources = new TemplateResources().AddFont("sans", fonts);
 var data = new TemplateData()
     .Set("number", "1187")
-    .Set("reference", "")                                     // empty or null: the "when" element is left out
+    .Set("reference", "")             // empty or null: the "when" element is left out
     .Set("lines", [new TemplateData().Set("name", "Machining").Set("amount", "258,00")]);
 template.Bind(resources, data).RenderTo(doc);
 ```
@@ -225,19 +225,22 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 
 ```csharp
 var labels = new Column(
-    new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),             // carton: GTIN-14, check digit added
+    new BarcodeBox(new Itf14(), "0950600013435", Unit.Mm(120), Unit.Mm(30)),   // a carton's GTIN-14
     new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", 60, 60),
     new BarcodeBox(new Pdf417 { Columns = 6 }, "Arkki Oy, Satamakatu 1, 00160 Helsinki", 230, 60));
 ```
 
 ```csharp
-PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));   // load once, share everywhere
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));  // load once
 PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("logo.pdf"), pageIndex: 0);
 
 new FlowDocument
 {
-    PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
-    Content = new Column(new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)), new TextBlock("Dear customer", body)),
+    PageBackground = (canvas, page) =>
+        canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    Content = new Column(
+        new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)),
+        new TextBlock("Dear customer", body)),
 }.RenderTo(doc);
 ```
 
@@ -293,7 +296,8 @@ doc.Pages[0].AddSignatureField("signer", label.X + label.Width + 6, label.Y - 20
 page in reading order, and `ExtractText` with a box reads one part of a page:
 
 ```csharp
-foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", new PdfTextSearchOptions { IgnoreCase = true }))
+var loose = new PdfTextSearchOptions { IgnoreCase = true };
+foreach (PdfTextMatch m in reader.SearchText("Invoice number 12345", loose))
     Console.WriteLine($"page {m.PageIndex + 1}, {m.Boxes.Count} line(s): {m.Text}");
 foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text);
 string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
@@ -311,15 +315,17 @@ foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
 ```csharp
 PdfActiveContent active = reader.GetActiveContent();
 if (active.HasJavaScript || active.HasLaunchActions || !active.IsComplete)
-    foreach (PdfActiveContentItem item in active.Items) Console.WriteLine(item);   // what, where, and what sets it off
+    foreach (PdfActiveContentItem item in active.Items)
+        Console.WriteLine(item);   // what, where and when
 ```
 
 A page is also known by its label, a place by its name and a sheet by its boxes:
 
 ```csharp
-string? label = reader.GetPageLabels()?[0];                               // "iv"; null when the file has no labels
-foreach (PdfDestination d in reader.GetNamedDestinations()) Console.WriteLine($"{d.Name}: page {d.PageIndex + 1}");
-PdfRectangle trim = reader.GetPageBoxes(0).TrimBox;                       // in the file's coordinates, y up
+string? label = reader.GetPageLabels()?[0];     // "iv"; null when the file has no labels
+foreach (PdfDestination d in reader.GetNamedDestinations())
+    Console.WriteLine($"{d.Name}: page {d.PageIndex + 1}");
+PdfRectangle trim = reader.GetPageBoxes(0).TrimBox;             // in the file's coordinates, y up
 ```
 
 More in the wiki: [Reading](https://github.com/geezery/arkki/wiki/Reading). A service that takes files from strangers can tighten the reader's limits; a file over one is refused with
@@ -342,7 +348,7 @@ text, images and drawings in marked areas leave the page's content, and each are
 PdfRedactionResult redacted = PdfRedactor.Redact(File.ReadAllBytes("in.pdf"), plan =>
 {
     plan.Text("131052-308T");              // every place it is written, on every page
-    plan.Area(0, 72, 108, 200, 16);        // and an area of the first page, in points from its top left corner
+    plan.Area(0, 72, 108, 200, 16);        // and an area of the first page, in points
 });
 File.WriteAllBytes("redacted.pdf", redacted.Pdf);
 ```
@@ -411,7 +417,8 @@ your own, for which Arkki writes the schema description PDF/A requires.
 
 ```csharp
 doc.Attach("factur-x.xml", xml, "text/xml").Relationship = PdfAttachmentRelationship.Alternative;
-doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx", "Factur-X PDFA Extension Schema")
+doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx",
+        "Factur-X PDFA Extension Schema")
     .Set("DocumentType", "INVOICE", "The type of the hybrid document")
     .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
 ```
@@ -442,14 +449,16 @@ page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
 page.AddCheckBox("newsletter", x: 50, y: 130, size: 12);
 page.AddRadioButton("plan", "basic", x: 50, y: 160, size: 12, selected: true);
 page.AddRadioButton("plan", "pro", x: 50, y: 180, size: 12);
-page.AddComboBox("language", x: 50, y: 210, width: 120, height: 18, ["Suomi", "Svenska", "English"], value: "Suomi");
+page.AddComboBox("language", x: 50, y: 210, width: 120, height: 18,
+    ["Suomi", "Svenska", "English"], value: "Suomi");
 page.AddListBox("days", x: 50, y: 240, width: 120, height: 40, ["Mon", "Tue", "Wed"], multiSelect: true);
 
 // Read the fields of any file.
-foreach (PdfFormField f in PdfReader.Open(pdf).GetFormFields()) Console.WriteLine($"{f.Name} = {f.Value}");
+foreach (PdfFormField f in PdfReader.Open(pdf).GetFormFields())
+    Console.WriteLine($"{f.Name} = {f.Value}");
 
 // Flatten: the fields become page content and leave the form, so the saved file has nothing to edit.
-doc.Form.Flatten();                                 // or only some: doc.Form.Flatten("customer.name", "agree")
+doc.Form.Flatten();          // or only some: doc.Form.Flatten("customer.name", "agree")
 
 // Fill a signed file by appending to it, so its signatures stay valid.
 byte[] filled = PdfForm.Fill(certifiedContract, form =>
@@ -492,7 +501,8 @@ Arkki writes AES-256 (PDF 2.0, revision 6) and reads every standard security han
 using Arkki.Pdf.Signing;
 
 X509Certificate2 cert = X509CertificateLoader.LoadPkcs12FromFile("signer.p12", password);
-byte[] signed = PdfSigner.Sign(pdf, cert, new PdfSignatureOptions { Reason = "Approved", Location = "Helsinki" });
+byte[] signed = PdfSigner.Sign(pdf, cert,
+    new PdfSignatureOptions { Reason = "Approved", Location = "Helsinki" });
 
 // A visible signature: a box on the page with the signer, the time, the reason and the location.
 byte[] visible = PdfSigner.Sign(pdf, cert, new PdfSignatureOptions
@@ -506,7 +516,8 @@ var authority = new HttpTimestampClient(httpClient, new Uri("https://tsa.example
 byte[] stamped = await PdfSigner.SignAsync(pdf, cert, new PdfSignatureOptions { Timestamp = authority });
 
 // B-LT: the certificates' revocation information goes into the file. B-LTA: a timestamp over all of it.
-byte[] longTerm = await PdfSigner.AddValidationDataAsync(stamped, new HttpRevocationClient(httpClient), issuerCertificates);
+byte[] longTerm = await PdfSigner.AddValidationDataAsync(stamped,
+    new HttpRevocationClient(httpClient), issuerCertificates);
 byte[] archived = await PdfSigner.AddDocumentTimestampAsync(longTerm, authority);
 
 foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoots))
@@ -549,7 +560,7 @@ SHA-256/384/512.
 
 A viewer shows a signature as trusted when the certificate comes from a CA it trusts (for Adobe, the AATL
 or EU trusted lists); a certificate you issued yourself gives a valid but untrusted signature. Not
-included: RSA-PSS with external signers, signature policies, judging how fresh revocation information is,
+included: RSA-PSS signatures, signature policies, judging how fresh revocation information is,
 and signing encrypted files.
 
 ## Platforms and threads
@@ -559,6 +570,7 @@ and signing encrypted files.
 - Fonts (`TrueTypeFont`), images (`PdfImage`) and page graphics (`PdfGraphic`) are immutable and safe to share across threads. A
   `PdfDocument` or a `PdfReader` is used by one thread at a time; build documents in parallel freely.
 - Output is deterministic: the same input gives the same bytes. Set `doc.Info.CreationDate` for that; unset, it takes the clock's time.
+  Encrypted files differ each time, because their keys and salts are random.
 
 ## Performance and size
 
@@ -578,8 +590,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 - [The wiki](https://github.com/geezery/arkki/wiki): guides for layout, tables, templates, forms, reading,
   editing, signing, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
-  a glossary, and a guide for moving from PDFsharp and MigraDoc. Its code examples are compiled and run by the
-  test suite, so they work with the version they describe.
+  a glossary, and a guide for moving from PDFsharp and MigraDoc. The cookbook's recipes and many of the other
+  examples are compiled and run by the test suite.
 - [The API reference](https://github.com/geezery/arkki/wiki/API-Reference): every public type and member, generated
   from the code and kept in step with it by a test. The same documentation ships in the packages for your IDE.
 - [`docs/DESIGN.md`](https://github.com/geezery/arkki/blob/main/docs/DESIGN.md): how the parts fit, for contributors.

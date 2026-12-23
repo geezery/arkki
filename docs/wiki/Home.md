@@ -12,7 +12,6 @@ forms, encrypts, and signs.
   `System.Security.Cryptography.Pkcs`.
 - **Deterministic.** The same input gives the same bytes.
 - **Open source** under the Mozilla Public License 2.0.
-
 - **Free for everyone.** No paid edition, no revenue or seat limit, no license
   key, and free to use in closed-source and commercial products.
 
@@ -32,7 +31,7 @@ CFF fonts, and space around any element. See
 
 ## Start here
 
-| | |
+| Page | What it covers |
 |---|---|
 | [[Getting Started]] | Install the package and write your first PDF |
 | [[Concepts]] | The ideas behind the API: canvas and layout, coordinates, fonts, files, determinism, errors |
@@ -41,7 +40,7 @@ CFF fonts, and space around any element. See
 
 ## Creating documents
 
-| | |
+| Page | What it covers |
 |---|---|
 | [[Layout]] | Text, lists, rows, columns and boxes that flow over pages; the canvas for exact positions |
 | [[Tables]] | Columns sized to content, numbers on the decimal comma, groups of rows, totals carried forward |
@@ -52,7 +51,7 @@ CFF fonts, and space around any element. See
 
 ## Existing files
 
-| | |
+| Page | What it covers |
 |---|---|
 | [[Reading]] | Text, search, annotations, page labels, destinations, boxes, attachments, bookmarks, active content |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach, redact |
@@ -61,7 +60,7 @@ CFF fonts, and space around any element. See
 
 ## Help and reference
 
-| | |
+| Page | What it covers |
 |---|---|
 | [[Security Model]] | What Arkki treats as untrusted, every limit, and how to take files from the internet |
 | [[Diagnostics]] | Missing letters, page breaks explained, templates validated |
@@ -71,14 +70,14 @@ CFF fonts, and space around any element. See
 | [[Glossary]] | PDF words explained |
 | [[API Reference]] | Every public type and member, generated from the code |
 
-Every code example marked as compiled is the text of a test that runs on every
-change, so the examples work with the version they describe.
+The recipes in both cookbooks, and many of the examples elsewhere, are the text
+of tests that run on every change, so they work with the version they describe.
 
 ## The two packages
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking |
 
 Both require .NET 10.
