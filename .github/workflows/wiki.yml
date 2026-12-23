@@ -26,8 +26,13 @@ jobs:
             exit 0
           fi
           rsync -a --delete --exclude .git docs/wiki/ wiki/
-          # GitHub shows the file name as the page's title, so a title on the first line would appear twice.
-          sed -i -s '1{/^# /d}' wiki/*.md
+          # GitHub shows the file name as the page's title, so the same title on the first line would appear twice.
+          # A title the file name cannot spell ("Arkki.Pdf", "What's new in 1.3") stays.
+          for page in wiki/*.md; do
+            name=$(basename "$page" .md | tr '-' ' ' | tr '[:upper:]' '[:lower:]')
+            title=$(sed -n '1s/^# //p' "$page" | tr -d ':,\r' | tr '[:upper:]' '[:lower:]')
+            if [ "$title" = "$name" ]; then sed -i 1d "$page"; fi
+          done
           cd wiki
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
