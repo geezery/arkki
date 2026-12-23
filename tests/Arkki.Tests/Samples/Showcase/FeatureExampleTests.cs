@@ -17,6 +17,7 @@ internal static class FeatureExampleTests
     /// <summary>Members that need no example, each with the reason. An entry that a sample has begun to use is removed.</summary>
     private static readonly Dictionary<string, string> Exempt = new()
     {
+        ["FieldElement.Name"] = "tells what the maker knows",
         ["FlowMeasure.ctor"] = "made by the library",
         ["ImageCrop.IsNone"] = "tells what the maker knows",
         ["Len.IsAuto"] = "tells what the maker knows",

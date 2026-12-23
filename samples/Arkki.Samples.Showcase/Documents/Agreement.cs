@@ -67,16 +67,10 @@ internal static class Agreement
         annex.AddRow(figure, "3", "Mastojen jalustat, 4 kpl", "21 300", "20.8.2027", "171 700,00");
         annex.AddRow(new RowStyle(Background: Shade, RuleAbove: Wine), new TextBlock("Yhteensä", figure with { Bold = true }).SpanColumns(2), new TextBlock("73 850", figure with { Bold = true }, HAlign.Right), new TextBlock("", figure), new TextBlock("486 200,00", figure with { Bold = true }, HAlign.Right));
 
-        // The fields are made where the layout puts the lines they stand on.
         Element Sign(string field, string role, string company) => new Column(
             new TextBlock(role, small),
-            new Custom(74, (c, x, y, w) =>
-            {
-                c.SetStrokeColor(Muted);
-                c.SetLineWidth(0.6);
-                c.Line(x, y + 70, x + w, y + 70);
-                c.Tag(PdfTag.P, () => c.Page.AddSignatureField(field, x, y + 6, w, 60).Description = $"Allekirjoitus, {company}");
-            }),
+            new SignatureField(field) { Height = 60, Description = $"Allekirjoitus, {company}" }.Space(6),
+            new Rule(Muted, 0.6),
             new TextBlock(company, figure with { Bold = true }) { SpaceBefore = 4 });
 
         new FlowDocument

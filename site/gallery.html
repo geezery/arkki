@@ -126,12 +126,12 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>39</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>35</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>40</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>36</span></button>
     <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>28</span></button>
     <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>13</span></button>
-    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>11</span></button>
-    <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>10</span></button>
+    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>12</span></button>
+    <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Images">Images <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>8</span></button>
@@ -304,6 +304,13 @@ footer .right{margin-left:auto}
       <p>Filled by an incremental update, in the form&#39;s own font.</p>
       <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/application-form-filled.pdf" aria-label="Open the PDF: Application form, filled">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ApplicationForm.cs" aria-label="See the code: Application form, filled">See the code</a></div>
+    </li>
+    <li id="visitor-pass" data-tags="Forms|Drawing|Accessible">
+      <a class="sheet" href="showcase/visitor-pass.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/visitor-pass.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/visitor-pass.pdf">Visitor pass</a></h2>
+      <p>A form drawn by hand: every field at its exact point on a card, still tagged for a screen reader.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Drawing</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/visitor-pass.pdf" aria-label="Open the PDF: Visitor pass">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/VisitorPass.cs" aria-label="See the code: Visitor pass">See the code</a></div>
     </li>
     <li id="order-form" data-tags="Forms|Accessible">
       <a class="sheet" href="showcase/order-form.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/order-form.jpg" alt="" loading="lazy"></a>

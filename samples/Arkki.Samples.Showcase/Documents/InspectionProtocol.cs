@@ -34,18 +34,9 @@ internal static class InspectionProtocol
         var cell = new TextStyle(type.Sans, 9.5, Ink: Ink);
         var small = new TextStyle(type.Sans, 8, Ink: Muted, LineHeight: 1.4);
 
-        Element Button(string point, string group, string value) => new Custom(13, (c, x, y, w) =>
-        {
-            c.BeginTag(PdfTag.P);
-            c.Page.AddRadioButton(group, value, x + w / 2 - 6, y + 0.5, 12).Description = $"{point}: {value}";
-            c.EndTag();
-        });
-        Element Note(string point, string name) => new Custom(15, (c, x, y, w) =>
-        {
-            c.BeginTag(PdfTag.P);
-            c.Page.AddTextField(name, x, y, w, 15, fontSize: 8).Description = $"{point}: what was seen";
-            c.EndTag();
-        });
+        // One group for each point: what the group is read as is the point, and the header names the button.
+        Element Button(string point, string group, string value) => new RadioButtonField(group, value) { Size = 13, Align = HAlign.Center, Description = point };
+        Element Note(string point, string name) => new TextField(name) { FontSize = 8, Height = 15, Description = $"{point}: what was seen" };
         var table = new Table([new TableColumn(Len.Pt(24)), new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Pt(38), HAlign.Center), new TableColumn(Len.Pt(38), HAlign.Center), new TableColumn(Len.Pt(38), HAlign.Center), new TableColumn(Len.Pt(150))])
             { CellPaddingX = 5, CellPaddingY = 4, RowRule = Line, VerticalAlign = VAlign.Middle };
         var head = small with { Bold = true, Ink = Color.White };
@@ -75,8 +66,9 @@ internal static class InspectionProtocol
                 new Spacer(14), table,
                 new Column(
                     new TextBlock("Conclusion", new TextStyle(type.Sans, 14, Bold: true, Ink: Orange)) { HeadingLevel = 2 },
-                    kit.Text("Findings to put right", "findings", height: 54), 
-                    FormKit.Beside(kit.Text("Answer of the owner", "answer", height: 46), kit.Signature("Inspector", "inspector", 46))) { Spacing = 7 }.Space(16).KeepTogether()),
+                    new CheckBoxField("passed") { Label = new TextBlock("The building passes", cell with { Bold = true, Size = 11 }), Size = 18, LabelGap = 9, Description = "Tick when the building passes the inspection" },
+                    kit.Text("Findings to put right", "findings", lines: 4),
+                    FormKit.Beside(kit.Text("Answer of the owner", "answer", lines: 3), kit.Signature("Inspector", "inspector", 41))) { Spacing = 7 }.Space(16).KeepTogether()),
         }.RenderTo(doc);
         return doc.ToArray();
     }

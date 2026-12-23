@@ -3,54 +3,32 @@ using Arkki.Pdf.Layout;
 
 namespace Arkki.Samples.Showcase;
 
-/// <summary>
-/// Form fields as elements of the layout: a label with its field under it, or a box to tick with its text beside it. Each field is
-/// made where the layout puts it, and in a tagged document the two are one paragraph to a screen reader.
-/// </summary>
+/// <summary>The house style of the forms: the fields of the layout with their labels in one look, on white.</summary>
 internal sealed class FormKit(FontFamily font, Color ink)
 {
-    /// <summary>A single line, or several when the field is taller than one.</summary>
-    public Element Text(string label, string name, string value = "", double height = 20, bool readOnly = false, int maxLength = 0, string? description = null) =>
-        Field(label, height, description, (page, x, y, w) => page.AddTextField(name, x, y, w, height, value, multiline: height > 30, readOnly: readOnly, maxLength: maxLength), readOnly);
+    private readonly TextStyle _label = new(font, 8, Bold: true, Ink: ink), _mark = new(font, 9.5, Ink: ink);
+
+    /// <summary>A single line, or as many as are asked for.</summary>
+    public Element Text(string label, string name, string value = "", int lines = 1, bool readOnly = false, int maxLength = 0, string? description = null) =>
+        new TextField(name, value) { Label = new TextBlock(label, _label), Lines = lines, ReadOnly = readOnly, MaxLength = maxLength, Description = description, Background = readOnly ? Color.FromHex("#EEF0F2") : Color.White };
 
     /// <summary>A drop-down list; an editable one also takes what is not on it.</summary>
     public Element Choice(string label, string name, string[] options, string? value = null, bool editable = false, string? description = null) =>
-        Field(label, 20, description, (page, x, y, w) => page.AddComboBox(name, x, y, w, 20, options, value, editable: editable));
+        new ComboBoxField(name, options, value) { Label = new TextBlock(label, _label), Editable = editable, Description = description, Background = Color.White };
 
-    public Element List(string label, string name, double height, string[] options, string? value = null, bool several = false, string? description = null) =>
-        Field(label, height, description, (page, x, y, w) => page.AddListBox(name, x, y, w, height, options, value, multiSelect: several));
+    /// <summary>A list of which several can be chosen.</summary>
+    public Element List(string label, string name, string[] options, string[]? chosen = null, string? description = null) =>
+        new ListBoxField(name, options) { Label = new TextBlock(label, _label), MultiSelect = true, Values = chosen ?? [], FontSize = 9.5, Height = options.Length * 12 + 4, Description = description, Background = Color.White };
 
     public Element Signature(string label, string name, double height = 44, string? description = null) =>
-        Field(label, height, description, (page, x, y, w) => page.AddSignatureField(name, x, y, w, height));
+        new SignatureField(name) { Label = new TextBlock(label, _label), Height = height, Description = description, Background = Color.White };
 
     public Element Check(string text, string name, bool on = false, string? description = null) =>
-        Mark(text, description, (page, x, y) => page.AddCheckBox(name, x, y, 12, on));
+        new CheckBoxField(name, on) { Label = new TextBlock(text, _mark), Description = description, Background = Color.White };
 
-    public Element Radio(string text, string group, string value, bool on = false, string? description = null) =>
-        Mark(text, description, (page, x, y) => page.AddRadioButton(group, value, x, y, 12, on));
-
-    public Element Field(string label, double height, string? description, Func<PdfPage, double, double, double, PdfFormField> make, bool shaded = false) => new Custom(height + 14, (c, x, y, w) =>
-    {
-        c.BeginTag(PdfTag.P);
-        c.SetFillColor(ink);
-        c.Text(font.Bold, 8, x, y + 8, label);
-        // The field draws its border; the white under it is decoration.
-        c.BeginArtifact();
-        c.SetFillColor(shaded ? Color.FromHex("#EEF0F2") : Color.White);
-        c.FillRect(x, y + 12, w, height);
-        c.EndArtifact();
-        make(c.Page, x, y + 12, w).Description = description ?? label;
-        c.EndTag();
-    });
-
-    public Element Mark(string text, string? description, Func<PdfPage, double, double, PdfFormField> make) => new Custom(16, (c, x, y, _) =>
-    {
-        c.BeginTag(PdfTag.P);
-        make(c.Page, x, y + 1).Description = description ?? text;
-        c.SetFillColor(ink);
-        c.Text(font.Regular, 9.5, x + 17, y + 10.5, text);
-        c.EndTag();
-    });
+    /// <summary>One button of a group; <paramref name="question"/> is what the whole group is read as.</summary>
+    public Element Radio(string text, string group, string value, string question, bool on = false) =>
+        new RadioButtonField(group, value, on) { Label = new TextBlock(text, _mark), Description = question, Background = Color.White };
 
     /// <summary>Elements side by side, equally wide.</summary>
     public static Row Beside(params Element[] elements)

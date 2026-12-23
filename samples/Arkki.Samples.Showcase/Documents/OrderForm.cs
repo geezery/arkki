@@ -48,11 +48,11 @@ internal static class OrderForm
                 Head("Lamps"), chosen,
                 Head("Spare parts"),
                 new Row { Spacing = 14 }
-                    .Add(Len.Star(), kit.List("Parts to add (choose several)", "parts", 78, ["Shade, opal glass", "Shade, steel", "Cord 2.5 m", "Cord 4 m", "Dimmer foot", "LED unit 9 W"], several: true))
-                    .Add(Len.Star(), kit.Text("Anything else", "notes", height: 78)),
+                    .Add(Len.Star(), kit.List("Parts to add (choose several)", "parts", ["Shade, opal glass", "Shade, steel", "Cord 2.5 m", "Cord 4 m", "Dimmer foot", "LED unit 9 W"], ["Cord 4 m"]))
+                    .Add(Len.Star(), kit.Text("Anything else", "notes", lines: 6)),
                 Head("Delivery"),
                 new Row { Spacing = 14 }
-                    .Add(Len.Star(), new Column(kit.Radio("One delivery when all is ready", "delivery", "together", on: true), kit.Radio("Each lamp as soon as it is ready", "delivery", "parts"), kit.Radio("We pick up in Fiskars", "delivery", "pickup")) { Spacing = 4 })
+                    .Add(Len.Star(), new Column(kit.Radio("One delivery when all is ready", "delivery", "together", "How we deliver", on: true), kit.Radio("Each lamp as soon as it is ready", "delivery", "parts", "How we deliver"), kit.Radio("We pick up in Fiskars", "delivery", "pickup", "How we deliver")) { Spacing = 4 })
                     .Add(Len.Star(), new Column(kit.Choice("Week wanted", "week", ["Week 12", "Week 13", "Week 14", "Week 15"], editable: true, description: "Delivery week; choose one or write your own"), kit.Choice("Pallet", "pallet", ["No pallet", "EUR pallet", "Half pallet"], "EUR pallet")) { Spacing = 6 }),
                 FormKit.Beside(kit.Text("Ordered by", "buyer"), kit.Signature("Signature", "signature", 40))) { Spacing = 10 },
         }.RenderTo(doc);

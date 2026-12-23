@@ -101,7 +101,10 @@ internal static class ShowcaseTests
             Check($"{name}: the file in docs/showcase is the one the code makes", committed.AsSpan().SequenceEqual(pdf), Update);
     }
 
-    private static string Says(PdfReader reader) => string.Join("\f", Enumerable.Range(0, reader.PageCount).Select(i => $"{reader.GetPageSize(i)}\n{reader.ExtractText(i)}"));
+    // What the pages say and where: the texts, and the boxes of fields and links, to a tenth of a point.
+    private static string Says(PdfReader reader) => string.Join("\f", Enumerable.Range(0, reader.PageCount).Select(i => $"{reader.GetPageSize(i)}\n{reader.ExtractText(i)}\n"
+        + string.Join("\n", reader.ExtractTextRuns(i).Select(r => FormattableString.Invariant($"{r.X:0.0} {r.Y:0.0}")))
+        + string.Join("\n", reader.GetAnnotations(i).Select(a => FormattableString.Invariant($"{a.Bounds.X:0.0} {a.Bounds.Y:0.0} {a.Bounds.Width:0.0} {a.Bounds.Height:0.0}")))));
 
     private static byte[] LabReportFile() => ShowcaseCatalog.Items.Single(i => i.Password is not null).Build();
 

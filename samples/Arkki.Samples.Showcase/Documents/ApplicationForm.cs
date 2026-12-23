@@ -5,7 +5,7 @@ namespace Arkki.Samples.Showcase;
 
 /// <summary>
 /// A form to fill in on the screen, and with a screen reader: text, a drop-down list, a list of several choices, radio
-/// buttons, check boxes, a signature field. The layout places the labels, and each field is made where its label ends up. PDF/UA-1.
+/// buttons, check boxes, a signature field. The fields are elements of the layout like any other. PDF/UA-1.
 /// </summary>
 internal static class ApplicationForm
 {
@@ -35,29 +35,9 @@ internal static class ApplicationForm
         doc.Form.FieldFont = Faces.Sans;
         var type = new Typeset(doc);
         var label = new TextStyle(type.Sans, 8.5, Bold: true, Ink: Ink);
+        var kit = new FormKit(type.Sans, Ink);
         var small = new TextStyle(type.Sans, 8, Ink: Muted, LineHeight: 1.4);
 
-        // The label, and under it a box with the field in it: one paragraph to a screen reader.
-        Element Field(string text, double height, string description, Func<PdfPage, double, double, double, PdfFormField> make) => new Custom(height + 16, (c, x, y, w) =>
-        {
-            c.SetFillColor(Ink);
-            c.Tag(PdfTag.P, () =>
-            {
-                c.Text(type.Sans.Bold, 8.5, x, y + 9, text);
-                c.SetFillColor(Color.White);
-                // The field draws its border; the white under it is decoration.
-                c.Artifact(() => c.FillRect(x, y + 14, w, height));
-                make(c.Page, x, y + 14, w).Description = description;
-            });
-        });
-        Element Mark(string text, string description, Func<PdfPage, double, double, PdfFormField> make) => new Custom(17, (c, x, y, _) =>
-        {
-            c.BeginTag(PdfTag.P);
-            make(c.Page, x, y + 1).Description = description;
-            c.SetFillColor(Ink);
-            c.Text(type.Sans.Regular, 9.5, x + 18, y + 11, text);
-            c.EndTag();
-        });
         Element Section(string number, string title, params Element[] content) => new Column(
             new Row { Spacing = 10, VerticalAlign = VAlign.Middle }
                 .Add(Len.Pt(22), new TextBlock(number, new TextStyle(type.Sans, 11, Bold: true, Ink: Color.White), HAlign.Center).Padding(0, 4, 0, 4).Background(Blue, 11))
@@ -65,7 +45,6 @@ internal static class ApplicationForm
             new Column(content) { Spacing = 9 }.Space(9)).Padding(16, 13, 16, 14).Background(Pale, 7).Space(0, 10).KeepTogether();
         Element Pair(Element a, Element b) => new Row { Spacing = 16 }.Add(Len.Star(), a).Add(Len.Star(), b);
 
-        PdfFormField Radio(PdfPage p, string value, double x, double y) => p.AddRadioButton("start", value, x, y, 12, selected: value == "autumn");
         new FlowDocument
         {
             Margins = Margins.Mm(17, 0, 17, 9),
@@ -85,23 +64,23 @@ internal static class ApplicationForm
                 new TextBlock("Academic year 2027. Fill in on the screen, sign, and send to admissions@kaleva.example by 31 March.", new TextStyle(type.Sans, 9.5, Ink: Pale)) { SpaceBefore = 3 },
                 new Spacer(27),
                 Section("1", "Applicant",
-                    Field("Full name", 21, "Your full name, as in your passport", (p, x, y, w) => p.AddTextField("name", x, y, w, 21, fontSize: 11)),
-                    Pair(Field("Email", 21, "Your email address", (p, x, y, w) => p.AddTextField("email", x, y, w, 21)), Field("Phone", 21, "Your phone number with the country code", (p, x, y, w) => p.AddTextField("phone", x, y, w, 21, maxLength: 20)))),
+                    kit.Text("Full name", "name", description: "Your full name, as in your passport"),
+                    Pair(kit.Text("Email", "email", description: "Your email address"), kit.Text("Phone", "phone", maxLength: 20, description: "Your phone number with the country code"))),
                 Section("2", "Studies",
                     new Row { Spacing = 16 }
                         .Add(Len.Star(), new Column(
-                            Field("Programme", 21, "The programme you apply to", (p, x, y, w) => p.AddComboBox("programme", x, y, w, 21, ["Marine engineering, MSc", "Industrial design, MSc", "Water systems, MSc", "Acoustics, MSc"])),
+                            kit.Choice("Programme", "programme", ["Marine engineering, MSc", "Industrial design, MSc", "Water systems, MSc", "Acoustics, MSc"], description: "The programme you apply to"),
                             new TextBlock("Start of studies", label),
-                            Mark("Autumn, 30 August 2027", "Start in the autumn", (p, x, y) => Radio(p, "autumn", x, y)),
-                            Mark("Spring, 10 January 2028", "Start in the spring", (p, x, y) => Radio(p, "spring", x, y))) { Spacing = 7 })
-                        .Add(Len.Star(), Field("Languages you speak (choose several)", 78, "Languages you speak; you can choose several", (p, x, y, w) => p.AddListBox("languages", x, y, w, 78, ["Finnish", "Swedish", "English", "German", "Yoruba"], multiSelect: true))),
-                    Mark("I need student housing", "Tick if you need student housing", (p, x, y) => p.AddCheckBox("housing", x, y, 12)),
-                    Mark("I apply for a scholarship", "Tick if you apply for a scholarship", (p, x, y) => p.AddCheckBox("scholarship", x, y, 12))),
+                            kit.Radio("Autumn, 30 August 2027", "start", "autumn", "Start of studies", on: true),
+                            kit.Radio("Spring, 10 January 2028", "start", "spring", "Start of studies")) { Spacing = 7 })
+                        .Add(Len.Star(), kit.List("Languages you speak (choose several)", "languages", ["Finnish", "Swedish", "English", "German", "Yoruba"], description: "Languages you speak; you can choose several")),
+                    kit.Check("I need student housing", "housing", description: "Tick if you need student housing"),
+                    kit.Check("I apply for a scholarship", "scholarship", description: "Tick if you apply for a scholarship")),
                 Section("3", "Why this programme?",
-                    Field("In your own words, at most 600 characters", 84, "Why you want to study in this programme, at most 600 characters", (p, x, y, w) => p.AddTextField("why", x, y, w, 84, multiline: true, maxLength: 600))),
+                    kit.Text("In your own words, at most 600 characters", "why", lines: 7, maxLength: 600, description: "Why you want to study in this programme, at most 600 characters")),
                 Section("4", "Declaration",
-                    Mark("What I have written is true, and I may be asked for proof of it.", "Tick to declare that what you have written is true", (p, x, y) => p.AddCheckBox("truth", x, y, 12)),
-                    Pair(Field("Signature", 44, "Your signature", (p, x, y, w) => p.AddSignatureField("signature", x, y, w, 44)), new TextBlock("We keep your application for two years and use it only to decide on your admission. You may ask to see, correct or erase it at any time.", small) { SpaceBefore = 14 }))),
+                    kit.Check("What I have written is true, and I may be asked for proof of it.", "truth", description: "Tick to declare that what you have written is true"),
+                    Pair(kit.Signature("Signature", "signature", description: "Your signature"), new TextBlock("We keep your application for two years and use it only to decide on your admission. You may ask to see, correct or erase it at any time.", small) { SpaceBefore = 14 }))),
         }.RenderTo(doc);
         return doc;
     }
