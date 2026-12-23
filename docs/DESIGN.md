@@ -29,6 +29,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   model and `DocumentSaver` writes it, one instance for each save: object numbers are reserved first, then come the
   page contents, the shared resources, the pages, the catalog with the outline, attachments and form, and the
   information dictionary. The order of the reservations decides the bytes, so it is kept as it is.
+  With `CompressObjects`, `PdfWriter` gathers what is not a stream into object streams of 200 objects, small enough
+  that a reader after one object does not decode the whole document, and ends the file with a cross-reference
+  stream. The catalog and the encryption dictionary stand by themselves: the first so that a damaged file can be
+  repaired, the second because the standard says so. Strings in an object stream are not encrypted one by one, since
+  the stream is encrypted whole.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.

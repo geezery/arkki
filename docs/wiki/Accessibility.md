@@ -58,6 +58,10 @@ Set them **before drawing**, since the tags are written with the drawing;
 later they throw `InvalidOperationException`. A document with none of them set
 is written exactly as before.
 
+Tags make a file bigger: a long table can grow to many times its size. Set
+`doc.CompressObjects = true` with any of the three and most of that goes away;
+see [[Performance]].
+
 ## What Arkki claims, and what is yours
 
 **The form of the file is Arkki's. Its meaning is the author's.** Arkki writes

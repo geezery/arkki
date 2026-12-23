@@ -5,6 +5,13 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `PdfDocument.CompressObjects`: the objects that describe the document (pages, links, form fields, the tags of a
+  tagged document) are written in compressed object streams with a cross-reference stream (PDF 1.5). A tagged table of
+  40 rows is then 19 kB and not 46, and one of 5 000 rows 0.6 MB and not 3.9. Works with PDF/A, PDF/UA, encryption,
+  forms and signatures. False by default: a document that does not ask for it is written byte for byte as before.
+
 ### Fixed
 
 - `PdfFontUsage.IsSubset` was false for every font with CFF outlines. It now says what the file holds: true when

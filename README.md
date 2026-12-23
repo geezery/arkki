@@ -384,6 +384,9 @@ new FlowDocument
 `PdfCanvas.BeginTag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
 in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
 
+Tags make a long document much bigger. `doc.CompressObjects = true` compresses them, and the other objects of any
+document, in object streams (PDF 1.5): a tagged table of 5 000 rows is then 0.6 MB and not 3.9.
+
 ## Archive new documents as PDF/A
 
 Set `doc.PdfA` to a profile on a newly generated invoice or report before saving. Arkki embeds an sRGB

@@ -74,6 +74,21 @@ used, usually tens of kilobytes. OpenType fonts with CFF outlines (.otf) are
 embedded whole, often several hundred kilobytes, unless you set
 `PdfDocument.SubsetCffFonts` or make a PDF/A document.
 
+**Compress the objects of a tagged document.** The tags of a tagged document
+are thousands of small objects, and by default objects are written as plain
+text. `PdfDocument.CompressObjects = true` packs them into compressed object
+streams (PDF 1.5). Measured on a three-column table:
+
+| Table | Default | With `CompressObjects` |
+|---|---|---|
+| 40 rows | 16 kB | 15 kB |
+| 40 rows, tagged | 46 kB | 19 kB |
+| 5 000 rows | 143 kB | 123 kB |
+| 5 000 rows, tagged | 3.9 MB | 0.6 MB |
+
+It works with PDF/A, PDF/UA, encryption, forms and signatures. Leave it off for
+a program that reads PDF 1.4 only.
+
 **Merge what shares resources.** `PdfDocument.Merge` stores objects with
 identical bytes once: a batch of invoices with the same logo stores it once in
 the merged file, and so does every other object that came out the same.
