@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "numbers": { "language": "{{language}}", "currency": "{{currency}}" },
+  "page": { "size": "A4", "margins": { "left": "17mm", "top": "14mm", "right": "17mm", "bottom": "11mm" }, "headerGap": 14, "footerGap": 6 },
+  "theme": {
+    "colors": { "brand": "#0F4C5C", "accent": "#E36414", "ink": "#1C2326", "muted": "#5B6669", "pale": "#EEF4F5", "field": "#FFFFFF", "line": "#C9D6D9" },
+    "sizes": { "body": 9, "gap": 10 },
+    "fonts": { "heading": "condensed", "text": "sans" }
+  },
+  "styles": {
+    "body": { "font": "@text", "size": "@body", "ink": "@ink" },
+    "bold": { "base": "body", "bold": true },
+    "small": { "base": "body", "size": 7.5, "ink": "@muted", "lineHeight": 1.35 },
+    "title": { "font": "@heading", "size": 25, "ink": "@brand" },
+    "section": { "font": "@heading", "size": 14, "ink": "@brand" },
+    "job": { "base": "body", "size": 10.5, "bold": true }
+  },
+  "parts": {
+    "fact": { "type": "column", "children": [
+      { "type": "text", "text": "{{label}}", "style": "small" },
+      { "type": "text", "text": "{{value}}", "style": "bold" } ] }
+  },
+  "header": { "type": "row", "verticalAlign": "bottom", "cells": [
+    { "width": "*", "content": { "type": "text", "text": "{{company.name}}", "style": { "font": "@heading", "size": 15, "ink": "@accent" } } },
+    { "width": "auto", "content": { "type": "text", "text": "{{company.address}}  ·  {{company.phone}}", "style": "small" } } ] },
+  "footer": { "type": "column", "spacing": 4, "children": [
+    { "type": "rule", "color": "@line", "thickness": 0.6 },
+    { "type": "text", "text": "Kustannusarvio {{number}}  ·  {{car.plate}}  ·  sivu {{page}}/{{pages}}", "style": "small", "align": "center" } ] },
+  "content": { "type": "column", "spacing": "@gap", "children": [
+    { "type": "text", "text": "Kustannusarvio {{number}}", "style": "title", "heading": 1 },
+    { "type": "box", "padding": 10, "background": "@pale", "cornerRadius": 5, "child": { "type": "row", "spacing": 12, "cells": [
+      { "width": "*", "content": { "type": "part", "name": "fact", "with": { "label": "Asiakas", "value": "{{customer.name}}" } } },
+      { "width": "*", "content": { "type": "part", "name": "fact", "with": { "label": "Ajoneuvo", "value": "{{car.model}}, {{car.plate}}" } } },
+      { "width": "auto", "content": { "type": "part", "name": "fact", "with": { "label": "Mittarilukema", "value": "{{car.odometer:number 0}} km" } } },
+      { "width": "auto", "content": { "type": "part", "name": "fact", "with": { "label": "Voimassa", "value": "{{validUntil}}" } } } ] } },
+    { "type": "text", "text": "Tarkastimme autosi. Rastita työt, jotka saamme tehdä, ja palauta lomake täytettynä. Hinnat sisältävät arvonlisäveron.", "style": "body" },
+
+    { "repeat": "jobs", "item": { "type": "keepTogether", "child": { "type": "column", "spacing": 3, "children": [
+      { "type": "row", "spacing": 10, "verticalAlign": "middle", "cells": [
+        { "width": "*", "content": { "type": "checkBox", "name": "job.{{id}}", "checked": "{{urgent}}", "size": 13, "labelGap": 7,
+          "label": "{{name}}", "labelStyle": "job", "description": "Hyväksyn työn: {{name}}", "background": "@field" } },
+        { "width": "auto", "content": { "type": "text", "text": "{{total:money}}", "style": "job" } } ] },
+      { "type": "text", "text": "{{reason}}", "style": "small" },
+      { "type": "table", "textStyle": "body", "cellPaddingX": 5, "cellPaddingY": 2.2, "rowRule": "@line",
+        "columns": [ { "width": "*", "rowHeader": true }, { "width": 52, "align": "right", "decimal": "auto" }, { "width": 34 }, { "width": 74, "align": "right", "decimal": "auto" }, { "width": 74, "align": "right", "decimal": "auto" } ],
+        "header": { "textStyle": "small", "cells": [ "Osa tai työ", "Määrä", "", "À-hinta", "Yhteensä" ] },
+        "rows": [ { "repeat": "lines", "item": { "cells": [ "{{name}}", "{{quantity:number 0-3}}", "{{unit}}", "{{price:number}}", "{{amount:number}}" ] } } ] } ] } } },
+
+    { "type": "row", "spacing": 14, "verticalAlign": "bottom", "cells": [
+      { "width": "*", "content": { "type": "text", "text": "Veroton {{net:money}}  ·  ALV {{vatRate:percent}} {{vat:money}}", "style": "small" } },
+      { "width": "auto", "content": { "type": "text", "text": "Kaikki työt {{total:money}}", "style": "section" } } ] },
+
+    { "type": "text", "text": "Sinun valintasi", "style": "section", "heading": 2 },
+    { "type": "row", "spacing": 16, "cells": [
+      { "width": "*", "content": { "type": "column", "spacing": 5, "children": [
+        { "type": "text", "text": "Miten kerromme, että auto on valmis?", "style": "small" },
+        { "repeat": "channels", "item": { "type": "radioButton", "name": "contact", "value": "{{id}}", "selected": "{{customer.contact}}",
+          "label": "{{name}}", "labelStyle": "body", "description": "Miten kerromme, että auto on valmis", "background": "@field" } } ] } },
+      { "width": "*", "content": { "type": "comboBox", "name": "pickup", "options": [ { "repeat": "pickupTimes", "item": "{{time}}" } ], "value": "{{pickup}}",
+        "label": "Nouto", "labelStyle": "small", "background": "@field" } },
+      { "width": "*", "content": { "type": "listBox", "name": "extras", "multiSelect": true, "height": 46,
+        "options": [ { "repeat": "extras", "item": "{{name}} {{price:money 0}}" } ],
+        "label": "Lisäpalvelut (voit valita useita)", "labelStyle": "small", "background": "@field" } } ] },
+    { "type": "row", "spacing": 16, "cells": [
+      { "width": "*", "content": { "type": "column", "spacing": 7, "children": [
+        { "type": "textField", "name": "customer.phone", "value": "{{customer.phone}}", "maxLength": 20, "label": "Puhelin", "labelStyle": "small", "background": "@field" },
+        { "type": "textField", "name": "customer.email", "value": "{{customer.email}}", "label": "Sähköposti", "labelStyle": "small", "background": "@field" } ] } },
+      { "width": "2*", "content": { "type": "textField", "name": "message", "lines": 5, "label": "Viesti korjaamolle", "labelStyle": "small", "background": "@field" } } ] },
+    { "type": "row", "spacing": 16, "verticalAlign": "bottom", "cells": [
+      { "width": "*", "content": { "type": "text", "text": "Rastitut työt saa tehdä. Kustannus voi ylittää arvion enintään {{tolerance:percent}}; muusta kysymme ensin.", "style": "small" } },
+      { "width": "*", "content": { "type": "signatureField", "name": "signature", "height": 40, "label": "Asiakkaan allekirjoitus", "labelStyle": "small", "background": "@pale" } } ] } ] }
+}

@@ -126,23 +126,23 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>40</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>36</span></button>
-    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>28</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>41</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>37</span></button>
+    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>29</span></button>
     <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>13</span></button>
-    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>12</span></button>
+    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>13</span></button>
     <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Images">Images <span>9</span></button>
+    <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>8</span></button>
-    <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>8</span></button>
     <button type="button" aria-pressed="false" data-tag="Bookmarks">Bookmarks <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="OpenType fonts">OpenType fonts <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>5</span></button>
     <button type="button" aria-pressed="false" data-tag="Links">Links <span>5</span></button>
     <button type="button" aria-pressed="false" data-tag="Typography">Typography <span>5</span></button>
-    <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>4</span></button>
     <button type="button" aria-pressed="false" data-tag="Lists">Lists <span>4</span></button>
     <button type="button" aria-pressed="false" data-tag="Form filling">Form filling <span>3</span></button>
     <button type="button" aria-pressed="false" data-tag="Signatures">Signatures <span>3</span></button>
@@ -381,6 +381,13 @@ footer .right{margin-left:auto}
       <p>Nothing but JSON: a template and its data. A balance carried from page to page, stripes, numbers lined up on the point, a warning shown only when something is overdue, a link to pay.</p>
       <ul class="tags" aria-label="Features"><li>JSON template</li><li>Tables</li><li>Links</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/statement.pdf" aria-label="Open the PDF: Statement of account">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: Statement of account">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/statement.json" aria-label="Template: Statement of account">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/statement.data.json" aria-label="Data: Statement of account">Data</a></div>
+    </li>
+    <li id="repair-estimate" data-tags="JSON template|Forms|Tables|Languages|Accessible">
+      <a class="sheet" href="showcase/repair-estimate.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/repair-estimate.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/repair-estimate.pdf">Repair estimate, Finnish</a></h2>
+      <p>Nothing but JSON, and a form to fill in. A box to tick for every job in the data, a choice of how to be told, lists, a signature, and plain numbers from the data written the Finnish way.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Forms</li><li>Tables</li><li>Languages</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/repair-estimate.pdf" aria-label="Open the PDF: Repair estimate, Finnish">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: Repair estimate, Finnish">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/repair-estimate.json" aria-label="Template: Repair estimate, Finnish">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/repair-estimate.data.json" aria-label="Data: Repair estimate, Finnish">Data</a></div>
     </li>
     <li id="letter" data-tags="JSON template|Lists|Languages|Links|Typography|Accessible">
       <a class="sheet" href="showcase/letter.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/letter.jpg" alt="" loading="lazy"></a>
