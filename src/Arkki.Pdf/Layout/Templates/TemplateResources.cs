@@ -40,6 +40,13 @@ public sealed class TemplateResources
     public TemplateTheme? Theme { get; set; }
 
     /// <summary>
+    /// How numbers are written where a placeholder has a format, such as <c>{{total:money}}</c>: <see cref="NumberStyle.Finnish"/>
+    /// or a style of your own. A template that says <c>"numbers"</c> itself is written that way. Null (the default) leaves it to
+    /// the template, and one that has a format but no <c>"numbers"</c> is then refused.
+    /// </summary>
+    public NumberStyle? Numbers { get; set; }
+
+    /// <summary>
     /// Supplies a part that templates use by <paramref name="name"/> with <c>{"type": "part", "name": "…"}</c>: an
     /// element kept once and shared by many templates, such as a letterhead, an address block or a footer with the
     /// company's details. <paramref name="json"/> is one element as a template writes it, and may use placeholders,

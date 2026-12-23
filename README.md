@@ -185,11 +185,15 @@ var data = new TemplateData()
 template.Bind(resources, data).RenderTo(doc);
 ```
 
+- Data that is JSON already needs no copying: `TemplateData.Parse(dataJson)`.
 - A template names its fonts, images, page graphics and styles; the application supplies the objects. It
   never names a file.
 - Data enters in three ways: a placeholder `{{name}}`, an entry repeated for each item of a list, and an
-  element present only `"when"` a value is. There are no expressions and no formats: pass finished texts.
-  A table's `"carriedForward"` and `"broughtForward"` rows show the running total the application set on
+  element present only `"when"` a value is. A number says what it is, `{{total:money}}` or `{{vat:percent}}`,
+  and `"numbers": "fi"` says once how the country writes it. There are no expressions.
+- A template can hold form fields too: text fields, check boxes, radio buttons, lists and signature fields,
+  also one for each item of the data.
+- A table's `"carriedForward"` and `"broughtForward"` rows show the running total the application set on
   the last row before a page break.
 - A template is untrusted input. A mistake ends in `InvalidDataException` with its place as a JSON path
   (`$.content.children[2].rows[0]`), and size, nesting and repeats are bounded. `Validate` checks a template
@@ -381,8 +385,11 @@ new FlowDocument
 ```
 
 `doc.Tagged` writes the same structure without the checks, `PdfAProfile.A2a` and `A3a` are PDF/A with it, and
-`PdfCanvas.BeginTag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
+`PdfCanvas.Tag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
 in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
+
+Tags make a long document much bigger. `doc.CompressObjects = true` compresses them, and the other objects of any
+document, in object streams (PDF 1.5): a tagged table of 5 000 rows is then 0.6 MB and not 3.9.
 
 ## Archive new documents as PDF/A
 
@@ -443,7 +450,12 @@ doc.Form.SetValue("delivery", "courier");          // a radio group, by the butt
 doc.Form.SetValue("country", "Norge");             // a combo or list box, by the option
 doc.Form.SetValues("extras", ["Gift wrap", "Insurance"]);   // a list box that takes several
 
-// Or create fields.
+// Or create fields, in the layout with their labels ...
+var contact = new Row { Spacing = 12 }
+    .Add(Len.Star(), new TextField("name") { Label = new TextBlock("Name", body) })
+    .Add(Len.Auto(), new CheckBoxField("member") { Label = new TextBlock("I am a member", body) });
+
+// ... or at exact points of a page.
 PdfPage page = doc.AddPage();
 page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
 page.AddCheckBox("newsletter", x: 50, y: 130, size: 12);
@@ -613,13 +625,17 @@ Python with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated fi
 every barcode is read back (CI installs them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
 widen the fuzz run.
 
-The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
+[The gallery](https://geezery.github.io/arkki/gallery.html) shows some forty documents with their pictures, features
+and code: invoices of six countries, reports, forms, tickets, labels, signed agreements and documents that are only
+JSON. They are in [`docs/showcase`](https://github.com/geezery/arkki/tree/main/docs/showcase), made by `samples/Arkki.Samples.Showcase`.
+
+The `samples` folder also has a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
 and its payment QR code, the same invoice as a Factur-X hybrid with its XML inside, and an account statement of
 several pages from one JSON template in two companies' themes; they are examples to copy, not part of the
 library.
 
 ## License
 
-MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The Liberation Sans fonts under `samples/fonts` are licensed separately
+MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The fonts under `samples/fonts` are licensed separately
 under the SIL Open Font License 1.1, and [`THIRD-PARTY-NOTICES.md`](https://github.com/geezery/arkki/blob/main/THIRD-PARTY-NOTICES.md)
 names the two pieces of data in the package that others made. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.

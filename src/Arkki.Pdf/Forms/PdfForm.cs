@@ -142,10 +142,14 @@ public sealed partial class PdfForm
             throw new ArgumentException($"'{name}' is not a field name: the dots of a name separate parts, and a part cannot be empty.");
         if (Find(name) is not null) throw new ArgumentException($"The form already has a field named '{name}'.");
         // "customer" cannot be both a field and the parent of "customer.name".
-        if (_fields.FirstOrDefault(f => f.Name.StartsWith(name + ".", StringComparison.Ordinal) || name.StartsWith(f.Name + ".", StringComparison.Ordinal)) is { } clash)
+        if (_fields.FirstOrDefault(f => IsUnder(f.Name, name) || IsUnder(name, f.Name)) is { } clash)
             throw new ArgumentException($"The form has a field named '{clash.Name}', so '{name}' cannot be a field too: one would be a part of the other's name.");
         _fields.Add(field);
     }
+
+    // Without joining a dot to the name: a form of thousands of fields asks this millions of times.
+    private static bool IsUnder(string name, string parent) =>
+        name.Length > parent.Length && name[parent.Length] == '.' && name.StartsWith(parent, StringComparison.Ordinal);
 
     internal void AddRange(IEnumerable<PdfFormField> fields)
     {

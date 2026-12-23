@@ -179,6 +179,49 @@ the value, with `InvalidOperationException`:
 
 ## Create fields
 
+There are two ways: as elements of the layout, which place the fields and their
+labels for you, or at exact points of a page.
+
+### Fields in the layout
+
+<!-- snippet: forms-layout -->
+```csharp
+TextStyle small = body with { Size = 8, Bold = true };
+var form = new Column(
+    new TextField("customer.name") { Label = new TextBlock("Name", small) },
+    new ComboBoxField("country", ["Finland", "Sweden"]) { Label = new TextBlock("Country", small) },
+    new TextField("notes") { Label = new TextBlock("Notes", small), Lines = 4, MaxLength = 400 },
+    // The buttons of a group share one description: what is asked, not what each button says.
+    new RadioButtonField("plan", "basic") { Label = new TextBlock("Basic", body), Description = "Plan" },
+    new RadioButtonField("plan", "pro") { Label = new TextBlock("Pro", body) },
+    new CheckBoxField("terms") { Label = new TextBlock("I accept the terms of delivery", body) },
+    new SignatureField("buyer") { Label = new TextBlock("Signature", small) })
+{ Spacing = 8 };
+new FlowDocument { Content = form }.RenderTo(doc);
+```
+
+`TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`,
+`ListBoxField` and `SignatureField` go wherever an element goes: a column, a
+row, a box or the cell of a table.
+
+- `Label` stands above the field, and beside a check box or a radio button. The
+  two never part at a page break, and a screen reader reads them as one
+  paragraph.
+- The label is also what a screen reader says for the field; `Description` says
+  something else. A field without a label, as in a table under a column heading,
+  needs a `Description` in a PDF/UA document. So does a group of radio buttons.
+- A field is as wide as there is room. Its height comes from `Lines` and
+  `FontSize`, or from the options of a list box, unless you set `Height`.
+- `Background` is a colour behind the field, for one that stands on a coloured
+  box. The field's border stays as it is.
+- A field exists once, so an element with a field cannot be drawn twice: not in
+  the header or footer of a document of several pages, nor in the header of a
+  table.
+- In a JSON template they are elements too: see
+  [form fields in templates](Templates#form-fields).
+
+The rest of this section places fields by hand.
+
 Fields are added to a page at a position in points from the page's top-left
 corner. Each method returns the `PdfFormField`.
 
@@ -194,6 +237,9 @@ page.AddTextField("notes", x: 50, y: 130, width: 300, height: 60,
 page.AddTextField("code", x: 50, y: 200, width: 60, height: 18, maxLength: 6);
 page.AddCheckBox("newsletter", x: 50, y: 230, size: 12, isChecked: true);
 ```
+
+In a multiline field, a line longer than the field is wide wraps, also when the
+field is filled later.
 
 A font size of 0 sizes a text field's text to its box. A check box's value is
 `"Yes"` when checked and `"Off"` when not.
@@ -217,7 +263,7 @@ Console.WriteLine(string.Join(", ", plan.Options));  // basic, pro, enterprise
 
 - A button's value is a plain name: ASCII letters, digits, `.`, `_` and `-`,
   and not `Off`. It is the value the form holds, not a label; draw the label
-  next to the button yourself.
+  next to the button yourself, or use a `RadioButtonField`.
 - A value appears once in a group.
 - `readOnly: true` on any button locks the whole group.
 
@@ -257,8 +303,8 @@ Options are distinct, and a `value` given at creation is one of them.
 
 ### Labels and borders
 
-A created field draws its own thin grey border. It has no label: draw one with
-the canvas or put the field beside text you laid out.
+A created field draws its own thin grey border. One added to a page has no label:
+draw it with the canvas. The [fields of the layout](#fields-in-the-layout) have one.
 
 ```csharp
 var doc = new PdfDocument();

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "numbers": "en",
+  "page": { "size": "A4", "margins": { "left": "18mm", "top": "14mm", "right": "18mm", "bottom": "11mm" }, "headerGap": 14, "footerGap": 8 },
+  "theme": {
+    "colors": { "brand": "#6B2D5C", "accent": "#F0A202", "ink": "#231F26", "muted": "#6A6470", "pale": "#F7F2F6", "line": "#DDD3DB", "alert": "#B3261E" },
+    "sizes": { "body": 9, "gap": 14 },
+    "fonts": { "heading": "display", "text": "sans" }
+  },
+  "styles": {
+    "body": { "font": "@text", "size": "@body", "ink": "@ink" },
+    "bold": { "base": "body", "bold": true },
+    "small": { "base": "body", "size": 7.5, "ink": "@muted", "lineHeight": 1.35 },
+    "title": { "font": "@heading", "size": 26, "ink": "@brand", "kerning": true },
+    "figure": { "font": "@heading", "size": 17, "ink": "@ink" },
+    "head": { "base": "bold", "size": 8, "ink": "#FFFFFF" }
+  },
+  "parts": {
+    "figure": { "type": "column", "children": [
+      { "type": "text", "text": "{{label}}", "style": "small" },
+      { "type": "text", "text": "{{value}}", "style": "figure" } ] }
+  },
+  "header": { "type": "row", "verticalAlign": "bottom", "cells": [
+    { "width": "*", "content": { "type": "text", "text": "{{company}}", "style": { "font": "@heading", "size": 13, "ink": "@brand" } } },
+    { "width": "*", "content": { "type": "text", "text": "Account {{account}}  ·  page {{page}} of {{pages}}", "style": "small", "align": "right" } } ] },
+  "footer": { "type": "column", "spacing": 4, "children": [
+    { "type": "rule", "color": "@accent", "thickness": 1.5 },
+    { "type": "text", "text": "{{company}}  ·  {{contact}}", "style": "small", "align": "center" } ] },
+  "content": { "type": "column", "spacing": "@gap", "children": [
+    { "type": "text", "text": "Statement of account", "style": "title", "heading": 1 },
+    { "type": "text", "text": "{{customer}}\n{{street}}\n{{city}}", "style": { "base": "body", "size": 10, "lineHeight": 1.35 } },
+    { "type": "box", "padding": 14, "background": "@pale", "cornerRadius": 6, "child": { "type": "row", "spacing": 12, "cells": [
+      { "width": "*", "content": { "type": "part", "name": "figure", "with": { "label": "Balance on {{from}}", "value": "{{opening:number}}" } } },
+      { "width": "*", "content": { "type": "part", "name": "figure", "with": { "label": "Bought", "value": "{{bought:number}}" } } },
+      { "width": "*", "content": { "type": "part", "name": "figure", "with": { "label": "Paid", "value": "{{paid:number}}" } } },
+      { "width": "*", "content": { "type": "part", "name": "figure", "with": { "label": "Balance on {{to}}", "value": "{{closing:number}}" } } } ] } },
+    { "type": "box", "when": "overdue", "padding": 10, "borderColor": "@alert", "borderWidth": 0.9, "cornerRadius": 6, "child": {
+      "type": "text", "style": "body", "spans": [
+        { "text": "{{overdue:money}} is overdue. ", "style": { "base": "bold", "ink": "@alert" } },
+        { "text": "Pay it now", "style": { "base": "bold", "underline": true }, "link": "{{payUrl}}", "linkDescription": "Pay the overdue amount on the web" },
+        { "text": ", or write to us if you have already done so." } ] } },
+    { "type": "table", "textStyle": "body", "cellPaddingX": 7, "cellPaddingY": 4, "headerBackground": "@brand", "verticalAlign": "middle", "stripes": { "second": "@pale" },
+      "columns": [ { "width": 58 }, { "width": "*", "rowHeader": true }, { "width": "auto", "minWidth": 62 }, { "width": "auto", "minWidth": 72, "align": "right", "decimal": "auto" }, { "width": "auto", "minWidth": 78, "align": "right", "decimal": "auto" } ],
+      "header": { "textStyle": "head", "cells": [ "Date", "What", "Reference", "Amount, €", "Balance, €" ] },
+      "rows": [
+        { "repeat": "entries", "item": { "cells": [ "{{date}}", "{{text}}", { "type": "text", "text": "{{reference}}", "style": "small" }, "{{amount:number}}", "{{balance:number}}" ] } },
+        { "style": { "ruleAbove": "@brand", "ruleWidth": 1.2, "paddingTop": 7 }, "textStyle": "bold", "cells": [ "", { "type": "columnSpan", "columns": 3, "content": { "type": "text", "text": "Balance on {{to}}", "style": "bold" } }, "{{closing:number}}" ] } ],
+      "carriedForward": { "textStyle": "bold", "style": { "ruleAbove": "@line" }, "cells": [ "", "Carried forward", "", "", "{{balance:number}}" ] },
+      "broughtForward": { "textStyle": "bold", "style": { "ruleBelow": "@line" }, "cells": [ "", "Brought forward", "", "", "{{balance:number}}" ] } } ] }
+}

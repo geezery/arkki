@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "page": { "size": "A4", "margins": { "left": "18mm", "top": "13mm", "right": "14mm", "bottom": "10mm" }, "headerGap": 30 },
+  "styles": {
+    "body": { "font": "@text", "size": "@body", "ink": "@ink" },
+    "label": { "base": "body", "size": 7.5, "ink": "@muted" },
+    "bold": { "base": "body", "bold": true },
+    "address": { "base": "body", "size": 10, "lineHeight": 1.35 },
+    "section": { "base": "body", "bold": true, "ink": "@brand" }
+  },
+  "header": { "type": "part", "name": "letterhead" },
+  "footer": { "type": "column", "spacing": 3, "children": [
+    { "type": "rule", "color": "@line", "thickness": 0.5 },
+    { "type": "text", "text": "{{t.footer}}", "style": "label" } ] },
+  "content": { "type": "column", "spacing": 16, "children": [
+    { "type": "row", "spacing": 16, "cells": [
+      { "width": 128, "content": { "type": "text", "text": "{{name}}\n{{street}}\n{{city}}", "style": "address" } },
+      { "width": "*", "content": { "type": "table", "textStyle": "body", "cellPaddingX": 4, "cellPaddingY": 2.2, "rowRule": "@pale",
+        "columns": [ { "width": "auto", "minWidth": 86, "rowHeader": true }, { "width": "*" }, { "width": "auto", "minWidth": 78, "rowHeader": true }, { "width": "auto", "minWidth": 92, "align": "right" } ],
+        "rows": [ { "repeat": "facts", "item": { "cells": [ { "type": "text", "text": "{{a}}", "style": "label" }, "{{b}}", { "type": "text", "text": "{{c}}", "style": "label" }, "{{d}}" ] } } ] } } ] },
+    { "type": "table", "textStyle": "body", "cellPaddingX": 4, "cellPaddingY": 2.6, "headerBackground": "@pale", "headerRule": "@brand",
+      "columns": [ { "width": 38 }, { "width": "*", "rowHeader": true }, { "width": 54, "align": "right" }, { "width": 32 }, { "width": 68, "align": "right" }, { "width": 78, "align": "right" } ],
+      "header": { "textStyle": "label", "cells": [ "{{t.code}}", "{{t.item}}", "{{t.quantity}}", "{{t.unit}}", "{{t.rate}}", "{{t.euros}}" ] },
+      "rows": [
+        { "repeat": "groups", "item": { "group": {
+          "header": { "style": { "paddingTop": 8 }, "cells": [ { "type": "columnSpan", "columns": 6, "content": { "type": "text", "text": "{{title}}", "style": "section" } } ] },
+          "rows": [ { "repeat": "lines", "item": { "cells": [ "{{code}}", "{{name}}", "{{quantity}}", "{{unit}}", "{{rate}}", "{{amount}}" ] } } ],
+          "footer": { "style": { "ruleAbove": "@line" }, "textStyle": "bold", "cells": [ "", { "type": "columnSpan", "columns": 4, "content": { "type": "text", "text": "{{together}}", "style": "bold" } }, "{{sum}}" ] } } } } ] },
+    { "type": "keepTogether", "child": { "type": "column", "children": [
+      { "type": "rule", "color": "@brand", "thickness": 1.2 },
+      { "type": "box", "left": 4, "right": 4, "top": 7, "bottom": 7, "background": "@pale", "child": { "type": "row", "verticalAlign": "middle", "cells": [
+        { "width": "*", "content": { "type": "text", "text": "{{t.account}} {{account}}", "style": "body" } },
+        { "width": "auto", "content": { "type": "text", "text": "{{t.net}} {{net}} €", "style": { "font": "@text", "size": 13, "bold": true, "ink": "@brand" }, "align": "right" } } ] } },
+      { "type": "rule", "color": "@brand", "thickness": 1.2 } ] } },
+    { "type": "row", "spacing": 24, "cells": [
+      { "width": "1.7*", "content": { "type": "table", "textStyle": "body", "cellPaddingX": 4, "cellPaddingY": 2.4, "rowRule": "@pale", "headerRule": "@line",
+        "columns": [ { "width": "*", "rowHeader": true }, { "width": 68, "align": "right" }, { "width": 78, "align": "right" } ],
+        "header": { "textStyle": "bold", "cells": [ "{{t.totals}}", "{{t.now}}", "{{t.year}}" ] },
+        "rows": [ { "repeat": "totals", "item": { "cells": [ "{{name}}", "{{now}}", "{{year}}" ] } } ] } },
+      { "width": "*", "content": { "type": "table", "textStyle": "body", "cellPaddingX": 4, "cellPaddingY": 2.4, "rowRule": "@pale", "headerRule": "@line",
+        "columns": [ { "width": "*", "rowHeader": true }, { "width": "auto", "align": "right" } ],
+        "header": { "textStyle": "bold", "cells": [ "{{t.leave}}", "{{asOf}}" ] },
+        "rows": [ { "repeat": "leave", "item": { "cells": [ "{{a}}", "{{b}}" ] } } ] } } ] } ] }
+}

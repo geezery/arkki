@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "page": { "width": "148mm", "height": "105mm", "margins": 0 },
+  "theme": { "colors": { "brand": "#B5452C", "ink": "#2B1D18", "paper": "#FFF8F1", "gold": "#8A5A12" } },
+  "styles": {
+    "body": { "font": "sans", "size": 9, "ink": "@ink", "lineHeight": 1.35 },
+    "small": { "base": "body", "size": 7 },
+    "big": { "font": "display", "size": 40, "ink": "@brand" }
+  },
+  "content": { "type": "row", "cells": [
+    { "width": "52mm", "content": { "type": "image", "image": "picture", "maxWidth": "52mm", "maxHeight": "105mm", "fit": "cover", "aspectRatio": 0.4953, "anchor": [ "center", "bottom" ], "decorative": true } },
+    { "width": "*", "content": { "type": "box", "background": "@paper", "minHeight": "105mm", "padding": "9mm", "verticalAlign": "middle", "child": { "type": "column", "spacing": 7, "children": [
+      { "type": "text", "text": "{{shop}}", "style": { "base": "body", "bold": true, "ink": "@gold" } },
+      { "type": "text", "text": "{{amount}}", "style": "big", "heading": 1 },
+      { "type": "text", "text": "Gift card for {{to}}", "style": { "font": "serif", "size": 14, "ink": "@ink" } },
+      { "type": "text", "when": "message", "text": "“{{message}}”", "style": { "font": "serif", "size": 10.5, "italic": true, "ink": "@ink", "lineHeight": 1.4 } },
+      { "type": "rule", "color": "@gold", "thickness": 0.6 },
+      { "type": "row", "spacing": 12, "verticalAlign": "middle", "cells": [
+        { "width": 58, "content": { "type": "barcode", "symbology": "qr", "errorCorrection": "M", "text": "{{checkUrl}}", "width": 58, "height": 58, "align": "left", "alt": "QR code: see what is left on the card" } },
+        { "width": "*", "content": { "type": "column", "spacing": 3, "children": [
+          { "type": "barcode", "symbology": "code128", "text": "{{code}}", "width": 130, "height": 26, "align": "left", "alt": "Bar code for the till" },
+          { "type": "text", "text": "{{code}}", "style": { "font": "mono", "size": 8, "ink": "@ink" } },
+          { "type": "text", "text": "Valid until {{validUntil}}", "style": "small" } ] } } ] } ] } } } ] }
+}

@@ -127,6 +127,10 @@ TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with
 CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true` or
 make a PDF/A document, which always subsets.
 
+**A tagged document is much bigger than an untagged one.**
+Every paragraph and table cell has a tag of its own. Set
+`doc.CompressObjects = true` to compress them; see [[Performance]].
+
 ## Form problems
 
 **Text in a form field shows as question marks.**

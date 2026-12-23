@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>Sample built on Arkki.Pdf: finished documents of many trades, from an annual report to a boarding pass. The finished files are in docs/showcase. Not part of the library; copy what you need into your application.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Arkki.Pdf\Arkki.Pdf.csproj" />
+    <ProjectReference Include="..\..\src\Arkki.Pdf.Signing\Arkki.Pdf.Signing.csproj" />
+    <ProjectReference Include="..\Arkki.Samples.FacturX\Arkki.Samples.FacturX.csproj" />
+    <ProjectReference Include="..\Arkki.Samples.Finvoice\Arkki.Samples.Finvoice.csproj" />
+    <EmbeddedResource Include="..\fonts\*.ttf;..\fonts\*.otf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\data\finvoice-sample.xml;..\data\logo.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Templates\*.json" WithCulture="false" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

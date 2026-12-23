@@ -1,19 +1,36 @@
+using System.Globalization;
 using System.IO.Compression;
+using System.Text;
 
 namespace Arkki.Pdf.Internal;
 
 /// <summary>
 /// Low-level PDF file writer: indirect objects, streams, cross-reference table and trailer.
-/// Objects are written straight to the output stream; only byte offsets are kept in memory.
+/// Objects are written straight to the output stream; only byte offsets are kept in memory. With
+/// <see cref="PackObjects"/> the objects that are not streams are gathered into compressed object streams, and a
+/// cross-reference stream takes the place of the table and the trailer.
 /// </summary>
 internal sealed class PdfWriter : IObjectSink
 {
     private readonly Stream _out;
-    private readonly List<long> _offsets = [0];
+    // Where each object is: its offset in the file, or the object stream that holds it and its index there.
+    private readonly List<Place> _places = [new(0, None)];
     private readonly ByteBuf _head = new(64);
     private long _pos;
 
+    private const int None = -1;
+    private readonly record struct Place(long At, int Index);
+
+    // A reader decodes a whole object stream to get at one object, so a stream does not grow with the document.
+    private const int ObjectsInStream = 200;
+    private readonly ByteBuf _packed = new(1024);
+    private readonly ByteBuf _packedIndex = new(256);
+    private int _packedCount, _packedId;
+
     public CompressionLevel Compression { get; init; } = CompressionLevel.Optimal;
+
+    /// <summary>Gathers objects into compressed object streams (PDF 1.5) instead of writing each as plain text.</summary>
+    public bool PackObjects { get; init; }
 
     /// <summary>Encrypts every string and stream written after it is set; null writes them as they are.</summary>
     public Security.Encryptor? Encryptor { get; set; }
@@ -29,8 +46,8 @@ internal sealed class PdfWriter : IObjectSink
 
     public int Reserve()
     {
-        _offsets.Add(-1);
-        return _offsets.Count - 1;
+        _places.Add(new(None, None));
+        return _places.Count - 1;
     }
 
     private void Raw(ReadOnlySpan<byte> data)
@@ -41,7 +58,7 @@ internal sealed class PdfWriter : IObjectSink
 
     private void Begin(int id)
     {
-        _offsets[id] = _pos;
+        _places[id] = new(_pos, None);
         _head.Reset();
         _head.Int(id).Ascii(" 0 obj\n");
         Raw(_head.Span);
@@ -50,12 +67,43 @@ internal sealed class PdfWriter : IObjectSink
     /// <summary>Writes a non-stream object whose body is already serialized.</summary>
     public void WriteObject(int id, ByteBuf body) => WriteObject(id, body.Span);
 
-    /// <summary>Writes a non-stream object whose body is already serialized; with encryption on, its strings are encrypted.</summary>
-    public void WriteObject(int id, ReadOnlySpan<byte> body, bool encrypt = true)
+    /// <summary>
+    /// Writes a non-stream object whose body is already serialized; with encryption on, its strings are encrypted.
+    /// <paramref name="pack"/> is false for an object that must stand by itself in the file, also when others are packed.
+    /// </summary>
+    public void WriteObject(int id, ReadOnlySpan<byte> body, bool encrypt = true, bool pack = true)
     {
+        if (PackObjects && pack)
+        {
+            Pack(id, body);
+            return;
+        }
         Begin(id);
         Raw(encrypt && Encryptor is not null ? Encryptor.EncryptStrings(body, id) : body);
         Raw("\nendobj\n"u8);
+    }
+
+    /// <summary>
+    /// Adds an object to the object stream being gathered. Its strings are left as they are: with encryption on, the
+    /// stream is encrypted whole.
+    /// </summary>
+    private void Pack(int id, ReadOnlySpan<byte> body)
+    {
+        if (_packedCount == 0) _packedId = Reserve();
+        _places[id] = new(_packedId, _packedCount++);
+        _packedIndex.Int(id).Sp().Int(_packed.Length).Sp();
+        _packed.Bytes(body).Nl();
+        if (_packedCount == ObjectsInStream) WritePacked();
+    }
+
+    private void WritePacked()
+    {
+        if (_packedCount == 0) return;
+        string entries = string.Create(CultureInfo.InvariantCulture, $"/Type /ObjStm /N {_packedCount} /First {_packedIndex.Length}");
+        WriteStream(_packedId, entries, _packedIndex.Bytes(_packed.Span).Span, compress: true);
+        _packed.Reset();
+        _packedIndex.Reset();
+        _packedCount = 0;
     }
 
     /// <summary>Writes a stream from its dictionary (opening "&lt;&lt;" and entries, no /Length and no closing) and its stored data.</summary>
@@ -108,26 +156,75 @@ internal sealed class PdfWriter : IObjectSink
 
     public void Finish(int rootId, int infoId, ReadOnlySpan<byte> documentId, int encryptId = 0)
     {
+        WritePacked();
+        // Asked for before the table is written, since a cross-reference stream is an object too and lists itself.
+        int xrefId = PackObjects ? Reserve() : 0;
         long xref = _pos;
-        var b = new ByteBuf(_offsets.Count * 20 + 128);
-        b.Ascii("xref\n0 ").Int(_offsets.Count).Nl();
+        for (int i = 1; i < _places.Count; i++)
+            if (_places[i].At < 0 && i != xrefId) throw new InvalidOperationException($"PDF object {i} was reserved but never written.");
+
+        var trailer = new ByteBuf(256);
+        trailer.Ascii("/Size ").Int(_places.Count).Ascii(" /Root ").Int(rootId).Ascii(" 0 R /Info ").Int(infoId).Ascii(" 0 R");
+        if (encryptId > 0) trailer.Ascii(" /Encrypt ").Int(encryptId).Ascii(" 0 R");
+        trailer.Ascii(" /ID [<");
+        foreach (byte x in documentId) trailer.Hex8(x);
+        trailer.Ascii("> <");
+        foreach (byte x in documentId) trailer.Hex8(x);
+        trailer.Ascii(">]");
+
+        if (PackObjects) WriteXrefStream(xrefId, trailer);
+        else WriteXrefTable(trailer);
+        var end = new ByteBuf(64);
+        end.Ascii("startxref\n").Int(xref).Ascii("\n%%EOF\n");
+        Raw(end.Span);
+    }
+
+    private void WriteXrefTable(ByteBuf trailer)
+    {
+        var b = new ByteBuf(_places.Count * 20 + trailer.Length + 64);
+        b.Ascii("xref\n0 ").Int(_places.Count).Nl();
         b.Ascii("0000000000 65535 f \n");
         Span<char> digits = stackalloc char[10];
-        for (int i = 1; i < _offsets.Count; i++)
+        for (int i = 1; i < _places.Count; i++)
         {
-            if (_offsets[i] < 0) throw new InvalidOperationException($"PDF object {i} was reserved but never written.");
-            _offsets[i].TryFormat(digits, out _, "D10");
+            _places[i].At.TryFormat(digits, out _, "D10");
             foreach (char c in digits) b.Byte((byte)c);
             b.Ascii(" 00000 n \n");
         }
-        b.Ascii("trailer\n<< /Size ").Int(_offsets.Count)
-            .Ascii(" /Root ").Int(rootId).Ascii(" 0 R /Info ").Int(infoId).Ascii(" 0 R");
-        if (encryptId > 0) b.Ascii(" /Encrypt ").Int(encryptId).Ascii(" 0 R");
-        b.Ascii(" /ID [<");
-        foreach (byte x in documentId) b.Hex8(x);
-        b.Ascii("> <");
-        foreach (byte x in documentId) b.Hex8(x);
-        b.Ascii(">] >>\nstartxref\n").Int(xref).Ascii("\n%%EOF\n");
+        b.Ascii("trailer\n<< ").Bytes(trailer.Span).Ascii(" >>\n");
         Raw(b.Span);
+    }
+
+    /// <summary>
+    /// The cross-reference stream: for each object a type, its offset or the number of its object stream, and its
+    /// generation or index there. Each row is stored as its difference from the one above (PNG's Up filter), which
+    /// makes the long runs of objects that follow one another compress to almost nothing.
+    /// </summary>
+    private void WriteXrefStream(int id, ByteBuf trailer)
+    {
+        _places[id] = new(_pos, None);
+        int wide = 1;
+        while (_pos >> (8 * wide) != 0) wide++;
+        int columns = 1 + wide + 2;
+        var rows = new ByteBuf(_places.Count * (columns + 1));
+        Span<byte> above = stackalloc byte[columns], row = stackalloc byte[columns];
+        above.Clear();
+        for (int i = 0; i < _places.Count; i++)
+        {
+            Place place = _places[i];
+            row[0] = (byte)(i == 0 ? 0 : place.Index < 0 ? 1 : 2);
+            for (int k = 0; k < wide; k++) row[1 + k] = (byte)(place.At >> (8 * (wide - 1 - k)));
+            int last = i == 0 ? 65535 : Math.Max(0, place.Index);
+            row[^2] = (byte)(last >> 8);
+            row[^1] = (byte)last;
+            rows.Byte(2);
+            for (int k = 0; k < columns; k++) rows.Byte((byte)(row[k] - above[k]));
+            row.CopyTo(above);
+        }
+        // Never encrypted: a reader needs it to find the encryption dictionary.
+        Encryptor = null;
+        string entries = string.Create(CultureInfo.InvariantCulture,
+            $"/Type /XRef /W [1 {wide} 2] /DecodeParms << /Predictor 12 /Columns {columns} >> {Encoding.ASCII.GetString(trailer.Span)}");
+        WriteStream(id, entries, rows.Span, compress: true);
     }
 }

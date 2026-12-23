@@ -9,6 +9,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Color](#color-record-struct) | record struct | An RGB color with components in the 0..1 range. |
 | [LineCap](#linecap-enum) | enum | How the ends of a stroked line, and of each dash, are drawn. |
 | [LineJoin](#linejoin-enum) | enum | How the corner where two stroked segments of a path meet is drawn. |
+| [NumberStyle](#numberstyle-record) | record | How numbers and amounts of money are written: `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 €. |
 | [PageSize](#pagesize-static-class) | static class | Common paper sizes in points, portrait (width less than height). |
 | [PdfAProfile](#pdfaprofile-enum) | enum | The kind of archival file [`PdfDocument.PdfA`](#pdfa) asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. |
 | [PdfAttachment](#pdfattachment-class) | class | A file embedded in the document, listed by viewers among its attachments: one added with [`PdfDocument.Attach`](#attach), or one found in a file that was read. |
@@ -154,6 +155,180 @@ How the corner where two stroked segments of a path meet is drawn.
 | `Bevel` | The corner is cut off straight. |
 
 [All types](#types)
+
+## NumberStyle record
+
+```csharp
+public sealed record NumberStyle
+```
+
+How numbers and amounts of money are written: `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 €. The rules are held here and not read from the culture data of the machine, so a document is the same wherever it is made, also in a container without that data. Arkki never picks a style: the program does. The ready ones can be changed with `with`.
+
+Spaces inside a number, and before a currency or a percent sign, are no-break spaces, so nothing is split at the end of a line.
+
+[All types](#types) · Members: [`Currency`](#currency), [`CurrencyFirst`](#currencyfirst), [`Danish`](#danish), [`DecimalSeparator`](#decimalseparator), [`English`](#english), [`Estonian`](#estonian), [`Finnish`](#finnish), [`German`](#german), [`GroupSeparator`](#groupseparator), [`NegativeSign`](#negativesign), [`Norwegian`](#norwegian), [`PercentSign`](#percentsign), [`Rounding`](#rounding), [`Swedish`](#swedish), [`Money`](#money), [`Number`](#number), [`Percent`](#percent)
+
+### Properties
+
+#### `Currency`
+
+```csharp
+string Currency { get; init; }
+```
+
+The currency [`NumberStyle.Money`](#money) writes unless it is given another: € by default.
+
+#### `CurrencyFirst`
+
+```csharp
+bool CurrencyFirst { get; init; }
+```
+
+Whether the currency stands before the number. False by default.
+
+#### `Danish`
+
+```csharp
+static NumberStyle Danish { get; }
+```
+
+1.234,50 kr. and 25,5 %.
+
+#### `DecimalSeparator`
+
+```csharp
+char DecimalSeparator { get; init; }
+```
+
+What stands before the decimals: a comma by default. A table column lines up on it when it is given as [`TableColumn.DecimalSeparator`](API-Arkki-Pdf-Layout#decimalseparator).
+
+#### `English`
+
+```csharp
+static NumberStyle English { get; }
+```
+
+€1,234.50 and 25.5%. For pounds or dollars set [`NumberStyle.Currency`](#currency), or give it to [`NumberStyle.Money`](#money).
+
+#### `Estonian`
+
+```csharp
+static NumberStyle Estonian { get; }
+```
+
+1 234,50 € and 25,5%.
+
+#### `Finnish`
+
+```csharp
+static NumberStyle Finnish { get; }
+```
+
+1 234,50 € and 25,5 %.
+
+#### `German`
+
+```csharp
+static NumberStyle German { get; }
+```
+
+1.234,50 € and 25,5 %.
+
+#### `GroupSeparator`
+
+```csharp
+string GroupSeparator { get; init; }
+```
+
+What stands between groups of three digits: a no-break space by default, "" for none.
+
+#### `NegativeSign`
+
+```csharp
+string NegativeSign { get; init; }
+```
+
+What stands before a negative number: the minus sign (U+2212) by default. Set "-" for a font without it, or for a program that reads the text.
+
+#### `Norwegian`
+
+```csharp
+static NumberStyle Norwegian { get; }
+```
+
+kr 1 234,50 and 25,5 %.
+
+#### `PercentSign`
+
+```csharp
+string PercentSign { get; init; }
+```
+
+What follows a percentage, with its space when it has one: a no-break space and % by default.
+
+#### `Rounding`
+
+```csharp
+MidpointRounding Rounding { get; init; }
+```
+
+Which way a number exactly halfway is rounded: away from zero by default, as invoices do (0.125 is 0.13).
+
+#### `Swedish`
+
+```csharp
+static NumberStyle Swedish { get; }
+```
+
+1 234,50 kr and 25,5 %.
+
+### Methods
+
+#### `Money`
+
+```csharp
+string Money(decimal value, string? currency = null, int decimals = 2)
+```
+
+An amount with its currency: 1 234,50 €, €1,234.50, kr 1 234,50. A currency placed first that ends in a letter gets a space after it, and one placed last always gets one before it. "" writes the number alone.
+
+- `value`: The amount.
+- `currency`: A symbol or a code, such as "£" or "USD"; [`NumberStyle.Currency`](#currency) when null.
+- `decimals`: How many decimals: 0 for whole crowns or yen.
+
+**Throws** `ArgumentOutOfRangeException`: `decimals` is not 0 to 28.
+
+#### `Number`
+
+```csharp
+string Number(decimal value, int decimals = 2)
+```
+
+A number rounded to `decimals` decimals, always written out: 1 234,50.
+
+**Throws** `ArgumentOutOfRangeException`: `decimals` is not 0 to 28.
+
+```csharp
+string Number(decimal value, int minDecimals, int maxDecimals)
+```
+
+A number rounded to `maxDecimals` decimals, without the zeros at its end past `minDecimals`: with 0 and 3, a quantity of 2.500 is 2,5 and one of 3 is 3.
+
+**Throws** `ArgumentOutOfRangeException`: A count is not 0 to 28, or the largest is below the smallest.
+
+#### `Percent`
+
+```csharp
+string Percent(decimal value, int minDecimals = 0, int maxDecimals = 2)
+```
+
+A percentage: 25.5 is 25,5 %. The number is written as it is and not multiplied by a hundred.
+
+- `value`: The percentage.
+- `minDecimals`: The fewest decimals.
+- `maxDecimals`: The most decimals; zeros at the end are left out down to `minDecimals`.
+
+**Throws** `ArgumentOutOfRangeException`: A count is not 0 to 28, or the largest is below the smallest.
 
 ## PageSize static class
 
@@ -497,7 +672,7 @@ public sealed class PdfCanvas
 
 Immediate-mode drawing surface for one page. The origin is the top-left corner of the page and y grows downwards; units are points. Every call appends PDF operators directly to the page's content stream, so there is no intermediate object model to allocate.
 
-[All types](#types) · Members: [`Page`](#page-1), [`Barcode`](#barcode), [`Bars`](#bars), [`BeginArtifact`](#beginartifact), [`BeginTag`](#begintag), [`ClipRect`](#cliprect), [`ClosePath`](#closepath), [`CurveTo`](#curveto), [`EndArtifact`](#endartifact), [`EndTag`](#endtag), [`Fill`](#fill), [`FillAndStroke`](#fillandstroke), [`FillEllipse`](#fillellipse), [`FillPolygon`](#fillpolygon), [`FillRect`](#fillrect), [`FillRoundedRect`](#fillroundedrect), [`Graphic`](#graphic), [`Image`](#image), [`Line`](#line), [`LineTo`](#lineto), [`Link`](#link), [`MoveTo`](#moveto), [`Restore`](#restore), [`Save`](#save), [`SetDash`](#setdash), [`SetFillColor`](#setfillcolor), [`SetLineCap`](#setlinecap), [`SetLineJoin`](#setlinejoin), [`SetLineWidth`](#setlinewidth), [`SetOpacity`](#setopacity), [`SetStrokeColor`](#setstrokecolor), [`Stroke`](#stroke), [`StrokeEllipse`](#strokeellipse), [`StrokePolygon`](#strokepolygon), [`StrokeRect`](#strokerect), [`StrokeRoundedRect`](#strokeroundedrect), [`Text`](#text), [`TextCentered`](#textcentered), [`TextRight`](#textright), [`TextRotated`](#textrotated)
+[All types](#types) · Members: [`Page`](#page-1), [`Artifact`](#artifact), [`Barcode`](#barcode), [`Bars`](#bars), [`BeginArtifact`](#beginartifact), [`BeginTag`](#begintag), [`ClipRect`](#cliprect), [`ClosePath`](#closepath), [`CurveTo`](#curveto), [`EndArtifact`](#endartifact), [`EndTag`](#endtag), [`Fill`](#fill), [`FillAndStroke`](#fillandstroke), [`FillEllipse`](#fillellipse), [`FillPolygon`](#fillpolygon), [`FillRect`](#fillrect), [`FillRoundedRect`](#fillroundedrect), [`Graphic`](#graphic), [`Image`](#image), [`Line`](#line), [`LineTo`](#lineto), [`Link`](#link), [`MoveTo`](#moveto), [`Restore`](#restore), [`Save`](#save), [`SetDash`](#setdash), [`SetFillColor`](#setfillcolor), [`SetLineCap`](#setlinecap), [`SetLineJoin`](#setlinejoin), [`SetLineWidth`](#setlinewidth), [`SetOpacity`](#setopacity), [`SetStrokeColor`](#setstrokecolor), [`Stroke`](#stroke), [`StrokeEllipse`](#strokeellipse), [`StrokePolygon`](#strokepolygon), [`StrokeRect`](#strokerect), [`StrokeRoundedRect`](#strokeroundedrect), [`Tag`](#tag), [`Text`](#text), [`TextCentered`](#textcentered), [`TextRight`](#textright), [`TextRotated`](#textrotated)
 
 ### Properties
 
@@ -510,6 +685,18 @@ PdfPage Page { get; }
 The page this canvas draws on.
 
 ### Methods
+
+#### `Artifact`
+
+```csharp
+void Artifact(Action draw)
+```
+
+Runs `draw` as decoration, which a screen reader passes over, also inside a tag. The same as [`PdfCanvas.BeginArtifact`](#beginartifact), the drawing and [`PdfCanvas.EndArtifact`](#endartifact).
+
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The drawing left a scope open.
 
 #### `Barcode`
 
@@ -820,6 +1007,31 @@ void StrokeRoundedRect(double x, double y, double width, double height, double r
 
 Outlines a rectangle whose corners are rounded with the given radius; the radius is at most half the shorter side.
 
+#### `Tag`
+
+```csharp
+void Tag(PdfTag tag, Action draw)
+```
+
+Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
+
+- `tag`: What it is.
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+
+```csharp
+void Tag(PdfTag tag, string alt, Action draw)
+```
+
+Runs `draw` with a tag open around it that a screen reader says as `alt`: a picture, a chart or a barcode as a [`PdfTag.Figure`](#pdftag-enum), told in words.
+
+- `tag`: What it is.
+- `alt`: What a screen reader says instead of the content.
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+
 #### `Text`
 
 ```csharp
@@ -829,12 +1041,34 @@ void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text
 Draws text with its baseline starting at (x, y).
 
 ```csharp
+void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, PdfTag tag)
+```
+
+Draws text with its baseline starting at (x, y), as a `tag` of its own: a paragraph, a heading, a cell.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+
+```csharp
 void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor)
 ```
 
 Draws text starting at `x`, with the line `anchor` names at `y`.
 
 #### `TextCentered`
+
+```csharp
+void TextCentered(
+    PdfFont font,
+    double size,
+    double xCenter,
+    double y,
+    ReadOnlySpan<char> text,
+    PdfTag tag)
+```
+
+Draws text centred on `xCenter`, as a `tag` of its own.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
 
 ```csharp
 void TextCentered(
@@ -855,6 +1089,20 @@ void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlyS
 Draws text centred on `xCenter`, with its baseline at `y`.
 
 #### `TextRight`
+
+```csharp
+void TextRight(
+    PdfFont font,
+    double size,
+    double xRight,
+    double y,
+    ReadOnlySpan<char> text,
+    PdfTag tag)
+```
+
+Draws text aligned so that it ends at `xRight`, as a `tag` of its own.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
 
 ```csharp
 void TextRight(
@@ -896,7 +1144,7 @@ public sealed class PdfDocument
 
 A PDF document: built from scratch, or opened from an existing file to be stamped, filled, reordered or merged. Add fonts, images and pages, draw on the page canvases, then call [`PdfDocument.Save`](#save-1). A document instance is not thread-safe, but any number of documents can be built in parallel and they can share [`TrueTypeFont`](API-Arkki-Pdf-Fonts#truetypefont-class) and [`PdfImage`](#pdfimage-class) instances.
 
-[All types](#types) · Members: [`Attachments`](#attachments), [`Compression`](#compression), [`Encryption`](#encryption), [`FontUsage`](#fontusage), [`Form`](#form), [`Info`](#info), [`Language`](#language), [`Outline`](#outline), [`Pages`](#pages), [`PdfA`](#pdfa), [`PdfA3b`](#pdfa3b), [`PdfUA1`](#pdfua1), [`PrintAtActualSize`](#printatactualsize), [`SubsetCffFonts`](#subsetcfffonts), [`Tagged`](#tagged), [`ThrowOnMissingGlyph`](#throwonmissingglyph), [`XmpSchemas`](#xmpschemas), [`Producer`](#producer), [`AddFont`](#addfont), [`AddPage`](#addpage), [`AddXmpSchema`](#addxmpschema), [`Attach`](#attach), [`ExtractPages`](#extractpages), [`ImportPage`](#importpage), [`ImportPages`](#importpages), [`InsertPage`](#insertpage), [`Merge`](#merge), [`MovePage`](#movepage), [`Open`](#open-1), [`RemovePageAt`](#removepageat), [`Save`](#save-1), [`Split`](#split), [`ToArray`](#toarray)
+[All types](#types) · Members: [`Attachments`](#attachments), [`CompressObjects`](#compressobjects), [`Compression`](#compression), [`Encryption`](#encryption), [`FontUsage`](#fontusage), [`Form`](#form), [`Info`](#info), [`Language`](#language), [`Outline`](#outline), [`Pages`](#pages), [`PdfA`](#pdfa), [`PdfA3b`](#pdfa3b), [`PdfUA1`](#pdfua1), [`PrintAtActualSize`](#printatactualsize), [`SubsetCffFonts`](#subsetcfffonts), [`Tagged`](#tagged), [`ThrowOnMissingGlyph`](#throwonmissingglyph), [`XmpSchemas`](#xmpschemas), [`Producer`](#producer), [`AddFont`](#addfont), [`AddPage`](#addpage), [`AddXmpSchema`](#addxmpschema), [`Attach`](#attach), [`ExtractPages`](#extractpages), [`ImportPage`](#importpage), [`ImportPages`](#importpages), [`InsertPage`](#insertpage), [`Merge`](#merge), [`MovePage`](#movepage), [`Open`](#open-1), [`RemovePageAt`](#removepageat), [`Save`](#save-1), [`Split`](#split), [`ToArray`](#toarray)
 
 ### Properties
 
@@ -907,6 +1155,14 @@ IReadOnlyList<PdfAttachment> Attachments { get; }
 ```
 
 Files embedded in the document.
+
+#### `CompressObjects`
+
+```csharp
+bool CompressObjects { get; set; }
+```
+
+Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
 
 #### `Compression`
 
@@ -2471,7 +2727,7 @@ public sealed class PdfXmpSchema
 
 Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with [`PdfDocument.AddXmpSchema`](#addxmpschema). In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
-[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-20), [`Set`](#set)
+[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-21), [`Set`](#set)
 
 ### Properties
 

@@ -18,7 +18,10 @@ internal static class External
     }
 
     /// <summary>Runs a tool on the file; null when the tool is not installed.</summary>
-    public static ProcessResult? Run(string tool, byte[] pdf, params string[] args)
+    public static ProcessResult? Run(string tool, byte[] pdf, params string[] args) => RunOn(tool, pdf, ".pdf", args);
+
+    /// <summary>The same for a file of another kind: some tools go by the end of its name.</summary>
+    public static ProcessResult? RunOn(string tool, byte[] pdf, string extension, params string[] args)
     {
         if (Missing.Contains(tool)) { Skipped++; return null; }
         if (tool.StartsWith("pdf", StringComparison.Ordinal) && Probed.Add(tool) && !IsPoppler(tool))
@@ -28,7 +31,7 @@ internal static class External
             Console.WriteLine($"skip  {tool} is not poppler's: its checks are skipped");
             return null;
         }
-        string path = Path.Combine(Path.GetTempPath(), $"arkki-{Guid.NewGuid():N}.pdf");
+        string path = Path.Combine(Path.GetTempPath(), $"arkki-{Guid.NewGuid():N}{extension}");
         File.WriteAllBytes(path, pdf);
         try
         {

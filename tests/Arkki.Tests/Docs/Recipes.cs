@@ -26,8 +26,13 @@ internal static partial class Recipes
         LayoutDiagnose();
         RunDiagnosticsRecipes();
         FontsCoverage();
+        LayoutNumbers();
+        FormsInLayout();
         FormsFieldFont();
         TemplatesTheme();
+        TemplatesJsonData();
+        TemplatesNumbers();
+        TemplatesFields();
         TemplatesParts();
         TemplatesGroups();
         RunAccessibilityRecipes();
@@ -220,6 +225,48 @@ internal static partial class Recipes
         Check("recipe fonts-coverage: Liberation Sans has Turkish letters", missing.Count == 0 && coverage.IsComplete);
     }
 
+    private static void LayoutNumbers()
+    {
+        var (doc, _, body) = Given();
+        #region layout-numbers
+        NumberStyle fi = NumberStyle.Finnish;
+        string total = fi.Money(1234.5m);             // 1 234,50 €
+        string quantity = fi.Number(2.500m, 0, 3);    // 2,5: from none to three decimals
+        string vat = fi.Percent(25.5m);               // 25,5 %
+
+        string inPounds = NumberStyle.English.Money(1234.5m, "£");              // £1,234.50
+        NumberStyle swiss = NumberStyle.English with { GroupSeparator = "’", Currency = "CHF" };
+
+        var prices = new Table([new TableColumn(Len.Star()),
+            new TableColumn(Len.Auto(), HAlign.Right) { DecimalSeparator = fi.DecimalSeparator }]);
+        prices.AddRow(body, "Machining", fi.Number(258));
+        #endregion
+        prices.AddRow(body, total, quantity).AddRow(body, vat, inPounds);
+        new FlowDocument { Content = prices }.RenderTo(doc);
+        Equal("recipe layout-numbers", "CHF 1’234.50", swiss.Money(1234.5m).Replace('\u00A0', ' '));
+        Check("recipe layout-numbers: what its comments say", PdfReader.Open(doc.ToArray()).ExtractText(0).Replace('\u00A0', ' ') is var text && text.Contains("1 234,50 €") && text.Contains("25,5 %") && text.Contains("£1,234.50"));
+    }
+
+    private static void FormsInLayout()
+    {
+        var (doc, _, body) = Given();
+        #region forms-layout
+        TextStyle small = body with { Size = 8, Bold = true };
+        var form = new Column(
+            new TextField("customer.name") { Label = new TextBlock("Name", small) },
+            new ComboBoxField("country", ["Finland", "Sweden"]) { Label = new TextBlock("Country", small) },
+            new TextField("notes") { Label = new TextBlock("Notes", small), Lines = 4, MaxLength = 400 },
+            // The buttons of a group share one description: what is asked, not what each button says.
+            new RadioButtonField("plan", "basic") { Label = new TextBlock("Basic", body), Description = "Plan" },
+            new RadioButtonField("plan", "pro") { Label = new TextBlock("Pro", body) },
+            new CheckBoxField("terms") { Label = new TextBlock("I accept the terms of delivery", body) },
+            new SignatureField("buyer") { Label = new TextBlock("Signature", small) })
+        { Spacing = 8 };
+        new FlowDocument { Content = form }.RenderTo(doc);
+        #endregion
+        Equal("recipe forms-layout makes the fields", 6, PdfReader.Open(doc.ToArray()).GetFormFields().Count);
+    }
+
     private static void FormsFieldFont()
     {
         var (doc, _, _) = Given();
@@ -258,6 +305,70 @@ internal static partial class Recipes
             """;
         FlowDocument flow = DocumentTemplate.Parse(json).Bind(resources, new TemplateData());
         Equal("recipe templates-theme applies the size", 18.0, ((TextBlock)((Column)flow.Content).Children[0]).Style.Size);
+    }
+
+    private static void TemplatesJsonData()
+    {
+        #region templates-json-data
+        TemplateData data = TemplateData.Parse("""
+            {
+              "number": "1187",
+              "customer": { "name": "Maija", "city": "Turku" },
+              "paid": false,
+              "lines": [ { "name": "Machining", "amount": 258.00 }, { "name": "Freight", "amount": 12.00 } ]
+            }
+            """);
+        data.Set("today", "23.12.2026");                               // code can add to it
+        #endregion
+        Check("recipe templates-json-data", data.TryGet("customer.city", out object city) && city is "Turku" && data.TryGet("lines", out object lines) && lines is TemplateData[] { Length: 2 }
+            && data.TryGet("today", out _));
+    }
+
+    private static void TemplatesNumbers()
+    {
+        var (_, fonts, _) = Given();
+        var resources = new TemplateResources().AddFont("sans", fonts);
+        #region templates-numbers
+        DocumentTemplate template = DocumentTemplate.Parse("""
+            {
+              "version": 1,
+              "numbers": "fi",
+              "styles": { "body": { "font": "sans", "size": 10 } },
+              "content": { "type": "text", "style": "body",
+                "text": "{{total:money}}, VAT {{vat:percent}}, {{quantity:number 0-3}} h" }
+            }
+            """);
+        var data = new TemplateData().Set("total", 1234.5m).Set("vat", 25.5m).Set("quantity", 1.50m);
+        FlowDocument bound = template.Bind(resources, data);     // 1 234,50 €, VAT 25,5 %, 1,5 h
+        #endregion
+        Equal("recipe templates-numbers", "1\u00A0234,50\u00A0€, VAT 25,5\u00A0%, 1,5 h", ((TextBlock)bound.Content!).Text);
+    }
+
+    private static void TemplatesFields()
+    {
+        var (doc, fonts, _) = Given();
+        var resources = new TemplateResources().AddFont("sans", fonts);
+        #region templates-fields
+        DocumentTemplate template = DocumentTemplate.Parse("""
+            {
+              "version": 1,
+              "styles": { "body": { "font": "sans", "size": 10 } },
+              "content": { "type": "column", "spacing": 8, "children": [
+                { "type": "textField", "name": "email", "value": "{{email}}",
+                  "label": "Email", "labelStyle": "body" },
+                { "repeat": "jobs", "item": { "type": "checkBox", "name": "job.{{id}}",
+                  "label": "{{name}}", "labelStyle": "body" } },
+                { "type": "signatureField", "name": "customer",
+                  "label": "Signature", "labelStyle": "body" } ] }
+            }
+            """);
+        TemplateData data = TemplateData.Parse("""
+            { "email": "maija@example.com",
+              "jobs": [ { "id": "brakes", "name": "New brakes" }, { "id": "oil", "name": "Oil change" } ] }
+            """);
+        template.Bind(resources, data).RenderTo(doc);     // email, job.brakes, job.oil and customer
+        #endregion
+        Equal("recipe templates-fields", "email,job.brakes,job.oil,customer", string.Join(",", doc.Form.Fields.Select(f => f.Name)));
     }
 
     private static void TemplatesParts()

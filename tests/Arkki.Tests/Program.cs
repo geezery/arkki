@@ -18,16 +18,24 @@ if (args is ["--update-docs"])
     return 0;
 }
 
+if (args is ["--update-showcase"])
+{
+    ShowcaseTests.Write();
+    return 0;
+}
+
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
     PdfAProfileTests.Run(validate: true);
     PdfUATests.Run(validate: true);
+    ObjectStreamTests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
     InvoiceRenderTests.Run(validate: true);
+    ShowcaseTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -59,6 +67,7 @@ ShapingTests.Run();
 FontCoverageTests.Run();
 LayoutTests.Run();
 CanvasPathTests.Run();
+NumberStyleTests.Run();
 SpanAndBreakTests.Run();
 RowStyleTests.Run();
 RichTextTests.Run();
@@ -66,6 +75,8 @@ TextFlowTests.Run();
 KeepAndSpaceTests.Run();
 DocumentGapTests.Run();
 ColumnTests.Run();
+DrawOnTests.Run();
+FieldElementTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();
@@ -78,7 +89,10 @@ LayoutDiagnosticsTests.Run();
 BreakNoteTests.Run();
 LayoutPlacesTests.Run();
 TemplateTests.Run();
+TemplateDataTests.Run();
 TemplatePartTests.Run();
+TemplateFieldTests.Run();
+TemplateNumberTests.Run();
 ImageFitTests.Run();
 ImagePlacementTests.Run();
 SigningTests.Run();
@@ -105,6 +119,7 @@ PdfA3bTests.Run();
 PdfAProfileTests.Run();
 XmpTests.Run();
 TaggedPdfTests.Run();
+CanvasTagTests.Run();
 PdfUATests.Run();
 PdfReaderTests.Run();
 ReaderLimitTests.Run();
@@ -127,6 +142,7 @@ FormFlattenTests.Run();
 FormFontTests.Run();
 EncryptionTests.Run();
 WriterTrapTests.Run();
+ObjectStreamTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();
@@ -141,6 +157,8 @@ FacturXTests.Run();
 
 // The report sample
 ReportSampleTests.Run();
+FeatureExampleTests.Run();
+ShowcaseTests.Run();
 
 // Secure redaction
 RedactionSuites.Run();

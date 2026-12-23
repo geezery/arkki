@@ -8,5 +8,7 @@
     <ProjectReference Include="..\..\samples\Arkki.Samples.Finvoice\Arkki.Samples.Finvoice.csproj" />
     <ProjectReference Include="..\..\samples\Arkki.Samples.FacturX\Arkki.Samples.FacturX.csproj" />
     <ProjectReference Include="..\..\samples\Arkki.Samples.Report\Arkki.Samples.Report.csproj" />
+    <ProjectReference Include="..\..\samples\Arkki.Samples.Showcase\Arkki.Samples.Showcase.csproj" />
+    <ProjectReference Include="..\..\samples\Arkki.Samples.Invoice\Arkki.Samples.Invoice.csproj" />
   </ItemGroup>
 </Project>

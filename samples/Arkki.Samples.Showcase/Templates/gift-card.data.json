@@ -1,0 +1,9 @@
+{
+  "shop": "Kirjakauppa Kaisla",
+  "amount": "€50",
+  "to": "Oskari",
+  "message": "For the long evenings. Choose something you would never have picked.",
+  "checkUrl": "https://kaisla.example/card/7H2K-94QX",
+  "code": "7H2K-94QX-0050",
+  "validUntil": "24 December 2028"
+}

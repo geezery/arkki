@@ -29,6 +29,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   model and `DocumentSaver` writes it, one instance for each save: object numbers are reserved first, then come the
   page contents, the shared resources, the pages, the catalog with the outline, attachments and form, and the
   information dictionary. The order of the reservations decides the bytes, so it is kept as it is.
+  With `CompressObjects`, `PdfWriter` gathers what is not a stream into object streams of 200 objects, small enough
+  that a reader after one object does not decode the whole document, and ends the file with a cross-reference
+  stream. The catalog and the encryption dictionary stand by themselves: the first so that a damaged file can be
+  repaired, the second because the standard says so. Strings in an object stream are not encrypted one by one, since
+  the stream is encrypted whole.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -166,8 +171,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
-  value is. There are no expressions and no formats, since formatting needs a culture and Arkki has
-  none. Fonts and images are named in the template and supplied by the application, so a template can
+  value is. There are no expressions. A placeholder may say that a number is money or a percentage, and how that
+  looks comes from one `NumberStyle`, named by the template or given by the application and never guessed. A
+  form refuses some names and values only when a field is drawn, so binding keeps its own list of the names and
+  refuses them with a path. Fonts and images are named in the template and supplied by the application, so a template can
   never reach the file system or the network. The JSON is read with `JsonDocument` and written with
   `Utf8JsonWriter` by hand: no serializer, no reflection. A tenant writes the template, so it is
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
@@ -190,7 +197,7 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 ```
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
-  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize   (Arkki.Pdf)
+  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize, NumberStyle   (Arkki.Pdf)
   Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
   Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)
@@ -199,6 +206,7 @@ src/Arkki.Pdf/
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
+    Fields/      FieldElement, and the form fields made from it: TextField, CheckBoxField, ...
     Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
     Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
@@ -215,6 +223,9 @@ samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Sample
   Invoices/      FinvoiceRenderer, InvoiceTheme, InvoiceTexts + invoice-texts-fi.json
 samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
                  HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
+samples/Arkki.Samples.Showcase/   not part of the library          (Arkki.Samples.Showcase)
+                 ShowcaseCatalog: every document with its features; Documents/ in code, Templates/ in JSON,
+                 Examples/ whose result is text; built into docs/showcase and site/gallery.html
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
   Docs/          the API reference generator, the wiki's compiled recipes and the checks that keep the wiki true
 ```
@@ -269,8 +280,8 @@ Open points, to be checked against a printed original:
 - `PrintScaling /None` is set so viewers print at actual size; printing with "fit to page"
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
-- The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
-  veraPDF checks the PDF/A side in CI.
+- In CI, Mustang checks the XML of the Factur-X samples and the Peppol messages of the showcase against the schemas and
+  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA.
 
 ## Roadmap
 

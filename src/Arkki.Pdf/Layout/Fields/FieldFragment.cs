@@ -1,0 +1,45 @@
+namespace Arkki.Pdf.Layout;
+
+/// <summary>A form field and its label where the layout put them: drawing it makes the field on the page.</summary>
+internal sealed class FieldFragment : Fragment
+{
+    private readonly FieldElement _field;
+    private readonly TextFragment? _label;
+    private readonly (double X, double Y, double Width) _box;
+    private readonly (double X, double Y) _text;
+
+    public FieldFragment(FieldElement field, TextFragment? label, (double X, double Y, double Width) box, (double X, double Y) text, double width, double height)
+    {
+        _field = field; _label = label; _box = box; _text = text;
+        Width = width; Height = height;
+    }
+
+    public override void Draw(PdfCanvas canvas, double x, double y)
+    {
+        // One paragraph to a reader: in the order seen, so a tick comes before its text and a label before its box.
+        StructureElement? paragraph = canvas.Enter("P");
+        if (!_field.HasLabelBeside) _label?.Draw(canvas, x + _text.X, y + _text.Y);
+        double left = x + _box.X, top = y + _box.Y;
+        if (_field.Background is { } color)
+        {
+            canvas.BeginArtifact();
+            canvas.SetFillColor(color);
+            _field.Fill(canvas, left, top, _box.Width);
+            canvas.EndArtifact();
+        }
+        PdfFormField made = _field.Make(canvas.Page, left, top, _box.Width);
+        if ((_field.Description ?? _field.DefaultDescription) is { } description) made.Description = description;
+        if (_field.HasLabelBeside) _label?.Draw(canvas, x + _text.X, y + _text.Y);
+        canvas.Leave(paragraph);
+    }
+
+    internal override void Walk(LayoutWalk walk, double x, double y)
+    {
+        walk.Add(this, x, y, Width, Height);
+        walk.Overflow(this, x, y, Width, _box.X + _box.Width);
+        if (_label is null) return;
+        walk.Enter();
+        walk.Visit(_label, x + _text.X, y + _text.Y, _label.Width);
+        walk.Leave();
+    }
+}

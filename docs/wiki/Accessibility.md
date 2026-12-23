@@ -58,6 +58,10 @@ Set them **before drawing**, since the tags are written with the drawing;
 later they throw `InvalidOperationException`. A document with none of them set
 is written exactly as before.
 
+Tags make a file bigger: a long table can grow to many times its size. Set
+`doc.CompressObjects = true` with any of the three and most of that goes away;
+see [[Performance]].
+
 ## What Arkki claims, and what is yours
 
 **The form of the file is Arkki's. Its meaning is the author's.** Arkki writes
@@ -75,6 +79,7 @@ screen reader.
 | `TextSpan` with a `Link` | A link, which says its text | `LinkDescription`, when the text says little by itself ("here") |
 | `ListBlock` | A list of items with their labels, nested as drawn | |
 | `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows |
+| `TextField` and the other form fields | One paragraph with its label | `Label` or `Description`; a group of radio buttons always a `Description` |
 | `ImageBox`, `BarcodeBox` | A figure | `Alt`, a description, or `Decorative` when it tells nothing |
 | `Column`, `Row`, `Box`, the keep-together wrappers | Nothing of their own; their children follow in order | |
 | Rules, borders, backgrounds, stripes, tab leaders | Decoration | |
@@ -112,23 +117,25 @@ form fields cannot be flattened.
 ## What you draw by hand
 
 What is drawn on a page's canvas is decoration until a tag says otherwise.
-`BeginTag` and `EndTag` go around what is read; `BeginArtifact` and
-`EndArtifact` mark decoration inside a tag:
+A text takes its tag as the last argument, and `Tag` puts one around everything a
+piece of code draws; `Artifact` marks decoration inside a tag:
 
 <!-- snippet: accessibility-canvas -->
 ```csharp
 PdfCanvas canvas = doc.AddPage().Canvas;
 canvas.Line(50, 60, 300, 60);                        // decoration
 
-canvas.BeginTag(PdfTag.P);
-canvas.Text(font, 7, 50, 70, "Amount ");             // the label and the value are one paragraph
-canvas.Text(font, 10, 50, 82, "126,00 €");
-canvas.EndTag();
-
-canvas.BeginTag(PdfTag.Figure, "Share paid: three quarters");
-canvas.FillRect(50, 100, 150, 10);
-canvas.StrokeRect(50, 100, 200, 10);
-canvas.EndTag();
+canvas.Text(font, 16, 50, 50, "Invoice 1187", PdfTag.H1);
+canvas.Tag(PdfTag.P, () =>                           // the label and the value are one paragraph
+{
+    canvas.Text(font, 7, 50, 70, "Amount ");
+    canvas.Text(font, 10, 50, 82, "126,00 €");
+});
+canvas.Tag(PdfTag.Figure, "Share paid: three quarters", () =>
+{
+    canvas.FillRect(50, 100, 150, 10);
+    canvas.StrokeRect(50, 100, 200, 10);
+});
 ```
 
 Tags nest as in the finished document: a `Table` holds `TR`, and a `TR` holds
@@ -140,10 +147,17 @@ listed under `PdfTag` in [[Arkki.Pdf|API-Arkki-Pdf]].
 A tag that does not fit where it is begun, and one that is never ended, throws `InvalidOperationException`. End a line of text with a space when the
 next line goes on with the same paragraph, or the two words will be read as one.
 
-In a document that is not tagged the four calls do nothing, so one drawing
-routine serves both.
+`BeginTag` with `EndTag`, and `BeginArtifact` with `EndArtifact`, do the same as
+calls of their own, for a tag that begins in one place and ends in another. `Tag`
+and `Artifact` always end what they began, also when the drawing throws.
+
+In a document that is not tagged the tags do nothing, so one drawing routine
+serves both.
 
 ## Form fields
+
+The [fields of the layout](Forms#fields-in-the-layout) are tagged with their labels,
+and the label is what a screen reader says. For a field placed by hand:
 
 A field made while a tag is open belongs to that tag, so a label and its field
 can be one paragraph. Any other field is read after the page's content, in the
@@ -154,10 +168,11 @@ order the fields were made. `Description` is what a screen reader says for it:
 doc.Form.FieldFont = regular;                        // PDF/UA needs every font embedded
 PdfPage page = doc.AddPage();
 
-page.Canvas.BeginTag(PdfTag.P);
-page.Canvas.Text(font, 10, 50, 96, "Email");
-page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
-page.Canvas.EndTag();
+page.Canvas.Tag(PdfTag.P, () =>
+{
+    page.Canvas.Text(font, 10, 50, 96, "Email");
+    page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
+});
 ```
 
 An empty signature field is described and tagged like the others, and stays so

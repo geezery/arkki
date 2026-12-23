@@ -1,0 +1,45 @@
+{
+  "language": "fi",
+  "currency": "€",
+  "number": "4127",
+  "validUntil": "31.3.2027",
+  "company": { "name": "Autokorjaamo Vantti", "address": "Pajakuja 6, 33900 Tampere", "phone": "03 555 0142" },
+  "customer": { "name": "Aino Lehtonen", "phone": "050 555 0188", "email": "aino@lehtonen.example", "contact": "sms" },
+  "car": { "model": "Skoda Octavia 2017", "plate": "ABC-123", "odometer": 187450 },
+  "jobs": [
+    {
+      "id": "brakes", "name": "Etujarrujen uusiminen", "urgent": true, "total": 376.90,
+      "reason": "Paloja jäljellä 2 mm ja levyt alle minimipaksuuden. Tehtävä ennen katsastusta.",
+      "lines": [
+        { "name": "Jarrupalat, etuakseli", "quantity": 1, "unit": "sarja", "price": 89.90, "amount": 89.90 },
+        { "name": "Jarrulevy 288 mm", "quantity": 2, "unit": "kpl", "price": 74.50, "amount": 149.00 },
+        { "name": "Asennustyö", "quantity": 1.5, "unit": "h", "price": 92.00, "amount": 138.00 }
+      ]
+    },
+    {
+      "id": "belt", "name": "Jakohihnan vaihto", "urgent": false, "total": 567.00,
+      "reason": "Valmistajan vaihtoväli 210 000 km täyttyy noin vuoden kuluttua.",
+      "lines": [
+        { "name": "Jakohihnasarja vesipumpulla", "quantity": 1, "unit": "sarja", "price": 268.00, "amount": 268.00 },
+        { "name": "Asennustyö", "quantity": 3.25, "unit": "h", "price": 92.00, "amount": 299.00 }
+      ]
+    },
+    {
+      "id": "cooling", "name": "Ilmastoinnin huolto", "urgent": false, "total": 182.00,
+      "reason": "Kylmäainetta on vajaa puolet, eikä vuotoa löytynyt.",
+      "lines": [
+        { "name": "Huolto ja tiiviystarkastus", "quantity": 1, "unit": "kpl", "price": 119.00, "amount": 119.00 },
+        { "name": "Kylmäaine R1234yf", "quantity": 0.35, "unit": "kg", "price": 180.00, "amount": 63.00 }
+      ]
+    }
+  ],
+  "net": 897.13,
+  "vatRate": 25.5,
+  "vat": 228.77,
+  "total": 1125.90,
+  "tolerance": 15,
+  "channels": [ { "id": "sms", "name": "Tekstiviestillä" }, { "id": "phone", "name": "Soittamalla" }, { "id": "email", "name": "Sähköpostilla" } ],
+  "pickup": "Arkisin 16–18",
+  "pickupTimes": [ { "time": "Arkisin 8–16" }, { "time": "Arkisin 16–18" }, { "time": "Avain postilaatikkoon" } ],
+  "extras": [ { "name": "Sijaisauto, vrk", "price": 39 }, { "name": "Sisäpuhdistus", "price": 65 }, { "name": "Kausihuolto", "price": 189 } ]
+}

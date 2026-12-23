@@ -17,7 +17,7 @@ internal static class PaymentFormatTests
         Equal("iban format", "FI21 1234 5600 0007 85", Iban.Format("fi2112345600000785"));
         Check("iban invalid", !Iban.IsValid("FI2112345600000786"));
         Equal("money", "1 234 567,80", FiFormat.Money(1234567.8m));
-        Equal("money negative", "-0,50", FiFormat.Money(-0.5m));
+        Equal("money negative", "\u22120,50", FiFormat.Money(-0.5m));
         Equal("number trims", "2,5", FiFormat.Number(2.500m, 0, 3));
         Equal("date", "1.2.2026", FiFormat.Date(new DateOnly(2026, 2, 1)));
     }

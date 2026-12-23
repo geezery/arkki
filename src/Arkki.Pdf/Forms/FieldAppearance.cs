@@ -114,13 +114,13 @@ internal static class FieldAppearance
         frame?.Write(c, width, height);
         c.Ascii("/Tx BMC q 1 1 ").Num(Math.Max(0, width - 2)).Sp().Num(Math.Max(0, height - 2)).Ascii(" re W n BT /")
             .Ascii(font is null ? "Helv" : AppearanceFont.ResourceName).Sp().Num(size).Ascii(" Tf 0 g ");
-        string[] lines = multiline ? value.Replace("\r\n", "\n").Split('\n') : [value.Replace("\r", " ").Replace("\n", " ")];
+        IReadOnlyList<string> lines = multiline ? FieldLines.Wrap(value, width - 4, text => font?.Font.Width(text, size) ?? Helvetica.Width(text, size)) : [value.Replace("\r", " ").Replace("\n", " ")];
         double leading = size * 1.15;
         // Helvetica's capitals are 0.7 of the size tall; a chosen font says its own cap height, centred the same way.
         double cap = font is null || font.Font.CapHeight <= 0 ? 0.7 : font.Font.CapHeight;
         double y = multiline ? height - 2 - size : (height - size * cap) / 2;
         c.Num(2).Sp().Num(y).Ascii(" Td ");
-        for (int i = 0; i < lines.Length; i++)
+        for (int i = 0; i < lines.Count; i++)
         {
             if (i > 0) c.Num(0).Sp().Num(-leading).Ascii(" Td ");
             Show(c, font, lines[i]);

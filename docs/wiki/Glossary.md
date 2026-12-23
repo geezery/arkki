@@ -33,6 +33,7 @@ The canvas writes them.
 
 **Cross-reference table (xref).** The index at the end of a PDF that says
 where each object starts. A damaged one is rebuilt by scanning the file.
+With `CompressObjects` it is a compressed stream, a *cross-reference stream*.
 
 **Destination.** A place in a document: a page and a position on it. A
 *named destination* has a name, so links from outside can point at
@@ -71,6 +72,9 @@ still searches and copies as its letters.
 
 **Object.** The unit a PDF is made of: a number, a text, a list, a dictionary
 or a stream, with a number of its own so other objects can refer to it.
+
+**Object stream.** Many small objects compressed together (PDF 1.5). Arkki
+reads them always and writes them when `CompressObjects` is set.
 
 **OCSP, CRL.** The two ways to ask whether a certificate has been revoked: a
 live answer from a responder (OCSP) or a published list (CRL).

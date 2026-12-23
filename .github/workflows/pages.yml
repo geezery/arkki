@@ -1,11 +1,11 @@
 name: Homepage
 
-# Publishes site/ (plus the images in docs/assets) to GitHub Pages:
+# Publishes site/ (plus the images in docs/assets and the documents in docs/showcase) to GitHub Pages:
 # https://geezery.github.io/arkki/
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'docs/assets/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'docs/assets/**', 'docs/showcase/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,17 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the homepage
-        # The page is self-contained: nothing may load from another host, and every local file it names must exist.
+      - name: Check the pages
+        # They are self-contained: nothing may load from another host, and every local file they name must exist.
         run: |
           cd site
-          if grep -nE '(src|href)="https?://[^"]+\.(js|css|woff2?|png|jpg|svg)"' index.html \
+          if grep -nE '(src|href)="https?://[^"]+\.(js|css|woff2?|png|jpg|svg)"' index.html gallery.html \
               | grep -v 'rel="canonical"'; then
-            echo "::error::index.html loads a file from another host."; exit 1
+            echo "::error::A page loads a file from another host."; exit 1
           fi
           missing=0
-          for f in $(grep -oE '(src|href)="[^"#:]+"|url\([^):]+\)' index.html | sed -E 's/^(src|href)="//; s/^url\(//; s/[")]$//' | sort -u); do
-            case "$f" in assets/*) [ -f "../docs/$f" ] || { echo "::error::Missing docs/$f"; missing=1; } ;;
+          for f in $(grep -ohE '(src|href)="[^"#:]+"|url\([^):]+\)' index.html gallery.html | sed -E 's/^(src|href)="//; s/^url\(//; s/[")]$//' | sort -u); do
+            case "$f" in assets/*|showcase/*) [ -f "../docs/$f" ] || { echo "::error::Missing docs/$f"; missing=1; } ;;
                          *) [ -f "$f" ] || { echo "::error::Missing site/$f"; missing=1; } ;;
             esac
           done
@@ -42,9 +42,10 @@ jobs:
 
       - name: Assemble
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site/assets _site/showcase
           cp -R site/. _site/
           cp docs/assets/*.png docs/assets/*.svg _site/assets/
+          cp -R docs/showcase/*.pdf docs/showcase/preview _site/showcase/
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

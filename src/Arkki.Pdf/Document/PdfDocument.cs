@@ -37,6 +37,16 @@ public sealed partial class PdfDocument
     public CompressionLevel Compression { get; set; } = CompressionLevel.Optimal;
 
     /// <summary>
+    /// Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged
+    /// document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5).
+    /// It makes a tagged document (<see cref="Tagged"/>) much smaller, and one of many pages or links somewhat smaller.
+    /// False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it
+    /// can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing
+    /// when <see cref="Compression"/> is <see cref="CompressionLevel.NoCompression"/>.
+    /// </summary>
+    public bool CompressObjects { get; set; }
+
+    /// <summary>
     /// When true (default) viewers are told not to scale the page when printing, which keeps
     /// forms and barcodes at their exact physical size. False for a document made from existing files with Open, Merge,
     /// ExtractPages or Split.

@@ -8,11 +8,13 @@ out over as many pages as it needs. Sizes are in points (1/72 inch);
 **On this page:** [The page: FlowDocument](#the-page-flowdocument) ·
 [Paper sizes](#paper-sizes) ·
 [Text](#text) ·
+[Numbers and money](#numbers-and-money) ·
 [Lists](#lists) ·
 [Tables](#tables) ·
 [Rows, columns and boxes](#rows-columns-and-boxes) ·
 [Keeping things together, and breaking pages](#keeping-things-together-and-breaking-pages) ·
 [Images and barcodes in the flow](#images-and-barcodes-in-the-flow) ·
+[Form fields in the flow](#form-fields-in-the-flow) ·
 [When you need exact positions: the canvas](#when-you-need-exact-positions-the-canvas) ·
 [How fast is it](#how-fast-is-it)
 
@@ -312,6 +314,36 @@ var slip = new TextBlock("OSTO          125,50 EUR", mono) { KeepSpaces = true }
   centred, set right or justified.
 - They are ordinary spaces in the file, so extracted text has them.
 
+## Numbers and money
+
+`NumberStyle` writes a number the way its readers expect, and the same on every
+machine: it does not read the system's cultures, which differ between computers
+and can be missing in a container.
+
+<!-- snippet: layout-numbers -->
+```csharp
+NumberStyle fi = NumberStyle.Finnish;
+string total = fi.Money(1234.5m);             // 1 234,50 €
+string quantity = fi.Number(2.500m, 0, 3);    // 2,5: from none to three decimals
+string vat = fi.Percent(25.5m);               // 25,5 %
+
+string inPounds = NumberStyle.English.Money(1234.5m, "£");              // £1,234.50
+NumberStyle swiss = NumberStyle.English with { GroupSeparator = "’", Currency = "CHF" };
+
+var prices = new Table([new TableColumn(Len.Star()),
+    new TableColumn(Len.Auto(), HAlign.Right) { DecimalSeparator = fi.DecimalSeparator }]);
+prices.AddRow(body, "Machining", fi.Number(258));
+```
+
+- Ready styles: `Finnish`, `Swedish`, `Norwegian`, `Danish`, `Estonian`,
+  `German` and `English`. Change one with `with`, or make your own.
+- The program chooses the style. `PdfDocument.Language` changes no numbers.
+- An amount is never split at the end of a line, and halves round away from zero
+  (`Rounding`).
+- A negative number has a real minus sign (U+2212). For a font that lacks it, or
+  a program that reads the text, use `with { NegativeSign = "-" }`.
+- `Percent(25.5m)` is 25,5 %: the number is not multiplied by a hundred.
+
 ## Lists
 
 Bulleted, numbered and lettered lists with hanging indents. An item that is
@@ -555,6 +587,19 @@ An `ImageBox` shows the whole picture by default; `Fit = ImageFit.Cover`
 fills its box and cuts off the overflow, and `Crop` cuts the sides away
 first. More in [[Fonts Images Barcodes]].
 
+## Form fields in the flow
+
+`TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`, `ListBoxField`
+and `SignatureField` are elements too, each with its `Label`:
+
+```csharp
+var contact = new Row { Spacing = 12 }
+    .Add(Len.Star(), new TextField("name") { Label = new TextBlock("Name", body) })
+    .Add(Len.Star(), new TextField("phone") { Label = new TextBlock("Phone", body) });
+```
+
+More in [[Forms]].
+
 ## When you need exact positions: the canvas
 
 Every page has a canvas with its origin at the top-left corner, y down, in
@@ -628,6 +673,18 @@ area's position and width:
 ```csharp
 var signatureLine = new Custom(40, (canvas, x, y, width) =>
     canvas.Line(x, y + 30, x + width / 2, y + 30));
+```
+
+The other way round, `DrawOn` draws one element at a place on a page you draw by
+hand: a table in the corner of a drawing, a paragraph on a label. It returns the
+height the element took, so the next one can go below it. An element that does
+not fit in the width and height given throws `InvalidOperationException` and
+nothing is drawn:
+
+```csharp
+double used = partsList.DrawOn(page.Canvas, x: 40, y: 500, width: 300);
+var note = new TextBlock("Weights without packing.", small);
+note.DrawOn(page.Canvas, 40, 506 + used, 300, height: 40);
 ```
 
 ## How fast is it

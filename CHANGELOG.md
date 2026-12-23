@@ -5,8 +5,46 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-23
+
+Form fields and numbers in the layout and in JSON templates, smaller tagged documents, and a gallery of finished
+documents. Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.3.0, apart from
+the form fields repaired under Fixed, and the public API only grew.
+
+### Added
+
+- `PdfDocument.CompressObjects`: the objects that describe the document (pages, links, form fields, the tags of a
+  tagged document) are written in compressed object streams with a cross-reference stream (PDF 1.5). A tagged table of
+  40 rows is then 19 kB and not 46, and one of 5 000 rows 0.6 MB and not 3.9. Works with PDF/A, PDF/UA, encryption,
+  forms and signatures. False by default: a document that does not ask for it is written byte for byte as before.
+- Form fields as elements of the layout: `TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`,
+  `ListBoxField` and `SignatureField`. They stand in columns, rows, boxes and table cells like any other element, stay
+  with their `Label` at a page break, and in a tagged document the label is read with the field and describes it.
+- `NumberStyle`: numbers, money and percentages as they are written in Finnish, Swedish, Norwegian, Danish, Estonian,
+  German and English, or in a style of your own. `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 € on every machine,
+  whatever its culture settings.
+- Form fields in templates: `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox` and `signatureField`, also
+  made from the data with `"repeat"`. What a form would refuse, such as a name used twice, is found when the template is
+  bound, with its place. `DocumentTemplate.From` writes the fields of a tree built in code.
+- Numbers in templates: `{{total:money}}`, `{{quantity:number 0-3}}` and `{{vat:percent}}`, written as `"numbers": "fi"` in
+  the template or `TemplateResources.Numbers` says. `TemplateData.Set(name, decimal)` sets a number, and
+  `"decimal": "auto"` lines a column up on the separator. Without a format a number prints as before.
+- `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
+  drawn by hand, and returns the height it took.
+- `PdfCanvas.Tag(tag, draw)` and `Tag(tag, alt, draw)`: what a piece of code draws is one paragraph, heading or described
+  picture to a screen reader, in one call that always ends its tag; `Artifact(draw)` does the same for decoration.
+  `Text`, `TextRight` and `TextCentered` take a `PdfTag` as their last argument.
+- `TemplateData.Parse(json)`: the data of a template read from JSON. Lists of objects are for `"repeat"`, and an object
+  inside an object gives names with a point, such as `{{customer.name}}`.
+- [A gallery](https://geezery.github.io/arkki/gallery.html) of some forty documents, with the code and the templates that
+  make them (`samples/Arkki.Samples.Showcase`, `docs/showcase`). A test holds that every public member is used in a sample.
+
 ### Fixed
 
+- A signature field laid out in a place of no width stopped the document while it was drawn. A field is now at least a
+  point wide.
+- A long line in a multiline text field was drawn on one line and cut off at the edge of the field when Arkki made its
+  appearance. It now wraps, as it does in a viewer.
 - `PdfFontUsage.IsSubset` was false for every font with CFF outlines. It now says what the file holds: true when
   `PdfDocument.SubsetCffFonts` or PDF/A makes the font a subset, and for a font that is always embedded as one because
   its character ids are not its glyph numbers.
@@ -545,6 +583,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0

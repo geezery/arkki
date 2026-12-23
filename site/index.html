@@ -136,6 +136,15 @@ h2{margin:10px 0 0;font-size:clamp(28px,3.8vw,40px);line-height:1.1;letter-spaci
 @media (max-width:860px){.areas{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.areas{grid-template-columns:1fr}}
 
+/* Gallery */
+.shelf{margin:36px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:20px}
+.shelf a{display:block;text-decoration:none;color:var(--ink);font-size:14.5px;font-weight:500}
+.shelf img{display:block;width:100%;aspect-ratio:210/297;object-fit:cover;object-position:top;background:#fff;box-shadow:0 10px 28px rgba(14,23,38,.18);border-radius:3px}
+.shelf span{display:block;margin-top:12px}
+.more{margin:28px 0 0}
+@media (max-width:860px){.shelf{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:480px){.shelf{grid-template-columns:repeat(2,1fr)}}
+
 /* Code samples */
 .sample{display:grid;grid-template-columns:.8fr 1.4fr;gap:40px;align-items:start;margin-top:56px}
 .sample:first-of-type{margin-top:40px}
@@ -191,6 +200,7 @@ footer .right{margin-left:auto}
       <a class="opt" href="#why">Why</a>
       <a class="opt" href="#features">Features</a>
       <a class="opt" href="#code">Code</a>
+      <a class="opt" href="gallery.html">Gallery</a>
       <a class="opt" href="#limits">Limits</a>
       <a class="opt" href="https://github.com/geezery/arkki/wiki">Docs</a>
       <a class="opt" href="https://github.com/geezery/arkki">GitHub</a>
@@ -202,7 +212,7 @@ footer .right{margin-left:auto}
 <header class="hero">
   <div class="wrap top">
     <div class="copy">
-      <a class="eyebrow" href="https://github.com/geezery/arkki/blob/main/CHANGELOG.md">1.3.0 · stable release</a>
+      <a class="eyebrow" href="https://github.com/geezery/arkki/blob/main/CHANGELOG.md">1.3.1 · stable release</a>
       <h1>PDF for .NET, in <em>pure managed C#.</em></h1>
       <p class="lede">Arkki creates documents with a paginating layout engine, opens and edits existing files, fills and creates forms, encrypts, and signs. No native binaries, no System.Drawing, no browser engine.</p>
       <div class="install">
@@ -356,6 +366,21 @@ footer .right{margin-left:auto}
         <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
       </li>
     </ul>
+  </section>
+
+  <section id="gallery">
+    <div class="kicker">Gallery</div>
+    <h2>See what it makes.</h2>
+    <p class="intro">Invoices, reports, forms, tickets and signed agreements: each with its PDF, the features it uses and the code that makes it.</p>
+    <ul class="shelf">
+      <li><a href="gallery.html#annual-report"><img src="showcase/preview/annual-report.jpg" alt="" loading="lazy"><span>Annual report</span></a></li>
+      <li><a href="gallery.html#invoice-sweden"><img src="showcase/preview/invoice-sweden.jpg" alt="" loading="lazy"><span>Swedish invoice</span></a></li>
+      <li><a href="gallery.html#menu"><img src="showcase/preview/menu.jpg" alt="" loading="lazy"><span>Restaurant menu</span></a></li>
+      <li><a href="gallery.html#payslip-fi"><img src="showcase/preview/payslip-fi.jpg" alt="" loading="lazy"><span>Payslip</span></a></li>
+      <li><a href="gallery.html#lab-report"><img src="showcase/preview/lab-report.jpg" alt="" loading="lazy"><span>Laboratory report</span></a></li>
+      <li><a href="gallery.html#statement"><img src="showcase/preview/statement.jpg" alt="" loading="lazy"><span>Statement of account</span></a></li>
+    </ul>
+    <p class="more"><a class="btn ghost" href="gallery.html">Open the gallery</a></p>
   </section>
 
   <section id="code">

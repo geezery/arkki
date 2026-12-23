@@ -1,4 +1,3 @@
-using System.Globalization;
 using Arkki.Pdf;
 using Arkki.Pdf.Layout;
 using Arkki.Pdf.Reading;
@@ -24,25 +23,14 @@ internal static class ReportSampleTests
     {
         Company = "Arkki Pankki Oy", Address = "Satamakatu 1, 00160 Helsinki",
         Logo = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath)), Regular = TestData.Regular, Bold = TestData.Bold,
-        Culture = FinnishFormat(),
+        Numbers = NumberStyle.Finnish, DateFormat = "d.M.yyyy",
     };
-
-    // Invariant globalization is on: a Finnish number format is spelled out here.
-    private static CultureInfo FinnishFormat()
-    {
-        var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        c.NumberFormat.NumberDecimalSeparator = ",";
-        c.NumberFormat.NumberGroupSeparator = "\u00A0";
-        c.DateTimeFormat.ShortDatePattern = "d.M.yyyy";
-        return c;
-    }
 
     public static StatementBrand English() => new()
     {
         Company = "Ledger & Co Ltd", Address = "1 Harbour Street, London",
         Logo = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath)), Regular = TestData.Regular, Bold = TestData.Bold,
         Theme = TemplateTheme.Parse("""{ "colors": { "brand": "#7a1f2b", "zebra": "#f7f1ec", "band": "#ecd9d2" }, "sizes": { "title": 18 } }"""),
-        Culture = CultureInfo.InvariantCulture,
     };
 
     public static void Run(bool validate = false)

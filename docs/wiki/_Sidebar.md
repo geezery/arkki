@@ -43,5 +43,6 @@
 
 **Project**
 - [Homepage](https://geezery.github.io/arkki/)
+- [Gallery](https://geezery.github.io/arkki/gallery.html)
 - [Changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)
 - [NuGet](https://www.nuget.org/packages/Arkki.Pdf)

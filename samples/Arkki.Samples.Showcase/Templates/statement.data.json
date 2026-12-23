@@ -1,0 +1,341 @@
+{
+  "company": "Myllytukku",
+  "contact": "accounts@myllytukku.example  ·  +358 9 5550 1200",
+  "account": "20-4471",
+  "customer": "Leipomo Aamu",
+  "street": "Hämeentie 34",
+  "city": "00530 Helsinki",
+  "from": "1 January 2027",
+  "to": "28 February 2027",
+  "opening": 1842.50,
+  "bought": 9729.46,
+  "paid": 9459.00,
+  "closing": 2112.96,
+  "overdue": 412.60,
+  "payUrl": "https://myllytukku.example/pay/20-4471",
+  "balance": 1842.50,
+  "entries": [
+    {
+      "date": "4 Jan",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70201",
+      "amount": 103.09,
+      "balance": 1945.59
+    },
+    {
+      "date": "5 Jan",
+      "text": "Butter, unsalted",
+      "reference": "INV 70202",
+      "amount": 182.28,
+      "balance": 2127.87
+    },
+    {
+      "date": "6 Jan",
+      "text": "Sugar, 25 kg",
+      "reference": "INV 70203",
+      "amount": 261.47,
+      "balance": 2389.34
+    },
+    {
+      "date": "7 Jan",
+      "text": "Cardamom, ground",
+      "reference": "INV 70204",
+      "amount": 340.66,
+      "balance": 2730.00
+    },
+    {
+      "date": "8 Jan",
+      "text": "Coffee, dark roast",
+      "reference": "INV 70205",
+      "amount": 419.85,
+      "balance": 3149.85
+    },
+    {
+      "date": "10 Jan",
+      "text": "Service of the oven",
+      "reference": "INV 70206",
+      "amount": 89.04,
+      "balance": 3238.89
+    },
+    {
+      "date": "11 Jan",
+      "text": "Payment, thank you",
+      "reference": "RF25 4407",
+      "amount": -1943.00,
+      "balance": 1295.89
+    },
+    {
+      "date": "12 Jan",
+      "text": "Flour, rye, 25 kg",
+      "reference": "INV 70208",
+      "amount": 247.42,
+      "balance": 1543.31
+    },
+    {
+      "date": "13 Jan",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70209",
+      "amount": 326.61,
+      "balance": 1869.92
+    },
+    {
+      "date": "14 Jan",
+      "text": "Butter, unsalted",
+      "reference": "INV 70210",
+      "amount": 405.80,
+      "balance": 2275.72
+    },
+    {
+      "date": "16 Jan",
+      "text": "Sugar, 25 kg",
+      "reference": "INV 70211",
+      "amount": 74.99,
+      "balance": 2350.71
+    },
+    {
+      "date": "17 Jan",
+      "text": "Cardamom, ground",
+      "reference": "INV 70212",
+      "amount": 154.18,
+      "balance": 2504.89
+    },
+    {
+      "date": "18 Jan",
+      "text": "Coffee, dark roast",
+      "reference": "INV 70213",
+      "amount": 233.37,
+      "balance": 2738.26
+    },
+    {
+      "date": "19 Jan",
+      "text": "Payment, thank you",
+      "reference": "RF32 4414",
+      "amount": -1643.00,
+      "balance": 1095.26
+    },
+    {
+      "date": "20 Jan",
+      "text": "Paper bags, 1,000 pcs",
+      "reference": "INV 70215",
+      "amount": 391.75,
+      "balance": 1487.01
+    },
+    {
+      "date": "22 Jan",
+      "text": "Flour, rye, 25 kg",
+      "reference": "INV 70216",
+      "amount": 60.94,
+      "balance": 1547.95
+    },
+    {
+      "date": "23 Jan",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70217",
+      "amount": 140.13,
+      "balance": 1688.08
+    },
+    {
+      "date": "24 Jan",
+      "text": "Butter, unsalted",
+      "reference": "INV 70218",
+      "amount": 219.32,
+      "balance": 1907.40
+    },
+    {
+      "date": "25 Jan",
+      "text": "Sugar, 25 kg",
+      "reference": "INV 70219",
+      "amount": 298.51,
+      "balance": 2205.91
+    },
+    {
+      "date": "26 Jan",
+      "text": "Cardamom, ground",
+      "reference": "INV 70220",
+      "amount": 377.70,
+      "balance": 2583.61
+    },
+    {
+      "date": "28 Jan",
+      "text": "Payment, thank you",
+      "reference": "RF39 4421",
+      "amount": -1550.00,
+      "balance": 1033.61
+    },
+    {
+      "date": "29 Jan",
+      "text": "Service of the oven",
+      "reference": "INV 70222",
+      "amount": 126.08,
+      "balance": 1159.69
+    },
+    {
+      "date": "30 Jan",
+      "text": "Paper bags, 1,000 pcs",
+      "reference": "INV 70223",
+      "amount": 205.27,
+      "balance": 1364.96
+    },
+    {
+      "date": "31 Jan",
+      "text": "Flour, rye, 25 kg",
+      "reference": "INV 70224",
+      "amount": 284.46,
+      "balance": 1649.42
+    },
+    {
+      "date": "1 Feb",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70225",
+      "amount": 363.65,
+      "balance": 2013.07
+    },
+    {
+      "date": "3 Feb",
+      "text": "Butter, unsalted",
+      "reference": "INV 70226",
+      "amount": 32.84,
+      "balance": 2045.91
+    },
+    {
+      "date": "4 Feb",
+      "text": "Sugar, 25 kg",
+      "reference": "INV 70227",
+      "amount": 112.03,
+      "balance": 2157.94
+    },
+    {
+      "date": "5 Feb",
+      "text": "Payment, thank you",
+      "reference": "RF46 4428",
+      "amount": -1295.00,
+      "balance": 862.94
+    },
+    {
+      "date": "6 Feb",
+      "text": "Coffee, dark roast",
+      "reference": "INV 70229",
+      "amount": 270.41,
+      "balance": 1133.35
+    },
+    {
+      "date": "7 Feb",
+      "text": "Service of the oven",
+      "reference": "INV 70230",
+      "amount": 349.60,
+      "balance": 1482.95
+    },
+    {
+      "date": "9 Feb",
+      "text": "Paper bags, 1,000 pcs",
+      "reference": "INV 70231",
+      "amount": 428.79,
+      "balance": 1911.74
+    },
+    {
+      "date": "10 Feb",
+      "text": "Flour, rye, 25 kg",
+      "reference": "INV 70232",
+      "amount": 97.98,
+      "balance": 2009.72
+    },
+    {
+      "date": "11 Feb",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70233",
+      "amount": 177.17,
+      "balance": 2186.89
+    },
+    {
+      "date": "12 Feb",
+      "text": "Butter, unsalted",
+      "reference": "INV 70234",
+      "amount": 256.36,
+      "balance": 2443.25
+    },
+    {
+      "date": "13 Feb",
+      "text": "Payment, thank you",
+      "reference": "RF53 4435",
+      "amount": -1466.00,
+      "balance": 977.25
+    },
+    {
+      "date": "15 Feb",
+      "text": "Cardamom, ground",
+      "reference": "INV 70236",
+      "amount": 414.74,
+      "balance": 1391.99
+    },
+    {
+      "date": "16 Feb",
+      "text": "Coffee, dark roast",
+      "reference": "INV 70237",
+      "amount": 83.93,
+      "balance": 1475.92
+    },
+    {
+      "date": "17 Feb",
+      "text": "Service of the oven",
+      "reference": "INV 70238",
+      "amount": 163.12,
+      "balance": 1639.04
+    },
+    {
+      "date": "18 Feb",
+      "text": "Paper bags, 1,000 pcs",
+      "reference": "INV 70239",
+      "amount": 242.31,
+      "balance": 1881.35
+    },
+    {
+      "date": "19 Feb",
+      "text": "Flour, rye, 25 kg",
+      "reference": "INV 70240",
+      "amount": 321.50,
+      "balance": 2202.85
+    },
+    {
+      "date": "21 Feb",
+      "text": "Eggs, 180 pcs",
+      "reference": "INV 70241",
+      "amount": 400.69,
+      "balance": 2603.54
+    },
+    {
+      "date": "22 Feb",
+      "text": "Payment, thank you",
+      "reference": "RF60 4442",
+      "amount": -1562.00,
+      "balance": 1041.54
+    },
+    {
+      "date": "23 Feb",
+      "text": "Sugar, 25 kg",
+      "reference": "INV 70243",
+      "amount": 149.07,
+      "balance": 1190.61
+    },
+    {
+      "date": "24 Feb",
+      "text": "Cardamom, ground",
+      "reference": "INV 70244",
+      "amount": 228.26,
+      "balance": 1418.87
+    },
+    {
+      "date": "25 Feb",
+      "text": "Coffee, dark roast",
+      "reference": "INV 70245",
+      "amount": 307.45,
+      "balance": 1726.32
+    },
+    {
+      "date": "27 Feb",
+      "text": "Service of the oven",
+      "reference": "INV 70246",
+      "amount": 386.64,
+      "balance": 2112.96
+    }
+  ]
+}
