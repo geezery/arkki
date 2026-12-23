@@ -896,7 +896,7 @@ public sealed class PdfDocument
 
 A PDF document: built from scratch, or opened from an existing file to be stamped, filled, reordered or merged. Add fonts, images and pages, draw on the page canvases, then call [`PdfDocument.Save`](#save-1). A document instance is not thread-safe, but any number of documents can be built in parallel and they can share [`TrueTypeFont`](API-Arkki-Pdf-Fonts#truetypefont-class) and [`PdfImage`](#pdfimage-class) instances.
 
-[All types](#types) · Members: [`Attachments`](#attachments), [`Compression`](#compression), [`Encryption`](#encryption), [`FontUsage`](#fontusage), [`Form`](#form), [`Info`](#info), [`Language`](#language), [`Outline`](#outline), [`Pages`](#pages), [`PdfA`](#pdfa), [`PdfA3b`](#pdfa3b), [`PdfUA1`](#pdfua1), [`PrintAtActualSize`](#printatactualsize), [`SubsetCffFonts`](#subsetcfffonts), [`Tagged`](#tagged), [`ThrowOnMissingGlyph`](#throwonmissingglyph), [`XmpSchemas`](#xmpschemas), [`Producer`](#producer), [`AddFont`](#addfont), [`AddPage`](#addpage), [`AddXmpSchema`](#addxmpschema), [`Attach`](#attach), [`ExtractPages`](#extractpages), [`ImportPage`](#importpage), [`ImportPages`](#importpages), [`InsertPage`](#insertpage), [`Merge`](#merge), [`MovePage`](#movepage), [`Open`](#open-1), [`RemovePageAt`](#removepageat), [`Save`](#save-1), [`Split`](#split), [`ToArray`](#toarray)
+[All types](#types) · Members: [`Attachments`](#attachments), [`CompressObjects`](#compressobjects), [`Compression`](#compression), [`Encryption`](#encryption), [`FontUsage`](#fontusage), [`Form`](#form), [`Info`](#info), [`Language`](#language), [`Outline`](#outline), [`Pages`](#pages), [`PdfA`](#pdfa), [`PdfA3b`](#pdfa3b), [`PdfUA1`](#pdfua1), [`PrintAtActualSize`](#printatactualsize), [`SubsetCffFonts`](#subsetcfffonts), [`Tagged`](#tagged), [`ThrowOnMissingGlyph`](#throwonmissingglyph), [`XmpSchemas`](#xmpschemas), [`Producer`](#producer), [`AddFont`](#addfont), [`AddPage`](#addpage), [`AddXmpSchema`](#addxmpschema), [`Attach`](#attach), [`ExtractPages`](#extractpages), [`ImportPage`](#importpage), [`ImportPages`](#importpages), [`InsertPage`](#insertpage), [`Merge`](#merge), [`MovePage`](#movepage), [`Open`](#open-1), [`RemovePageAt`](#removepageat), [`Save`](#save-1), [`Split`](#split), [`ToArray`](#toarray)
 
 ### Properties
 
@@ -907,6 +907,14 @@ IReadOnlyList<PdfAttachment> Attachments { get; }
 ```
 
 Files embedded in the document.
+
+#### `CompressObjects`
+
+```csharp
+bool CompressObjects { get; set; }
+```
+
+Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
 
 #### `Compression`
 

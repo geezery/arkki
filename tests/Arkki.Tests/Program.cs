@@ -23,6 +23,7 @@ if (args is ["--pdfa"])
     PdfA3bTests.Run(validate: true);
     PdfAProfileTests.Run(validate: true);
     PdfUATests.Run(validate: true);
+    ObjectStreamTests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
@@ -127,6 +128,7 @@ FormFlattenTests.Run();
 FormFontTests.Run();
 EncryptionTests.Run();
 WriterTrapTests.Run();
+ObjectStreamTests.Run();
 
 // The Finvoice sample
 BankBarcodeTests.Run();

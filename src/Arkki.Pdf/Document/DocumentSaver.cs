@@ -44,7 +44,8 @@ internal sealed class DocumentSaver
         _metadata = PdfAWriter.Metadata(doc.Info, _created, doc.PdfA, doc.PdfUA1, doc.XmpSchemas);
         _date = PdfDocument.FormatDate(_created);
         _id16 = SHA256.HashData(Encoding.UTF8.GetBytes($"{doc.Info.Title}|{_date}|{_pages.Count}|{ContentFingerprint()}"))[..16];
-        _w = new PdfWriter(output) { Compression = doc.Compression };
+        // With nothing compressed, objects stay readable in a text editor, which is what that setting is for.
+        _w = new PdfWriter(output) { Compression = doc.Compression, PackObjects = doc.CompressObjects && doc.Compression != CompressionLevel.NoCompression };
     }
 
     public void Save()
@@ -57,7 +58,7 @@ internal sealed class DocumentSaver
         WriteCatalog();
         WriteInfo();
         _ctx.WriteFieldFont();
-        if (_doc.Encryption is not null) _w.WriteObject(_encryptId, _w.Encryptor!.Dictionary, encrypt: false);
+        if (_doc.Encryption is not null) _w.WriteObject(_encryptId, _w.Encryptor!.Dictionary, encrypt: false, pack: false);
         _w.Finish(_catalogId, _infoId, _id16, _encryptId);
     }
 
@@ -258,7 +259,8 @@ internal sealed class DocumentSaver
         }
         WriteAcroForm();
         _b.Ascii(" >>");
-        _w.WriteObject(_catalogId, _b);
+        // By itself, so that a reader that repairs a damaged file finds it without decoding anything.
+        _w.WriteObject(_catalogId, _b.Span, pack: false);
     }
 
     private void WriteAcroForm()
