@@ -204,6 +204,7 @@ src/Arkki.Pdf/
     Text/        TextBlock, TextStyle, FontFamily, line breaking
     Containers/  Column, Row, Box, KeepTogether
     Content/     Spacer, Rule, ImageBox, BarcodeBox, PageBreak, Custom
+    Fields/      FieldElement, and the form fields made from it: TextField, CheckBoxField, ...
     Tables/      Table (and its groups), TableColumn, RowStyle, ColumnSpan, RowSpan, TablePart, DecimalCell
     Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer

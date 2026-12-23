@@ -9,13 +9,16 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [BarcodeBox](#barcodebox-class) | class | A barcode of a fixed size. |
 | [Box](#box-class) | class | Padding, background and border around a child, and a height the box has at least. |
 | [CellFill](#cellfill-class) | class | A table cell with its own background and border, painted over the cell's full width and the row's full height, so the cells of one row line up as equal boxes whatever their content. |
+| [CheckBoxField](#checkboxfield-class) | class | A check box with its label to the right of it. |
 | [Column](#column-class) | class | Stacks children vertically. |
 | [ColumnSpan](#columnspan-class) | class | A table cell that covers several adjacent columns. |
+| [ComboBoxField](#comboboxfield-class) | class | A drop-down list, as wide as its place, with its label above. |
 | [Custom](#custom-class) | class | Escape hatch: a fixed-height area drawn by a callback with direct canvas access. |
 | [DocumentTemplate](#documenttemplate-class) | class | A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. |
 | [Element](#element-class) | class | A node of the document tree. |
 | [ElementBox](#elementbox-class) | class | Where one element, or the part of it that is on this page, landed ([`PageReport.Elements`](#elements)). |
 | [ElementExtensions](#elementextensions-static-class) | static class | Chainable modifiers: wrap an element instead of nesting builder lambdas. |
+| [FieldElement](#fieldelement-class) | class | A form field as an element of the layout, with its label: a [`TextField`](#textfield-class), [`CheckBoxField`](#checkboxfield-class), [`RadioButtonField`](#radiobuttonfield-class), [`ComboBoxField`](#comboboxfield-class), [`ListBoxField`](#listboxfield-class) or [`SignatureField`](#signaturefield-class). |
 | [FlowDocument](#flowdocument-class) | class | Paginates an element tree. |
 | [FlowMeasure](#flowmeasure-record-struct) | record struct | What [`FlowDocument.Measure`](#measure) found: how many pages a flow takes and how full the last one is. |
 | [FontCoverage](#fontcoverage-class) | class | How a font family draws a text: which characters come from a fallback family, and which no family has. |
@@ -35,6 +38,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [LayoutStatus](#layoutstatus-enum) | enum | Outcome of asking an element to lay itself out in a given space. |
 | [Len](#len-record-struct) | record struct | A column width: a fixed size in points ([`Len.Pt`](#pt), [`Len.Mm`](#mm)), a share of the remaining space ([`Len.Star`](#star)), or the width of the content ([`Len.Auto`](#auto)). |
 | [ListBlock](#listblock-class) | class | A bulleted or numbered list with a hanging indent: each item's marker sits in the indent and the item's text wraps under itself, not under the marker. |
+| [ListBoxField](#listboxfield-class) | class | A list box that shows its options, as wide as its place, with its label above. |
 | [ListMarker](#listmarker-enum) | enum | How a [`ListBlock`](#listblock-class) marks its items. |
 | [Margins](#margins-record-struct) | record struct | Space between the page edges and the content, in points. |
 | [PageArea](#pagearea-enum) | enum | The part of a page an element of a [`LayoutReport`](#layoutreport-class) stands in. |
@@ -43,11 +47,13 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PageBreakStep](#pagebreakstep-class) | class | One step of the explanation of a page break: which element, what happened to it, and the room there was. |
 | [PageContext](#pagecontext-record-struct) | record struct | Where a header or footer is drawn: the page number and how many pages there are. |
 | [PageReport](#pagereport-class) | class | One page of a [`LayoutReport`](#layoutreport-class). |
+| [RadioButtonField](#radiobuttonfield-class) | class | One button of a radio group, with its label to the right of it. |
 | [Row](#row-class) | class | Lays children side by side. |
 | [RowSpan](#rowspan-class) | class | A table cell that covers several rows: its own and the ones below it. |
 | [RowStripes](#rowstripes-record) | record | Two backgrounds that alternate over a table's body rows ([`Table.Stripes`](#stripes)): the first, second, third row and so on take `First`, `Second`, `First`. |
 | [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's [`Table.CellPaddingY`](#cellpaddingy) otherwise) and a minimum height. |
 | [Rule](#rule-class) | class | A horizontal rule across the available width. |
+| [SignatureField](#signaturefield-class) | class | An empty signature field, as wide as its place, with its label above: a box that marks where a signature goes. |
 | [Spaced](#spaced-class) | class | Space above and below any element when a [`Column`](#column-class) stacks it with others. |
 | [Spacer](#spacer-class) | class | Vertical white space. |
 | [TabAlign](#tabalign-enum) | enum | Which edge of the text after a tab sits at the [`TabStop`](#tabstop-class). |
@@ -59,6 +65,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
 | [TemplateTheme](#templatetheme-class) | class | Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. |
 | [TextBlock](#textblock-class) | class | A paragraph of text in one style or several ([`TextSpan`](#textspan-record)). |
+| [TextField](#textfield-class) | class | A text field the reader types in, as wide as its place, with its label above. |
 | [TextPosition](#textposition-enum) | enum | Where text sits on its line: on the baseline, or smaller and raised or lowered. |
 | [TextSpan](#textspan-record) | record | A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`. |
 | [TextStyle](#textstyle-record) | record | How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size). |
@@ -303,6 +310,55 @@ override LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## CheckBoxField class
+
+```csharp
+public sealed class CheckBoxField : FieldElement
+```
+
+A check box with its label to the right of it. The value is "Yes" when checked and "Off" when not.
+
+```csharp
+new CheckBoxField("terms") { Label = new TextBlock("I accept the terms", body) }
+```
+
+[All types](#types)
+
+### Constructors
+
+```csharp
+CheckBoxField(string name, bool isChecked = false)
+```
+
+- `name`: The field's name in the form.
+- `isChecked`: True when it is checked from the start.
+
+### Properties
+
+#### `Align`
+
+```csharp
+HAlign Align { get; init; }
+```
+
+Where the box and its label stand in their place: centred in a table cell, for example.
+
+#### `IsChecked`
+
+```csharp
+bool IsChecked { get; }
+```
+
+True when the box is checked from the start.
+
+#### `Size`
+
+```csharp
+double Size { get; init; }
+```
+
+The side of the box in points; 12 by default.
+
 ## Column class
 
 ```csharp
@@ -408,6 +464,72 @@ override LayoutResult Layout(double width, double height)
 ```
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
+
+## ComboBoxField class
+
+```csharp
+public sealed class ComboBoxField : FieldElement
+```
+
+A drop-down list, as wide as its place, with its label above.
+
+```csharp
+new ComboBoxField("country", ["Finland", "Sweden"], "Finland") { Label = new TextBlock("Country", body) }
+```
+
+[All types](#types) · Members: [`Editable`](#editable), [`FontSize`](#fontsize), [`Height`](#height), [`Options`](#options), [`Value`](#value)
+
+### Constructors
+
+```csharp
+ComboBoxField(string name, IEnumerable<string> options, string? value = null)
+```
+
+- `name`: The field's name in the form.
+- `options`: What can be chosen, each once.
+- `value`: The option chosen from the start; null for none.
+
+### Properties
+
+#### `Editable`
+
+```csharp
+bool Editable { get; init; }
+```
+
+True lets the reader also type text that is not an option; [`ComboBoxField.Value`](#value) can then be such text too.
+
+#### `FontSize`
+
+```csharp
+double FontSize { get; init; }
+```
+
+The size of the text in it, in points; 10 by default, and 0 sizes the text to the field.
+
+#### `Height`
+
+```csharp
+double Height { get; init; }
+```
+
+The height of the field without its label, in points; by default twice the font size.
+
+#### `Options`
+
+```csharp
+IReadOnlyList<string> Options { get; }
+```
+
+What can be chosen.
+
+#### `Value`
+
+```csharp
+string? Value { get; }
+```
+
+The option chosen from the start; null for none.
 
 ## Custom class
 
@@ -600,7 +722,7 @@ public sealed class ElementBox
 
 Where one element, or the part of it that is on this page, landed ([`PageReport.Elements`](#elements)). Places are in points from the page's top-left corner, y down, as on a [`PdfCanvas`](API-Arkki-Pdf#pdfcanvas-class).
 
-[All types](#types) · Members: [`Area`](#area), [`Depth`](#depth), [`Element`](#element), [`Height`](#height), [`Width`](#width), [`X`](#x), [`Y`](#y), [`ToString`](#tostring)
+[All types](#types) · Members: [`Area`](#area), [`Depth`](#depth), [`Element`](#element), [`Height`](#height-1), [`Width`](#width), [`X`](#x), [`Y`](#y), [`ToString`](#tostring)
 
 ### Properties
 
@@ -783,6 +905,84 @@ static RowSpan SpanRows(this Element e, int rows)
 ```
 
 Makes a table cell cover `rows` rows: its own and the ones below it, which then leave its columns out.
+
+## FieldElement class
+
+```csharp
+public abstract class FieldElement : Element
+```
+
+A form field as an element of the layout, with its label: a [`TextField`](#textfield-class), [`CheckBoxField`](#checkboxfield-class), [`RadioButtonField`](#radiobuttonfield-class), [`ComboBoxField`](#comboboxfield-class), [`ListBoxField`](#listboxfield-class) or [`SignatureField`](#signaturefield-class). It stands in columns, rows and tables like any other element, and the field is made on the page where the layout puts it. The label and the field never part at a page break, and to a screen reader they are one paragraph.
+
+```csharp
+new TextField("email") { Label = new TextBlock("Email", body) }
+```
+
+A field has one place in a document, so it cannot stand in what repeats on every page: a header, a footer or the header row of a table. Drawing it a second time throws `ArgumentException`, as any name used twice.
+
+[All types](#types) · Members: [`Background`](#background-3), [`Description`](#description), [`Label`](#label), [`LabelGap`](#labelgap), [`Name`](#name), [`ReadOnly`](#readonly), [`Layout`](#layout-7)
+
+### Properties
+
+#### `Background`
+
+```csharp
+Color? Background { get; init; }
+```
+
+The colour behind the field; null (the default) for none. The border is always the thin grey one of every field Arkki makes.
+
+#### `Description`
+
+```csharp
+string? Description { get; init; }
+```
+
+What a screen reader says for the field, and most viewers show when the pointer rests on it. Null (the default) for the text of the label. The buttons of a radio group share one description: see [`RadioButtonField`](#radiobuttonfield-class).
+
+#### `Label`
+
+```csharp
+TextBlock? Label { get; init; }
+```
+
+The text that says what the field is for: beside a check box or a radio button and above any other field. It wraps in the width there is. Null (the default) for none, as in a table whose header says it.
+
+**Throws** `ArgumentException`: The label is a heading.
+
+#### `LabelGap`
+
+```csharp
+double LabelGap { get; init; }
+```
+
+Space between the label and the field, in points; by default 3 below a label and 5 beside one.
+
+#### `Name`
+
+```csharp
+string Name { get; }
+```
+
+The field's name in the form; dots make it a path, as in "customer.email". [`PdfForm.Find`](API-Arkki-Pdf#find) finds the field by it once the document is rendered.
+
+#### `ReadOnly`
+
+```csharp
+bool ReadOnly { get; init; }
+```
+
+True keeps the reader from changing the field.
+
+### Methods
+
+#### `Layout`
+
+```csharp
+override LayoutResult Layout(double width, double height)
+```
+
+Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
 ## FlowDocument class
 
@@ -1241,7 +1441,7 @@ public sealed class ImageBox : Element
 
 An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box ([`ImageFit.Contain`](#imagefit-enum), the default), or the box filled and the overflow cut off ([`ImageFit.Cover`](#imagefit-enum)). [`ImageBox.Crop`](#crop) cuts away the sides of the picture first, [`ImageBox.AspectRatio`](#aspectratio) gives the box a shape of its own, and [`ImageBox.Anchor`](#anchor) says where the picture sits in it. The order is always the same: crop, fit, anchor, and then the clip that cuts off what is not to be seen.
 
-[All types](#types) · Members: [`Alt`](#alt-1), [`Anchor`](#anchor), [`AspectRatio`](#aspectratio), [`Crop`](#crop), [`Decorative`](#decorative-1), [`Fit`](#fit), [`Layout`](#layout-7)
+[All types](#types) · Members: [`Alt`](#alt-1), [`Anchor`](#anchor), [`AspectRatio`](#aspectratio), [`Crop`](#crop), [`Decorative`](#decorative-1), [`Fit`](#fit), [`Layout`](#layout-8)
 
 ### Constructors
 
@@ -1673,7 +1873,7 @@ public readonly record struct Len
 
 A column width: a fixed size in points ([`Len.Pt`](#pt), [`Len.Mm`](#mm)), a share of the remaining space ([`Len.Star`](#star)), or the width of the content ([`Len.Auto`](#auto)). A share and an automatic width can be kept between a smallest and a largest width with [`Len.Min`](#min) and [`Len.Max`](#max).
 
-[All types](#types) · Members: [`IsAuto`](#isauto), [`IsStar`](#isstar), [`Max`](#max), [`Min`](#min), [`Value`](#value), [`Auto`](#auto), [`Mm`](#mm), [`Pt`](#pt), [`Star`](#star)
+[All types](#types) · Members: [`IsAuto`](#isauto), [`IsStar`](#isstar), [`Max`](#max), [`Min`](#min), [`Value`](#value-1), [`Auto`](#auto), [`Mm`](#mm), [`Pt`](#pt), [`Star`](#star)
 
 ### Constructors
 
@@ -1775,7 +1975,7 @@ A bulleted or numbered list with a hanging indent: each item's marker sits in th
 new ListBlock(body, ListMarker.Number).Add("First step").Add("Second step")
 ```
 
-[All types](#types) · Members: [`Align`](#align), [`Indent`](#indent), [`Items`](#items), [`Marker`](#marker), [`Spacing`](#spacing-1), [`Start`](#start), [`Style`](#style), [`Add`](#add-1), [`Layout`](#layout-10), [`MarkerText`](#markertext)
+[All types](#types) · Members: [`Align`](#align-1), [`Indent`](#indent), [`Items`](#items), [`Marker`](#marker), [`Spacing`](#spacing-1), [`Start`](#start), [`Style`](#style), [`Add`](#add-1), [`Layout`](#layout-11), [`MarkerText`](#markertext)
 
 ### Constructors
 
@@ -1878,6 +2078,71 @@ string MarkerText(int index)
 ```
 
 The marker text of the item at `index` (0-based).
+
+## ListBoxField class
+
+```csharp
+public sealed class ListBoxField : FieldElement
+```
+
+A list box that shows its options, as wide as its place, with its label above.
+
+```csharp
+new ListBoxField("days", ["Mon", "Tue", "Wed"]) { Label = new TextBlock("Days", body), MultiSelect = true, Values = ["Mon", "Wed"] }
+```
+
+[All types](#types) · Members: [`FontSize`](#fontsize-1), [`Height`](#height-3), [`MultiSelect`](#multiselect), [`Options`](#options-1), [`Values`](#values)
+
+### Constructors
+
+```csharp
+ListBoxField(string name, IEnumerable<string> options)
+```
+
+- `name`: The field's name in the form.
+- `options`: What can be chosen, each once.
+
+### Properties
+
+#### `FontSize`
+
+```csharp
+double FontSize { get; init; }
+```
+
+The size of the text in it, in points; 10 by default, also for 0.
+
+#### `Height`
+
+```csharp
+double Height { get; init; }
+```
+
+The height of the field without its label, in points; by default what shows every option. In a lower one the reader scrolls.
+
+#### `MultiSelect`
+
+```csharp
+bool MultiSelect { get; init; }
+```
+
+True lets the reader choose several options.
+
+#### `Options`
+
+```csharp
+IReadOnlyList<string> Options { get; }
+```
+
+What can be chosen.
+
+#### `Values`
+
+```csharp
+IReadOnlyList<string> Values { get; init; }
+```
+
+The options chosen from the start; none by default. Several need [`ListBoxField.MultiSelect`](#multiselect).
 
 ## ListMarker enum
 
@@ -2218,6 +2483,68 @@ double Used { get; }
 
 The height the content takes on the page, in points.
 
+## RadioButtonField class
+
+```csharp
+public sealed class RadioButtonField : FieldElement
+```
+
+One button of a radio group, with its label to the right of it. The buttons with the same group name are one field, of which the reader chooses one; they can stand anywhere in the document.
+
+```csharp
+new Column(
+    new RadioButtonField("delivery", "post", selected: true) { Label = new TextBlock("By post", body), Description = "Delivery" },
+    new RadioButtonField("delivery", "pickup") { Label = new TextBlock("I pick it up", body) })
+```
+
+The group has one [`FieldElement.Description`](#description), the question its buttons answer. Give it on one of them; a label is never taken for it, because it tells of one button only.
+
+[All types](#types) · Members: [`Align`](#align-2), [`Selected`](#selected), [`Size`](#size-1), [`Value`](#value-2)
+
+### Constructors
+
+```csharp
+RadioButtonField(string group, string value, bool selected = false)
+```
+
+- `group`: The group's name in the form.
+- `value`: The group's value when this button is chosen: ASCII letters, digits, '.', '_' and '-', not "Off", and not one the group already has.
+- `selected`: True when this button is chosen from the start.
+
+### Properties
+
+#### `Align`
+
+```csharp
+HAlign Align { get; init; }
+```
+
+Where the button and its label stand in their place: centred in a table cell, for example.
+
+#### `Selected`
+
+```csharp
+bool Selected { get; }
+```
+
+True when the button is chosen from the start.
+
+#### `Size`
+
+```csharp
+double Size { get; init; }
+```
+
+The width of the button in points; 12 by default.
+
+#### `Value`
+
+```csharp
+string Value { get; }
+```
+
+The group's value when this button is chosen.
+
 ## Row class
 
 ```csharp
@@ -2226,7 +2553,7 @@ public sealed class Row : Element
 
 Lays children side by side. A row does not split across pages: when it does not fit it moves to the next page whole. Only a row taller than an empty page breaks, in a [`FlowDocument`](#flowdocument-class), and then each cell continues on the next page.
 
-[All types](#types) · Members: [`Spacing`](#spacing-2), [`VerticalAlign`](#verticalalign-1), [`Add`](#add-2), [`Layout`](#layout-12)
+[All types](#types) · Members: [`Spacing`](#spacing-2), [`VerticalAlign`](#verticalalign-1), [`Add`](#add-2), [`Layout`](#layout-13)
 
 ### Properties
 
@@ -2355,7 +2682,7 @@ public sealed record RowStyle
 
 How one table row looks: a background, rules above and below it, its own vertical padding (the table's [`Table.CellPaddingY`](#cellpaddingy) otherwise) and a minimum height. `KeepWithNext` keeps the row on the same page as that many following rows.
 
-[All types](#types) · Members: [`Background`](#background-3), [`KeepWithNext`](#keepwithnext-1), [`MinHeight`](#minheight-2), [`PaddingBottom`](#paddingbottom), [`PaddingTop`](#paddingtop), [`RuleAbove`](#ruleabove), [`RuleBelow`](#rulebelow), [`RuleWidth`](#rulewidth), [`VerticalAlign`](#verticalalign-2)
+[All types](#types) · Members: [`Background`](#background-4), [`KeepWithNext`](#keepwithnext-1), [`MinHeight`](#minheight-2), [`PaddingBottom`](#paddingbottom), [`PaddingTop`](#paddingtop), [`RuleAbove`](#ruleabove), [`RuleBelow`](#rulebelow), [`RuleWidth`](#rulewidth), [`VerticalAlign`](#verticalalign-2)
 
 ### Constructors
 
@@ -2480,6 +2807,38 @@ override LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## SignatureField class
+
+```csharp
+public sealed class SignatureField : FieldElement
+```
+
+An empty signature field, as wide as its place, with its label above: a box that marks where a signature goes. Sign it with `PdfSigner` of the Arkki.Pdf.Signing package by giving the field's name, or leave it for the reader to sign in a viewer.
+
+```csharp
+new SignatureField("buyer") { Label = new TextBlock("Signature of the buyer", body) }
+```
+
+[All types](#types)
+
+### Constructors
+
+```csharp
+SignatureField(string name)
+```
+
+- `name`: The field's name in the form.
+
+### Properties
+
+#### `Height`
+
+```csharp
+double Height { get; init; }
+```
+
+The height of the field without its label, in points; 44 by default.
+
 ## Spaced class
 
 ```csharp
@@ -2488,7 +2847,7 @@ public sealed class Spaced : Element
 
 Space above and below any element when a [`Column`](#column-class) stacks it with others. The space behaves as [`TextBlock.SpaceBefore`](#spacebefore) and [`TextBlock.SpaceAfter`](#spaceafter) do: two neighbours' spaces do not add up, the larger one is used, and none is left at the top or the bottom of a column or a page. It takes the place of the space the element itself asks for. Elsewhere, in a table cell say, it lays out as its child. Create one with [`ElementExtensions.Space`](#space).
 
-[All types](#types) · Members: [`After`](#after), [`Before`](#before), [`Child`](#child-2), [`Layout`](#layout-15)
+[All types](#types) · Members: [`After`](#after), [`Before`](#before), [`Child`](#child-2), [`Layout`](#layout-16)
 
 ### Constructors
 
@@ -2633,7 +2992,7 @@ A table that breaks between rows and repeats its header on every page it continu
 
 A row moves to the next page whole when it does not fit. In a [`FlowDocument`](#flowdocument-class), a row taller than an empty page splits between the lines of its cells and continues under the repeated header.
 
-[All types](#types) · Members: [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-17), [`SetHeader`](#setheader)
+[All types](#types) · Members: [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-18), [`SetHeader`](#setheader)
 
 ### Constructors
 
@@ -2763,7 +3122,7 @@ Width of the rule under each row in points, 0.4 by default; the header's rule is
 RowStripes? Stripes { get; set; }
 ```
 
-Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with [`RowStripes.First`](#first). The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own [`RowStyle.Background`](#background-3) and a cell's [`CellFill`](#cellfill-class) are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
+Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with [`RowStripes.First`](#first). The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own [`RowStyle.Background`](#background-4) and a cell's [`CellFill`](#cellfill-class) are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
 
 #### `VerticalAlign`
 
@@ -2881,7 +3240,7 @@ public sealed record TableColumn
 
 A table column.
 
-[All types](#types) · Members: [`Align`](#align-2), [`DecimalSeparator`](#decimalseparator), [`RowHeader`](#rowheader), [`Width`](#width-2)
+[All types](#types) · Members: [`Align`](#align-4), [`DecimalSeparator`](#decimalseparator), [`RowHeader`](#rowheader), [`Width`](#width-2)
 
 ### Constructors
 
@@ -2908,7 +3267,7 @@ How text added to the column as strings is aligned.
 char? DecimalSeparator { get; init; }
 ```
 
-Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the separators of every row stand one above the other, and a number without one ends where the separators are. Applies to the body rows, the [`Table.Footer`](#footer-1) and the [`Table.Opening`](#opening) rows, for cells that are one line of text in one style (a [`TextBlock`](#textblock-class) of one span, as [`Table.AddRow(TextStyle, string[])`](#addrow) makes them); the header and other cells keep [`TableColumn.Align`](#align-2). The column's numbers end where the widest fraction of the body rows needs them to, at the right edge. Null (the default) aligns as [`TableColumn.Align`](#align-2) says.
+Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the separators of every row stand one above the other, and a number without one ends where the separators are. Applies to the body rows, the [`Table.Footer`](#footer-1) and the [`Table.Opening`](#opening) rows, for cells that are one line of text in one style (a [`TextBlock`](#textblock-class) of one span, as [`Table.AddRow(TextStyle, string[])`](#addrow) makes them); the header and other cells keep [`TableColumn.Align`](#align-4). The column's numbers end where the widest fraction of the body rows needs them to, at the right edge. Null (the default) aligns as [`TableColumn.Align`](#align-4) says.
 
 #### `RowHeader`
 
@@ -3243,7 +3602,7 @@ public sealed class TextBlock : Element
 
 A paragraph of text in one style or several ([`TextSpan`](#textspan-record)). Wraps to the offered width and can split between lines.
 
-[All types](#types) · Members: [`Align`](#align-3), [`HeadingLevel`](#headinglevel), [`Hyphenator`](#hyphenator), [`KeepSpaces`](#keepspaces), [`Language`](#language), [`MinLinesAtBreak`](#minlinesatbreak), [`SpaceAfter`](#spaceafter), [`SpaceBefore`](#spacebefore), [`Spans`](#spans), [`Style`](#style-1), [`TabStops`](#tabstops), [`Text`](#text), [`Layout`](#layout-18)
+[All types](#types) · Members: [`Align`](#align-5), [`HeadingLevel`](#headinglevel), [`Hyphenator`](#hyphenator), [`KeepSpaces`](#keepspaces), [`Language`](#language), [`MinLinesAtBreak`](#minlinesatbreak), [`SpaceAfter`](#spaceafter), [`SpaceBefore`](#spacebefore), [`Spans`](#spans), [`Style`](#style-1), [`TabStops`](#tabstops), [`Text`](#text), [`Layout`](#layout-19)
 
 ### Constructors
 
@@ -3367,6 +3726,71 @@ override LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## TextField class
+
+```csharp
+public sealed class TextField : FieldElement
+```
+
+A text field the reader types in, as wide as its place, with its label above.
+
+```csharp
+new TextField("notes") { Label = new TextBlock("Notes", body), Lines = 4 }
+```
+
+[All types](#types) · Members: [`FontSize`](#fontsize-2), [`Height`](#height-5), [`Lines`](#lines), [`MaxLength`](#maxlength), [`Value`](#value-3)
+
+### Constructors
+
+```csharp
+TextField(string name, string value = "")
+```
+
+- `name`: The field's name in the form.
+- `value`: The text in it from the start.
+
+### Properties
+
+#### `FontSize`
+
+```csharp
+double FontSize { get; init; }
+```
+
+The size of the text typed in it, in points; 10 by default, and 0 sizes the text to the field.
+
+#### `Height`
+
+```csharp
+double Height { get; init; }
+```
+
+The height of the field without its label, in points; by default what its lines need.
+
+#### `Lines`
+
+```csharp
+int Lines { get; init; }
+```
+
+How many lines the field shows; with more than one (the default) the reader can also type several and long lines wrap.
+
+#### `MaxLength`
+
+```csharp
+int MaxLength { get; init; }
+```
+
+The most characters it takes; 0 (the default) for no limit.
+
+#### `Value`
+
+```csharp
+string Value { get; }
+```
+
+The text in the field from the start.
+
 ## TextPosition enum
 
 ```csharp
@@ -3444,7 +3868,7 @@ public sealed record TextStyle
 
 How text looks: the font family, size in points, weight, slant, colour and line height (a multiple of the size).
 
-[All types](#types) · Members: [`Bold`](#bold-1), [`Family`](#family), [`Font`](#font), [`Ink`](#ink), [`InkColor`](#inkcolor), [`Italic`](#italic-1), [`Kerning`](#kerning), [`Ligatures`](#ligatures), [`LineAdvance`](#lineadvance), [`LineHeight`](#lineheight), [`Position`](#position-1), [`Size`](#size), [`Strikethrough`](#strikethrough), [`Underline`](#underline)
+[All types](#types) · Members: [`Bold`](#bold-1), [`Family`](#family), [`Font`](#font), [`Ink`](#ink), [`InkColor`](#inkcolor), [`Italic`](#italic-1), [`Kerning`](#kerning), [`Ligatures`](#ligatures), [`LineAdvance`](#lineadvance), [`LineHeight`](#lineheight), [`Position`](#position-1), [`Size`](#size-2), [`Strikethrough`](#strikethrough), [`Underline`](#underline)
 
 ### Constructors
 

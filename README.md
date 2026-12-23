@@ -447,7 +447,12 @@ doc.Form.SetValue("delivery", "courier");          // a radio group, by the butt
 doc.Form.SetValue("country", "Norge");             // a combo or list box, by the option
 doc.Form.SetValues("extras", ["Gift wrap", "Insurance"]);   // a list box that takes several
 
-// Or create fields.
+// Or create fields, in the layout with their labels ...
+var contact = new Row { Spacing = 12 }
+    .Add(Len.Star(), new TextField("name") { Label = new TextBlock("Name", body) })
+    .Add(Len.Auto(), new CheckBoxField("member") { Label = new TextBlock("I am a member", body) });
+
+// ... or at exact points of a page.
 PdfPage page = doc.AddPage();
 page.AddTextField("email", x: 50, y: 100, width: 200, height: 18);
 page.AddCheckBox("newsletter", x: 50, y: 130, size: 12);

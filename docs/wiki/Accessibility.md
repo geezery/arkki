@@ -79,6 +79,7 @@ screen reader.
 | `TextSpan` with a `Link` | A link, which says its text | `LinkDescription`, when the text says little by itself ("here") |
 | `ListBlock` | A list of items with their labels, nested as drawn | |
 | `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows |
+| `TextField` and the other form fields | One paragraph with its label | `Label` or `Description`; a group of radio buttons always a `Description` |
 | `ImageBox`, `BarcodeBox` | A figure | `Alt`, a description, or `Decorative` when it tells nothing |
 | `Column`, `Row`, `Box`, the keep-together wrappers | Nothing of their own; their children follow in order | |
 | Rules, borders, backgrounds, stripes, tab leaders | Decoration | |
@@ -154,6 +155,9 @@ In a document that is not tagged the tags do nothing, so one drawing routine
 serves both.
 
 ## Form fields
+
+The [fields of the layout](Forms#fields-in-the-layout) are tagged with their labels,
+and the label is what a screen reader says. For a field placed by hand:
 
 A field made while a tag is open belongs to that tag, so a label and its field
 can be one paragraph. Any other field is read after the page's content, in the

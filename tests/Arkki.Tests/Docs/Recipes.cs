@@ -26,6 +26,7 @@ internal static partial class Recipes
         LayoutDiagnose();
         RunDiagnosticsRecipes();
         FontsCoverage();
+        FormsInLayout();
         FormsFieldFont();
         TemplatesTheme();
         TemplatesJsonData();
@@ -219,6 +220,26 @@ internal static partial class Recipes
         foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
         #endregion
         Check("recipe fonts-coverage: Liberation Sans has Turkish letters", missing.Count == 0 && coverage.IsComplete);
+    }
+
+    private static void FormsInLayout()
+    {
+        var (doc, _, body) = Given();
+        #region forms-layout
+        TextStyle small = body with { Size = 8, Bold = true };
+        var form = new Column(
+            new TextField("customer.name") { Label = new TextBlock("Name", small) },
+            new ComboBoxField("country", ["Finland", "Sweden"]) { Label = new TextBlock("Country", small) },
+            new TextField("notes") { Label = new TextBlock("Notes", small), Lines = 4, MaxLength = 400 },
+            // The buttons of a group share one description: what is asked, not what each button says.
+            new RadioButtonField("plan", "basic") { Label = new TextBlock("Basic", body), Description = "Plan" },
+            new RadioButtonField("plan", "pro") { Label = new TextBlock("Pro", body) },
+            new CheckBoxField("terms") { Label = new TextBlock("I accept the terms of delivery", body) },
+            new SignatureField("buyer") { Label = new TextBlock("Signature", small) })
+        { Spacing = 8 };
+        new FlowDocument { Content = form }.RenderTo(doc);
+        #endregion
+        Equal("recipe forms-layout makes the fields", 6, PdfReader.Open(doc.ToArray()).GetFormFields().Count);
     }
 
     private static void FormsFieldFont()

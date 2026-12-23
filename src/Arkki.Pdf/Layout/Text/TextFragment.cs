@@ -20,6 +20,9 @@ internal sealed class TextFragment : Fragment
     /// <summary>What this part has in common with the paragraph's parts on other pages; null for a whole paragraph.</summary>
     public object? Identity { get; init; }
 
+    /// <summary>True for the label of a form field: its text belongs to the paragraph that is open and holds the field too.</summary>
+    public bool JoinsParagraph { get; set; }
+
     internal override void Walk(LayoutWalk walk, double x, double y)
     {
         walk.Add(this, x, y, Width, Height);
@@ -123,7 +126,8 @@ internal sealed class TextFragment : Fragment
     /// <summary>Opens the paragraph's element, or null when what is drawn takes no tags. A paragraph with no text has none.</summary>
     private StructureElement? EnterParagraph(PdfCanvas canvas)
     {
-        if (canvas.Enter(_block.HeadingLevel is { } level ? $"H{level}" : "P", Identity) is not { } element) return null;
+        StructureElement? joined = JoinsParagraph && canvas.TakesTags ? canvas.OpenElement : null;
+        if ((joined is null ? canvas.Enter(_block.HeadingLevel is { } level ? $"H{level}" : "P", Identity) : canvas.Enter(joined)) is not { } element) return null;
         element.Language = _block.Language;
         if (_block.HeadingLevel is not null) element.Name = _block.Text;
         return element;

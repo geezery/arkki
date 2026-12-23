@@ -12,6 +12,9 @@ project uses [semantic versioning](https://semver.org/).
   40 rows is then 19 kB and not 46, and one of 5 000 rows 0.6 MB and not 3.9. Works with PDF/A, PDF/UA, encryption,
   forms and signatures. False by default: a document that does not ask for it is written byte for byte as before.
 
+- Form fields as elements of the layout: `TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`,
+  `ListBoxField` and `SignatureField`. They stand in columns, rows, boxes and table cells like any other element, stay
+  with their `Label` at a page break, and in a tagged document the label is read with the field and describes it.
 - `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
   drawn by hand, and returns the height it took.
 - `PdfCanvas.Tag(tag, draw)` and `Tag(tag, alt, draw)`: what a piece of code draws is one paragraph, heading or described

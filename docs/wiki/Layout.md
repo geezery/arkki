@@ -13,6 +13,7 @@ out over as many pages as it needs. Sizes are in points (1/72 inch);
 [Rows, columns and boxes](#rows-columns-and-boxes) ·
 [Keeping things together, and breaking pages](#keeping-things-together-and-breaking-pages) ·
 [Images and barcodes in the flow](#images-and-barcodes-in-the-flow) ·
+[Form fields in the flow](#form-fields-in-the-flow) ·
 [When you need exact positions: the canvas](#when-you-need-exact-positions-the-canvas) ·
 [How fast is it](#how-fast-is-it)
 
@@ -554,6 +555,19 @@ var content = new Column(
 An `ImageBox` shows the whole picture by default; `Fit = ImageFit.Cover`
 fills its box and cuts off the overflow, and `Crop` cuts the sides away
 first. More in [[Fonts Images Barcodes]].
+
+## Form fields in the flow
+
+`TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`, `ListBoxField`
+and `SignatureField` are elements too, each with its `Label`:
+
+```csharp
+var contact = new Row { Spacing = 12 }
+    .Add(Len.Star(), new TextField("name") { Label = new TextBlock("Name", body) })
+    .Add(Len.Star(), new TextField("phone") { Label = new TextBlock("Phone", body) });
+```
+
+More in [[Forms]].
 
 ## When you need exact positions: the canvas
 

@@ -79,6 +79,7 @@ internal sealed record BreakNote(PageBreakKind Kind, Element Container, int Inde
         KeepWithNext k => $"kept with the next: {Describe(k.Child)}",
         ImageBox => "image",
         BarcodeBox => "barcode",
+        FieldElement f => $"field \"{f.Name}\"",
         ListBlock l => $"list of {l.Items.Count} items",
         ListBlock.Item i => Describe(i.Body),
         DecimalCell d => Describe(d.Original),

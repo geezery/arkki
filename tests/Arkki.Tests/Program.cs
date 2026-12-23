@@ -75,6 +75,7 @@ KeepAndSpaceTests.Run();
 DocumentGapTests.Run();
 ColumnTests.Run();
 DrawOnTests.Run();
+FieldElementTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();

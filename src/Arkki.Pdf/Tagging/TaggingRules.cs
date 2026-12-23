@@ -61,7 +61,7 @@ internal static class TaggingRules
         {
             foreach (FieldAnnotation field in page.Annotations.OfType<FieldAnnotation>())
             {
-                Refuse(string.IsNullOrWhiteSpace(field.Description), $"PDF/UA-1 needs a description of every form field: set Description on the field '{field.Name}'.");
+                Refuse(string.IsNullOrWhiteSpace(field.Description), $"PDF/UA-1 needs a description of every form field: set Description on the field '{field.Name}', or give a layout field a Label.");
                 if (field.ShownText is not { } shown) continue;
                 Refuse(doc.Form.FieldFont is null, $"PDF/UA-1 needs every font embedded, and the text of the field '{field.Name}' would be in Helvetica: set PdfForm.FieldFont.");
                 IReadOnlyList<Rune> missing = doc.Form.FieldFont!.MissingCharacters(string.Concat(shown));
