@@ -17,5 +17,5 @@ public sealed partial class PdfDocument
     /// log what a document needed, or to catch a missing character without making drawing throw
     /// (<see cref="ThrowOnMissingGlyph"/>). The form's <see cref="PdfForm.FieldFont"/> is not among them.
     /// </summary>
-    public IReadOnlyList<PdfFontUsage> FontUsage => [.. _fonts.Where(f => f.IsUsed || f.HasMissingGlyph).Select(f => new PdfFontUsage(f))];
+    public IReadOnlyList<PdfFontUsage> FontUsage => [.. _fonts.Where(f => f.IsUsed || f.HasMissingGlyph).Select(f => new PdfFontUsage(f, SubsetsCff))];
 }

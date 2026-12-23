@@ -1410,7 +1410,7 @@ The number of glyphs the font program embedded in the file will hold: a TrueType
 bool IsSubset { get; }
 ```
 
-True for a font with TrueType outlines, of which only the drawn glyphs are embedded. False for every font with CFF outlines, also when [`PdfDocument.SubsetCffFonts`](#subsetcfffonts) or PDF/A makes it a subset.
+True when only the drawn glyphs are embedded, false when the whole font is. A font with TrueType outlines is always a subset. One with CFF outlines is when [`PdfDocument.SubsetCffFonts`](#subsetcfffonts) or PDF/A asks for it, as the document was set when this report was made, and when its character ids are not its glyph numbers.
 
 #### `MissingCharacters`
 

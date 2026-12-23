@@ -5,14 +5,19 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `PdfFontUsage.IsSubset` was false for every font with CFF outlines. It now says what the file holds: true when
+  `PdfDocument.SubsetCffFonts` or PDF/A makes the font a subset, and for a font that is always embedded as one because
+  its character ids are not its glyph numbers.
+
 ### Documentation
 
 - The whole wiki read against the code and corrected: wrong and missing statements, examples that left a name
   undefined, code lines that ran out of the page, contents lists on the long pages, and links the wiki did not show.
 - The API reference links every type and member it mentions, gives each member a heading, shows the text of inherited
   members, and writes `this`, `required`, `abstract`, tuple names, constants and flag values in the signatures.
-- XML comments say which exceptions, defaults and units they left out. `PdfFontUsage.IsSubset` says that it is false for
-  every font with CFF outlines, also one embedded as a subset.
+- XML comments say which exceptions, defaults and units they left out.
 
 ## [1.3.0] - 2026-12-23
 

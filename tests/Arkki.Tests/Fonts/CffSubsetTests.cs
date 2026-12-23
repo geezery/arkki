@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
 using Arkki.Pdf;
@@ -26,6 +27,7 @@ internal static class CffSubsetTests
         OutlinesAreKept();
         SameAsWhole();
         IdsThatAreNotGlyphNumbers();
+        UsageSaysWhatIsEmbedded();
         FieldFont();
         Damaged();
     }
@@ -168,6 +170,32 @@ internal static class CffSubsetTests
         // 日本語 is drawn between x = 82 and 142; the space it once was is white.
         if (External.Render(pdf, 72) is { } px)
             Check("the Japanese characters are drawn", Enumerable.Range(20, 25).Sum(y => Enumerable.Range(84, 50).Count(x => px.Rgb[(y * px.Width + x) * 3] < 128)) > 100);
+    }
+
+    private static void UsageSaysWhatIsEmbedded()
+    {
+        TrueTypeFont name = TrueTypeFont.Load(NameKeyedFile), cid = TrueTypeFont.Load(CidKeyedFile);
+        // A table that cannot be read cannot be subset: the font is embedded whole although a subset is asked for.
+        byte[] broken = (byte[])NameKeyedFile.Clone();
+        int at = Encoding.Latin1.GetString(broken, 0, 400).IndexOf("CFF ", StringComparison.Ordinal);
+        broken.AsSpan(BinaryPrimitives.ReadInt32BigEndian(broken.AsSpan(at + 8)), 64).Fill(0xFF);
+
+        foreach (var (what, face, text, set, expected) in new (string, TrueTypeFont, string, Action<PdfDocument>, bool)[]
+        {
+            ("a CFF font", name, Latin, _ => { }, false),
+            ("a CFF font with SubsetCffFonts", name, Latin, d => d.SubsetCffFonts = true, true),
+            ("a CFF font in PDF/A", name, Latin, d => d.PdfA = PdfAProfile.A2b, true),
+            ("a CFF font whose ids are not its glyph numbers", cid, Japanese, _ => { }, true),
+            ("a CFF font that cannot be subset", TrueTypeFont.Load(broken), Latin, d => d.SubsetCffFonts = true, false),
+        })
+        {
+            var doc = new PdfDocument { Info = { CreationDate = TestData.Date, Title = "Usage" } };
+            set(doc);
+            doc.AddPage(300, 60).Canvas.Text(doc.AddFont(face), 20, 20, 40, text);
+            bool before = doc.FontUsage[0].IsSubset;
+            bool embedded = Embedded(doc.ToArray()).Subtype == "CIDFontType0C";
+            Check($"{what}: IsSubset is {expected}, and so is the file", before == expected && embedded == expected && doc.FontUsage[0].IsSubset == expected, $"before {before}, file {embedded}");
+        }
     }
 
     private static void FieldFont()
