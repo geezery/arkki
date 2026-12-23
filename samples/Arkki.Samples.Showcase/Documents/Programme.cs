@@ -81,7 +81,7 @@ internal static class Programme
                             c.SetFillColor(color);
                             c.FillEllipse(x, y + 2, 12, 12);
                             c.SetFillColor(Ink);
-                            c.Say(type.Sans.Regular, 10, x + 17, y + 11.5, theme);
+                            c.Text(type.Sans.Regular, 10, x + 17, y + 11.5, theme, PdfTag.P);
                             x += 17 + type.Sans.Regular.Width(theme, 10) + 20;
                         }
                     }))

@@ -62,17 +62,19 @@ internal static partial class Recipes
         PdfCanvas canvas = doc.AddPage().Canvas;
         canvas.Line(50, 60, 300, 60);                        // decoration
 
-        canvas.BeginTag(PdfTag.P);
-        canvas.Text(font, 7, 50, 70, "Amount ");             // the label and the value are one paragraph
-        canvas.Text(font, 10, 50, 82, "126,00 €");
-        canvas.EndTag();
-
-        canvas.BeginTag(PdfTag.Figure, "Share paid: three quarters");
-        canvas.FillRect(50, 100, 150, 10);
-        canvas.StrokeRect(50, 100, 200, 10);
-        canvas.EndTag();
+        canvas.Text(font, 16, 50, 50, "Invoice 1187", PdfTag.H1);
+        canvas.Tag(PdfTag.P, () =>                           // the label and the value are one paragraph
+        {
+            canvas.Text(font, 7, 50, 70, "Amount ");
+            canvas.Text(font, 10, 50, 82, "126,00 €");
+        });
+        canvas.Tag(PdfTag.Figure, "Share paid: three quarters", () =>
+        {
+            canvas.FillRect(50, 100, 150, 10);
+            canvas.StrokeRect(50, 100, 200, 10);
+        });
         #endregion
-        Equal("recipe accessibility-canvas", "P'Amount 126,00 €' Figure''[Alt Share paid: three quarters]", Structure("accessibility-canvas", doc));
+        Equal("recipe accessibility-canvas", "H1'Invoice 1187' P'Amount 126,00 €' Figure''[Alt Share paid: three quarters]", Structure("accessibility-canvas", doc));
     }
 
     private static void AccessibilityForm()
@@ -84,10 +86,11 @@ internal static partial class Recipes
         doc.Form.FieldFont = regular;                        // PDF/UA needs every font embedded
         PdfPage page = doc.AddPage();
 
-        page.Canvas.BeginTag(PdfTag.P);
-        page.Canvas.Text(font, 10, 50, 96, "Email");
-        page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
-        page.Canvas.EndTag();
+        page.Canvas.Tag(PdfTag.P, () =>
+        {
+            page.Canvas.Text(font, 10, 50, 96, "Email");
+            page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
+        });
         #endregion
         Equal("recipe accessibility-form", "P'Email'(Form@Widget)", Structure("accessibility-form", doc));
     }

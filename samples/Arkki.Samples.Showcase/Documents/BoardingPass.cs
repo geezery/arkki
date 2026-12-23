@@ -33,9 +33,9 @@ internal static class BoardingPass
         c.SetFillColor(sun);
         c.FillPolygon((30, 42), (44, 24), (49, 24), (43, 36), (54, 34), (57, 30), (60, 30), (58, 38), (42, 42));
         c.SetFillColor(Color.White);
-        c.Say(type.Sans.Bold, 14, 70, 39, "AURORA AIR", PdfTag.H1);
-        c.SayRight(type.Sans.Regular, 9, stub - 18, 38, "BOARDING PASS  \u00B7  ECONOMY");
-        c.Say(type.Sans.Bold, 11, stub + 16, 38, "AK 417");
+        c.Text(type.Sans.Bold, 14, 70, 39, "AURORA AIR", PdfTag.H1);
+        c.TextRight(type.Sans.Regular, 9, stub - 18, 38, "BOARDING PASS  \u00B7  ECONOMY", PdfTag.P);
+        c.Text(type.Sans.Bold, 11, stub + 16, 38, "AK 417", PdfTag.P);
 
         void Field(double x, double y, string label, string value, double size = 12, Color? ink = null)
         {
@@ -48,12 +48,12 @@ internal static class BoardingPass
         }
         // Where from and where to, with the route between them.
         c.SetFillColor(night);
-        c.Say(type.Sans.Bold, 38, 30, 104, "HEL");
+        c.Text(type.Sans.Bold, 38, 30, 104, "HEL", PdfTag.P);
         double to = stub - 18 - type.Sans.Bold.Width("LIS", 38);
-        c.Say(type.Sans.Bold, 38, to, 104, "LIS");
+        c.Text(type.Sans.Bold, 38, to, 104, "LIS", PdfTag.P);
         c.SetFillColor(grey);
-        c.Say(type.Sans.Regular, 8.5, 31, 118, "Helsinki, 07:35");
-        c.SayRight(type.Sans.Regular, 8.5, stub - 18, 118, "Lisbon, 10:20");
+        c.Text(type.Sans.Regular, 8.5, 31, 118, "Helsinki, 07:35", PdfTag.P);
+        c.TextRight(type.Sans.Regular, 8.5, stub - 18, 118, "Lisbon, 10:20", PdfTag.P);
         double from = 30 + type.Sans.Bold.Width("HEL", 38) + 14, end = to - 14, middle = (from + end) / 2;
         c.SetStrokeColor(sun);
         c.SetLineWidth(1.6);
@@ -91,13 +91,13 @@ internal static class BoardingPass
         c.FillEllipse(stub - 8, h - 20, 16, 16);
         BarcodeMatrix code = new Pdf417 { Columns = 4, ErrorCorrectionLevel = 3 }.Encode("M1VIRTANEN/AINO       EX7KQ2P HELLISAK 0417 073Y014A0028 100");
         c.SetFillColor(Color.Black);
-        c.ShowCode(code, stub + 10, 62, 128, 62, "Boarding code, read at the gate");
+        c.Tag(PdfTag.Figure, "Boarding code, read at the gate", () => c.Barcode(code, stub + 10, 62, 128, 62));
         Field(stub + 16, 140, "PASSENGER", "VIRTANEN / A", 10);
         Field(stub + 16, 168, "SEAT", "14A", 15);
         Field(stub + 66, 168, "GATE", "28", 15);
         c.SetFillColor(grey);
-        c.Say(type.Sans.Regular, 6.5, stub + 16, h - 26, "HEL \u2192 LIS   14 MAR   07:35");
-        c.Read(PdfTag.P, () => c.TextRotated(type.Mono.Regular, 6, w - 18, h - 30, 90, "ETKT 105 2417 339 028"));
+        c.Text(type.Sans.Regular, 6.5, stub + 16, h - 26, "HEL \u2192 LIS   14 MAR   07:35", PdfTag.P);
+        c.Tag(PdfTag.P, () => c.TextRotated(type.Mono.Regular, 6, w - 18, h - 30, 90, "ETKT 105 2417 339 028"));
     }
 
     private static void Ticket(PdfCanvas c, Typeset type)
@@ -117,15 +117,15 @@ internal static class BoardingPass
         }
         c.Restore();
         c.SetFillColor(gold);
-        c.Say(type.Sans.Bold, 8.5, 30, 38, "SIBELIUS HALL  \u00B7  LAHTI SYMPHONY ORCHESTRA");
+        c.Text(type.Sans.Bold, 8.5, 30, 38, "SIBELIUS HALL  \u00B7  LAHTI SYMPHONY ORCHESTRA", PdfTag.P);
         c.SetFillColor(Color.White);
-        c.Say(type.Display.Regular, 40, 29, 88, "The Firebird", PdfTag.H1);
-        c.Say(type.Serif.Italic!, 13, 31, 110, "Stravinsky, Saariaho and Rautavaara");
+        c.Text(type.Display.Regular, 40, 29, 88, "The Firebird", PdfTag.H1);
+        c.Text(type.Serif.Italic!, 13, 31, 110, "Stravinsky, Saariaho and Rautavaara", PdfTag.P);
         c.SetStrokeColor(gold);
         c.SetLineWidth(0.8);
         c.Line(31, 126, 200, 126);
-        c.Say(type.Sans.Bold, 13, 31, 150, "Saturday 20 March 2027");
-        c.Say(type.Sans.Regular, 10, 31, 165, "Doors 18:00, concert 19:00. No admittance during the music.");
+        c.Text(type.Sans.Bold, 13, 31, 150, "Saturday 20 March 2027", PdfTag.P);
+        c.Text(type.Sans.Regular, 10, 31, 165, "Doors 18:00, concert 19:00. No admittance during the music.", PdfTag.P);
         foreach (var (x, label, value) in new[] { (31.0, "BLOCK", "B"), (91.0, "ROW", "7"), (151.0, "SEAT", "21"), (211.0, "PRICE", "\u20AC48.00") })
         {
             c.SetStrokeColor(gold);
@@ -142,13 +142,13 @@ internal static class BoardingPass
         c.SetFillColor(rose);
         for (double y = 6; y < h; y += 12) c.FillEllipse(stub - 3, y - 3, 6, 6);
         c.SetFillColor(Color.Black);
-        c.ShowCode(new QrCode(QrErrorCorrection.Q).Encode("https://tickets.example/v/8F3K-22MD-917Q"), stub + 27, 22, 96, 96, "QR code of the ticket, read at the door");
-        c.SayCentered(type.Mono.Regular, 8, stub + 75, 134, "8F3K-22MD-917Q");
+        c.Tag(PdfTag.Figure, "QR code of the ticket, read at the door", () => c.Barcode(new QrCode(QrErrorCorrection.Q).Encode("https://tickets.example/v/8F3K-22MD-917Q"), stub + 27, 22, 96, 96));
+        c.TextCentered(type.Mono.Regular, 8, stub + 75, 134, "8F3K-22MD-917Q", PdfTag.P);
         c.SetFillColor(plum);
-        c.SayCentered(type.Display.Regular, 15, stub + 75, 160, "The Firebird");
-        c.SayCentered(type.Sans.Regular, 8, stub + 75, 174, "20.3.2027 19:00");
-        c.SayCentered(type.Sans.Bold, 10, stub + 75, 190, "B  \u00B7  7  \u00B7  21");
+        c.TextCentered(type.Display.Regular, 15, stub + 75, 160, "The Firebird", PdfTag.P);
+        c.TextCentered(type.Sans.Regular, 8, stub + 75, 174, "20.3.2027 19:00", PdfTag.P);
+        c.TextCentered(type.Sans.Bold, 10, stub + 75, 190, "B  \u00B7  7  \u00B7  21", PdfTag.P);
         c.SetFillColor(Color.Black);
-        c.ShowCode(new DataMatrix().Encode("8F3K22MD917Q"), stub + 58, 198, 34, 34, "Data Matrix code of the cloakroom");
+        c.Tag(PdfTag.Figure, "Data Matrix code of the cloakroom", () => c.Barcode(new DataMatrix().Encode("8F3K22MD917Q"), stub + 58, 198, 34, 34));
     }
 }

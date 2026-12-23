@@ -146,6 +146,33 @@ left.
 **The page number and the page count** are `{{page}}` and `{{pages}}`, known in
 the header and the footer only. The data cannot use those two names.
 
+### Data from JSON
+
+When the data is JSON already, `TemplateData.Parse` reads it and there is nothing
+to copy by hand:
+
+<!-- snippet: templates-json-data -->
+```csharp
+TemplateData data = TemplateData.Parse("""
+    {
+      "number": "1187",
+      "customer": { "name": "Maija", "city": "Turku" },
+      "paid": false,
+      "lines": [ { "name": "Machining", "amount": "258,00" }, { "name": "Freight", "amount": "12,00" } ]
+    }
+    """);
+data.Set("today", "23.12.2026");                               // code can add to it
+```
+
+The keys are the names. An object inside an object gives its values under names
+with a point, `{{customer.name}}`; the object has no value of its own, so `"when"`
+and `"repeat"` do not know the name `customer`. A list of objects is for
+`"repeat"`. A number prints as it is written in the JSON, so send amounts and
+dates as finished texts. `null` and `false` are empty texts and `true` is a text,
+so `"when"` works with a yes or no. Anything else, such as a list of plain texts
+or the same name twice, is an `InvalidDataException` that says where. The size of
+the data has no limit here: set one where you receive it.
+
 ### Carried forward and brought forward
 
 A table that runs over pages can show a row at the bottom of each page's part,

@@ -40,16 +40,15 @@ internal static class ApplicationForm
         // The label, and under it a box with the field in it: one paragraph to a screen reader.
         Element Field(string text, double height, string description, Func<PdfPage, double, double, double, PdfFormField> make) => new Custom(height + 16, (c, x, y, w) =>
         {
-            c.BeginTag(PdfTag.P);
             c.SetFillColor(Ink);
-            c.Text(type.Sans.Bold, 8.5, x, y + 9, text);
-            // The field draws its border; the white under it is decoration.
-            c.BeginArtifact();
-            c.SetFillColor(Color.White);
-            c.FillRect(x, y + 14, w, height);
-            c.EndArtifact();
-            make(c.Page, x, y + 14, w).Description = description;
-            c.EndTag();
+            c.Tag(PdfTag.P, () =>
+            {
+                c.Text(type.Sans.Bold, 8.5, x, y + 9, text);
+                c.SetFillColor(Color.White);
+                // The field draws its border; the white under it is decoration.
+                c.Artifact(() => c.FillRect(x, y + 14, w, height));
+                make(c.Page, x, y + 14, w).Description = description;
+            });
         });
         Element Mark(string text, string description, Func<PdfPage, double, double, PdfFormField> make) => new Custom(17, (c, x, y, _) =>
         {

@@ -28,39 +28,39 @@ internal static class ShippingLabels
         c.SetFillColor(Color.Black);
         c.FillRect(m, m, w - 2 * m, 46);
         c.SetFillColor(Color.White);
-        c.Say(f.Bold, 30, m + 10, m + 34, "EXPRESS", PdfTag.H1);
-        c.SayRight(f.Bold, 13, r - 10, m + 21, "NEXT DAY");
-        c.SayRight(f.Regular, 11, r - 10, m + 36, "before 12:00");
+        c.Text(f.Bold, 30, m + 10, m + 34, "EXPRESS", PdfTag.H1);
+        c.TextRight(f.Bold, 13, r - 10, m + 21, "NEXT DAY", PdfTag.P);
+        c.TextRight(f.Regular, 11, r - 10, m + 36, "before 12:00", PdfTag.P);
         c.SetFillColor(Color.Black);
-        c.Say(f.Regular, 7.5, m, 74, "FROM");
-        c.Say(f.Regular, 9, m + 34, 74, "Pohjola Logistics, Varastokatu 8, 33100 Tampere, FI");
+        c.Text(f.Regular, 7.5, m, 74, "FROM", PdfTag.P);
+        c.Text(f.Regular, 9, m + 34, 74, "Pohjola Logistics, Varastokatu 8, 33100 Tampere, FI", PdfTag.P);
         c.SetLineWidth(1.2);
         c.Line(m, 82, r, 82);
-        c.Say(f.Regular, 7.5, m, 97, "TO");
-        c.Say(f.Bold, 15, m + 34, 100, "Lindqvist Cykel AB");
-        c.Say(f.Regular, 13, m + 34, 117, "Åke Lindqvist, +46 70 555 0143");
-        c.Say(f.Regular, 13, m + 34, 133, "Storgatan 41 B");
-        c.Say(f.Bold, 20, m + 34, 156, "SE-903 26  UMEÅ");
+        c.Text(f.Regular, 7.5, m, 97, "TO", PdfTag.P);
+        c.Text(f.Bold, 15, m + 34, 100, "Lindqvist Cykel AB", PdfTag.P);
+        c.Text(f.Regular, 13, m + 34, 117, "Åke Lindqvist, +46 70 555 0143", PdfTag.P);
+        c.Text(f.Regular, 13, m + 34, 133, "Storgatan 41 B", PdfTag.P);
+        c.Text(f.Bold, 20, m + 34, 156, "SE-903 26  UMEÅ", PdfTag.P);
         c.Line(m, 168, r, 168);
         // The routing code is read by people from across the hall.
-        c.Say(f.Bold, 52, m, 217, "UME 903");
+        c.Text(f.Bold, 52, m, 217, "UME 903", PdfTag.P);
         c.FillRoundedRect(r - 62, 178, 62, 42, 5);
         c.SetFillColor(Color.White);
-        c.SayCentered(f.Bold, 26, r - 31, 208, $"{number}/{of}");
+        c.TextCentered(f.Bold, 26, r - 31, 208, $"{number}/{of}", PdfTag.P);
         c.SetFillColor(Color.Black);
         c.Line(m, 228, r, 228);
         foreach (var (x, label, value) in new[] { (m, "WEIGHT", number == 1 ? "12.4 kg" : "7.9 kg"), (m + 70, "SIZE", "60 x 40 x 32"), (m + 150, "ORDER", "70418"), (m + 206, "DATE", "01.03.27") })
         {
-            c.SayBoth(() => c.Text(f.Regular, 6.5, x, 238, label + " "), () => c.Text(f.Bold, 10.5, x, 251, value));
+            c.Tag(PdfTag.P, () => { c.Text(f.Regular, 6.5, x, 238, label + " "); c.Text(f.Bold, 10.5, x, 251, value); });
         }
         c.Line(m, 259, r, 259);
         string serial = $"3643012345678900{number}";
         string code = $"00{serial}{CheckDigit(serial)}";
-        c.ShowCode(new Code128().Encode(code), m + 10, 272, w - 2 * m - 20, 86, $"Parcel code {code}");
-        c.SayCentered(type.Mono.Regular, 11, w / 2, 372, $"(00) {code[2..]}");
-        c.ShowCode(new DataMatrix().Encode($"FI70418-{number}-SE90326"), m, 382, 34, 34, "Sorting code");
-        c.Say(f.Regular, 7.5, m + 42, 394, "Leave with a neighbour: no.  Signature: yes.");
-        c.Say(f.Regular, 7.5, m + 42, 404, "Contains no dangerous goods. Keep dry.");
+        c.Tag(PdfTag.Figure, $"Parcel code {code}", () => c.Barcode(new Code128().Encode(code), m + 10, 272, w - 2 * m - 20, 86));
+        c.TextCentered(type.Mono.Regular, 11, w / 2, 372, $"(00) {code[2..]}", PdfTag.P);
+        c.Tag(PdfTag.Figure, "Sorting code", () => c.Barcode(new DataMatrix().Encode($"FI70418-{number}-SE90326"), m, 382, 34, 34));
+        c.Text(f.Regular, 7.5, m + 42, 394, "Leave with a neighbour: no.  Signature: yes.", PdfTag.P);
+        c.Text(f.Regular, 7.5, m + 42, 404, "Contains no dangerous goods. Keep dry.", PdfTag.P);
     }
 
     /// <summary>The check digit of a GS1 number: every other digit counts three times, starting from the last.</summary>
@@ -77,11 +77,11 @@ internal static class ShippingLabels
         FontFamily f = type.Condensed;
         c.SetLineWidth(1.6);
         c.StrokeRoundedRect(m, m, w - 2 * m, c.Page.Height - 2 * m, 8);
-        c.Say(f.Bold, 24, m + 12, 46, "Oat drink, barista", PdfTag.H1);
-        c.Say(f.Regular, 12, m + 12, 63, "12 x 1 l, 60 cases on a EUR pallet");
+        c.Text(f.Bold, 24, m + 12, 46, "Oat drink, barista", PdfTag.H1);
+        c.Text(f.Regular, 12, m + 12, 63, "12 x 1 l, 60 cases on a EUR pallet", PdfTag.P);
         void Field(double x, double y, string label, string value)
         {
-            c.SayBoth(() => c.Text(f.Regular, 7, x, y, label + " "), () => c.Text(f.Bold, 14, x, y + 16, value));
+            c.Tag(PdfTag.P, () => { c.Text(f.Regular, 7, x, y, label + " "); c.Text(f.Bold, 14, x, y + 16, value); });
         }
         Field(m + 12, 84, "GTIN", "16438200417303");
         Field(m + 12, 116, "BEST BEFORE", "30.11.2027");
@@ -89,10 +89,10 @@ internal static class ShippingLabels
         Field(m + 12, 148, "GROSS WEIGHT", "782 kg");
         Field(m + 92, 148, "STACK", "max. 2");
         // GS1 element strings: the product, the best before date and the lot in one symbol.
-        c.ShowCode(new DataMatrix { Gs1 = true }.Encode("(01)16438200417303(15)271130(10)L7061A"), r - 104, 76, 92, 92, "GS1 Data Matrix: GTIN 16438200417303, best before 30.11.2027, lot L7061A");
+        c.Tag(PdfTag.Figure, "GS1 Data Matrix: GTIN 16438200417303, best before 30.11.2027, lot L7061A", () => c.Barcode(new DataMatrix { Gs1 = true }.Encode("(01)16438200417303(15)271130(10)L7061A"), r - 104, 76, 92, 92));
         c.Line(m, 180, r, 180);
-        c.ShowCode(new Itf14().Encode("16438200417303"), m + 14, 194, w - 2 * m - 28, 96, "ITF-14 code of the carton");
-        c.SayCentered(type.Mono.Regular, 12, w / 2, 307, "1 64 38200 41730 3");
+        c.Tag(PdfTag.Figure, "ITF-14 code of the carton", () => c.Barcode(new Itf14().Encode("16438200417303"), m + 14, 194, w - 2 * m - 28, 96));
+        c.TextCentered(type.Mono.Regular, 12, w / 2, 307, "1 64 38200 41730 3", PdfTag.P);
         c.Line(m, 320, r, 320);
         // Handling marks: this way up, and a glass.
         c.BeginTag(PdfTag.Figure, "This way up. Fragile.");
@@ -116,8 +116,8 @@ internal static class ShippingLabels
         c.ClosePath();
         c.Fill();
         c.EndTag();
-        c.SayRight(f.Bold, 30, r - 14, 376, "D-14-3");
-        c.SayRight(f.Regular, 8, r - 14, 392, "WAREHOUSE PLACE");
+        c.TextRight(f.Bold, 30, r - 14, 376, "D-14-3", PdfTag.P);
+        c.TextRight(f.Regular, 8, r - 14, 392, "WAREHOUSE PLACE", PdfTag.P);
     }
 
     private static void Shelf(PdfCanvas c, Typeset type)
@@ -132,8 +132,8 @@ internal static class ShippingLabels
         {
             double y = tall * i;
             var item = shelf[i];
-            c.Say(f.Bold, 17, 14, y + 28, item.Name, PdfTag.H1);
-            c.Say(f.Regular, 10, 14, y + 42, item.Pack);
+            c.Text(f.Bold, 17, 14, y + 28, item.Name, PdfTag.H1);
+            c.Text(f.Regular, 10, 14, y + 42, item.Pack, PdfTag.P);
             string[] price = item.Price.Split('.');
             double cents = f.Bold.Width(price[1], 26);
             // Big whole euros, small cents and the sign are one price when they are read.
@@ -142,10 +142,10 @@ internal static class ShippingLabels
             c.TextRight(f.Bold, 26, w - 14, y + 78, price[1]);
             c.TextRight(f.Regular, 9, w - 14, y + 104, "\u20AC");
             c.EndTag();
-            c.SayRight(f.Regular, 9, w - 14, y + 122, item.Unit);
+            c.TextRight(f.Regular, 9, w - 14, y + 122, item.Unit, PdfTag.P);
             string ean = Ean13.WithCheckDigit(item.Ean);
-            c.ShowCode(new Ean13().Encode(ean), 10, y + 58, 108, 52, $"EAN code {ean}");
-            c.SayCentered(type.Mono.Regular, 8, 64, y + 121, ean);
+            c.Tag(PdfTag.Figure, $"EAN code {ean}", () => c.Barcode(new Ean13().Encode(ean), 10, y + 58, 108, 52));
+            c.TextCentered(type.Mono.Regular, 8, 64, y + 121, ean, PdfTag.P);
             if (i == 0) continue;
             c.SetLineWidth(0.5);
             c.SetDash(3, 3);

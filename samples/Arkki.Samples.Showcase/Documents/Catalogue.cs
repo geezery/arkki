@@ -136,9 +136,9 @@ internal static class Catalogue
         c.Graphic(art[1][1], 90, 360, 240, 360);
         c.Graphic(art[0][0], 370, 0, 170, 255);
         c.SetFillColor(Color.White);
-        c.Say(type.Display.Regular, 96, 44, 330, "Lumo", PdfTag.H1);
-        c.Say(type.Condensed.Regular, 15, 50, 60, "COLLECTION 2027");
-        c.SayRight(type.Condensed.Regular, 11, w - 46, h - 40, "Lamps for the dark half of the year");
+        c.Text(type.Display.Regular, 96, 44, 330, "Lumo", PdfTag.H1);
+        c.Text(type.Condensed.Regular, 15, 50, 60, "COLLECTION 2027", PdfTag.P);
+        c.TextRight(type.Condensed.Regular, 11, w - 46, h - 40, "Lamps for the dark half of the year", PdfTag.P);
     }
 
     private static void Contents(PdfPage page, Typeset type, PdfImage[] rooms, PdfGraphic[][] art, List<PdfPage> starts)
@@ -147,30 +147,30 @@ internal static class Catalogue
         c.SetFillColor(Bone);
         c.FillRect(0, 0, page.Width, page.Height);
         c.SetFillColor(Ink);
-        c.Say(type.Display.Regular, 40, 48, 104, "Three lamps", PdfTag.H1);
-        c.Say(type.Serif.Italic!, 13, 49, 128, "and every one of them can be repaired");
+        c.Text(type.Display.Regular, 40, 48, 104, "Three lamps", PdfTag.H1);
+        c.Text(type.Serif.Italic!, 13, 49, 128, "and every one of them can be repaired", PdfTag.P);
         for (int i = 0; i < Lamps.Length; i++)
         {
             double y = 168 + i * 178;
             c.Image(rooms[i], 48, y, 150, 150);
             c.Graphic(art[i][^1], 73, y, 100, 150);
             c.SetFillColor(Ink);
-            c.Say(type.Display.Regular, 28, 222, y + 42, Lamps[i].Name, PdfTag.H2);
+            c.Text(type.Display.Regular, 28, 222, y + 42, Lamps[i].Name, PdfTag.H2);
             c.SetFillColor(Muted);
-            c.Say(type.Condensed.Regular, 12, 223, y + 62, Lamps[i].Kind);
-            c.Say(type.Serif.Regular, 11, 223, y + 96, Lamps[i].Size);
-            c.Say(type.Serif.Regular, 11, 223, y + 113, Lamps[i].Light);
+            c.Text(type.Condensed.Regular, 12, 223, y + 62, Lamps[i].Kind, PdfTag.P);
+            c.Text(type.Serif.Regular, 11, 223, y + 96, Lamps[i].Size, PdfTag.P);
+            c.Text(type.Serif.Regular, 11, 223, y + 113, Lamps[i].Light, PdfTag.P);
             c.SetFillColor(Clay);
-            c.SayRight(type.Display.Regular, 28, page.Width - 48, y + 42, $"{PageNumber(starts[i])}");
+            c.TextRight(type.Display.Regular, 28, page.Width - 48, y + 42, $"{PageNumber(starts[i])}", PdfTag.P);
             c.SetStrokeColor(Line);
             c.Line(222, y + 150, page.Width - 48, y + 150);
             // The whole row is the link, not only the number.
             c.Link(48, y, page.Width - 96, 150, starts[i]);
         }
         c.SetFillColor(Ink);
-        c.Say(type.Display.Regular, 28, 222, 744, "Prices", PdfTag.H2);
+        c.Text(type.Display.Regular, 28, 222, 744, "Prices", PdfTag.H2);
         c.SetFillColor(Clay);
-        c.SayRight(type.Display.Regular, 28, page.Width - 48, 744, $"{PageNumber(starts[^1])}");
+        c.TextRight(type.Display.Regular, 28, page.Width - 48, 744, $"{PageNumber(starts[^1])}", PdfTag.P);
         c.Link(222, 716, page.Width - 270, 40, starts[^1]);
 
         // The contents are page 2 and each lamp has one page.

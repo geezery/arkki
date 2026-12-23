@@ -27,31 +27,31 @@ internal static class Certificate
         double w = page.Width, h = page.Height, middle = w / 2;
         Border(c, w, h);
         c.SetFillColor(Gold);
-        c.SayCentered(type.Sans.Bold, 11, middle, 98, "NORDIC ACADEMY OF CRAFT");
+        c.TextCentered(type.Sans.Bold, 11, middle, 98, "NORDIC ACADEMY OF CRAFT", PdfTag.P);
         c.SetFillColor(Ink);
-        c.SayCentered(type.Display.Regular, 58, middle, 164, "Diploma", PdfTag.H1);
-        c.SayCentered(type.Serif.Italic!, 15, middle, 202, "This is to certify that");
-        c.SayCentered(type.Display.Regular, 36, middle, 250, "Aino Virtanen");
+        c.TextCentered(type.Display.Regular, 58, middle, 164, "Diploma", PdfTag.H1);
+        c.TextCentered(type.Serif.Italic!, 15, middle, 202, "This is to certify that", PdfTag.P);
+        c.TextCentered(type.Display.Regular, 36, middle, 250, "Aino Virtanen", PdfTag.P);
         c.SetStrokeColor(Gold);
         c.SetLineWidth(0.8);
         c.Line(middle - 190, 264, middle + 190, 264);
-        c.SayCentered(type.Serif.Regular, 14, middle, 292, "has completed the three-year programme and passed with distinction");
-        c.SayCentered(type.Serif.Regular, 14, middle, 312, "the master's examination in");
-        c.SayCentered(type.Display.Regular, 24, middle, 348, "Violin Making and Restoration");
-        c.SayCentered(type.Serif.Regular, 12, middle, 378, "Ikaalinen, 1 March 2027");
-        c.Show("Seal of the Nordic Academy of Craft", () => Seal(c, type, middle, 452));
+        c.TextCentered(type.Serif.Regular, 14, middle, 292, "has completed the three-year programme and passed with distinction", PdfTag.P);
+        c.TextCentered(type.Serif.Regular, 14, middle, 312, "the master's examination in", PdfTag.P);
+        c.TextCentered(type.Display.Regular, 24, middle, 348, "Violin Making and Restoration", PdfTag.P);
+        c.TextCentered(type.Serif.Regular, 12, middle, 378, "Ikaalinen, 1 March 2027", PdfTag.P);
+        c.Tag(PdfTag.Figure, "Seal of the Nordic Academy of Craft", () => Seal(c, type, middle, 452));
         foreach (var (x, name, role) in new[] { (218.0, "Dr Elina Saarikko", "Rector"), (w - 218, "Tuomas Heikkilä", "Master of the workshop") })
         {
             c.SetStrokeColor(Ink);
             c.SetLineWidth(0.6);
             c.Line(x - 82, 476, x + 82, 476);
             c.SetFillColor(Ink);
-            c.SayCentered(type.Serif.Bold, 11, x, 490, name);
-            c.SayCentered(type.Serif.Italic!, 10, x, 503, role);
+            c.TextCentered(type.Serif.Bold, 11, x, 490, name, PdfTag.P);
+            c.TextCentered(type.Serif.Italic!, 10, x, 503, role, PdfTag.P);
         }
-        c.ShowCode(new QrCode(QrErrorCorrection.L).Encode("https://academy.example/verify/2027-0318"), 74, h - 118, 42, 42, "QR code: check this diploma at academy.example/verify/2027-0318");
-        c.Read(PdfTag.P, () => c.TextRotated(type.Mono.Regular, 6, 124, h - 78, 90, "2027-0318"));
-        if (toSign) c.Read(PdfTag.P, () => page.AddSignatureField("rector", 136, 432, 164, 42).Description = "Signature of the rector");
+        c.Tag(PdfTag.Figure, "QR code: check this diploma at academy.example/verify/2027-0318", () => c.Barcode(new QrCode(QrErrorCorrection.L).Encode("https://academy.example/verify/2027-0318"), 74, h - 118, 42, 42));
+        c.Tag(PdfTag.P, () => c.TextRotated(type.Mono.Regular, 6, 124, h - 78, 90, "2027-0318"));
+        if (toSign) c.Tag(PdfTag.P, () => page.AddSignatureField("rector", 136, 432, 164, 42).Description = "Signature of the rector");
         return doc.ToArray();
     }
 

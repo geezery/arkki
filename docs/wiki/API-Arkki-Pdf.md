@@ -497,7 +497,7 @@ public sealed class PdfCanvas
 
 Immediate-mode drawing surface for one page. The origin is the top-left corner of the page and y grows downwards; units are points. Every call appends PDF operators directly to the page's content stream, so there is no intermediate object model to allocate.
 
-[All types](#types) · Members: [`Page`](#page-1), [`Barcode`](#barcode), [`Bars`](#bars), [`BeginArtifact`](#beginartifact), [`BeginTag`](#begintag), [`ClipRect`](#cliprect), [`ClosePath`](#closepath), [`CurveTo`](#curveto), [`EndArtifact`](#endartifact), [`EndTag`](#endtag), [`Fill`](#fill), [`FillAndStroke`](#fillandstroke), [`FillEllipse`](#fillellipse), [`FillPolygon`](#fillpolygon), [`FillRect`](#fillrect), [`FillRoundedRect`](#fillroundedrect), [`Graphic`](#graphic), [`Image`](#image), [`Line`](#line), [`LineTo`](#lineto), [`Link`](#link), [`MoveTo`](#moveto), [`Restore`](#restore), [`Save`](#save), [`SetDash`](#setdash), [`SetFillColor`](#setfillcolor), [`SetLineCap`](#setlinecap), [`SetLineJoin`](#setlinejoin), [`SetLineWidth`](#setlinewidth), [`SetOpacity`](#setopacity), [`SetStrokeColor`](#setstrokecolor), [`Stroke`](#stroke), [`StrokeEllipse`](#strokeellipse), [`StrokePolygon`](#strokepolygon), [`StrokeRect`](#strokerect), [`StrokeRoundedRect`](#strokeroundedrect), [`Text`](#text), [`TextCentered`](#textcentered), [`TextRight`](#textright), [`TextRotated`](#textrotated)
+[All types](#types) · Members: [`Page`](#page-1), [`Artifact`](#artifact), [`Barcode`](#barcode), [`Bars`](#bars), [`BeginArtifact`](#beginartifact), [`BeginTag`](#begintag), [`ClipRect`](#cliprect), [`ClosePath`](#closepath), [`CurveTo`](#curveto), [`EndArtifact`](#endartifact), [`EndTag`](#endtag), [`Fill`](#fill), [`FillAndStroke`](#fillandstroke), [`FillEllipse`](#fillellipse), [`FillPolygon`](#fillpolygon), [`FillRect`](#fillrect), [`FillRoundedRect`](#fillroundedrect), [`Graphic`](#graphic), [`Image`](#image), [`Line`](#line), [`LineTo`](#lineto), [`Link`](#link), [`MoveTo`](#moveto), [`Restore`](#restore), [`Save`](#save), [`SetDash`](#setdash), [`SetFillColor`](#setfillcolor), [`SetLineCap`](#setlinecap), [`SetLineJoin`](#setlinejoin), [`SetLineWidth`](#setlinewidth), [`SetOpacity`](#setopacity), [`SetStrokeColor`](#setstrokecolor), [`Stroke`](#stroke), [`StrokeEllipse`](#strokeellipse), [`StrokePolygon`](#strokepolygon), [`StrokeRect`](#strokerect), [`StrokeRoundedRect`](#strokeroundedrect), [`Tag`](#tag), [`Text`](#text), [`TextCentered`](#textcentered), [`TextRight`](#textright), [`TextRotated`](#textrotated)
 
 ### Properties
 
@@ -510,6 +510,18 @@ PdfPage Page { get; }
 The page this canvas draws on.
 
 ### Methods
+
+#### `Artifact`
+
+```csharp
+void Artifact(Action draw)
+```
+
+Runs `draw` as decoration, which a screen reader passes over, also inside a tag. The same as [`PdfCanvas.BeginArtifact`](#beginartifact), the drawing and [`PdfCanvas.EndArtifact`](#endartifact).
+
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The drawing left a scope open.
 
 #### `Barcode`
 
@@ -820,6 +832,31 @@ void StrokeRoundedRect(double x, double y, double width, double height, double r
 
 Outlines a rectangle whose corners are rounded with the given radius; the radius is at most half the shorter side.
 
+#### `Tag`
+
+```csharp
+void Tag(PdfTag tag, Action draw)
+```
+
+Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
+
+- `tag`: What it is.
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+
+```csharp
+void Tag(PdfTag tag, string alt, Action draw)
+```
+
+Runs `draw` with a tag open around it that a screen reader says as `alt`: a picture, a chart or a barcode as a [`PdfTag.Figure`](#pdftag-enum), told in words.
+
+- `tag`: What it is.
+- `alt`: What a screen reader says instead of the content.
+- `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+
 #### `Text`
 
 ```csharp
@@ -829,12 +866,34 @@ void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text
 Draws text with its baseline starting at (x, y).
 
 ```csharp
+void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, PdfTag tag)
+```
+
+Draws text with its baseline starting at (x, y), as a `tag` of its own: a paragraph, a heading, a cell.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+
+```csharp
 void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor)
 ```
 
 Draws text starting at `x`, with the line `anchor` names at `y`.
 
 #### `TextCentered`
+
+```csharp
+void TextCentered(
+    PdfFont font,
+    double size,
+    double xCenter,
+    double y,
+    ReadOnlySpan<char> text,
+    PdfTag tag)
+```
+
+Draws text centred on `xCenter`, as a `tag` of its own.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
 
 ```csharp
 void TextCentered(
@@ -855,6 +914,20 @@ void TextCentered(PdfFont font, double size, double xCenter, double y, ReadOnlyS
 Draws text centred on `xCenter`, with its baseline at `y`.
 
 #### `TextRight`
+
+```csharp
+void TextRight(
+    PdfFont font,
+    double size,
+    double xRight,
+    double y,
+    ReadOnlySpan<char> text,
+    PdfTag tag)
+```
+
+Draws text aligned so that it ends at `xRight`, as a `tag` of its own.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
 
 ```csharp
 void TextRight(

@@ -14,7 +14,7 @@ namespace Arkki.Pdf.Layout;
 /// Inside a repeated row a name is looked up in the row's item first and then in the data around it, so a
 /// row can also show a value of the whole document.
 /// </summary>
-public sealed class TemplateData
+public sealed partial class TemplateData
 {
     private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
 

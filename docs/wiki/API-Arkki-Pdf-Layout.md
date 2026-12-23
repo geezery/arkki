@@ -3002,6 +3002,30 @@ Inside a repeated row a name is looked up in the row's item first and then in th
 
 ### Methods
 
+#### `Parse`
+
+```csharp
+static TemplateData Parse(ReadOnlySpan<byte> utf8Json)
+```
+
+Reads the data from UTF-8 JSON, such as the answer of a web service or a file next to the template. The keys of the object are the names:
+
+```csharp
+{ "number": "1187", "customer": { "name": "Maija" }, "lines": [ { "name": "Machining", "total": "258,00" } ] }
+```
+
+A text is a text, and a list of objects is a list for `"repeat"`. An object inside an object gives its values under names with a point, here `{{customer.name}}`. A number is printed as it is written in the JSON, so amounts and dates come as finished texts. Null and false are empty texts and true is the text "true", so `"when"` works with a yes or no. [`TemplateData.Set(string, string)`](#set) adds to what was read or replaces it.
+
+**Throws** `InvalidDataException`: The text is not a JSON object, a key cannot be used as a name or comes twice, or a list holds something other than objects. The message says where, as a JSON path.
+
+```csharp
+static TemplateData Parse(string json)
+```
+
+Reads the data from JSON text. See `TemplateData.Parse(ReadOnlySpan<byte>)`.
+
+**Throws** `InvalidDataException`: As for `TemplateData.Parse(ReadOnlySpan<byte>)`.
+
 #### `Set`
 
 ```csharp
@@ -3130,7 +3154,7 @@ public sealed class TemplateTheme
 
 Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. One template then serves several brands, or every tenant of a system, with each one's look supplied by the application through [`TemplateResources.Theme`](#theme). A template may name defaults of its own under `"theme"`; the application's theme takes their place where it names the same value. A font role names a font family the application supplies ([`TemplateResources.AddFont`](#addfont)), never a file.
 
-A theme can be stored as data beside the templates: [`TemplateTheme.Parse`](#parse-1) reads the JSON of a template's own `"theme"` block and [`TemplateTheme.ToJson`](#tojson-1) writes it.
+A theme can be stored as data beside the templates: [`TemplateTheme.Parse`](#parse-2) reads the JSON of a template's own `"theme"` block and [`TemplateTheme.ToJson`](#tojson-1) writes it.
 
 Fill a theme once and then share it: any number of documents may bind with it at the same time, as long as nothing changes it meanwhile.
 
@@ -3139,7 +3163,7 @@ var theme = new TemplateTheme().SetColor("primary", new Color(0.1, 0.25, 0.43)).
 var resources = new TemplateResources { Theme = theme }.AddFont("sans", fonts);
 ```
 
-[All types](#types) · Members: [`Colors`](#colors), [`Fonts`](#fonts), [`Sizes`](#sizes), [`Parse`](#parse-1), [`SetColor`](#setcolor), [`SetFont`](#setfont), [`SetSize`](#setsize), [`ToJson`](#tojson-1)
+[All types](#types) · Members: [`Colors`](#colors), [`Fonts`](#fonts), [`Sizes`](#sizes), [`Parse`](#parse-2), [`SetColor`](#setcolor), [`SetFont`](#setfont), [`SetSize`](#setsize), [`ToJson`](#tojson-1)
 
 ### Properties
 
@@ -3209,7 +3233,7 @@ Names a size in points, used in a template as `"@name"` wherever a length or a n
 string ToJson()
 ```
 
-The theme as indented JSON, in the form [`TemplateTheme.Parse`](#parse-1) reads, with names in order.
+The theme as indented JSON, in the form [`TemplateTheme.Parse`](#parse-2) reads, with names in order.
 
 ## TextBlock class
 

@@ -185,6 +185,7 @@ var data = new TemplateData()
 template.Bind(resources, data).RenderTo(doc);
 ```
 
+- Data that is JSON already needs no copying: `TemplateData.Parse(dataJson)`.
 - A template names its fonts, images, page graphics and styles; the application supplies the objects. It
   never names a file.
 - Data enters in three ways: a placeholder `{{name}}`, an entry repeated for each item of a list, and an
@@ -381,7 +382,7 @@ new FlowDocument
 ```
 
 `doc.Tagged` writes the same structure without the checks, `PdfAProfile.A2a` and `A3a` are PDF/A with it, and
-`PdfCanvas.BeginTag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
+`PdfCanvas.Tag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
 in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
 
 Tags make a long document much bigger. `doc.CompressObjects = true` compresses them, and the other objects of any

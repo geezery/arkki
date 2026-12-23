@@ -75,7 +75,7 @@ internal static class Agreement
                 c.SetStrokeColor(Muted);
                 c.SetLineWidth(0.6);
                 c.Line(x, y + 70, x + w, y + 70);
-                c.Read(PdfTag.P, () => c.Page.AddSignatureField(field, x, y + 6, w, 60).Description = $"Allekirjoitus, {company}");
+                c.Tag(PdfTag.P, () => c.Page.AddSignatureField(field, x, y + 6, w, 60).Description = $"Allekirjoitus, {company}");
             }),
             new TextBlock(company, figure with { Bold = true }) { SpaceBefore = 4 });
 

@@ -14,6 +14,11 @@ project uses [semantic versioning](https://semver.org/).
 
 - `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
   drawn by hand, and returns the height it took.
+- `PdfCanvas.Tag(tag, draw)` and `Tag(tag, alt, draw)`: what a piece of code draws is one paragraph, heading or described
+  picture to a screen reader, in one call that always ends its tag; `Artifact(draw)` does the same for decoration.
+  `Text`, `TextRight` and `TextCentered` take a `PdfTag` as their last argument.
+- `TemplateData.Parse(json)`: the data of a template read from JSON. Lists of objects are for `"repeat"`, and an object
+  inside an object gives names with a point, such as `{{customer.name}}`.
 - [A gallery](https://geezery.github.io/arkki/gallery.html) of some forty documents, with the code and the templates that
   make them (`samples/Arkki.Samples.Showcase`, `docs/showcase`). A test holds that every public member is used in a sample.
 

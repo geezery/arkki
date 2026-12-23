@@ -28,6 +28,7 @@ internal static partial class Recipes
         FontsCoverage();
         FormsFieldFont();
         TemplatesTheme();
+        TemplatesJsonData();
         TemplatesParts();
         TemplatesGroups();
         RunAccessibilityRecipes();
@@ -258,6 +259,23 @@ internal static partial class Recipes
             """;
         FlowDocument flow = DocumentTemplate.Parse(json).Bind(resources, new TemplateData());
         Equal("recipe templates-theme applies the size", 18.0, ((TextBlock)((Column)flow.Content).Children[0]).Style.Size);
+    }
+
+    private static void TemplatesJsonData()
+    {
+        #region templates-json-data
+        TemplateData data = TemplateData.Parse("""
+            {
+              "number": "1187",
+              "customer": { "name": "Maija", "city": "Turku" },
+              "paid": false,
+              "lines": [ { "name": "Machining", "amount": "258,00" }, { "name": "Freight", "amount": "12,00" } ]
+            }
+            """);
+        data.Set("today", "23.12.2026");                               // code can add to it
+        #endregion
+        Check("recipe templates-json-data", data.TryGet("customer.city", out object city) && city is "Turku" && data.TryGet("lines", out object lines) && lines is TemplateData[] { Length: 2 }
+            && data.TryGet("today", out _));
     }
 
     private static void TemplatesParts()

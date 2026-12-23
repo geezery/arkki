@@ -19,8 +19,8 @@ internal static class Datasheet
         (double width, double height) = PageSize.Landscape(PageSize.A3);
         PdfCanvas c = doc.AddPage(width, height).Canvas;
         Frame(c, type, width, height);
-        c.Show("The flange from the front: outer diameter 200 mm, bore 82.5 mm, eight holes of 18 mm on a circle of 160 mm.", () => Front(c, type, 296, 326));
-        c.Show("Section A-A: 58 mm long with a plate of 21 mm and a neck that narrows from 112 mm to the pipe.", () => Section(c, type, 588, 326));
+        c.Tag(PdfTag.Figure, "The flange from the front: outer diameter 200 mm, bore 82.5 mm, eight holes of 18 mm on a circle of 160 mm.", () => Front(c, type, 296, 326));
+        c.Tag(PdfTag.Figure, "Section A-A: 58 mm long with a plate of 21 mm and a neck that narrows from 112 mm to the pipe.", () => Section(c, type, 588, 326));
 
         Notes(doc, type);
         return doc.ToArray();
