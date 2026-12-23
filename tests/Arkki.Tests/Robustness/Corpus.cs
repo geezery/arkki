@@ -241,6 +241,25 @@ internal static class Corpus
                 plan.Area(0, 100, 70, 60, 40);
             }).Pdf);
         }
+
+        // ---- 1.3.1 ----
+
+        {
+            var (doc, sans, _) = New();
+            doc.CompressObjects = true;
+            DocumentTemplate.Parse("""
+                { "version": 1, "numbers": "fi", "styles": { "body": { "font": "sans", "size": 9 } },
+                  "content": { "type": "column", "spacing": 6, "children": [
+                    { "type": "text", "text": "{{total:money}}, {{vat:percent}}, {{hours:number 0-3}} h", "style": "body" },
+                    { "type": "textField", "name": "who", "value": "{{who}}", "lines": 2, "label": "Name", "labelStyle": "body" },
+                    { "type": "checkBox", "name": "yes", "checked": true, "label": "Yes", "labelStyle": "body" },
+                    { "type": "radioButton", "name": "way", "value": "post", "selected": true },
+                    { "type": "comboBox", "name": "city", "options": [ "Turku", "Oulu" ], "value": "Oulu" },
+                    { "type": "listBox", "name": "days", "options": [ "Mon", "Tue" ], "values": [ "Tue" ] },
+                    { "type": "signatureField", "name": "sign" } ] } }
+                """).Bind(new TemplateResources().AddFont("sans", sans), new TemplateData().Set("total", 1234.5m).Set("vat", 25.5m).Set("hours", 1.50m).Set("who", "Maija")).RenderTo(doc);
+            yield return ("1.3.1 template fields", doc.ToArray());
+        }
 #endif
     }
 

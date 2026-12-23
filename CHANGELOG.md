@@ -5,13 +5,18 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-23
+
+Form fields and numbers in the layout and in JSON templates, smaller tagged documents, and a gallery of finished
+documents. Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.3.0, apart from
+the form fields repaired under Fixed, and the public API only grew.
+
 ### Added
 
 - `PdfDocument.CompressObjects`: the objects that describe the document (pages, links, form fields, the tags of a
   tagged document) are written in compressed object streams with a cross-reference stream (PDF 1.5). A tagged table of
   40 rows is then 19 kB and not 46, and one of 5 000 rows 0.6 MB and not 3.9. Works with PDF/A, PDF/UA, encryption,
   forms and signatures. False by default: a document that does not ask for it is written byte for byte as before.
-
 - Form fields as elements of the layout: `TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`,
   `ListBoxField` and `SignatureField`. They stand in columns, rows, boxes and table cells like any other element, stay
   with their `Label` at a page break, and in a tagged document the label is read with the field and describes it.
@@ -578,6 +583,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0

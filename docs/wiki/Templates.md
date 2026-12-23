@@ -606,9 +606,9 @@ templates for a known library version:
 | `"heading"`, `"language"` on a text, `"linkDescription"` on a text or a span | 1.3.0 |
 | `"alt"`, `"decorative"` on an image or a barcode | 1.3.0 |
 | `"rowHeader"` on a column | 1.3.0 |
-| `"numbers"`, `{{name:number}}`, `{{name:money}}`, `{{name:percent}}` | the release after 1.3.0 |
-| `"auto"` for `"decimal"` on a column | the release after 1.3.0 |
-| `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox`, `signatureField` | the release after 1.3.0 |
+| `"numbers"`, `{{name:number}}`, `{{name:money}}`, `{{name:percent}}` | 1.3.1 |
+| `"auto"` for `"decimal"` on a column | 1.3.1 |
+| `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox`, `signatureField` | 1.3.1 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0
