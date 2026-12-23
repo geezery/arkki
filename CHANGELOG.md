@@ -3,7 +3,7 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [1.3.0] - 2026-12-22
+## [1.3.0] - 2026-12-23
 
 Documents that a screen reader can read and an archive can take, and redaction that removes instead of covering.
 Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.2.2, apart from the font
