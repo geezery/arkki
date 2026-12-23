@@ -21,7 +21,7 @@ public sealed partial class PdfDocument
     /// <summary>
     /// Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A
     /// document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a
-    /// PDF/A-3b document the packet describes the schema too, as PDF/A requires: <paramref name="description"/>
+    /// PDF/A document the packet describes the schema too, as PDF/A requires: <paramref name="description"/>
     /// and the properties' descriptions go there.
     /// </summary>
     /// <param name="namespaceUri">The namespace that identifies the schema; by convention it ends in '/' or '#'.</param>

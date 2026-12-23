@@ -23,6 +23,18 @@ public static class ElementExtensions
     public static Box Border(this Element e, Color color, double width, double cornerRadius) =>
         new(e) { BorderColor = color, BorderWidth = width, CornerRadius = cornerRadius };
 
+    /// <summary>
+    /// Makes the box around the element at least <paramref name="points"/> tall, with the element at the top, in the
+    /// middle or at the bottom of it (<see cref="Box.MinHeight"/>).
+    /// </summary>
+    public static Box MinHeight(this Element e, double points, VAlign align = VAlign.Top) => new(e) { MinHeight = points, VerticalAlign = align };
+
+    /// <summary>
+    /// Leaves space, in points, above and below the element where a <see cref="Column"/> stacks it with others. Two
+    /// neighbours' spaces do not add up: the larger one is used, and none is left at the top or bottom of a page.
+    /// </summary>
+    public static Spaced Space(this Element e, double before, double after = 0) => new(e, before, after);
+
     /// <summary>Keeps the element on one page: moved to the next page whole rather than split.</summary>
     public static KeepTogether KeepTogether(this Element e) => new(e);
 

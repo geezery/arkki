@@ -21,6 +21,8 @@ public sealed partial class Table : Element
     // The cells of row _start when a split row, or a cell spanning rows, continues from the part before.
     private readonly Cell[]? _head;
     private readonly bool _headStarted;
+    // What the parts of a table split over pages have in common, for the document's structure; null in the first part.
+    private readonly object? _identity;
     private VAlign _verticalAlign;
     private readonly AutoWidths _auto = new();
     // For each body row, its place in the count of stripes (-1 for a group's header or closing row): shared by later parts.
@@ -46,10 +48,10 @@ public sealed partial class Table : Element
     }
 
     /// <summary>The rest of <paramref name="source"/> from row <paramref name="start"/> on, for the next page.</summary>
-    private Table(Table source, int start, Cell[]? head, bool headStarted)
+    private Table(Table source, int start, Cell[]? head, bool headStarted, object identity)
     {
         Columns = source.Columns; Header = source.Header; HeaderStyle = source.HeaderStyle;
-        _rows = source._rows; _covered = source._covered; _start = start; _head = head; _headStarted = headStarted;
+        _rows = source._rows; _covered = source._covered; _start = start; _head = head; _headStarted = headStarted; _identity = identity;
         CellPaddingX = source.CellPaddingX; CellPaddingY = source.CellPaddingY;
         HeaderBackground = source.HeaderBackground; HeaderRule = source.HeaderRule;
         RowRule = source.RowRule; RuleWidth = source.RuleWidth;
@@ -104,6 +106,7 @@ public sealed partial class Table : Element
     private static Element Wrap(Cell cell)
     {
         Element e = cell.Content is DecimalCell d ? d.Original : cell.Content;
+        if (cell.Space is { } space) e = new Spaced(e, space.Before, space.After);
         if (cell.Fill is { } fill) e = new CellFill(e, fill.Background, fill.Border, fill.BorderWidth);
         if (cell.Columns > 1) e = new ColumnSpan(e, cell.Columns);
         return cell.Rows > 1 ? new RowSpan(e, cell.Rows) : e;
@@ -208,8 +211,12 @@ public sealed partial class Table : Element
 
     private RowStyle EffectiveStyle(RowStyle? style) => style ?? new RowStyle(RuleBelow: RowRule, RuleWidth: RuleWidth);
 
-    /// <summary>One cell of a row: what it holds, the columns and rows it covers, and its own fill.</summary>
-    private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill);
+    /// <summary>One cell of a row: what it holds, the columns and rows it covers, its own fill, and the space wrapper it came with, which a cell has no use for.</summary>
+    private readonly record struct Cell(Element Content, int Column, int Columns, int Rows, CellFill? Fill, Spaced? Space)
+    {
+        /// <summary>For the rest of a cell that spans rows and began in a row above: that row's index. Null for a cell of its own row.</summary>
+        public int? From { get; init; }
+    }
 
     /// <summary>One body row; <paramref name="Spans"/> is true when a cell of it reaches into the rows below.</summary>
     private sealed record BodyRow(Cell[] Cells, RowStyle? Style, bool Spans)
@@ -270,18 +277,20 @@ public sealed partial class Table : Element
         return placed;
     }
 
-    /// <summary>Takes the span and fill wrappers off a cell, in whatever order they were put on; the outermost of a kind counts.</summary>
+    /// <summary>Takes the span, fill and space wrappers off a cell, in whatever order they were put on; the outermost of a kind counts.</summary>
     private static Cell Unwrap(Element cell, bool rowSpans)
     {
         int columns = 0, rows = 0;
         CellFill? fill = null;
+        Spaced? space = null;
         while (true)
         {
             if (cell is ColumnSpan c) { if (columns == 0) columns = c.Columns; cell = c.Content; }
             else if (cell is RowSpan r) { if (rows == 0) rows = r.Rows; cell = r.Content; }
             else if (cell is CellFill f) { fill ??= f; cell = f.Content; }
+            else if (cell is Spaced s) { space ??= s; cell = s.Child; }
             else break;
         }
-        return new Cell(cell, 0, Math.Max(columns, 1), rowSpans ? Math.Max(rows, 1) : 1, fill);
+        return new Cell(cell, 0, Math.Max(columns, 1), rowSpans ? Math.Max(rows, 1) : 1, fill, space);
     }
 }

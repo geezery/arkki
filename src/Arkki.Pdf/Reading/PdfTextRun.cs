@@ -66,6 +66,17 @@ public sealed class PdfTextRun
     /// <summary>Where the baseline starts and ends.</summary>
     internal (double X0, double Y0, double X1, double Y1) Baseline => (_points[0], _points[1], _points[^2], _points[^1]);
 
+    /// <summary>
+    /// The four corners of one character's box as the text stands, which in slanted text is a smaller place than the
+    /// upright <see cref="Box"/> around them.
+    /// </summary>
+    internal (double X, double Y)[] CornersOf(int index)
+    {
+        int p = index * 4;
+        double x0 = _points[p], y0 = _points[p + 1], x1 = _points[p + 2], y1 = _points[p + 3];
+        return [(x0 + _descentX, y0 + _descentY), (x1 + _descentX, y1 + _descentY), (x1 + _ascentX, y1 + _ascentY), (x0 + _ascentX, y0 + _ascentY)];
+    }
+
     /// <summary>The centre of one character's box.</summary>
     internal (double X, double Y) CenterOf(int index)
     {

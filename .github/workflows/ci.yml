@@ -70,7 +70,7 @@ jobs:
             artifacts/*.snupkg
 
   pdfa:
-    name: Validate PDF/A-3b with veraPDF
+    name: Validate PDF/A with veraPDF
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -92,5 +92,5 @@ jobs:
           java "-DINSTALL_PATH=$RUNNER_TEMP/verapdf" \
             -jar verapdf-greenfield-1.30.4/verapdf-izpack-installer-1.30.4.jar -options-system
           echo "$RUNNER_TEMP/verapdf" >> "$GITHUB_PATH"
-      - name: Validate PDF/A-3b output
+      - name: Validate PDF/A output
         run: dotnet run -c Release --project tests/Arkki.Tests -- --pdfa

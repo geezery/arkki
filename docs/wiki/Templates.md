@@ -325,22 +325,29 @@ classes on [[Layout]].
 
 | `type` | Keys |
 |---|---|
-| `text` | `text` or `spans` (each `{ "text", "style", "link" }`), `style`, `link`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak` |
+| `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language` |
 | `column` | `children`, `spacing` |
 | `row` | `cells` (each `{ "width", "content" }`), `spacing`, `verticalAlign` |
-| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius` |
+| `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius`, `minHeight`, `verticalAlign` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
+| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal", "rowHeader" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
 | `columnSpan` | `columns`, `content` |
 | `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |
 | `spacer` | `height` |
 | `rule` | `color`, `thickness` |
 | `pageBreak` | |
-| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`) |
+| `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`), `alt`, `decorative` |
 | `part` | `name`, `with` (values for the part, each a text with placeholders) |
-| `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30) |
+| `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30); `alt`, `decorative` |
+
+Every element also takes `spaceBefore` and `spaceAfter`, as a paragraph does:
+the space above and below it where a column or a list stacks it with others.
+
+`heading`, `language`, `linkDescription`, `alt`, `decorative` and `rowHeader`
+say to a screen reader what the layout cannot; they change nothing in a
+document that is not tagged. See [[Accessibility]].
 
 A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optional
 `"style"` (`background`, `ruleAbove`, `ruleBelow`, `ruleWidth`, `paddingTop`,
@@ -382,8 +389,7 @@ leave columns at the right empty.
 
 A `"link"` on a text or a span is the address it opens when clicked. It may
 hold placeholders, so each invoice can open its own payment page, and it must
-start with `https:`, `http:`, `mailto:` or `tel:`. A link is an annotation,
-which PDF/A-3b mode does not accept.
+start with `https:`, `http:`, `mailto:` or `tel:`.
 
 ```json
 { "type": "text", "text": "Pay online", "style": "body", "link": "https://example.com/pay/{{number}}" }
@@ -420,6 +426,12 @@ templates for a known library version:
 | `"stripes"` on a table | 1.2.2 |
 | `"fonts"` in a theme, `"font": "@role"` | 1.2.2 |
 | `"anchor"`, `"aspectRatio"` on an image | 1.2.2 |
+| `"spaceBefore"`, `"spaceAfter"` on an element other than a text | 1.3.0 |
+| `"keepSpaces"` on a text | 1.3.0 |
+| `"minHeight"`, `"verticalAlign"` on a box | 1.3.0 |
+| `"heading"`, `"language"` on a text, `"linkDescription"` on a text or a span | 1.3.0 |
+| `"alt"`, `"decorative"` on an image or a barcode | 1.3.0 |
+| `"rowHeader"` on a column | 1.3.0 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0

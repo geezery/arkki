@@ -65,10 +65,10 @@ internal static class PdfA3bTests
         Throws<InvalidOperationException>("PDF/A refuses missing glyphs", () => missingGlyph.ToArray());
     }
 
-    internal static void Validate(string name, byte[] pdf)
+    internal static void Validate(string name, byte[] pdf, string flavour = "3b")
     {
-        var result = External.Run("verapdf", pdf, "--flavour", "3b", "--format", "xml", "{file}");
-        Check($"{name}: veraPDF reports PDF/A-3b compliance",
+        var result = External.Run("verapdf", pdf, "--flavour", flavour, "--format", "xml", "{file}");
+        Check($"{name}: veraPDF reports {flavour} compliance",
             result is { Exit: 0 } success && success.Output.Contains("isCompliant=\"true\"", StringComparison.Ordinal),
             result?.Output ?? "Install veraPDF and put it on PATH.");
     }

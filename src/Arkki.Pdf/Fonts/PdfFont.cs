@@ -84,14 +84,16 @@ public sealed partial class PdfFont
     internal int GlyphCount => _used.Count;
 
     /// <summary>Writes the Type0 font, its CID descendant, descriptor, subset font program and ToUnicode map.</summary>
-    internal void Write(IObjectSink w, int fontId)
+    internal void Write(IObjectSink w, int fontId, bool subsetCff)
     {
         int cidId = w.Reserve(), descId = w.Reserve(), fileId = w.Reserve(), toUnicodeId = w.Reserve();
-        // A CFF-outline OpenType font is embedded whole (FontFile3 /OpenType); TrueType outlines are subset.
-        string name = Face.IsCff ? Face.PostScriptName : SubsetTag() + "+" + Face.PostScriptName;
+        // A font with CFF outlines is embedded whole (FontFile3 /OpenType) unless it is subset; TrueType always is.
+        byte[]? cff = Face.IsCff ? CffProgram(subsetCff) : null;
+        string name = Face.IsCff && cff is null ? Face.PostScriptName : SubsetName;
         double k = 1000.0 / Face.UnitsPerEm;
 
-        if (Face.IsCff) w.Stream(fileId, "/Subtype /OpenType", Face.FileData, compress: true);
+        if (cff is not null) w.Stream(fileId, "/Subtype /CIDFontType0C", cff, compress: true);
+        else if (Face.IsCff) w.Stream(fileId, "/Subtype /OpenType", Face.FileData, compress: true);
         else
         {
             byte[] program = Face.BuildSubset(_used.Keys);
@@ -136,6 +138,23 @@ public sealed partial class PdfFont
             .Int(toUnicodeId).Ascii(" 0 R >>");
         w.Object(fontId, b.Span);
     }
+
+    private (int Glyphs, byte[]? Program) _cff = (-1, null);
+
+    /// <summary>
+    /// The font's CFF outlines as a subset of the glyphs drawn so far; null when the font is embedded whole, because no
+    /// subset is asked for or none can be made. A font whose CIDs are not its glyph numbers is subset unasked: the pages
+    /// hold glyph numbers, and a viewer that reads them as CIDs draws other glyphs, or none, from the whole font.
+    /// </summary>
+    internal byte[]? CffProgram(bool subset)
+    {
+        if (Face.Cff is not { } cff || (!subset && cff.HasIdentityCharset)) return null;
+        // Glyphs are only ever added, so their number says whether the last subset still holds (PDF/A asks twice).
+        if (_cff.Glyphs != _used.Count) _cff = (_used.Count, CffSubset.Build(cff, _used.Keys, SubsetName));
+        return _cff.Program;
+    }
+
+    private string SubsetName => SubsetTag() + "+" + Face.PostScriptName;
 
     private byte[] BuildToUnicode()
     {

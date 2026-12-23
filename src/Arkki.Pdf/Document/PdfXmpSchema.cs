@@ -5,7 +5,7 @@ namespace Arkki.Pdf;
 /// <summary>
 /// Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with,
 /// and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid
-/// invoices, ask for these. Create one with <see cref="PdfDocument.AddXmpSchema"/>. In a PDF/A-3b document Arkki also
+/// invoices, ask for these. Create one with <see cref="PdfDocument.AddXmpSchema"/>. In a PDF/A document Arkki also
 /// writes the description of the schema that PDF/A requires for properties it does not know.
 /// </summary>
 public sealed class PdfXmpSchema

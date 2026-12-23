@@ -21,6 +21,7 @@ internal sealed class DocumentSaver
     private readonly DateTimeOffset _created;
     private readonly string _date;
     private readonly byte[]? _metadata;
+    private readonly StructureView? _structure;
     private readonly byte[] _id16;
 
     private int _encryptId, _catalogId, _pagesId, _infoId, _resourcesId;
@@ -38,8 +39,9 @@ internal sealed class DocumentSaver
         _doc = doc;
         _pages = doc.Pages;
         _created = doc.Info.CreationDate ?? DateTimeOffset.Now;
-        if (doc.PdfA3b) ValidatePdfA3b();
-        _metadata = PdfA3bWriter.Metadata(doc.Info, _created, doc.PdfA3b, doc.XmpSchemas);
+        if (IsArchival) ValidatePdfA();
+        if (doc.Tagged) TaggingRules.Validate(doc, _structure = new StructureView(doc.Structure, _pages));
+        _metadata = PdfAWriter.Metadata(doc.Info, _created, doc.PdfA, doc.PdfUA1, doc.XmpSchemas);
         _date = PdfDocument.FormatDate(_created);
         _id16 = SHA256.HashData(Encoding.UTF8.GetBytes($"{doc.Info.Title}|{_date}|{_pages.Count}|{ContentFingerprint()}"))[..16];
         _w = new PdfWriter(output) { Compression = doc.Compression };
@@ -59,23 +61,36 @@ internal sealed class DocumentSaver
         _w.Finish(_catalogId, _infoId, _id16, _encryptId);
     }
 
-    private void ValidatePdfA3b()
+    private bool IsArchival => _doc.PdfA != PdfAProfile.None;
+
+    private void ValidatePdfA()
     {
-        if (_doc.Encryption is not null) throw new InvalidOperationException("PDF/A-3b does not allow encryption.");
-        if (_pages.Any(p => p.IsImported || p.Annotations.Count != 0))
-            throw new InvalidOperationException("PDF/A-3b mode supports only new pages without annotations or form fields.");
-        if (_doc.Graphics.Count != 0)
-            throw new InvalidOperationException("PDF/A-3b mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
-        if (_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400))
-            throw new InvalidOperationException("PDF/A-3b page dimensions must be between 3 and 14400 points.");
-        if (_doc.AddedFonts.Any(f => f.IsUsed && f.Face.IsCff) || _doc.AddedImages.Any(i => i.IsCmyk))
-            throw new InvalidOperationException("PDF/A-3b mode supports TrueType fonts and RGB or grayscale images.");
-        if (_doc.AddedFonts.Any(f => f.HasMissingGlyph))
-            throw new InvalidOperationException("PDF/A-3b requires the selected fonts to contain every drawn glyph.");
-        if (_doc.Attachments.Any(a => a.Source is not null))
-            throw new InvalidOperationException("PDF/A-3b mode supports only attachments added to this document, not ones that came with an opened file.");
-        if (_doc.Attachments.Any(a => a.MimeType is not ("application/xml" or "text/xml")))
-            throw new InvalidOperationException("PDF/A-3b mode supports XML attachments with MIME type application/xml or text/xml.");
+        string name = PdfAWriter.Name(_doc.PdfA);
+        void Refuse(bool wrong, string reason)
+        {
+            if (wrong) throw new InvalidOperationException(name + reason);
+        }
+
+        Refuse(_doc.Encryption is not null, " does not allow encryption.");
+        Refuse(_pages.Any(p => p.IsImported || p.Annotations.Any(a => a is not LinkAnnotation)),
+            " mode supports only new pages without form fields.");
+        Refuse(_doc.Graphics.Count != 0, " mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
+        Refuse(_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400), " page dimensions must be between 3 and 14400 points.");
+        Refuse(_doc.AddedImages.Any(i => i.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
+        Refuse(_doc.AddedFonts.Any(f => f.HasMissingGlyph), " requires the selected fonts to contain every drawn glyph.");
+        foreach (PdfFont f in _doc.AddedFonts)
+            Refuse(f.IsUsed && f.Face.IsCff && f.CffProgram(subset: true) is null,
+                $" needs a subset of a font with CFF outlines, and {f.Face.PostScriptName} cannot be subset.");
+        // Levels U and A: every glyph maps to a character. The three below are the ones the standard says map to nothing.
+        if (PdfAWriter.Conformance(_doc.PdfA) != "B")
+            Refuse(_doc.AddedFonts.Any(f => f.DrawnCharacters.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0),
+                " needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE do not count as one.");
+        Refuse(PdfAWriter.Part(_doc.PdfA) == 2 && _doc.Attachments.Count != 0,
+            " allows only attachments that are PDF/A files themselves, which Arkki does not check; part 3 (PdfAProfile.A3b) allows XML attachments.");
+        Refuse(_doc.Attachments.Any(a => a.Source is not null),
+            " mode supports only attachments added to this document, not ones that came with an opened file.");
+        Refuse(_doc.Attachments.Any(a => a.MimeType is not ("application/xml" or "text/xml")),
+            " mode supports XML attachments with MIME type application/xml or text/xml.");
     }
 
     /// <summary>The encryption dictionary, the document's fixed objects and every page get their numbers first.</summary>
@@ -91,7 +106,8 @@ internal sealed class DocumentSaver
         _pageIds = new int[_pages.Count];
         var index = new Dictionary<PdfPage, int>(_pages.Count);
         for (int i = 0; i < _pages.Count; i++) { _pageIds[i] = _w.Reserve(); index[_pages[i]] = i; }
-        _ctx = new SaveContext(_w, p => index.TryGetValue(p, out int i) ? _pageIds[i] : null) { FieldFace = _doc.Form.FieldFont };
+        _ctx = new SaveContext(_w, p => index.TryGetValue(p, out int i) ? _pageIds[i] : null) { FieldFace = _doc.Form.FieldFont, Archival = IsArchival, SubsetCff = _doc.SubsetsCff };
+        if (_structure is not null) _ctx.Structure = new StructureWriter(_w, _structure, _pages, _pageIds);
     }
 
     /// <summary>Imported pages are registered with the importer, with the form's edits and the fields to flatten.</summary>
@@ -137,7 +153,7 @@ internal sealed class DocumentSaver
         {
             if (!font.IsUsed) continue;
             int id = _w.Reserve();
-            font.Write(_w, id);
+            font.Write(_w, id, _doc.SubsetsCff);
             fonts.Ascii(" /").Ascii(font.ResourceName).Sp().Int(id).Ascii(" 0 R");
         }
         var xobjects = new ByteBuf(64);
@@ -165,7 +181,7 @@ internal sealed class DocumentSaver
     /// <summary>The page objects with their annotations, then the page tree.</summary>
     private void WritePages()
     {
-        bool archivalTransparency = _doc.PdfA3b && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask));
+        bool archivalTransparency = IsArchival && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask));
         for (int i = 0; i < _pages.Count; i++)
         {
             PdfPage page = _pages[i];
@@ -174,7 +190,9 @@ internal sealed class DocumentSaver
             {
                 if (a.IsFlattened) continue; // drawn into the page instead
                 int id = a.Write(_ctx, _pageIds[i]);
-                if (id > 0) annots.Add(id);
+                if (id <= 0) continue;
+                annots.Add(id);
+                _ctx.Structure?.Written(a, id);
             }
 
             if (page.IsImported)
@@ -188,6 +206,7 @@ internal sealed class DocumentSaver
                 .Num(page.Width).Sp().Num(page.Height).Ascii("] /Resources ").Int(_resourcesId)
                 .Ascii(" 0 R /Contents ").Int(_contentIds[i]).Ascii(" 0 R");
             if (page.Rotation != 0) _b.Ascii(" /Rotate ").Int(page.Rotation);
+            if (_ctx.Tagged) _b.Ascii(" /StructParents ").Int(i).Ascii(" /Tabs /S");
             if (archivalTransparency) _b.Ascii(" /Group << /S /Transparency /CS /DeviceRGB >>");
             if (annots.Count > 0)
             {
@@ -212,6 +231,7 @@ internal sealed class DocumentSaver
     /// <summary>Bookmarks, attachments and names, then the catalog that points to them and holds the form.</summary>
     private void WriteCatalog()
     {
+        int structureId = _ctx.Structure?.Write() ?? 0;
         int outlineId = _doc.WriteOutline(_w, _ctx, Importer);
         int namesId = _doc.WriteAttachments(_w, _created, Importer, _doc.NamedDestinations(Importer), out var associated);
 
@@ -222,11 +242,14 @@ internal sealed class DocumentSaver
             _b.Ascii(" /Lang ");
             PdfSerializer.WriteString(_b, PdfSerializer.TextBytes(_doc.Language), hex: false);
         }
-        if (_doc.PrintAtActualSize) _b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
+        if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked true >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
+        // PDF/UA-1 wants the title shown in the window's title bar, where a viewer otherwise shows the file's name.
+        if (_doc.PdfUA1) _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
+        else if (_doc.PrintAtActualSize) _b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) _b.Ascii(" /Outlines ").Int(outlineId).Ascii(_doc.Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) _b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
         _doc.WriteNavigation(_b, Importer);
-        if (_metadata is not null) PdfA3bWriter.WriteCatalogEntries(_w, _b, _metadata, outputIntent: _doc.PdfA3b);
+        if (_metadata is not null) PdfAWriter.WriteCatalogEntries(_w, _b, _metadata, outputIntent: IsArchival);
         if (associated.Count > 0)
         {
             _b.Ascii(" /AF [");
@@ -264,10 +287,14 @@ internal sealed class DocumentSaver
         _b.Ascii(" /AcroForm << /Fields [");
         foreach (int id in _ctx.NewFields) _b.Int(id).Ascii(" 0 R ");
         foreach (string f in imported) _b.Ascii(f).Sp();
-        _b.Ascii("] /DR << /Font << /Helv ").Int(_ctx.Helvetica).Ascii(" 0 R /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
+        // A tagged form names only the fonts it draws with, so that one whose text has a font of its own has every font embedded.
+        bool helvetica = !_ctx.Tagged || _ctx.UsedHelvetica;
+        _b.Ascii("] /DR << /Font <<");
+        if (helvetica) _b.Ascii(" /Helv ").Int(_ctx.Helvetica).Ascii(" 0 R");
+        if (!_ctx.Tagged) _b.Ascii(" /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
         if (_ctx.UsedFieldFont) _b.Sp().Ascii(_ctx.FieldFont!.Entry);
         _b.Bytes(sourceFonts.Span)
-            .Ascii(" >> >> /DA (/Helv 0 Tf 0 g)").Ascii(_ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
+            .Ascii(" >> >>").Ascii(helvetica ? " /DA (/Helv 0 Tf 0 g)" : _ctx.UsedFieldFont ? $" /DA (/{AppearanceFont.ResourceName} 0 Tf 0 g)" : "").Ascii(_ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");
     }
 
     private void WriteInfo()

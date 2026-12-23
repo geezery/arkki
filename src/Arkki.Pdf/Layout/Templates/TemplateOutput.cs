@@ -10,6 +10,7 @@ namespace Arkki.Pdf.Layout;
 internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources resources, List<(string Name, TextStyle Style)> styles)
 {
     private int _depth;
+    private (double? Before, double? After) _space;
 
     /// <summary>The JSON being written.</summary>
     public Utf8JsonWriter Json => json;
@@ -22,7 +23,13 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
     {
         json.WriteStartObject();
         json.WriteString("type", type);
+        Number("spaceBefore", _space.Before);
+        Number("spaceAfter", _space.After);
+        _space = default;
     }
+
+    /// <summary>Gives the element begun next the space keys of the <see cref="Spaced"/> around it.</summary>
+    public void SpaceNext(double? before, double? after) => _space = (before, after);
 
     /// <summary>Closes an object.</summary>
     public void End() => json.WriteEndObject();

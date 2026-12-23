@@ -5,7 +5,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | Type | Kind | Summary |
 |---|---|---|
 | [BarcodeBox](#barcodebox-class) | class | A barcode of a fixed size. |
-| [Box](#box-class) | class | Padding, background and border around a child. |
+| [Box](#box-class) | class | Padding, background and border around a child, and a height the box has at least. |
 | [CellFill](#cellfill-class) | class | A table cell with its own background and border, painted over the cell's full width and the row's full height, so the cells of one row line up as equal boxes whatever their content. |
 | [Column](#column-class) | class | Stacks children vertically. |
 | [ColumnSpan](#columnspan-class) | class | A table cell that covers several adjacent columns. |
@@ -46,6 +46,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [RowStripes](#rowstripes-record) | record | Two backgrounds that alternate over a table's body rows (`Table.Stripes`): the first, second, third row and so on take `First`, `Second`, `First`. |
 | [RowStyle](#rowstyle-record) | record | How one table row looks: a background, rules above and below it, its own vertical padding (the table's `Table.CellPaddingY` otherwise) and a minimum height. |
 | [Rule](#rule-class) | class | A horizontal rule across the available width. |
+| [Spaced](#spaced-class) | class | Space above and below any element when a `Column` stacks it with others. |
 | [Spacer](#spacer-class) | class | Vertical white space. |
 | [TabAlign](#tabalign-enum) | enum | Which edge of the text after a tab sits at the `TabStop`. |
 | [TabStop](#tabstop-class) | class | A place a tab character in a paragraph moves to (`TextBlock.TabStops`). |
@@ -83,6 +84,24 @@ BarcodeBox(IBarcodeSymbology symbology, string text, double width, double height
 
 A box that encodes `text` with `symbology` and fits it, quiet zone included, into width × height points.
 
+### Properties
+
+```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says for the barcode in a tagged document (`PdfDocument.Tagged`): what it holds, such as "Payment barcode". The numbers a reader needs belong in the text too. Null (the default) for none.
+
+**Throws** `ArgumentException`: The box is marked `BarcodeBox.Decorative`, or the description is blank.
+
+```csharp
+bool Decorative { get; init; }
+```
+
+True when the barcode tells nothing that the text does not, so that a screen reader passes over it in a tagged document; false by default.
+
+**Throws** `ArgumentException`: The box has a description, `BarcodeBox.Alt`.
+
 ### Methods
 
 ```csharp
@@ -95,7 +114,7 @@ LayoutResult Layout(double available, double availableHeight)
 public sealed class Box : Element
 ```
 
-Padding, background and border around a child.
+Padding, background and border around a child, and a height the box has at least.
 
 ### Constructors
 
@@ -150,6 +169,12 @@ double Left { get; init; }
 Space left of the child, in points.
 
 ```csharp
+double MinHeight { get; init; }
+```
+
+The least height of the box in points, padding included; 0 (the default) for as tall as its content. Taller content makes the box taller: nothing is clipped or refused. A box whose least height does not fit in the room left moves to the next page whole; one taller than an empty page, in a `FlowDocument`, fills the page. When the content itself splits over pages, each part is as tall as its content.
+
+```csharp
 double Right { get; init; }
 ```
 
@@ -160,6 +185,12 @@ double Top { get; init; }
 ```
 
 Space above the child, in points.
+
+```csharp
+VAlign VerticalAlign { get; init; }
+```
+
+Where the child sits in a box that `Box.MinHeight` makes taller than it: at the top (the default), in the middle or at the bottom.
 
 ### Methods
 
@@ -221,7 +252,7 @@ LayoutResult Layout(double width, double height)
 public sealed class Column : Element
 ```
 
-Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it leaves the largest of `Column.Spacing`, the space below the upper child and the space above the lower one (`TextBlock.SpaceAfter`, `TextBlock.SpaceBefore`), not their sum. In a `FlowDocument`, children kept with the next one that cannot share even an empty page with it stay where they are and the next child starts the following page.
+Stacks children vertically. Splits between (and inside) children at page breaks. Between two children it leaves the largest of `Column.Spacing`, the space below the upper child and the space above the lower one (`ElementExtensions.Space`, `TextBlock.SpaceAfter`, `TextBlock.SpaceBefore`), not their sum. In a `FlowDocument`, children kept with the next one that cannot share even an empty page with it stay where they are and the next child starts the following page.
 
 ### Constructors
 
@@ -305,7 +336,7 @@ LayoutResult Layout(double width, double height)
 public sealed class Custom : Element
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document (`PdfDocument.Tagged`) what it draws is decoration unless the callback tags it with `PdfCanvas.BeginTag`.
 
 ### Constructors
 
@@ -313,7 +344,7 @@ Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
 Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw)
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access.
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document (`PdfDocument.Tagged`) what it draws is decoration unless the callback tags it with `PdfCanvas.BeginTag`.
 
 ### Methods
 
@@ -550,6 +581,12 @@ static KeepWithNext KeepWithNext(Element e)
 Keeps the element on the same page as the start of the next element in a column.
 
 ```csharp
+static Box MinHeight(Element e, double points, VAlign align = VAlign.Top)
+```
+
+Makes the box around the element at least `points` tall, with the element at the top, in the middle or at the bottom of it (`Box.MinHeight`).
+
+```csharp
 static Box Padding(Element e, double all)
 ```
 
@@ -560,6 +597,12 @@ static Box Padding(Element e, double left, double top, double right, double bott
 ```
 
 Adds space, in points, on each side.
+
+```csharp
+static Spaced Space(Element e, double before, double after = 0)
+```
+
+Leaves space, in points, above and below the element where a `Column` stacks it with others. Two neighbours' spaces do not add up: the larger one is used, and none is left at the top or bottom of a page.
 
 ```csharp
 static ColumnSpan SpanColumns(Element e, int columns)
@@ -619,7 +662,7 @@ Gap between header and content, and between content and footer unless `FlowDocum
 Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 ```
 
-Draws directly on the last page after its content, e.g. a pre-printed style form.
+Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document (`PdfDocument.Tagged`) tag what it writes with `PdfCanvas.BeginTag`, or a screen reader passes over it; the header, the footer, `FlowDocument.PageBackground` and `FlowDocument.PageOverlay` are always decoration.
 
 ```csharp
 double LastPageReserve { get; init; }
@@ -975,6 +1018,14 @@ Places an image at most `maxWidth` wide and `maxHeight` tall, in points.
 ### Properties
 
 ```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says for the picture in a tagged document (`PdfDocument.Tagged`): what it shows. Null (the default) for none.
+
+**Throws** `ArgumentException`: The box is marked `ImageBox.Decorative`, or the description is blank.
+
+```csharp
 ImageAnchor Anchor { get; init; }
 ```
 
@@ -991,6 +1042,14 @@ ImageCrop Crop { get; init; }
 ```
 
 The sides cut away from the picture before it is fitted; `ImageCrop.None` by default.
+
+```csharp
+bool Decorative { get; init; }
+```
+
+True when the picture tells nothing that the text does not, so that a screen reader passes over it in a tagged document; false by default.
+
+**Throws** `ArgumentException`: The box has a description, `ImageBox.Alt`.
 
 ```csharp
 ImageFit Fit { get; init; }
@@ -1969,6 +2028,48 @@ A horizontal rule across the available width.
 LayoutResult Layout(double width, double height)
 ```
 
+## Spaced class
+
+```csharp
+public sealed class Spaced : Element
+```
+
+Space above and below any element when a `Column` stacks it with others. The space behaves as `TextBlock.SpaceBefore` and `TextBlock.SpaceAfter` do: two neighbours' spaces do not add up, the larger one is used, and none is left at the top or the bottom of a column or a page. It takes the place of the space the element itself asks for. Elsewhere, in a table cell say, it lays out as its child. Create one with `ElementExtensions.Space`.
+
+### Constructors
+
+```csharp
+Spaced(Element child, double before, double after = 0)
+```
+
+Wraps `child` with `before` points of space above it and `after` below.
+
+### Properties
+
+```csharp
+double After { get; }
+```
+
+Space below the element, in points.
+
+```csharp
+double Before { get; }
+```
+
+Space above the element, in points.
+
+```csharp
+Element Child { get; }
+```
+
+The element with the space around it.
+
+### Methods
+
+```csharp
+LayoutResult Layout(double width, double height)
+```
+
 ## Spacer class
 
 ```csharp
@@ -2279,6 +2380,12 @@ char? DecimalSeparator { get; init; }
 Lines the numbers of the column up on this character, such as ',' or '.', the way a decimal tab does: the separators of every row stand one above the other, and a number without one ends where the separators are. Applies to the body rows, the `Table.Footer` and the `Table.Opening` rows, for cells that are one line of text in one style (a `TextBlock` of one span, as `Table.AddRow` makes them); the header and other cells keep `TableColumn.Align`. The column's numbers end where the widest fraction of the body rows needs them to, at the right edge. Null (the default) aligns as `TableColumn.Align` says.
 
 ```csharp
+bool RowHeader { get; init; }
+```
+
+True when the column's cells name their rows, such as a list of products: in a tagged document (`PdfDocument.Tagged`) a screen reader then says the cell with the others of its row. It changes nothing in how the table looks. False by default.
+
+```csharp
 Len Width { get; init; }
 ```
 
@@ -2550,10 +2657,28 @@ HAlign Align { get; }
 Horizontal alignment of the lines.
 
 ```csharp
+int? HeadingLevel { get; init; }
+```
+
+The level of the heading the text is, 1 to 6, or null (the default) for an ordinary paragraph. It changes nothing in how the text looks: it tells a screen reader, in a tagged document (`PdfDocument.Tagged`), what the size and weight of the letters tell the eye. Start with 1 and do not skip a level on the way down.
+
+```csharp
 IHyphenator? Hyphenator { get; init; }
 ```
 
 Where words may be hyphenated when they do not fit; null breaks only at soft hyphens (U+00AD) and a compound's own hyphen.
+
+```csharp
+bool KeepSpaces { get; init; }
+```
+
+Keeps every space as it is written, also at the start of a line, for text laid out in columns with spaces such as a card terminal's receipt. A run of spaces stays with the word before it and a line may wrap after the run; spaces that would reach past the right edge there are left out. False by default: a run of spaces is one space, and a line starts with none.
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the text as a BCP 47 tag such as "sv-FI", when it is not the document's (`PdfDocument.Language`); null (the default) for the document's. A screen reader pronounces the paragraph by it. Used in a tagged document (`PdfDocument.Tagged`).
 
 ```csharp
 int MinLinesAtBreak { get; init; }
@@ -2646,6 +2771,12 @@ Uri? Link { get; init; }
 ```
 
 The address the text opens when clicked, e.g. `new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev") }`. The link covers exactly the span's text, on every line it wraps to. It must be an absolute URI.
+
+```csharp
+string? LinkDescription { get; init; }
+```
+
+What a screen reader says of the link instead of its text, for a text that says little by itself such as "here"; null (the default) for the text. Used in a tagged document (`PdfDocument.Tagged`) and only with a `TextSpan.Link`.
 
 ```csharp
 TextStyle Style { get; init; }

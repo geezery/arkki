@@ -3,6 +3,62 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-23
+
+Documents that a screen reader can read and an archive can take, and redaction that removes instead of covering.
+Everything new is opt-in: a document that uses none of it is written byte for byte as by 1.2.2, apart from the font
+repaired under Fixed, and the public API only grew.
+
+### Added
+
+- `ElementExtensions.Space(before, after)` and `Spaced`: space above and below any element a column or a list stacks,
+  under the rules paragraphs have (the larger of two neighbours' spaces, none at the top or bottom of a page).
+  Templates take `"spaceBefore"` and `"spaceAfter"` on every element.
+- `TextBlock.KeepSpaces`: every space keeps its width, for text laid out in columns with spaces, such as a card
+  terminal's receipt. Templates take `"keepSpaces"`.
+- `Box.MinHeight`, `Box.VerticalAlign` and the modifier `MinHeight(points, align)`: a box at least so tall, with its
+  content at the top, in the middle or at the bottom. Templates take `"minHeight"` and `"verticalAlign"` on a box.
+- `PdfDocument.SubsetCffFonts`: an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the
+  document draws, as TrueType fonts are. One line of text in Source Sans 3 is 9 kB instead of 203 kB. Off by default,
+  so files are written as before; PDF/A always subsets.
+- `PdfDocument.PdfA` with the profiles `PdfAProfile.A2b`, `A2u`, `A3b` and `A3u`. `PdfA3b` stays and means `A3b`.
+- PDF/A documents may have links, in the text and on the page, and fonts with CFF outlines.
+- Tagged PDF. `PdfDocument.Tagged` writes a structure tree from the layout, so that a screen reader can read the
+  document: paragraphs, headings (`TextBlock.HeadingLevel`), lists, tables with their header cells
+  (`TableColumn.RowHeader` for row headings), links (`TextSpan.LinkDescription`), pictures and barcodes (`Alt`, or
+  `Decorative`), form fields and a paragraph's own language (`TextBlock.Language`). What goes on over pages is one
+  element, and repeated headers, page headers and footers, rules and backgrounds are decoration.
+- `PdfDocument.PdfUA1`: a tagged document checked against PDF/UA-1 (ISO 14289-1) at save. What the standard does not
+  allow and Arkki can see is refused with a message that says what to set.
+- `PdfAProfile.A2a` and `A3a`: PDF/A of level A, alone or together with `PdfUA1`.
+- `PdfCanvas.BeginTag`, `EndTag`, `BeginArtifact` and `EndArtifact` with `PdfTag`: tags for what is drawn by hand.
+- `PdfFormField.Description`: what a screen reader says for a field; read from existing files too.
+- `PdfRedactor.Redact` removes what lies in marked areas of an existing file from the file itself: glyphs leave their
+  strings (text no one sees too, and text in forms), images in samples or sequential JPEG are blanked block by block
+  with their masks and others removed whole, paths are cut at the area's edge, and annotations and form fields go with
+  their values. `PdfRedactionPlan` marks areas by place, or every place a text is written (`Text`), and keeps the
+  document information, bookmarks or attachments by name; everything else that could repeat removed words (XMP metadata,
+  named destinations, signatures, the structure tree, earlier revisions, resources no content names) is absent. The new
+  file is read back and checked before it is returned, and a page that cannot be read exactly fails the call.
+  `PdfRedactionResult` reports what went from each area.
+- Templates take `"heading"`, `"language"`, `"linkDescription"`, `"alt"`, `"decorative"` and `"rowHeader"`.
+- The invoice sample makes an accessible invoice with `--accessible`: PDF/UA-1 and PDF/A-3a at once, with its credit
+  transfer form tagged field by field.
+- `THIRD-PARTY-NOTICES.md`, also in the package: the PDF417 codeword patterns come from ZXing and Barcode4J
+  (Apache License 2.0), the sRGB profile from Compact ICC Profiles (CC0 1.0).
+
+### Changed
+
+- Binding a template takes about a third less time: a text looks no further once all its keys are read.
+
+### Fixed
+
+- A CID-keyed CFF font whose character ids are not its glyph numbers, as in many Chinese, Japanese and Korean fonts
+  that were cut down from a larger one, was embedded whole, and viewers that follow the font's own table drew wrong
+  characters or none. Such a font is now always embedded as a subset that numbers its glyphs in order.
+- The Finvoice sample's payment QR code no longer covers the end of the message on the credit transfer form: the
+  message wraps beside the code.
+
 ## [1.2.2] - 2026-12-22
 
 The first 1.2 release; 1.2.0 and 1.2.1 were prepared but never published, and everything they hold is here.
@@ -477,6 +533,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
 [1.1.0]: https://github.com/geezery/arkki/releases/tag/v1.1.0
 [1.0.0]: https://github.com/geezery/arkki/releases/tag/v1.0.0

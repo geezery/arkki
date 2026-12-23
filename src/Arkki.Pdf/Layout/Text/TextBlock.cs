@@ -12,6 +12,10 @@ public sealed class TextBlock : Element
     private readonly double _spaceBefore, _spaceAfter;
     private readonly IReadOnlyList<TabStop> _tabStops = [];
     private readonly int _minLines = 1;
+    private readonly int? _heading;
+    private readonly string? _language;
+    // What the parts of a paragraph split over pages have in common, for the document's structure; null for one that is whole.
+    private object? _identity;
 
     /// <summary>A paragraph in one style.</summary>
     public TextBlock(string text, TextStyle style, HAlign align = HAlign.Left) : this([new TextSpan(text, style)], align) { }
@@ -22,6 +26,15 @@ public sealed class TextBlock : Element
         ArgumentNullException.ThrowIfNull(spans);
         if (spans.Count == 0) throw new ArgumentException("A text block needs at least one span.", nameof(spans));
         Spans = spans; Align = align;
+    }
+
+    /// <summary>A paragraph with everything of <paramref name="source"/> but its alignment and the space around it.</summary>
+    private TextBlock(TextBlock source, HAlign align, double before, double after)
+    {
+        Spans = source.Spans; Align = align;
+        Hyphenator = source.Hyphenator; KeepSpaces = source.KeepSpaces;
+        (_spaceBefore, _spaceAfter, _tabStops, _minLines) = (before, after, source._tabStops, source._minLines);
+        (_heading, _language) = (source._heading, source._language);
     }
 
     /// <summary>The runs of text and their styles.</summary>
@@ -68,6 +81,14 @@ public sealed class TextBlock : Element
     }
 
     /// <summary>
+    /// Keeps every space as it is written, also at the start of a line, for text laid out in columns with spaces such
+    /// as a card terminal's receipt. A run of spaces stays with the word before it and a line may wrap after the run;
+    /// spaces that would reach past the right edge there are left out. False by default: a run of spaces is one space,
+    /// and a line starts with none.
+    /// </summary>
+    public bool KeepSpaces { get; init; }
+
+    /// <summary>
     /// The fewest lines of the paragraph that may stand alone at the bottom of a page or at the top of the next
     /// when it splits (widow and orphan control). With 2, a paragraph never leaves a single line behind or sends a
     /// single line on, and one of three lines or fewer moves whole. The default, 1, splits after any line.
@@ -78,6 +99,25 @@ public sealed class TextBlock : Element
         init => _minLines = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(MinLinesAtBreak), value, "At least one line stays on each side of a page break.");
     }
 
+    /// <summary>
+    /// The level of the heading the text is, 1 to 6, or null (the default) for an ordinary paragraph. It changes nothing
+    /// in how the text looks: it tells a screen reader, in a tagged document (<see cref="PdfDocument.Tagged"/>), what the
+    /// size and weight of the letters tell the eye. Start with 1 and do not skip a level on the way down.
+    /// </summary>
+    public int? HeadingLevel
+    {
+        get => _heading;
+        init => _heading = value is null or (>= 1 and <= 6) ? value
+            : throw new ArgumentOutOfRangeException(nameof(HeadingLevel), value, "A heading's level is from 1 to 6; null for no heading.");
+    }
+
+    /// <summary>
+    /// The language of the text as a BCP 47 tag such as "sv-FI", when it is not the document's
+    /// (<see cref="PdfDocument.Language"/>); null (the default) for the document's. A screen reader pronounces the
+    /// paragraph by it. Used in a tagged document (<see cref="PdfDocument.Tagged"/>).
+    /// </summary>
+    public string? Language { get => _language; init => _language = LanguageTag.Checked(value, nameof(Language)); }
+
     private double _natural = -1;
 
     internal override double NaturalWidth
@@ -87,7 +127,7 @@ public sealed class TextBlock : Element
             if (_natural >= 0) return _natural;
             // Wrapped with no limit, the paragraph breaks only at its own line breaks: its widest line is what it wants.
             double widest = 0;
-            foreach (WrappedLine line in TextWrapper.Wrap(Spans, double.MaxValue, null, _tabStops))
+            foreach (WrappedLine line in TextWrapper.Wrap(Spans, double.MaxValue, null, _tabStops, KeepSpaces))
             {
                 double w = 0;
                 foreach (TextPiece piece in line.Pieces) w += piece.Width;
@@ -100,6 +140,12 @@ public sealed class TextBlock : Element
     internal override double SpaceAbove => _spaceBefore;
     internal override double SpaceBelow => _spaceAfter;
 
+    /// <summary>The same paragraph with other space above and below it.</summary>
+    internal TextBlock WithSpace(double before, double after) => new(this, Align, CheckSpace(before, nameof(SpaceBefore)), CheckSpace(after, nameof(SpaceAfter)));
+
+    /// <summary>The same paragraph aligned otherwise.</summary>
+    internal TextBlock WithAlign(HAlign align) => new(this, align, _spaceBefore, _spaceAfter);
+
     private static double CheckSpace(double value, string name) =>
         double.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(name, value, "The space must be zero or a positive number of points.");
 
@@ -110,7 +156,7 @@ public sealed class TextBlock : Element
     {
         if (_lines is null || _wrappedWidth != width)
         {
-            _lines = TextWrapper.Wrap(Spans, width, Hyphenator, _tabStops);
+            _lines = TextWrapper.Wrap(Spans, width, Hyphenator, _tabStops, KeepSpaces);
             _wrappedWidth = width;
         }
         int remaining = _lines.Count - _start;
@@ -129,10 +175,11 @@ public sealed class TextBlock : Element
                 return LayoutResult.None(this) with { Note = new BreakNote(PageBreakKind.KeptLines, this, _start, _lines.Count, height) { FirstLine = _start } };
             else if (kept >= 1) take = kept;
         }
-        var fragment = new TextFragment(_lines, _start, take, Style, Align, width) { Source = this };
+        object? identity = take == remaining ? _identity : _identity ?? new object();
+        var fragment = new TextFragment(this, _lines, _start, take, width) { Source = this, Identity = identity };
         if (take == remaining) return LayoutResult.Full(fragment);
         // The rest starts the next page, where no space is left above it.
-        var rest = new TextBlock(Spans, Align) { Hyphenator = Hyphenator, SpaceAfter = SpaceAfter, TabStops = _tabStops, MinLinesAtBreak = _minLines, _lines = _lines, _wrappedWidth = width, _start = _start + take };
+        var rest = new TextBlock(this, Align, 0, SpaceAfter) { _lines = _lines, _wrappedWidth = width, _start = _start + take, _identity = identity };
         var note = new BreakNote(take < fits ? PageBreakKind.KeptLines : PageBreakKind.Split, this, _start + take, _lines.Count, Math.Max(0, height - take * advance)) { FirstLine = _start };
         return new LayoutResult(LayoutStatus.Partial, fragment, rest) { Note = note };
     }

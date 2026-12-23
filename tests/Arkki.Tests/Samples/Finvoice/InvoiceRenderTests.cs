@@ -8,7 +8,7 @@ namespace Arkki.Tests;
 /// <summary>The invoice renderer end to end: valid, deterministic, thread-safe output.</summary>
 internal static class InvoiceRenderTests
 {
-    public static void Run()
+    public static void Run(bool validate = false)
     {
         FinvoiceInvoice inv = TestData.LoadInvoice();
         var theme = new InvoiceTheme
@@ -29,5 +29,30 @@ internal static class InvoiceRenderTests
         var results = new byte[16][];
         Parallel.For(0, results.Length, i => results[i] = FinvoiceRenderer.RenderToArray(inv, theme));
         Check("parallel renders are identical", results.All(r => r.AsSpan().SequenceEqual(pdf)));
+        Accessible(inv, validate);
+    }
+
+    /// <summary>The invoice for a screen reader: PDF/UA-1 with PDF/A-2a and 3a, its credit transfer form tagged by hand.</summary>
+    private static void Accessible(FinvoiceInvoice inv, bool validate)
+    {
+        foreach (PdfAProfile profile in (PdfAProfile[])[PdfAProfile.A2a, PdfAProfile.A3a])
+        {
+            byte[] pdf = FinvoiceRenderer.RenderToArray(inv, new InvoiceTheme
+            {
+                RegularFont = TestData.Regular, BoldFont = TestData.Bold, Logo = PdfImage.Load(File.ReadAllBytes(TestData.LogoPath)),
+                CreationDate = TestData.Date, Accessible = true, PdfA = profile,
+            });
+            var dump = new StructureDump(pdf);
+            Equal("accessible invoice: the structure and the pages agree", "", string.Join("; ", dump.Problems));
+            Check("accessible invoice: opens with the sender and the title", dump.Text.StartsWith("Figure''[Alt Esimerkki Konepaja Oy] H1'LASKU' P'Nro ", StringComparison.Ordinal), dump.Text);
+            Check("accessible invoice: the details are a table with row headings", dump.Text.Contains("TR(TH(P'Eräpäivä')[Scope Row] TD(P'"), dump.Text);
+            string form = dump.Text[dump.Text.IndexOf("Sect(", StringComparison.Ordinal)..];
+            Check("accessible invoice: the credit transfer form is read field by field", form.StartsWith("Sect(H2'TILISIIRTO. GIRERING' P'Saajan tilinumero Mottagarens kontonummer IBAN FI", StringComparison.Ordinal)
+                && form.Contains("P'Viitenumero Ref. nr ") && form.Contains("P'Euro ") && form.Contains("Figure''[Alt Pankkiviivakoodi. Streckkod.]") && form.Contains("Figure''[Alt Maksun QR-koodi. QR-kod för betalningen.]"), form);
+            External.QpdfClean("accessible invoice " + profile, pdf);
+            if (!validate) continue;
+            PdfA3bTests.Validate("accessible invoice", pdf, "ua1");
+            PdfA3bTests.Validate("accessible invoice", pdf, profile == PdfAProfile.A2a ? "2a" : "3a");
+        }
     }
 }

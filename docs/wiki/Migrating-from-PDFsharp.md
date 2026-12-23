@@ -85,7 +85,7 @@ and also QR Code, Data Matrix, PDF417, EAN-13 and ITF-14
 | `section.AddParagraph("text")` | `new TextBlock("text", body)` |
 | `paragraph.AddFormattedText("x", TextFormat.Bold)` | `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])` |
 | `paragraph.Format.Alignment = ParagraphAlignment.Justify` | `new TextBlock(text, body, HAlign.Justify)` |
-| `paragraph.Format.SpaceBefore`, `SpaceAfter` | `TextBlock.SpaceBefore`, `SpaceAfter` (the larger of two neighbours wins) |
+| `paragraph.Format.SpaceBefore`, `SpaceAfter` | `TextBlock.SpaceBefore`, `SpaceAfter` (the larger of two neighbours wins); around any other element `.Space(before, after)` |
 | `paragraph.Format.KeepWithNext`, `KeepTogether` | `new KeepWithNext(element)`, `new KeepTogether(element)` |
 | `paragraph.Format.WidowControl` | `TextBlock.MinLinesAtBreak = 2` |
 | `paragraph.Format.AddTabStop("16cm", TabAlignment.Right, TabLeader.Dots)` | `TabStops = [new TabStop(Unit.Mm(160), TabAlign.Right, ".")]` |

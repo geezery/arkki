@@ -8,6 +8,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [LineCap](#linecap-enum) | enum | How the ends of a stroked line, and of each dash, are drawn. |
 | [LineJoin](#linejoin-enum) | enum | How the corner where two stroked segments of a path meet is drawn. |
 | [PageSize](#pagesize-static-class) | static class | Common paper sizes in points, portrait (width less than height). |
+| [PdfAProfile](#pdfaprofile-enum) | enum | The kind of archival file `PdfDocument.PdfA` asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. |
 | [PdfAttachment](#pdfattachment-class) | class | A file embedded in the document, listed by viewers among its attachments: one added with `PdfDocument.Attach`, or one found in a file that was read. |
 | [PdfAttachmentRelationship](#pdfattachmentrelationship-enum) | enum | What an attached file is to the document it is attached to (the PDF's /AFRelationship). |
 | [PdfBookmark](#pdfbookmark-class) | class | A bookmark of the document outline: a title that opens a page, with bookmarks of its own under it. |
@@ -26,6 +27,11 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfPage](#pdfpage-class) | class | One page of a `PdfDocument`: a new page drawn with `PdfPage.Canvas`, or a page imported from another PDF, which can be drawn on too (stamping: whatever the canvas draws lies on top of the page's own content). |
 | [PdfPasswordException](#pdfpasswordexception-class) | class | The password given does not open the encrypted document. |
 | [PdfPermissions](#pdfpermissions-enum) | enum | What a reader of an encrypted document may do without the owner password. |
+| [PdfRedactionAreaReport](#pdfredactionareareport-class) | class | What was removed for one marked area. |
+| [PdfRedactionPlan](#pdfredactionplan-class) | class | What `PdfRedactor.Redact` removes: areas of pages, every place a text is written, and which items of the document to keep. |
+| [PdfRedactionResult](#pdfredactionresult-class) | class | The redacted file and what was removed to make it. |
+| [PdfRedactor](#pdfredactor-static-class) | static class | Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. |
+| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for `PdfCanvas.BeginTag`: the standard structure types of a tagged PDF that Arkki writes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a `PdfXmpSchema`: a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
 | [TextAnchor](#textanchor-enum) | enum | Which line of the text a `PdfCanvas` text call's y coordinate gives. |
@@ -269,6 +275,24 @@ static (double, double) Portrait((double, double) size)
 
 The size with its longer side vertical.
 
+## PdfAProfile enum
+
+```csharp
+public enum PdfAProfile
+```
+
+The kind of archival file `PdfDocument.PdfA` asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. Part 3 is part 2 that also allows attachments of any type, such as an invoice's XML.
+
+| Value | Meaning |
+|---|---|
+| `None` | An ordinary PDF. |
+| `A2b` | PDF/A-2b: the pages look the same for ever. No attachments. |
+| `A2u` | PDF/A-2u: as `PdfAProfile.A2b`, and every drawn character can be searched and copied. No attachments. |
+| `A2a` | PDF/A-2a: as `PdfAProfile.A2u`, and the document is tagged (`PdfDocument.Tagged`). No attachments. |
+| `A3b` | PDF/A-3b: the pages look the same for ever. XML attachments are allowed. |
+| `A3u` | PDF/A-3u: as `PdfAProfile.A3b`, and every drawn character can be searched and copied. |
+| `A3a` | PDF/A-3a: as `PdfAProfile.A3u`, and the document is tagged (`PdfDocument.Tagged`). |
+
 ## PdfAttachment class
 
 ```csharp
@@ -307,7 +331,7 @@ The file name shown in the viewer.
 PdfAttachmentRelationship? Relationship { get; set; }
 ```
 
-What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A-3b document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
+What the file is to the document. Null (the default) writes `PdfAttachmentRelationship.Data` in a PDF/A document and `PdfAttachmentRelationship.Unspecified` in any other; a hybrid invoice usually wants `PdfAttachmentRelationship.Alternative`. For an attachment found in a read file it is what the file states, or null when it states nothing.
 
 ## PdfAttachmentRelationship enum
 
@@ -404,6 +428,25 @@ void Bars(ReadOnlySpan<byte> modules, double x, double y, double moduleWidth, do
 Fills a run of bars. `modules` holds alternating bar/space widths in modules, starting with a bar. All bars are emitted as one path and filled once.
 
 ```csharp
+void BeginArtifact()
+```
+
+Says that what is drawn until `PdfCanvas.EndArtifact` is decoration, not content, also inside a tag: a page number, a watermark, a row of dots. Tags begun meanwhile are ignored.
+
+```csharp
+void BeginTag(PdfTag tag, string? alt = null)
+```
+
+Says that what is drawn until `PdfCanvas.EndTag` is a `tag`: a paragraph, a heading, a cell. A tag begun inside another becomes a part of it. In a tagged document (`PdfDocument.Tagged`) what is drawn with no tag open is decoration, which a screen reader passes over, so text drawn on the canvas needs one. In any other document, and between `PdfCanvas.BeginArtifact` and `PdfCanvas.EndArtifact`, tags do nothing.
+
+- `tag`: What it is.
+- `alt`: What a screen reader says instead of the content: the description of a `PdfTag.Figure`, which needs one, or of a `PdfTag.Link`.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun: a table holds rows and rows hold cells, a list holds items and an item holds its label and body.
+
+`PdfTag.Sect`, `PdfTag.Div`, `PdfTag.L`, `PdfTag.LI`, `PdfTag.Table` and `PdfTag.TR` only group other tags. Lines and fills drawn straight into one are decoration, and text is refused with `InvalidOperationException`.
+
+```csharp
 void ClipRect(double x, double y, double width, double height)
 ```
 
@@ -420,6 +463,22 @@ void CurveTo(double x1, double y1, double x2, double y2, double x, double y)
 ```
 
 Adds a cubic Bezier curve from the current point to (x, y). The curve leaves towards the first control point (x1, y1) and arrives from the second (x2, y2).
+
+```csharp
+void EndArtifact()
+```
+
+Ends the artifact scope begun last.
+
+**Throws** `InvalidOperationException`: No artifact scope is open, or a tag begun after it still is.
+
+```csharp
+void EndTag()
+```
+
+Ends the tag begun last.
+
+**Throws** `InvalidOperationException`: No tag is open, or an artifact scope begun after it still is.
 
 ```csharp
 void Fill()
@@ -690,16 +749,46 @@ IReadOnlyList<PdfPage> Pages { get; }
 The pages in order.
 
 ```csharp
+PdfAProfile PdfA { get; set; }
+```
+
+Writes a new document as an archival file of this profile, with an sRGB output intent; `PdfAProfile.None` (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML attachments. Saving throws `InvalidOperationException` when the document has something the profile does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character the font has no glyph for. A CFF font is embedded as a subset, whatever `PdfDocument.SubsetCffFonts` says. Level A makes the document `PdfDocument.Tagged`, so set it before drawing.
+
+```csharp
 bool PdfA3b { get; set; }
 ```
 
-Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts, RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
+True when `PdfDocument.PdfA` is `PdfAProfile.A3b`. Setting it to false ends that profile and leaves any other.
+
+```csharp
+bool PdfUA1 { get; set; }
+```
+
+Writes an accessible document of the standard PDF/UA-1 (ISO 14289-1): a tagged one (`PdfDocument.Tagged`) that is checked when it is saved. Saving throws `InvalidOperationException`, saying what to set, when the document has no `PdfInfo.Title` or `PdfDocument.Language`, a picture or barcode has neither a description nor the mark of a decoration, heading levels skip one, a form field has no `PdfFormField.Description`, field text has no embedded font (`PdfForm.FieldFont`), a font lacks a drawn character, the encryption forbids reading the text aloud, or a page or graphic comes from another file. It cannot know whether a description says what the picture shows: that is the author's part. Can be combined with `PdfDocument.PdfA`. Set it before drawing.
+
+**Throws** `InvalidOperationException`: Something is drawn already and the document is not tagged.
 
 ```csharp
 bool PrintAtActualSize { get; set; }
 ```
 
 When true (default) viewers are told not to scale the page when printing, which keeps forms and barcodes at their exact physical size.
+
+```csharp
+bool SubsetCffFonts { get; set; }
+```
+
+When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way. PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since viewers would draw wrong glyphs from the whole one.
+
+```csharp
+bool Tagged { get; set; }
+```
+
+Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with `TextBlock.HeadingLevel`, `ImageBox.Alt` and the like for what the layout cannot know, and what is drawn by hand is tagged with `PdfCanvas.BeginTag`. False by default, and always true with `PdfDocument.PdfUA1` or level A of `PdfDocument.PdfA`. By itself it claims no conformance.
+
+Set it before drawing: the tags are written with the drawing. A tagged document has new pages only, and its form fields cannot be flattened.
+
+**Throws** `InvalidOperationException`: Something is drawn already, and this would change whether the document is tagged.
 
 ```csharp
 bool ThrowOnMissingGlyph { get; set; }
@@ -727,7 +816,7 @@ The /Producer written into every document's metadata.
 PdfFont AddFont(TrueTypeFont face)
 ```
 
-Adds a font to the document; only the glyphs used are embedded.
+Adds a font to the document; only the glyphs used are embedded (for a CFF font, see `PdfDocument.SubsetCffFonts`).
 
 ```csharp
 PdfFont AddFont(byte[] trueTypeData)
@@ -757,7 +846,7 @@ Adds a page of the given size in points.
 PdfXmpSchema AddXmpSchema(string namespaceUri, string prefix, string? description = null)
 ```
 
-Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a PDF/A-3b document the packet describes the schema too, as PDF/A requires: `description` and the properties' descriptions go there.
+Adds a schema of your own properties to the document's XMP metadata; set them on the returned schema. A document with such properties is saved with an XMP packet that also repeats its title, author and dates. In a PDF/A document the packet describes the schema too, as PDF/A requires: `description` and the properties' descriptions go there.
 
 - `namespaceUri`: The namespace that identifies the schema; by convention it ends in '/' or '#'.
 - `prefix`: The short name the properties are written with, such as "ord".
@@ -1132,6 +1221,14 @@ A form field (AcroForm) by its fully qualified name, such as "customer.name".
 ### Properties
 
 ```csharp
+string? Description { get; set; }
+```
+
+What a screen reader says for the field, such as "Your e-mail address", and most viewers show when the pointer rests on it; null (the default) for none. A radio group has one description for all its buttons. A field of an opened file tells the description it has, which cannot be changed.
+
+**Throws** `InvalidOperationException`: The field came with an opened file.
+
+```csharp
 bool IsChecked { get; }
 ```
 
@@ -1490,6 +1587,276 @@ What a reader of an encrypted document may do without the owner password.
 | `PrintHighQuality` | Print at full quality. |
 | `All` | Everything. |
 
+## PdfRedactionAreaReport class
+
+```csharp
+public sealed class PdfRedactionAreaReport
+```
+
+What was removed for one marked area. Something that lay in two areas is counted in the first.
+
+### Properties
+
+```csharp
+int Annotations { get; }
+```
+
+Annotations removed because their box touches the area, form field widgets included.
+
+```csharp
+PdfBox Box { get; }
+```
+
+The area, in the coordinates of the page's canvas.
+
+```csharp
+int Fields { get; }
+```
+
+Form fields removed with their values because one of their widgets touches the area.
+
+```csharp
+int Glyphs { get; }
+```
+
+Glyphs taken out of the page's text, including text in forms the page paints and text no one sees.
+
+```csharp
+int ImagesBlanked { get; }
+```
+
+Images whose samples or blocks were blanked where the area covers them.
+
+```csharp
+int ImagesRemoved { get; }
+```
+
+Images removed whole: inline images, images the area covers wholly, and images whose coding cannot be blanked in part.
+
+```csharp
+int OtherRemoved { get; }
+```
+
+Shadings and other painting operations removed whole because they reach the area.
+
+```csharp
+int PageIndex { get; }
+```
+
+The zero-based page of the area.
+
+```csharp
+int Paths { get; }
+```
+
+Paths cut at the area's edge, or not painted when their paint could not be cut.
+
+```csharp
+bool RemovedAnything { get; }
+```
+
+True when anything was removed for the area.
+
+```csharp
+string? Text { get; }
+```
+
+The text given to `PdfRedactionPlan.Text` that this area is a match of; null for an area marked by place.
+
+```csharp
+int TextsRemovedWhole { get; }
+```
+
+Pieces of text removed whole because their places could not be known exactly (a font without exact widths, a Type 3 font, vertical writing) and their line could reach the area.
+
+## PdfRedactionPlan class
+
+```csharp
+public sealed class PdfRedactionPlan
+```
+
+What `PdfRedactor.Redact` removes: areas of pages, every place a text is written, and which items of the document to keep. Areas are in the coordinates `PdfTextRun` boxes use (points from the top-left corner of the page's crop box, y down, before the page's rotation), so a box that `PdfReader.FindText` or `PdfReader.SearchText` returns can be marked as it is.
+
+### Properties
+
+```csharp
+bool KeepAttachments { get; set; }
+```
+
+Keeps the document's attached files. They are kept as they are: nothing inside them is redacted.
+
+```csharp
+bool KeepBookmarks { get; set; }
+```
+
+Keeps the bookmarks, as titles and the places they open; their actions are not kept. A bookmark whose title holds a text given to `PdfRedactionPlan.Text` is left out, and its children take its place.
+
+```csharp
+bool KeepDocumentInfo { get; set; }
+```
+
+Keeps the document information (title, author, subject, keywords and the rest) in the redacted file. An entry that holds a text given to `PdfRedactionPlan.Text` is left out all the same.
+
+### Methods
+
+```csharp
+PdfRedactionPlan Area(int pageIndex, PdfBox box, Color? color = null)
+```
+
+Marks an area of a page given as a box, such as one that text search returned.
+
+- `pageIndex`: The zero-based page.
+- `box`: The area, in the coordinates of the page's canvas.
+- `color`: The colour the area is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentOutOfRangeException`: The page index is negative, or the box is not finite or has no size.
+
+```csharp
+PdfRedactionPlan Area(int pageIndex, double x, double y, double width, double height, Color? color = null)
+```
+
+Marks an area of a page; what lies in it is removed and the area is painted over.
+
+- `pageIndex`: The zero-based page.
+- `x`: Points from the left edge of the page's crop box.
+- `y`: Points down from the top edge of the page's crop box.
+- `width`: The area's width in points; more than zero.
+- `height`: The area's height in points; more than zero.
+- `color`: The colour the area is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentOutOfRangeException`: The page index is negative, or a number is not finite or the size not positive.
+
+```csharp
+PdfRedactionPlan Text(string text, Color? color = null)
+```
+
+Marks every place a text is written, on every page, as `PdfReader.SearchText` finds it with case and character forms ignored; each line a match touches becomes an area. Annotations and form fields whose text holds it are removed, and the result is searched again for it.
+
+Only text is found: a picture of the words, or text a page draws as outlines, is not.
+
+- `text`: What to remove; not empty or only white space.
+- `color`: The colour each match is painted with; black when null.
+
+**Returns:** This plan, to mark the next.
+
+**Throws** `ArgumentException`: The text is empty or only white space.
+
+## PdfRedactionResult class
+
+```csharp
+public sealed class PdfRedactionResult
+```
+
+The redacted file and what was removed to make it.
+
+### Properties
+
+```csharp
+int AnnotationsWithText { get; }
+```
+
+Annotations removed anywhere in the document because their text holds a text given to `PdfRedactionPlan.Text`.
+
+```csharp
+IReadOnlyList<PdfRedactionAreaReport> Areas { get; }
+```
+
+One report for each marked area, in the order the plan marked them; areas of a text follow, page by page.
+
+```csharp
+int FieldsWithText { get; }
+```
+
+Form fields removed with their widgets because their value or names hold a text given to `PdfRedactionPlan.Text`.
+
+```csharp
+byte[] Pdf { get; }
+```
+
+The new file. It holds none of the source's earlier revisions and is not encrypted.
+
+```csharp
+IReadOnlyList<string> RemovedFromDocument { get; }
+```
+
+The items of the document the source had and the new file does not, such as "XMP metadata", "Document information", "Bookmarks", "Named destinations", "Attachments", "Signatures" and "Structure tree".
+
+## PdfRedactor static class
+
+```csharp
+public static class PdfRedactor
+```
+
+Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. Afterwards no glyph, image sample or path segment that lay in an area is in the page's content, the document-level items that could repeat removed words are absent unless kept, and nothing of an earlier revision is in the file. The result is read back and checked before it is returned; what cannot be checked, or placed, fails closed.
+
+### Methods
+
+```csharp
+static PdfRedactionResult Redact(byte[] pdf, Action<PdfRedactionPlan> plan, PdfReaderOptions? options = null)
+```
+
+Redacts a file. `plan` marks areas and texts; the call removes what lies in them, paints each area with a filled box, writes a new file and checks it.
+
+- Text: every glyph whose box reaches into an area is taken out of its string, in the page's content and in every form it paints, visible or not; the glyphs that stay keep their places. Text whose place cannot be known exactly (a font without exact widths, a Type 3 font, vertical writing) is removed whole when its line can reach an area.
+- Images: blanked where an area covers them when they are stored as samples (unfiltered or Flate) or as sequential Huffman JPEG, with their masks; removed whole otherwise, and always when inline.
+- Drawings: paths are cut at the area's edge; what lies outside is painted as before.
+- Annotations whose box touches an area go, and form fields go with their values.
+- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments, signatures and structure tree, unless the plan keeps the information, bookmarks or attachments.
+
+It does not hide the length of removed text, find words drawn as pictures or outlines, or remove the same words elsewhere: the caller marks them.
+
+- `pdf`: The file's bytes; they are not changed.
+- `plan`: Marks what to remove.
+- `options`: The password and limits to open the file with; null opens it with the built-in limits.
+
+**Returns:** The new file, which is not encrypted, and a report of what was removed.
+
+**Throws** `ArgumentOutOfRangeException`: An area names a page the file does not have.
+
+**Throws** `InvalidDataException`: The file is damaged, or a redacted page's content cannot be read to its end or exactly; or a limit is reached.
+
+**Throws** `NotSupportedException`: A redacted page's content is coded with a filter Arkki does not decode.
+
+**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+
+**Throws** `InvalidOperationException`: The new file still holds something in an area, or a marked text: nothing is returned.
+
+## PdfTag enum
+
+```csharp
+public enum PdfTag
+```
+
+What a piece of a page is to someone who cannot see it, for `PdfCanvas.BeginTag`: the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
+
+| Value | Meaning |
+|---|---|
+| `P` | A paragraph. |
+| `H1` | A heading of the first level: the document's title or a chapter. |
+| `H2` | A heading of the second level. |
+| `H3` | A heading of the third level. |
+| `H4` | A heading of the fourth level. |
+| `H5` | A heading of the fifth level. |
+| `H6` | A heading of the sixth level. |
+| `Span` | A part of a paragraph. |
+| `Link` | A link: its text and the area made with `PdfCanvas.Link`. |
+| `Figure` | A picture, a chart or a barcode, described by its alternative text. |
+| `Caption` | The caption of a picture or a table. |
+| `Sect` | A section: it groups other tags and holds nothing drawn itself. |
+| `Div` | A group with no meaning of its own; it holds nothing drawn itself. |
+| `L` | A list, of `PdfTag.LI`; it holds nothing drawn itself. |
+| `LI` | A list item, of an `PdfTag.Lbl` and an `PdfTag.LBody`; it holds nothing drawn itself. |
+| `Lbl` | A list item's bullet or number. |
+| `LBody` | A list item's content. |
+| `Table` | A table, of `PdfTag.TR`; it holds nothing drawn itself. |
+| `TR` | A table row, of `PdfTag.TH` and `PdfTag.TD`; it holds nothing drawn itself. |
+| `TH` | A cell that heads its column. |
+| `TD` | A table cell. |
+
 ## PdfXmpProperty class
 
 ```csharp
@@ -1524,7 +1891,7 @@ The value, as text.
 public sealed class PdfXmpSchema
 ```
 
-Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with `PdfDocument.AddXmpSchema`. In a PDF/A-3b document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
+Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with `PdfDocument.AddXmpSchema`. In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
 ### Properties
 

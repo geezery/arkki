@@ -26,7 +26,7 @@ public sealed partial class PdfDocument
     /// Writes the embedded files and the document's name dictionary, with their name tree and that of the named
     /// destinations (<paramref name="destinations"/>, written by <see cref="NamedDestinations"/>), and returns the
     /// dictionary's object number (0 when there is nothing in it).
-    /// <paramref name="associated"/> gets the files the catalog lists in /AF: all of them in PDF/A-3b, where every
+    /// <paramref name="associated"/> gets the files the catalog lists in /AF: all of them in PDF/A, where every
     /// attachment must be associated with the document, otherwise the ones given a relationship.
     /// </summary>
     internal int WriteAttachments(PdfWriter w, DateTimeOffset date, Func<PageImporter> importer, string destinations, out List<int> associated)
@@ -58,11 +58,11 @@ public sealed partial class PdfDocument
                 b.Ascii(" /Desc ");
                 PdfSerializer.WriteString(b, PdfSerializer.TextBytes(a.Description), hex: true);
             }
-            var relationship = a.Relationship ?? (PdfA3b ? PdfAttachmentRelationship.Data : PdfAttachmentRelationship.Unspecified);
+            var relationship = a.Relationship ?? (PdfA != PdfAProfile.None ? PdfAttachmentRelationship.Data : PdfAttachmentRelationship.Unspecified);
             b.Ascii(" /EF << /F ").Int(fileId).Ascii(" 0 R /UF ").Int(fileId).Ascii(" 0 R >> /AFRelationship /")
                 .Ascii(PdfAttachment.RelationshipName(relationship)).Ascii(" >>");
             w.WriteObject(specId, b);
-            if (PdfA3b || a.Relationship is not null) associated.Add(specId);
+            if (PdfA != PdfAProfile.None || a.Relationship is not null) associated.Add(specId);
             specs.Add((a.Name, specId));
         }
         if (specs.Count == 0) return destinations.Length == 0 ? 0 : WriteNames(w, new ByteBuf(64).Ascii("<<").Bytes(Encoding.Latin1.GetBytes(destinations)).Ascii(" >>"));

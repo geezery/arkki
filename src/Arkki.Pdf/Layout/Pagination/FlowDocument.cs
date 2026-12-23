@@ -56,7 +56,11 @@ public sealed partial class FlowDocument
     /// <summary>Draws directly on every page after its content, header and footer, e.g. a watermark.</summary>
     public Action<PdfCanvas, PageContext>? PageOverlay { get; init; }
 
-    /// <summary>Draws directly on the last page after its content, e.g. a pre-printed style form.</summary>
+    /// <summary>
+    /// Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document
+    /// (<see cref="PdfDocument.Tagged"/>) tag what it writes with <see cref="PdfCanvas.BeginTag"/>, or a screen reader
+    /// passes over it; the header, the footer, <see cref="PageBackground"/> and <see cref="PageOverlay"/> are always decoration.
+    /// </summary>
     public Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 
     /// <summary>Lays out the content and adds as many pages to <paramref name="document"/> as it needs.</summary>
@@ -105,18 +109,32 @@ public sealed partial class FlowDocument
             var context = new PageContext(firstNumber + i, pageCount);
             bool last = i == plans.Count - 1;
             PdfCanvas canvas = document.AddPage(PageWidth, PageHeight).Canvas;
-            PageBackground?.Invoke(canvas, context);
-
+            // What repeats on every page is no part of the text, so a tagged document marks it as decoration.
+            canvas.BeginArtifact();
+            Run(PageBackground, canvas, context);
             LayRunning(Header, context, contentWidth)?.Draw(canvas, Margins.Left, Margins.Top);
+            canvas.EndArtifact();
 
             plans[i].Content?.Draw(canvas, Margins.Left, plans[i].ContentTop);
 
+            canvas.BeginArtifact();
             if (LayRunning(Footer, context, contentWidth) is { } footer)
                 footer.Draw(canvas, Margins.Left, FooterBottom(last) - footer.Height);
 
-            if (last) LastPageOverlay?.Invoke(canvas, context);
-            PageOverlay?.Invoke(canvas, context);
+            canvas.EndArtifact();
+            if (last) Run(LastPageOverlay, canvas, context);
+            canvas.BeginArtifact();
+            Run(PageOverlay, canvas, context);
+            canvas.EndArtifact();
         }
+    }
+
+    private static void Run(Action<PdfCanvas, PageContext>? draw, PdfCanvas canvas, PageContext context)
+    {
+        if (draw is null) return;
+        int outer = canvas.BeginCallback();
+        draw(canvas, context);
+        canvas.EndCallback(outer);
     }
 
     /// <summary>A page's header or footer, laid out; null when there is none.</summary>

@@ -4,15 +4,16 @@ using Arkki.Samples.Finvoice;
 using Arkki.Pdf;
 using Arkki.Pdf.Fonts;
 
-// Usage: Arkki.Samples.Invoice [--pdfa | --facturx] [finvoice.xml] [logo.png] [output.pdf]
+// Usage: Arkki.Samples.Invoice [--pdfa | --facturx | --accessible] [finvoice.xml] [logo.png] [output.pdf]
 //   --pdfa     archives the invoice as PDF/A-3b with its Finvoice XML attached
+//   --accessible  a tagged invoice for screen readers, PDF/UA-1 and PDF/A-3a at once, with its Finvoice XML attached
 //   --facturx  makes a Factur-X hybrid: PDF/A-3b with the invoice inside as Cross Industry Invoice XML
-bool archival = args is ["--pdfa", ..], hybrid = args is ["--facturx", ..];
-if (archival || hybrid) args = args[1..];
+bool archival = args is ["--pdfa", ..], hybrid = args is ["--facturx", ..], accessible = args is ["--accessible", ..];
+if (archival || hybrid || accessible) args = args[1..];
 string root = FindRepositoryRoot();
 string xmlPath = args.Length > 0 ? args[0] : Path.Combine(root, "samples", "data", "finvoice-sample.xml");
 string logoPath = args.Length > 1 ? args[1] : Path.Combine(root, "samples", "data", "logo.png");
-string outPath = args.Length > 2 ? args[2] : Path.Combine(root, "samples", "output", archival ? "invoice-pdfa.pdf" : hybrid ? "invoice-facturx.pdf" : "invoice.pdf");
+string outPath = args.Length > 2 ? args[2] : Path.Combine(root, "samples", "output", archival ? "invoice-pdfa.pdf" : hybrid ? "invoice-facturx.pdf" : accessible ? "invoice-accessible.pdf" : "invoice.pdf");
 
 // Fonts are parsed once and shared by every document rendered in the process.
 var theme = new InvoiceTheme
@@ -22,18 +23,19 @@ var theme = new InvoiceTheme
     // The logo prints at most 62 × 18 mm. 300 dpi is sharp on paper, and a logo stored at a
     // higher resolution than that only makes every invoice bigger.
     Logo = File.Exists(logoPath) ? PdfImage.Load(File.ReadAllBytes(logoPath), PixelsAt300Dpi(62), PixelsAt300Dpi(18)) : null,
+    Accessible = accessible,
+    PdfA = accessible ? PdfAProfile.A3a : archival ? PdfAProfile.A3b : PdfAProfile.None,
 };
 
 FinvoiceInvoice invoice = FinvoiceReader.Load(xmlPath);
 PdfDocument document = FinvoiceRenderer.Render(invoice, theme);
-document.PdfA3b = archival;
-if (archival) document.Attach(Path.GetFileName(xmlPath), File.ReadAllBytes(xmlPath), "application/xml");
+if (archival || accessible) document.Attach(Path.GetFileName(xmlPath), File.ReadAllBytes(xmlPath), "application/xml");
 if (hybrid) HybridInvoice.Embed(document, CrossIndustryInvoiceWriter.Write(invoice), CrossIndustryInvoiceWriter.Profile);
 byte[] pdf = document.ToArray();
 Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
 File.WriteAllBytes(outPath, pdf);
 Console.WriteLine($"Wrote {outPath} ({pdf.Length / 1024.0:F1} kB), {invoice.Rows.Count} rows.");
-if (archival || hybrid) return;
+if (archival || hybrid || accessible) return;
 
 // Rough throughput figures: render the same invoice repeatedly after a warm-up.
 foreach (var level in new[] { System.IO.Compression.CompressionLevel.Optimal, System.IO.Compression.CompressionLevel.Fastest })

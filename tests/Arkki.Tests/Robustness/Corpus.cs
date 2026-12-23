@@ -8,8 +8,8 @@ namespace Arkki.Tests;
 /// <summary>
 /// Documents and templates whose bytes must never change: <see cref="CorpusTests"/> keeps their SHA-256. The part
 /// marked 1.1.0 uses only what Arkki 1.1.0 had, so it compiles against that release too, which is how its hashes were
-/// shown to be 1.1.0's own (with ARKKI_110 defined, the rest is left out). The 1.2.0 part uses what 1.2.0 added, with
-/// nothing from later releases. Every document sets its creation date, since an unset one takes the clock.
+/// shown to be 1.1.0's own (with ARKKI_110 defined, the rest is left out). The parts after it use what
+/// the release they name had, with nothing from later ones. Every document sets its creation date, since an unset one takes the clock.
 /// </summary>
 internal static class Corpus
 {
@@ -171,6 +171,75 @@ internal static class Corpus
             page.AddTextField("name", 72, 72, 200, 18, "Łukasz Čapek Šarūnas");
             page.AddComboBox("city", 72, 100, 120, 18, ["Łódź", "Kraków"], "Łódź");
             yield return ("1.2.0 field font", doc.ToArray());
+        }
+
+        // ---- 1.2.2 ----
+
+        {
+            var (doc, _, body) = New();
+            doc.PdfA3b = true;
+            doc.Info.Author = "Arkki Oy";
+            doc.Language = "en";
+            doc.AddXmpSchema("http://example.com/ns/orders/1.0/", "ord", "Order data").Set("Number", "1187", "The order number");
+            doc.Attach("data.xml", "<data/>"u8.ToArray(), "application/xml", "The data");
+            new FlowDocument { Content = new Column(new TextBlock("Archived", body), new ImageBox(logo, 120, 40)) }.RenderTo(doc);
+            doc.Pages[0].Canvas.SetOpacity(0.5);
+            doc.Pages[0].Canvas.FillRect(50, 300, 40, 40);
+            doc.Outline.Add("The page", doc.Pages[0]);
+            yield return ("1.2.2 PDF/A-3b", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { Info = { CreationDate = Date, Title = "Corpus" } };
+            PdfFont cff = doc.AddFont(TrueTypeFont.Load(File.ReadAllBytes(Path.Combine(root, "tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"))));
+            doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "The whole CFF font");
+            yield return ("1.2.2 CFF font", doc.ToArray());
+        }
+
+        // ---- 1.3.0 ----
+
+        {
+            var (doc, _, body) = New();
+            new FlowDocument
+            {
+                Content = new Column(
+                    new Box(new TextBlock("in the middle", body)) { MinHeight = 60, VerticalAlign = VAlign.Middle, BorderColor = Color.Black }.Space(6, 12),
+                    new TextBlock("TOTAL      12,50", body) { KeepSpaces = true }),
+            }.RenderTo(doc);
+            yield return ("1.3.0 layout", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { Info = { CreationDate = Date, Title = "Corpus" }, SubsetCffFonts = true };
+            PdfFont cff = doc.AddFont(TrueTypeFont.Load(File.ReadAllBytes(Path.Combine(root, "tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"))));
+            doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "A part of the CFF font");
+            yield return ("1.3.0 CFF subset", doc.ToArray());
+        }
+        {
+            var doc = new PdfDocument { PdfUA1 = true, PdfA = PdfAProfile.A2a, Language = "en" };
+            doc.Info.CreationDate = Date;
+            doc.Info.Title = "Corpus";
+            var fonts = new FontFamily(doc.AddFont(regular), doc.AddFont(bold));
+            var body = new TextStyle(fonts, 10);
+            var table = new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Mm(30), HAlign.Right)]).SetHeader(body with { Bold = true }, "Item", "Amount");
+            for (int i = 1; i <= 80; i++) table.AddRow(body, $"Line {i}", $"{i},00");
+            new FlowDocument
+            {
+                Header = p => new TextBlock($"Page {p.PageNumber}", body),
+                Content = new Column(
+                    new TextBlock("A heading", body with { Size = 16 }) { HeadingLevel = 1 },
+                    new TextBlock([new TextSpan("See ", body), new TextSpan("arkki.dev", body) { Link = new Uri("https://arkki.dev"), LinkDescription = "The homepage" }]),
+                    new ListBlock(body, ListMarker.Number).Add("first").Add("second"),
+                    new ImageBox(logo, 120, 40) { Alt = "The logo" }, table) { Spacing = 8 },
+            }.RenderTo(doc);
+            yield return ("1.3.0 tagged", doc.ToArray());
+        }
+        {
+            var (doc, _, body) = New();
+            new FlowDocument { Content = new Column(new TextBlock("The code 131052-308T goes, the rest stays.", body), new Rule(Color.Black), new ImageBox(logo, 120, 40)) { Spacing = 8 } }.RenderTo(doc);
+            yield return ("1.3.0 redaction", PdfRedactor.Redact(doc.ToArray(), plan =>
+            {
+                plan.Text("131052-308T");
+                plan.Area(0, 100, 70, 60, 40);
+            }).Pdf);
         }
 #endif
     }

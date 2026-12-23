@@ -5,7 +5,8 @@
 Fonts are loaded from bytes you pass in; Arkki never looks for system fonts.
 
 - **TrueType** fonts (.ttf) are embedded as subsets of the glyphs used.
-- **OpenType fonts with CFF outlines** (.otf) are embedded whole.
+- **OpenType fonts with CFF outlines** (.otf) are embedded whole, unless you
+  ask for a subset; see below.
 - A `TrueTypeFont` is parsed once and can be shared by any number of documents
   and threads.
 
@@ -17,6 +18,28 @@ var doc = new PdfDocument();
 PdfFont font = doc.AddFont(face);
 double width = font.Width("Order 1187", 12);   // in points at 12 pt
 ```
+
+### Subsets of .otf fonts
+
+A font with CFF outlines is written whole by default, several hundred
+kilobytes for a Latin font and megabytes for a Japanese one. `SubsetCffFonts`
+writes only the glyphs the document draws:
+
+```csharp
+var doc = new PdfDocument { SubsetCffFonts = true };
+PdfFont font = doc.AddFont(File.ReadAllBytes("SourceSans3-Regular.otf"));
+doc.AddPage().Canvas.Text(font, 12, 40, 60, "Order 1187");
+```
+
+- The pages look the same and their text is the same; the font program gets
+  smaller. One line in Source Sans 3 is a file of 9 kB instead of 203 kB.
+- PDF/A documents always have subsets, whatever the switch says.
+- So does a CID-keyed font whose character ids are not its glyph numbers
+  (many cut-down Chinese, Japanese and Korean fonts): embedded whole, some
+  viewers would draw wrong characters from it.
+- A font whose outlines cannot be read, or that makes accented letters in an
+  old way, is embedded whole. In PDF/A saving then throws.
+- Variable fonts (CFF2) are not supported.
 
 ### Families: bold and italic
 
@@ -223,7 +246,7 @@ var flow = new FlowDocument
   fonts and images once, however many pages draw it.
 - The page's links, form fields and other annotations are not part of the
   picture.
-- PDF/A-3b mode refuses a page graphic, as it refuses imported pages: Arkki
+- PDF/A refuses a page graphic, as it refuses imported pages: Arkki
   cannot vouch for what another file's page holds.
 - `Canvas.Graphic` fills the rectangle you give; keep the proportions of
   `Width` and `Height` unless you mean to stretch it.

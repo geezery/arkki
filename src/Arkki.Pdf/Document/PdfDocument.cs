@@ -55,12 +55,43 @@ public sealed partial class PdfDocument
     public PdfEncryption? Encryption { get; set; }
 
     /// <summary>
-    /// Writes a new document as PDF/A-3b with an sRGB output intent. Supports embedded TrueType fonts,
-    /// RGB and grayscale images, and XML attachments. Imported pages, page graphics, encryption and annotations are not supported in this mode.
+    /// Writes a new document as an archival file of this profile, with an sRGB output intent; <see cref="PdfAProfile.None"/>
+    /// (the default) writes an ordinary PDF. Supports embedded fonts, RGB and grayscale images, links, and in part 3 XML
+    /// attachments. Saving throws <see cref="InvalidOperationException"/> when the document has something the profile
+    /// does not allow or Arkki cannot vouch for: imported pages, page graphics, encryption, form fields, a character
+    /// the font has no glyph for. A CFF font is embedded as a subset, whatever <see cref="SubsetCffFonts"/> says. Level A
+    /// makes the document <see cref="Tagged"/>, so set it before drawing.
     /// </summary>
-    public bool PdfA3b { get; set; }
+    public PdfAProfile PdfA
+    {
+        get => _pdfA;
+        set => SetTagging(_taggedAsked, _pdfUA1, Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Not a PDF/A profile."));
+    }
 
-    /// <summary>Adds a font to the document; only the glyphs used are embedded.</summary>
+    /// <summary>True when <see cref="PdfA"/> is <see cref="PdfAProfile.A3b"/>. Setting it to false ends that profile and leaves any other.</summary>
+    public bool PdfA3b
+    {
+        get => PdfA == PdfAProfile.A3b;
+        set
+        {
+            if (value) PdfA = PdfAProfile.A3b;
+            else if (PdfA3b) PdfA = PdfAProfile.None;
+        }
+    }
+
+    /// <summary>
+    /// When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a
+    /// TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one
+    /// with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way.
+    /// PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since
+    /// viewers would draw wrong glyphs from the whole one.
+    /// </summary>
+    public bool SubsetCffFonts { get; set; }
+
+    /// <summary>True when CFF fonts are subset: asked for, or because the document is archival.</summary>
+    internal bool SubsetsCff => SubsetCffFonts || PdfA != PdfAProfile.None;
+
+    /// <summary>Adds a font to the document; only the glyphs used are embedded (for a CFF font, see <see cref="SubsetCffFonts"/>).</summary>
     public PdfFont AddFont(TrueTypeFont face)
     {
         ArgumentNullException.ThrowIfNull(face);

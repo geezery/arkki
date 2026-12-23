@@ -16,4 +16,14 @@ public sealed record TextSpan(string Text, TextStyle Style)
             : throw new ArgumentException("A link must be an absolute URI such as https://example.com/ or mailto:name@example.com.", nameof(Link));
     }
     private readonly Uri? _link;
+
+    /// <summary>
+    /// What a screen reader says of the link instead of its text, for a text that says little by itself such as "here";
+    /// null (the default) for the text. Used in a tagged document (<see cref="PdfDocument.Tagged"/>) and only with a
+    /// <see cref="Link"/>.
+    /// </summary>
+    public string? LinkDescription { get; init; }
+
+    /// <summary>The link and its description together; null for a span with no link.</summary>
+    internal TextLink? Target => _link is null ? null : new TextLink(_link, string.IsNullOrWhiteSpace(LinkDescription) ? null : LinkDescription);
 }

@@ -14,12 +14,15 @@ public static class StatementRenderer
     private static readonly DocumentTemplate Template = DocumentTemplate.Parse(Resource("statement.json"));
     private static readonly string Letterhead = Resource("letterhead.json");
 
-    /// <summary>Renders <paramref name="statement"/> as <paramref name="brand"/> sends it.</summary>
-    public static PdfDocument Render(Statement statement, StatementBrand brand, DateTimeOffset? date = null)
+    /// <summary>
+    /// Renders <paramref name="statement"/> as <paramref name="brand"/> sends it. With <paramref name="accessible"/> it is
+    /// a tagged document checked against PDF/UA-1, and <paramref name="archive"/> makes it an archival one.
+    /// </summary>
+    public static PdfDocument Render(Statement statement, StatementBrand brand, DateTimeOffset? date = null, bool accessible = false, PdfAProfile archive = PdfAProfile.None)
     {
         ArgumentNullException.ThrowIfNull(statement);
         ArgumentNullException.ThrowIfNull(brand);
-        var doc = new PdfDocument();
+        var doc = new PdfDocument { Language = "en", PdfUA1 = accessible, PdfA = archive };
         doc.Info.Title = $"Account statement {statement.Number}";
         doc.Info.Author = brand.Company;
         doc.Info.CreationDate = date;

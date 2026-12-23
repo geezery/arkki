@@ -1,0 +1,184 @@
+# Accessibility
+
+A PDF is a drawing: letters and lines at coordinates. A **tagged** PDF also
+says what each mark is: a heading, a paragraph, a table cell, a picture with a
+description, or decoration. A screen reader needs that to read a document
+aloud in the right order, to move from heading to heading and to say which
+column a number is in. PDF/UA-1 (ISO 14289-1) is the standard for such files.
+
+Arkki's layout already knows what most things are, so it writes the tags
+itself. You add what it cannot know: which texts are headings, and what the
+pictures show.
+
+<!-- snippet: accessibility-basics -->
+```csharp
+var doc = new PdfDocument { PdfUA1 = true, Language = "en" };    // before drawing
+doc.Info.Title = "Annual report 2026";
+var fonts = new FontFamily(doc.AddFont(regular), doc.AddFont(boldFace));
+var body = new TextStyle(fonts, 10);
+var bold = body with { Bold = true };
+
+new FlowDocument
+{
+    Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body),   // not read aloud
+    Content = new Column(
+        new TextBlock("Annual report 2026", bold with { Size = 18 }) { HeadingLevel = 1 },
+        new TextBlock("Sales grew in every region.", body),
+        new ImageBox(chart, 300, 150) { Alt = "Sales by region: north 40 %, south 35 %, west 25 %" },
+        new TextBlock("Regions", bold) { HeadingLevel = 2 },
+        new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Star(), HAlign.Right)])
+            .SetHeader(bold, "Region", "Sales").AddRow(body, "North", "400").AddRow(body, "South", "350")),
+}.RenderTo(doc);
+```
+
+## Three switches
+
+| Switch | What it does |
+|---|---|
+| `PdfDocument.Tagged` | Writes the tags. Nothing is checked and no standard is claimed. |
+| `PdfDocument.PdfUA1` | Writes the tags, checks at save what PDF/UA-1 requires and Arkki can verify, and names the standard in the metadata. |
+| `PdfDocument.PdfA = PdfAProfile.A2a` or `A3a` | An archival document that is tagged as well: level A of PDF/A. Can be combined with `PdfUA1`. |
+
+Set them **before drawing**, since the tags are written with the drawing;
+later they throw `InvalidOperationException`. A document with none of them set
+is written exactly as before.
+
+## What Arkki claims, and what is yours
+
+**The form of the file is Arkki's. Its meaning is the author's.** Arkki writes
+the structure PDF/UA-1 requires and refuses what it can check. It cannot know
+whether a description says what the picture shows, whether the headings match
+the document, or whether colour alone carries a meaning. A validator such as
+veraPDF cannot know that either, so read an important layout once with a
+screen reader.
+
+## What becomes what
+
+| Element | Tag | What you may add |
+|---|---|---|
+| `TextBlock` | A paragraph, or a heading | `HeadingLevel` (1 to 6), `Language` for a paragraph in another language |
+| `TextSpan` with a `Link` | A link, which says its text | `LinkDescription`, when the text says little by itself ("here") |
+| `ListBlock` | A list of items with their labels, nested as drawn | |
+| `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows |
+| `ImageBox`, `BarcodeBox` | A figure | `Alt`, a description, or `Decorative` when it tells nothing |
+| `Column`, `Row`, `Box`, the keep-together wrappers | Nothing of their own; their children follow in order | |
+| Rules, borders, backgrounds, stripes, tab leaders | Decoration | |
+| `Custom` | Decoration, unless the callback tags what it draws | See [below](#what-you-draw-by-hand) |
+
+A paragraph, list or table that goes on over several pages is still one. What a
+table repeats is read once: the header on its first page and the footer on its
+last are rows, and repeated headers, "(continued)" rows and totals carried
+forward are decoration.
+
+**Headers, footers, page backgrounds and overlays are decoration too**, because
+they would be read in the middle of a sentence on every page. What a reader
+must hear, such as the title and the addresses of a letter, belongs in the
+content. `LastPageOverlay` is read, when it is tagged.
+
+The order of reading is the order of the element tree. In a `Row` the first
+cell is read to its end, then the second.
+
+## What PDF/UA-1 refuses
+
+Saving throws `InvalidOperationException` before anything is written. The
+message names the page and the element, and says what to set:
+
+- no `Info.Title` or no `Language`
+- a picture or barcode with neither `Alt` nor `Decorative`
+- headings that skip a level, such as 1 followed by 3, or that do not begin at 1
+- a character its font does not have
+- a form field without a `Description`, or field text without `Form.FieldFont`
+- encryption without `PdfPermissions.ExtractForAccessibility`
+- a page or a `PdfGraphic` from another file, which Arkki cannot vouch for
+
+Whether they are checked or not, a tagged document has new pages only, and its
+form fields cannot be flattened.
+
+## What you draw by hand
+
+What is drawn on a page's canvas is decoration until a tag says otherwise.
+`BeginTag` and `EndTag` go around what is read; `BeginArtifact` and
+`EndArtifact` mark decoration inside a tag:
+
+<!-- snippet: accessibility-canvas -->
+```csharp
+PdfCanvas canvas = doc.AddPage().Canvas;
+canvas.Line(50, 60, 300, 60);                        // decoration
+
+canvas.BeginTag(PdfTag.P);
+canvas.Text(font, 7, 50, 70, "Amount ");             // the label and the value are one paragraph
+canvas.Text(font, 10, 50, 82, "126,00 €");
+canvas.EndTag();
+
+canvas.BeginTag(PdfTag.Figure, "Share paid: three quarters");
+canvas.FillRect(50, 100, 150, 10);
+canvas.StrokeRect(50, 100, 200, 10);
+canvas.EndTag();
+```
+
+Tags nest as in the finished document: a `TR` belongs in a `Table`, a `TD` in a
+`TR`, an `LI` in an `L`. Those, `Sect` and `Div` only group: text drawn straight
+into one is refused, because no reader would say it. What does not fit, and a tag that is never ended,
+throws `InvalidOperationException`. End a line of text with a space when the
+next line goes on with the same paragraph, or the two words will be read as one.
+
+In a document that is not tagged the four calls do nothing, so one drawing
+routine serves both.
+
+## Form fields
+
+A field made while a tag is open belongs to that tag, so a label and its field
+can be one paragraph. Any other field is read after the page's content, in the
+order the fields were made. `Description` is what a screen reader says for it:
+
+<!-- snippet: accessibility-form -->
+```csharp
+doc.Form.FieldFont = regular;                        // PDF/UA needs every font embedded
+PdfPage page = doc.AddPage();
+
+page.Canvas.BeginTag(PdfTag.P);
+page.Canvas.Text(font, 10, 50, 96, "Email");
+page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
+page.Canvas.EndTag();
+```
+
+An empty signature field is described and tagged like the others, and stays so
+when it is signed. Give the signature's text an embedded font
+(`PdfSignatureAppearance.Font`): its default is Helvetica, which is not
+embedded, and the signed file would no longer be PDF/UA-1.
+
+PDF/A does not take form fields, so a document with fields can be PDF/UA-1 but
+not PDF/A.
+
+## In templates
+
+The same things are keys: `"heading"` and `"language"` on a text,
+`"linkDescription"` on a text or a span, `"alt"` and `"decorative"` on an image
+or a barcode, `"rowHeader"` on a column. See [[Templates]].
+
+```json
+{ "type": "text", "text": "Invoice {{number}}", "style": "title", "heading": 1 },
+{ "type": "image", "image": "logo", "maxWidth": "40mm", "maxHeight": "12mm", "alt": "Logo of {{company}}" }
+```
+
+The switches stay in code, on the `PdfDocument` the template is rendered to.
+
+## Check the result
+
+- [veraPDF](https://verapdf.org) checks what a machine can. Arkki's own tests
+  run it on an invoice, a report and a form.
+- PAC, the PDF Accessibility Checker, shows the document as a screen reader
+  meets it.
+
+`samples/Arkki.Samples.Invoice -- --accessible` makes a whole invoice, PDF/UA-1
+and PDF/A-3a at once, with a credit transfer form tagged by hand.
+
+## Not included
+
+- keeping, merging or reading the tags of existing files: an opened file is
+  saved without being a tagged document
+- flattening the fields of a tagged document, and a tag for a signature field
+  that is first made when signing (make it with `AddSignatureField`)
+- a language for a span within a paragraph, and header cells named by id, for
+  irregular tables
+- PDF/UA-2

@@ -73,6 +73,14 @@ internal static class TrueTypeFontTests
         Throws<InvalidDataException>("glyph locations out of order are refused when the font is loaded", () => TrueTypeFont.Load(reversed));
     }
 
+    /// <summary>The bytes of one table of a font file.</summary>
+    internal static byte[] Table(byte[] font, string tag)
+    {
+        int offset = TableOffset(font, tag), record = 12;
+        while (System.Text.Encoding.ASCII.GetString(font, record, 4) != tag) record += 16;
+        return font.AsSpan(offset, font[record + 12] << 24 | font[record + 13] << 16 | font[record + 14] << 8 | font[record + 15]).ToArray();
+    }
+
     private static int TableOffset(byte[] font, string tag)
     {
         int count = (font[4] << 8) | font[5];
@@ -85,17 +93,10 @@ internal static class TrueTypeFontTests
         throw new InvalidOperationException(tag);
     }
 
-    /// <summary>An OpenType font with CFF outlines is embedded whole and renders. Uses a system font; skipped without one.</summary>
+    /// <summary>An OpenType font with CFF outlines is embedded whole when no subset is asked for.</summary>
     private static void CffFont()
     {
-        string? path = new[]
-        {
-            "/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf",
-            "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
-            "/System/Library/Fonts/Supplemental/Futura.ttc",
-        }.FirstOrDefault(p => p.EndsWith(".otf") && File.Exists(p));
-        if (path is null) { Console.WriteLine("skip  no CFF OpenType font on this machine: its checks are skipped"); return; }
-        TrueTypeFont otf = TrueTypeFont.Load(File.ReadAllBytes(path));
+        TrueTypeFont otf = TrueTypeFont.Load(CffSubsetTests.NameKeyedFile);
         Check("an OTTO font is CFF", otf.IsCff);
         Check("CFF font maps letters", otf.HasGlyph('A') && otf.HasGlyph('ä'));
         var doc = new PdfDocument();

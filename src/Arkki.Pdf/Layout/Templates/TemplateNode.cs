@@ -23,6 +23,7 @@ internal sealed class TemplateNode
     private readonly int _index;
     private readonly string _rootName = "$";
     private ulong _used;
+    private int _keys = -1;   // how many keys the object has, once one has been looked for
 
     /// <summary>The root of a template.</summary>
     public TemplateNode(JsonElement root) => (_json, _index) = (root, -1);
@@ -84,8 +85,15 @@ internal sealed class TemplateNode
             }
             i++;
         }
+        _keys = i;
         return found;
     }
+
+    /// <summary>
+    /// True when every key of the object has been asked for, so there is no other to look for. Each look goes through all
+    /// the keys, and most texts have two of the many they may have.
+    /// </summary>
+    public bool AllRead => _keys >= 0 && System.Numerics.BitOperations.PopCount(_used) == _keys;
 
     /// <summary>True when the object has the key. The key counts as asked for.</summary>
     public bool Has(string key) => Find(key, out _);

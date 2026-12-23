@@ -1,6 +1,10 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>Escape hatch: a fixed-height area drawn by a callback with direct canvas access.</summary>
+/// <summary>
+/// Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document
+/// (<see cref="PdfDocument.Tagged"/>) what it draws is decoration unless the callback tags it with
+/// <see cref="PdfCanvas.BeginTag"/>.
+/// </summary>
 public sealed class Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw) : Element
 {
     /// <inheritdoc />
@@ -16,6 +20,11 @@ public sealed class Custom(double fixedHeight, Action<PdfCanvas, double, double,
             _draw = draw; Width = width; Height = height;
         }
 
-        public override void Draw(PdfCanvas canvas, double x, double y) => _draw(canvas, x, y, Width);
+        public override void Draw(PdfCanvas canvas, double x, double y)
+        {
+            int outer = canvas.BeginCallback();
+            _draw(canvas, x, y, Width);
+            canvas.EndCallback(outer);
+        }
     }
 }

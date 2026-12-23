@@ -27,6 +27,15 @@ public sealed class InvoiceTheme
     /// <summary>Print the credit transfer form and bank barcode on the last page.</summary>
     public bool IncludeGiro { get; init; } = true;
 
+    /// <summary>
+    /// Makes the invoice accessible: a tagged document checked against PDF/UA-1. The first page's addresses and invoice
+    /// details then belong to the text and not to the page header, which a screen reader passes over.
+    /// </summary>
+    public bool Accessible { get; init; }
+
+    /// <summary>The archival profile the invoice is made to; none by default.</summary>
+    public PdfAProfile PdfA { get; init; }
+
     /// <summary>Stream compression: Optimal gives the smallest files, Fastest the highest throughput.</summary>
     public System.IO.Compression.CompressionLevel Compression { get; init; } = System.IO.Compression.CompressionLevel.Optimal;
 

@@ -38,6 +38,11 @@ public sealed record GiroTexts
     /// <summary>8 lines of small print to the right of the barcode.</summary>
     public required string[] LegalText { get; init; }
 
+    /// <summary>What a screen reader says for the bank barcode, in an accessible invoice.</summary>
+    public required string BarcodeAlt { get; init; }
+    /// <summary>What a screen reader says for the payment QR code, in an accessible invoice.</summary>
+    public required string QrAlt { get; init; }
+
     /// <summary>Reads texts from JSON with the same keys and line counts as the built-in <c>giro-texts.json</c>.</summary>
     public static GiroTexts Load(Stream json, string name = "giro texts")
     {
@@ -55,6 +60,8 @@ public sealed record GiroTexts
             Euro = r.String("euro"),
             Title = r.String("title"),
             LegalText = r.Lines("legalText", 8),
+            BarcodeAlt = r.String("barcodeAlt"),
+            QrAlt = r.String("qrAlt"),
         };
         r.EnsureAllUsed();
         return texts;

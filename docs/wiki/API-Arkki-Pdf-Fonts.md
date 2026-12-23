@@ -12,7 +12,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 public sealed class TrueTypeFont
 ```
 
-Minimal, read-only TrueType and OpenType parser. Parses just what PDF embedding needs: metrics, the Unicode character map and, for TrueType (glyf) outlines, glyph locations for subsetting. OpenType fonts with CFF outlines are embedded whole, since Arkki does not subset CFF. Instances are immutable and safe to share between threads and documents.
+Minimal, read-only TrueType and OpenType parser. Parses just what PDF embedding needs: metrics, the Unicode character map and, for TrueType (glyf) outlines, glyph locations for subsetting. CFF outlines are read when a font that has them is first subset. Instances are immutable and safe to share between threads and documents.
 
 ### Properties
 
@@ -44,7 +44,7 @@ Number of glyphs in the font.
 bool IsCff { get; }
 ```
 
-True for an OpenType font with CFF outlines ('OTTO'); it is embedded whole, not subset.
+True for an OpenType font with CFF outlines ('OTTO'); see `PdfDocument.SubsetCffFonts`.
 
 ```csharp
 bool IsFixedPitch { get; }

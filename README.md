@@ -15,7 +15,7 @@ License 2.0.
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, reader, merging, page operations, stamping, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
 
 Requires .NET 10.
@@ -123,7 +123,8 @@ Text and layout:
 - `Row`, `Column`, `Box` (padding, background, border, rounded corners), `KeepTogether`, `KeepWithNext`,
   `PageBreak`, images and barcodes in the flow.
 - `PageBackground` and `PageOverlay` draw under and over every page: a letterhead, a watermark.
-- Space before and after paragraphs, where the larger of two neighbours' spaces wins.
+- Space before and after paragraphs, or around any element with `.Space(before, after)`; the larger of two neighbours'
+  spaces wins. `KeepSpaces` keeps runs of spaces as written, and `.MinHeight(points)` gives a box a least height.
 - Italic needs its own font file: `new FontFamily(regular, bold, Italic: italic, BoldItalic: boldItalic)`.
 
 Paper sizes: `PageSize.A0`–`A7`, `B4`, `B5`, `C4`–`C6`, `DL`, `Letter`, `Legal`, `Tabloid`, `Executive`,
@@ -206,7 +207,8 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 ## Fonts and images
 
 - TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
-  embedded whole. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
+  embedded whole unless you set `doc.SubsetCffFonts = true`, which embeds the glyphs used: one line in Source Sans 3
+  is then a file of 9 kB and not 203 kB. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
@@ -331,10 +333,65 @@ PdfReader upload = PdfReader.Open(stream, strict);
 An attachment's bytes are decoded when `Data` is first read. `ExtractTextRuns` gives every run of a page with
 its box; a run is text written in one go on one line, and `FindText` finds text that lies within one.
 
-## Archive new documents as PDF/A-3b
+## Redact existing files
 
-Set `doc.PdfA3b = true` on a newly generated invoice or report before saving. Arkki embeds an sRGB
-output profile and XMP metadata. For example, to archive a rendered invoice with its source data:
+A black box drawn over a page hides words from view and leaves them in the file. `PdfRedactor.Redact` removes them:
+text, images and drawings in marked areas leave the page's content, and each area is painted over.
+
+```csharp
+PdfRedactionResult redacted = PdfRedactor.Redact(File.ReadAllBytes("in.pdf"), plan =>
+{
+    plan.Text("131052-308T");              // every place it is written, on every page
+    plan.Area(0, 72, 108, 200, 16);        // and an area of the first page, in points from its top left corner
+});
+File.WriteAllBytes("redacted.pdf", redacted.Pdf);
+```
+
+- Metadata, document information, bookmarks, attachments, signatures and earlier revisions, which could repeat the
+  removed words, are not in the new file; the plan can keep the information, bookmarks and attachments.
+- The new file is read back and checked before it is returned. A page Arkki cannot follow exactly ends the call with
+  an exception and no file.
+- Scans in sequential JPEG are blanked in the area only; pictures in codings Arkki does not write are removed whole.
+
+What it claims and what it does not: [Security model](https://github.com/geezery/arkki/wiki/Security-Model).
+
+## Accessible documents: tagged PDF and PDF/UA-1
+
+Set `doc.PdfUA1` before drawing, and Arkki writes the structure a screen reader needs: paragraphs, lists, tables,
+links and form fields come from the layout, and you say which texts are headings and what the pictures show. Saving
+refuses what PDF/UA-1 does not allow and says what to set.
+
+```csharp
+var doc = new PdfDocument { PdfUA1 = true, Language = "en" };
+doc.Info.Title = "Annual report";
+var body = new TextStyle(new FontFamily(doc.AddFont(regular), doc.AddFont(bold)), 10);
+new FlowDocument
+{
+    Content = new Column(
+        new TextBlock("Annual report", body with { Size = 18 }) { HeadingLevel = 1 },
+        new ImageBox(logo, 200, 60) { Alt = "The company's logo" },
+        new TextBlock("Sales grew in every region.", body)),
+}.RenderTo(doc);
+```
+
+`doc.Tagged` writes the same structure without the checks, `PdfAProfile.A2a` and `A3a` are PDF/A with it, and
+`PdfCanvas.BeginTag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
+in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
+
+## Archive new documents as PDF/A
+
+Set `doc.PdfA` to a profile on a newly generated invoice or report before saving. Arkki embeds an sRGB
+output profile and XMP metadata.
+
+| Profile | What it promises | Attachments |
+|---|---|---|
+| `PdfAProfile.A2b` | The pages look the same for ever | None |
+| `PdfAProfile.A2u` | The same, and all text can be searched and copied | None |
+| `PdfAProfile.A3b` (also `doc.PdfA3b = true`) | As `A2b` | XML |
+| `PdfAProfile.A3u` | As `A2u` | XML |
+| `PdfAProfile.A2a`, `A3a` | As `A2u` and `A3u`, and the document is tagged; set it before drawing | None, XML |
+
+For example, to archive a rendered invoice with its source data:
 
 ```csharp
 doc.PdfA3b = true;
@@ -343,9 +400,10 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 ```
 
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
-validate the XML against an invoice schema. Use TrueType fonts that cover the drawn text and RGB or
-grayscale images. This mode rejects imported pages, page graphics (`PdfGraphic`), encryption, forms and other annotations. Signing
-and converting an existing PDF to PDF/A are outside this mode's scope.
+validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
+embedded as a subset) and RGB or grayscale images; links are allowed. These modes reject imported pages, page graphics
+(`PdfGraphic`), encryption and form fields. Signing
+and converting an existing PDF to PDF/A are outside their scope.
 
 Two hooks cover the standards that build on this, such as
 hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of
@@ -500,7 +558,7 @@ and signing encrypted files.
   from bytes you pass in; Arkki never looks for system fonts.
 - Fonts (`TrueTypeFont`), images (`PdfImage`) and page graphics (`PdfGraphic`) are immutable and safe to share across threads. A
   `PdfDocument` or a `PdfReader` is used by one thread at a time; build documents in parallel freely.
-- Output is deterministic: the same input gives the same bytes.
+- Output is deterministic: the same input gives the same bytes. Set `doc.Info.CreationDate` for that; unset, it takes the clock's time.
 
 ## Performance and size
 
@@ -528,8 +586,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Tagged PDF / PDF/UA, PDF/A profiles other than 3b, right-to-left and complex-script shaping (Arabic, Indic), rendering pages to
-images, SVG (vector art goes in as a PDF page, with `PdfGraphic`), and CFF font subsetting.
+Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an opened tagged PDF, rendering pages to
+images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
 
 ## Build and test
 
@@ -551,4 +609,5 @@ library.
 ## License
 
 MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The Liberation Sans fonts under `samples/fonts` are licensed separately
-under the SIL Open Font License 1.1. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.
+under the SIL Open Font License 1.1, and [`THIRD-PARTY-NOTICES.md`](https://github.com/geezery/arkki/blob/main/THIRD-PARTY-NOTICES.md)
+names the two pieces of data in the package that others made. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.

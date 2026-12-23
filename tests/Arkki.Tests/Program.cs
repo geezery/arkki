@@ -21,10 +21,13 @@ if (args is ["--update-docs"])
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
+    PdfAProfileTests.Run(validate: true);
+    PdfUATests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
+    InvoiceRenderTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -36,6 +39,13 @@ if (args is ["--perf"])
     return Assert.Failed == 0 ? 0 : 1;
 }
 
+if (args is ["--redaction"])
+{
+    RedactionSuites.Run();
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
 // Library
 Code128Tests.Run();
 BarcodeTests.Run();
@@ -44,6 +54,7 @@ DataMatrixTests.Run();
 Pdf417Tests.Run();
 BarcodeDecodeTests.Run();
 TrueTypeFontTests.Run();
+CffSubsetTests.Run();
 ShapingTests.Run();
 FontCoverageTests.Run();
 LayoutTests.Run();
@@ -53,6 +64,7 @@ RowStyleTests.Run();
 RichTextTests.Run();
 TextFlowTests.Run();
 KeepAndSpaceTests.Run();
+DocumentGapTests.Run();
 ColumnTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();
@@ -90,7 +102,10 @@ DocSnippets.Run();
 PdfDocumentTests.Run();
 CorpusTests.Run();
 PdfA3bTests.Run();
+PdfAProfileTests.Run();
 XmpTests.Run();
+TaggedPdfTests.Run();
+PdfUATests.Run();
 PdfReaderTests.Run();
 ReaderLimitTests.Run();
 AttachmentAndBookmarkTests.Run();
@@ -126,6 +141,9 @@ FacturXTests.Run();
 
 // The report sample
 ReportSampleTests.Run();
+
+// Secure redaction
+RedactionSuites.Run();
 
 // The house rules that can be read off the source
 SourceRuleTests.Run();

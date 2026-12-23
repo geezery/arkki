@@ -16,6 +16,7 @@ public sealed partial class Table
         {
             RowLayout? header = FixedRow(Header, EffectiveHeaderStyle, widths, height, group++, decimals: false);
             if (header is null) return LayoutResult.None(this);
+            (header.IsHeader, header.IsRepeat) = (true, _identity is not null);
             rows.Add(header);
             y = header.Height;
         }
@@ -30,6 +31,7 @@ public sealed partial class Table
             RowLayout? opening = FixedRow(openingCells, EffectiveStyle(OpeningStyle), widths, height - y, group++);
             if (opening is null) return LayoutResult.None(this);
             opening.Y = y;
+            opening.IsRepeat = _identity is not null;
             openingAt = rows.Count;
             rows.Add(opening);
             y += opening.Height;
@@ -40,7 +42,7 @@ public sealed partial class Table
             RowLayout? named = FitRow(continuing.Continued, EffectiveStyle(continuing.Style), widths, height - y, double.PositiveInfinity, group++,
                 continuing.Style?.VerticalAlign ?? VerticalAlign);
             if (named is null) return LayoutResult.None(this);
-            named.Y = y;
+            (named.Y, named.IsRepeat) = (y, true);
             rows.Add(named);
             y += named.Height;
         }
@@ -71,6 +73,7 @@ public sealed partial class Table
                     lastBand = (rows.Count, y, index);
                     row.Y = y;
                     row.BandStart = index;
+                    (row.Row, row.Shared) = (index, HasHead(index));
                     rows.Add(row);
                     bandHeight = row.Height;
                 }
@@ -166,19 +169,20 @@ public sealed partial class Table
         if (openingAt >= 0 && Opening!(part) is { } cells &&
             FixedRow(cells, EffectiveStyle(OpeningStyle), widths, height, rows[openingAt].Group) is { } real)
         {
-            real.Y = rows[openingAt].Y;
+            (real.Y, real.IsRepeat) = (rows[openingAt].Y, _identity is not null);
             rows[openingAt] = real;
         }
         if (Footer?.Invoke(part) is { } footCells && FixedRow(footCells, EffectiveStyle(FooterStyle), widths, height, group) is { } foot)
         {
-            foot.Y = y;
+            (foot.Y, foot.IsRepeat) = (y, !last);
             rows.Add(foot);
             y += foot.Height;
         }
 
-        var fragment = new TableFragment(this, rows, width, y) { Source = this };
+        object? identity = last ? _identity : _identity ?? new object();
+        var fragment = new TableFragment(this, rows, width, y) { Source = this, Identity = identity };
         if (last) return LayoutResult.Full(fragment);
-        var next = new Table(this, index, head, headStarted);
+        var next = new Table(this, index, head, headStarted, identity!);
         PageBreakKind kind = head is not null ? PageBreakKind.KeepGivenUp : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;
         var note = new BreakNote(kind, this, index, _rows.Count, Math.Max(0, roomAtBreak)) { Width = width, Page = bodyPage, Inner = splitCell };
         if (keepGivenUp >= 0) note = new BreakNote(PageBreakKind.KeepGivenUp, this, keepGivenUp, _rows.Count, note.RoomLeft) { WithNext = true, Inner = note };
@@ -278,14 +282,16 @@ public sealed partial class Table
         return of[row] < 0 ? null : of[row] % 2 == 0 ? stripes.First : stripes.Second;
     }
 
-    private Cell[] CellsOf(int row) => row == _start && _head is not null ? _head : _rows[row].Cells;
+    private bool HasHead(int row) => row == _start && _head is not null;
+
+    private Cell[] CellsOf(int row) => HasHead(row) ? _head! : _rows[row].Cells;
 
     private RowStyle StyleOf(int row) => EffectiveStyle(_rows[row].Style);
 
-    private bool HasSpans(int row) => _rows[row].Spans || (row == _start && _head is not null);
+    private bool HasSpans(int row) => _rows[row].Spans || HasHead(row);
 
     // What continues from the page before hangs from the top of its row, where the text goes on.
-    private VAlign AlignOf(int row) => row == _start && _head is not null ? VAlign.Top : _rows[row].Style?.VerticalAlign ?? VerticalAlign;
+    private VAlign AlignOf(int row) => HasHead(row) ? VAlign.Top : _rows[row].Style?.VerticalAlign ?? VerticalAlign;
 
     /// <summary>The row after the last one that cells spanning rows join to <paramref name="first"/>: such rows stay on one page.</summary>
     private int BandEnd(int first)
@@ -337,7 +343,7 @@ public sealed partial class Table
         double height = Math.Max(rowHeight + top + bottom, style.MinHeight);
         if (height > available + 0.001) return null;
         for (int i = 0; i < placed.Length; i++) placed[i] = Settle(placed[i], height, top, bottom, align);
-        return new RowLayout(style, height, placed, group);
+        return new RowLayout(style, height, placed, group) { Source = cells };
     }
 
     /// <summary>Gives a laid-out cell its box height, and its place in the box when it is shorter.</summary>
@@ -357,6 +363,16 @@ public sealed partial class Table
         public int Group { get; } = group;
         /// <summary>The index of the first body row of this row's band.</summary>
         public int BandStart { get; set; }
+        /// <summary>The cells as they were laid out, in the order of <see cref="Cells"/>.</summary>
+        public required Cell[] Source { get; init; }
+        /// <summary>The index of a body row; null for a row that the table adds: its header, footer and what it repeats.</summary>
+        public int? Row { get; set; }
+        /// <summary>True when a part of the row, or of a cell that began in it, may be on another page.</summary>
+        public bool Shared { get; set; }
+        /// <summary>True for a row that belongs to the page and not to the table: a header said again, a total carried over.</summary>
+        public bool IsRepeat { get; set; }
+        /// <summary>True for the table's header row.</summary>
+        public bool IsHeader { get; set; }
         /// <summary>The row's stripe (<see cref="Table.Stripes"/>), drawn under its own background; null for none.</summary>
         public Color? Stripe { get; set; }
     }

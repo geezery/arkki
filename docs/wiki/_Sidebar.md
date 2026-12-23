@@ -3,6 +3,7 @@
 **Start**
 - [[Getting Started]]
 - [[Concepts]]
+- [[What's New in 1.3|Whats-New-in-1-3]]
 - [[What's New in 1.2|Whats-New-in-1-2]]
 - [[Migrating from PDFsharp]]
 
@@ -12,6 +13,7 @@
 - [[Templates]]
 - [[Fonts Images Barcodes]]
 - [[Forms]]
+- [[Accessibility]]
 - [[Cookbook]]
 
 **Existing files**

@@ -32,6 +32,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
+  A font with CFF outlines is subset when the document asks for it, and always in PDF/A (`Fonts/Cff/`): the
+  subset is a CID-keyed CFF whose charset is the identity, so a CID is a glyph id. Glyphs and
+  subroutines that are not used are emptied and keep their numbers, so no charstring is rewritten. What cannot be
+  followed with certainty is embedded whole.
 - **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
   `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
   script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
@@ -138,6 +142,27 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   every appearance land in one subset that is written after the last appearance (new files) or as objects of
   the update (fills). Fonts write themselves through `IObjectSink`, which both the writer and an incremental
   update implement.
+- **Tags.** In a tagged document a fragment opens its element on the canvas before it draws and closes it after
+  (`PdfCanvas.Tags.cs`). The canvas begins a marked-content sequence only at the next painting operator (`Mark`), so
+  elements that draw nothing leave no trace, and what is painted with no element open, or straight into one that only
+  groups others (a table, a row, a list), is an artifact: borders and stripes need no code of their own. An element
+  that breaks over pages hands its remainder a token (an `object` made only at the break), and `StructureTree` gives
+  equal tokens the same `StructureElement`; the token is never the layout element itself, because one may be used
+  twice. A table's rows and cells are known by the table's token with their row and column, and each laid-out row
+  says whether it is repeated. At save `StructureView` drops what is empty or on removed pages and follows the order
+  of the pages, `TaggingRules` refuses what cannot be written, and `StructureWriter` writes the elements and the
+  parent tree that leads back from each page. In a document that is not tagged `Mark` is one test of a null.
+- **Redaction.** `PdfRedactor` never edits a file: `RedactionWriter` writes a new one that holds only what the pages need.
+  `ContentRewriter` interprets a page that has areas as a viewer would, with its forms, and writes the operations back
+  from what it understood; what it does not understand ends the call. Three things are written late in
+  `ContentWriter`, because what follows decides whether they may stay: the opening of marked content, whose properties
+  can repeat its text, the choice of a font, and the choice of a pattern. `ResourceBuilder` keeps the resources the
+  new content uses. Every object copied from the source goes through `CopyFilter` (`PageImporter.Filter`), also
+  for pages with no area: it drops metadata, attached files and resources the object's own content does not name,
+  since pages often share one resource dictionary and a picture taken from one page would come along with another.
+  `RedactionCheck` then opens the finished bytes and looks again with the same interpreter in a mode that only
+  looks, with text extraction, and in the annotations, fields, bookmarks and information that were kept. It shares the interpreter with the writer, so the
+  tests also ask other libraries.
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
@@ -179,6 +204,8 @@ src/Arkki.Pdf/
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
+  Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
+  Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
@@ -231,7 +258,7 @@ Transfer Forms* (July 2015), which applies the European Payments Council's EPC06
 | Guide texts | 7 pt; title 8 pt; legal text 6 pt | as specified |
 | Printed data | at least 9 pt | 10 pt |
 | Barcode | Code 128 set C, 54 digits, length 70–105 mm, height 10.0–12.7 mm, quiet zones 20 mm | 104.0 mm × 12.0 mm, quiet zones 20.3 / 22.3 mm |
-| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide |
+| Payment QR | EPC contents of at most 331 bytes, error correction M, modules of 0.5 mm or more, in the form's top right corner, 2 mm clear of other marks | 0.5 mm modules, 2 mm from the top rule and the right edge; the sample invoice's code is 22.5 mm wide, and the message wraps beside it |
 
 Open points, to be checked against a printed original:
 
@@ -243,15 +270,15 @@ Open points, to be checked against a printed original:
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
 - The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
-  veraPDF checks the PDF/A-3b side in CI.
+  veraPDF checks the PDF/A side in CI.
 
 ## Roadmap
 
 Library:
 
-1. Extend the initial PDF/A-3b mode beyond new, unsigned documents without annotations.
-2. Hyphenation, and subsetting of CFF-based OpenType fonts (they are embedded whole today).
+1. Extend PDF/A beyond new, unsigned documents without form fields.
+2. Hyphenation.
 3. A lambda-style builder on top of the element tree.
-4. Tagged PDF / PDF/UA.
+4. Keeping the structure of opened tagged files.
 
 Finvoice sample: Swedish and English texts.

@@ -12,6 +12,7 @@ public sealed partial class PdfCanvas
     // between MoveTo and Fill cannot land inside the path, which a PDF does not allow.
     private readonly ByteBuf _path = new(128);
     private bool _hasPoint;
+    private (double X0, double Y0, double X1, double Y1) _reach;   // the box of the path's points, for a figure it is a part of
 
     /// <summary>
     /// Starts a part of the path at (x, y). A path is built with <see cref="MoveTo"/>, <see cref="LineTo"/>,
@@ -21,6 +22,7 @@ public sealed partial class PdfCanvas
     public void MoveTo(double x, double y)
     {
         _path.Num(F(x)).Sp().Num(F(y)).Ascii(" m ");
+        Reach(x, y);
         _hasPoint = true;
     }
 
@@ -30,7 +32,11 @@ public sealed partial class PdfCanvas
         F(x); F(y);
         NeedPoint();
         _path.Num(x).Sp().Num(y).Ascii(" l ");
+        Reach(x, y);
     }
+
+    private void Reach(double x, double y) => _reach = !_hasPoint ? (x, y, x, y)
+        : (Math.Min(_reach.X0, x), Math.Min(_reach.Y0, y), Math.Max(_reach.X1, x), Math.Max(_reach.Y1, y));
 
     /// <summary>
     /// Adds a cubic Bezier curve from the current point to (x, y). The curve leaves towards the first control point
@@ -41,6 +47,10 @@ public sealed partial class PdfCanvas
         F(x1); F(y1); F(x2); F(y2); F(x); F(y);
         NeedPoint();
         _path.Num(x1).Sp().Num(y1).Sp().Num(x2).Sp().Num(y2).Sp().Num(x).Sp().Num(y).Ascii(" c ");
+        // A curve stays inside the box of its end points and control points.
+        Reach(x1, y1);
+        Reach(x2, y2);
+        Reach(x, y);
     }
 
     /// <summary>Closes the current part of the path with a straight line back to where it started.</summary>
@@ -67,6 +77,7 @@ public sealed partial class PdfCanvas
     private void Paint(string op)
     {
         NeedPoint();
+        Mark(_reach.X0, _reach.Y0, _reach.X1 - _reach.X0, _reach.Y1 - _reach.Y0);
         _b.Bytes(_path.Span).Ascii(op);
         _path.Reset();
         _hasPoint = false;
@@ -93,6 +104,7 @@ public sealed partial class PdfCanvas
     private void Ellipse(double x, double y, double width, double height, string op)
     {
         F(x); F(y); F(width); F(height);
+        Mark(x, y, width, height);
         double rx = width / 2, ry = height / 2, cx = x + rx, cy = y + ry, kx = rx * Kappa, ky = ry * Kappa;
         _b.Num(cx + rx).Sp().Num(cy).Ascii(" m ");
         Curve(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
@@ -106,6 +118,7 @@ public sealed partial class PdfCanvas
     {
         F(x); F(y); F(width); F(height);
         if (!double.IsFinite(radius) || radius < 0) throw new ArgumentOutOfRangeException(nameof(radius), radius, "The corner radius must be zero or more.");
+        Mark(x, y, width, height);
         double r = Math.Min(radius, Math.Min(Math.Abs(width), Math.Abs(height)) / 2);
         if (r == 0)
         {
@@ -135,6 +148,7 @@ public sealed partial class PdfCanvas
         if (points.Length < 3) throw new ArgumentException("A polygon needs at least three points.", nameof(points));
         foreach (var (px, py) in points)
             if (!double.IsFinite(px) || !double.IsFinite(py)) throw new ArgumentOutOfRangeException(nameof(points), "Coordinates must be finite numbers.");
+        foreach (var (px, py) in points) Mark(px, py, 0, 0);
         for (int i = 0; i < points.Length; i++)
             _b.Num(points[i].X).Sp().Num(points[i].Y).Ascii(i == 0 ? " m " : " l ");
         _b.Ascii("h ").Ascii(op);

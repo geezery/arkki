@@ -111,6 +111,7 @@ internal sealed class FormFieldReader(PdfReader reader)
             IsEditable = kind == PdfFieldKind.Choice && (flags & (1 << 17)) != 0 && (flags & (1 << 18)) != 0,
             IsMultiSelect = kind == PdfFieldKind.Choice && (flags & (1 << 21)) != 0,
             Exports = exports, Selected = selected,
+            ReadDescription = reader.Resolve(d.Get("TU")) is PdfString tu ? reader.TextOf(tu) : null,
         });
     }
 

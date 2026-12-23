@@ -13,19 +13,20 @@ internal static partial class TemplateCodec
         if (n.Child("text") is { } text)
         {
             if (n.Has("spans")) throw n.Error("give either \"text\" or \"spans\", not both.");
-            spans.Add(new TextSpan(s.Expand(text), style ?? throw n.Error("a text needs a \"style\".")) { Link = Link(n, s) });
+            spans.Add(new TextSpan(s.Expand(text), style ?? throw n.Error("a text needs a \"style\".")) { Link = Link(n, s), LinkDescription = LinkDescription(n, s) });
         }
         else if (!n.Has("spans")) throw n.Error("a text needs \"text\" or \"spans\".");
         else
         {
-            if (n.Has("link")) throw n.Error("with \"spans\", give the \"link\" on a span.");
+            if (n.Has("link") || n.Has("linkDescription")) throw n.Error("with \"spans\", give the \"link\" on a span.");
             foreach (TemplateNode span in n.Items("spans"))
             {
                 TextStyle spanStyle = Style(span, "style", s) ?? style ?? throw span.Error("a span needs a \"style\" when the text has none.");
-                spans.Add(new TextSpan(s.Text(span, "text"), spanStyle) { Link = Link(span, s) });
+                spans.Add(new TextSpan(s.Text(span, "text"), spanStyle) { Link = Link(span, s), LinkDescription = LinkDescription(span, s) });
                 span.Done();
             }
         }
+        if (n.AllRead) return new TextBlock(spans);
         var tabStops = new List<TabStop>();
         foreach (TemplateNode stop in n.Items("tabStops"))
         {
@@ -45,7 +46,10 @@ internal static partial class TemplateCodec
             SpaceBefore = n.Length("spaceBefore", 0),
             SpaceAfter = n.Length("spaceAfter", 0),
             TabStops = tabStops,
+            KeepSpaces = n.Bool("keepSpaces", false),
             MinLinesAtBreak = n.Int("minLinesAtBreak", 1, 1, 1000),
+            HeadingLevel = n.Int("heading", 1, 6),
+            Language = Language(n, s),
         };
     }
 
@@ -56,7 +60,7 @@ internal static partial class TemplateCodec
         {
             w.Text("text", e.Spans[0].Text);
             w.Style("style", e.Style);
-            WriteLink(e.Spans[0].Link, w);
+            WriteLink(e.Spans[0], w);
         }
         else
         {
@@ -66,7 +70,7 @@ internal static partial class TemplateCodec
                 w.Json.WriteStartObject();
                 w.Text("text", span.Text);
                 w.Style("style", span.Style);
-                WriteLink(span.Link, w);
+                WriteLink(span, w);
                 w.End();
             }
             w.Json.WriteEndArray();
@@ -75,6 +79,7 @@ internal static partial class TemplateCodec
         w.Hyphenator("hyphenator", e.Hyphenator);
         w.Number("spaceBefore", e.SpaceBefore, 0);
         w.Number("spaceAfter", e.SpaceAfter, 0);
+        w.Bool("keepSpaces", e.KeepSpaces, false);
         if (e.TabStops.Count > 0)
         {
             w.Json.WriteStartArray("tabStops");
@@ -90,6 +95,8 @@ internal static partial class TemplateCodec
             w.Json.WriteEndArray();
         }
         w.Int("minLinesAtBreak", e.MinLinesAtBreak, 1);
+        w.Int("heading", e.HeadingLevel);
+        if (e.Language is { } language) w.Text("language", language);
         w.End();
     }
 
@@ -109,9 +116,28 @@ internal static partial class TemplateCodec
         return uri;
     }
 
-    private static void WriteLink(Uri? link, TemplateOutput w)
+    // "linkDescription": "Pay invoice {{number}}"
+    private static string? LinkDescription(TemplateNode owner, TemplateScope s)
     {
-        if (link is not null) w.Text("link", link.OriginalString);
+        if (owner.AllRead || owner.Child("linkDescription") is not { } description) return null;
+        if (!owner.Has("link")) throw description.Error("a \"linkDescription\" goes with a \"link\".");
+        return s.Expand(description);
+    }
+
+    private static void WriteLink(TextSpan span, TemplateOutput w)
+    {
+        if (span.Link is null) return;
+        w.Text("link", span.Link.OriginalString);
+        if (span.LinkDescription is { } description) w.Text("linkDescription", description);
+    }
+
+    // "language": "sv", also from the data, "{{language}}", which may leave it empty.
+    private static string? Language(TemplateNode owner, TemplateScope s)
+    {
+        if (owner.Child("language") is not { } language) return null;
+        string tag = s.Expand(language);
+        return tag.Length == 0 ? null : LanguageTag.IsWellFormed(tag) ? tag
+            : throw language.Error("a language is a tag such as \"sv\" or \"en-GB\".");
     }
 
     private static IHyphenator? Hyphenator(TemplateNode owner, string key, TemplateScope s)

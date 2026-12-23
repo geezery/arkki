@@ -89,14 +89,32 @@ public sealed class ListBlock : Element
     {
         // A nested list is indented under the item before it, with no marker or number of its own.
         int number = 0;
-        return new Column(_items.Select(item => (Element)new Item(item, item is ListBlock ? "" : MarkerText(number++), Style, Indent))) { Spacing = Spacing, IsList = true };
+        return new Column(_items.Select(item => (Element)item.Unspaced is ListBlock ? new Item(item, "", Style, Indent) { IsNested = true } : new Item(item, MarkerText(number++), Style, Indent))) { Spacing = Spacing, List = Marker };
     }
+
+    /// <summary>The marker's name in a tagged document. The standard has none for a dash; what counts is that the list is not a numbered one.</summary>
+    internal static string Numbering(ListMarker marker) => marker switch
+    {
+        ListMarker.Number => "Decimal",
+        ListMarker.LowerLetter => "LowerAlpha",
+        _ => "Disc",
+    };
 
     /// <summary>One item and its marker, as the list's column holds them.</summary>
     internal sealed class Item(Element body, string marker, TextStyle style, double indent) : Element
     {
         /// <summary>The item's own element.</summary>
         public Element Body => body;
+
+        /// <summary>True for a nested list, which belongs to the item before it.</summary>
+        public bool IsNested { get; init; }
+
+        /// <summary>What the parts of an item split over pages have in common, for the document's structure; null for one that is whole.</summary>
+        public object? Identity { get; init; }
+
+        // Only space asked for with Space: a paragraph's own SpaceBefore and SpaceAfter have never counted in a list.
+        internal override double SpaceAbove => body is Spaced ? body.SpaceAbove : 0;
+        internal override double SpaceBelow => body is Spaced ? body.SpaceBelow : 0;
 
         public override LayoutResult Layout(double width, double height) => Layout(width, height, double.PositiveInfinity);
 
@@ -105,8 +123,9 @@ public sealed class ListBlock : Element
             double bodyWidth = Math.Max(1, width - indent);
             LayoutResult result = body.Layout(bodyWidth, height, page);
             if (result.Fragment is null) return LayoutResult.None(this) with { Note = result.Note };
-            var fragment = new ItemFragment(result.Fragment, marker, style, indent, width) { Source = this };
-            Element? rest = result.Remainder is null ? null : new Item(result.Remainder, "", style, indent);
+            object? identity = result.Remainder is null ? Identity : Identity ?? new object();
+            var fragment = new ItemFragment(result.Fragment, marker, style, indent, width) { Source = this, IsNested = IsNested, Identity = identity };
+            Element? rest = result.Remainder is null ? null : new Item(result.Remainder, "", style, indent) { IsNested = IsNested, Identity = identity };
             return new LayoutResult(result.Status, fragment, rest) { Note = result.Note };
         }
 
@@ -127,8 +146,20 @@ public sealed class ListBlock : Element
             Height = body.Height;
         }
 
+        public bool IsNested { get; init; }
+        public object? Identity { get; init; }
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
+            StructureElement? list = canvas.TakesTags ? canvas.OpenElement : null;
+            if (IsNested && list?.LastBody is { } above)
+            {
+                canvas.Enter(above);
+                _body.Draw(canvas, x + _indent, y);
+                canvas.EndTag();
+                return;
+            }
+            StructureElement? item = canvas.Enter("LI", Identity, groups: true), label = _marker.Length > 0 ? canvas.Enter("Lbl") : null;
             if (_marker.Length > 0)
             {
                 PdfFont font = _style.Font;
@@ -140,7 +171,12 @@ public sealed class ListBlock : Element
                 double markerX = x + Math.Max(0, _indent - gap - TextRuns.Width(_style, _marker));
                 TextRuns.Draw(canvas, _style, markerX, y + baseline, _marker);
             }
+            canvas.Leave(label);
+            StructureElement? body = canvas.Enter("LBody", Identity is null ? null : (Identity, "body"), groups: true);
+            if (list is not null) list.LastBody = body;
             _body.Draw(canvas, x + _indent, y);
+            canvas.Leave(body);
+            canvas.Leave(item);
         }
 
         // The item is no element of its own to a reader of the report: what it holds is.

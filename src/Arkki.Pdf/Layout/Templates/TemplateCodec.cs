@@ -59,6 +59,9 @@ internal static partial class TemplateCodec
                 "part" => ReadPart(n, s),
                 _ => throw n.Error("type", $"must be one of: {Types}."),
             };
+            // A text has the two of its own; around anything else they are a wrapper, and one left out stays the element's own.
+            if (type != "text" && (n.Has("spaceBefore") || n.Has("spaceAfter")))
+                element = new Spaced(element, n.Length("spaceBefore", element.SpaceAbove), n.Length("spaceAfter", element.SpaceBelow));
             n.Done();
             return element;
         }
@@ -88,6 +91,7 @@ internal static partial class TemplateCodec
         switch (element)
         {
             case TextBlock e: WriteText(e, w); break;
+            case Spaced e: WriteSpaced(e, w); break;
             case Column e: WriteColumn(e, w); break;
             case Row e: WriteRow(e, w); break;
             case Box e: WriteBox(e, w); break;
@@ -108,6 +112,15 @@ internal static partial class TemplateCodec
             default:
                 throw new NotSupportedException($"{element.GetType().Name} is not an element a template can store.");
         }
+    }
+
+    // The space is two keys of the element it is around, as it was read.
+    private static void WriteSpaced(Spaced e, TemplateOutput w)
+    {
+        Element child = e.Unspaced;
+        if (child is TextBlock text) { WriteText(text.WithSpace(e.Before, e.After), w); return; }
+        w.SpaceNext(e.Before == child.SpaceAbove ? null : e.Before, e.After == child.SpaceBelow ? null : e.After);
+        Write(child, w);
     }
 
     // ---- text styles ----

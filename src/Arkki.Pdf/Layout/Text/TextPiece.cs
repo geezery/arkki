@@ -4,7 +4,7 @@ namespace Arkki.Pdf.Layout;
 /// A stretch of one line that is drawn in one go: text in one style, one font and one link, or the gap a tab
 /// leaves. The font is the style's own, or a fallback family's for characters the style's font lacks.
 /// </summary>
-internal sealed record TextPiece(string Text, TextStyle Style, PdfFont Font, Uri? Link)
+internal sealed record TextPiece(string Text, TextStyle Style, PdfFont Font, TextLink? Link)
 {
     /// <summary>For a tab: the width of the gap in points. Not a number for text.</summary>
     public double Gap { get; init; } = double.NaN;
@@ -22,6 +22,6 @@ internal sealed record TextPiece(string Text, TextStyle Style, PdfFont Font, Uri
     public double Measure(ReadOnlySpan<char> text) => TextRuns.Width(Font, Style, text);
 
     /// <summary>True when text set this way can be drawn as part of this piece.</summary>
-    public bool Continues(TextStyle style, PdfFont font, Uri? link) =>
+    public bool Continues(TextStyle style, PdfFont font, TextLink? link) =>
         !IsTab && Style == style && ReferenceEquals(Font, font) && Equals(Link, link);
 }

@@ -86,6 +86,38 @@ public sealed class ImageBox : Element
         }
     }
 
+    /// <summary>
+    /// What a screen reader says for the picture in a tagged document (<see cref="PdfDocument.Tagged"/>): what it shows. Null (the default) for none.
+    /// </summary>
+    /// <exception cref="ArgumentException">The box is marked <see cref="Decorative"/>, or the description is blank.</exception>
+    public string? Alt
+    {
+        get => _alt;
+        init
+        {
+            if (value is not null && string.IsNullOrWhiteSpace(value)) throw new ArgumentException("A description says something; null leaves it out.", nameof(Alt));
+            if (value is not null && _decorative) throw new ArgumentException("A decoration has no description: set either Alt or Decorative.", nameof(Alt));
+            _alt = value;
+        }
+    }
+    private readonly string? _alt;
+
+    /// <summary>
+    /// True when the picture tells nothing that the text does not, so that a screen reader passes over it in a tagged
+    /// document; false by default.
+    /// </summary>
+    /// <exception cref="ArgumentException">The box has a description, <see cref="Alt"/>.</exception>
+    public bool Decorative
+    {
+        get => _decorative;
+        init
+        {
+            if (value && _alt is not null) throw new ArgumentException("A decoration has no description: set either Alt or Decorative.", nameof(Decorative));
+            _decorative = value;
+        }
+    }
+    private readonly bool _decorative;
+
     internal const double MinAspectRatio = 0.001, MaxAspectRatio = 1000;
 
     private readonly double? _aspectRatio;
@@ -154,6 +186,13 @@ public sealed class ImageBox : Element
             double dx = Dx;
             // A frame with a shape of its own in a column with no width left has no area to draw in.
             if (_box._aspectRatio is not null && _w <= 0) return;
+            canvas.OpenFigure(nameof(ImageBox), _box._alt, _box._decorative, x + dx, y, _w, Height);
+            DrawPicture(canvas, x, y, dx);
+            canvas.CloseFigure();
+        }
+
+        private void DrawPicture(PdfCanvas canvas, double x, double y, double dx)
+        {
             if (_box._fit == ImageFit.Contain && _box._crop.IsNone && _box._aspectRatio is null)
             {
                 Place(canvas, x + dx, y, _w, Height);

@@ -85,7 +85,13 @@ which can differ from its position in the file.
 
 **PDF/A.** PDF for archiving: everything needed to show the file is inside it,
 with no encryption and no dependence on outside resources. Arkki writes
-PDF/A-3b, which also allows attachments such as an invoice's XML.
+PDF/A-2 and PDF/A-3, the latter with attachments such as an invoice's XML, at
+level b (the pages look the same), u (the text can be read out as well) or a
+(tagged too).
+
+**PDF/UA.** The standard for accessible PDF (ISO 14289): tagged, with a title, a
+language and descriptions of the pictures. Arkki writes PDF/UA-1. See
+[[Accessibility]].
 
 **Point.** The unit of length in PDF and in Arkki: 1/72 of an inch, about
 0.353 mm.
@@ -97,6 +103,9 @@ signature covers the revisions up to its own.
 
 **Subset (font).** A font program cut down to the glyphs a document uses,
 which is what Arkki embeds for TrueType fonts.
+
+**Tagged PDF.** A PDF that also says what each mark on its pages is, such as a
+heading, a table cell or decoration, so that a screen reader can read it.
 
 **ToUnicode map.** The table that turns a font's glyph numbers back into
 letters, so text can be searched and copied.

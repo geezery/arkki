@@ -28,15 +28,33 @@ internal static partial class TemplateCodec
         ImageCrop crop = ReadCrop(n);
         double? ratio = n.Number("aspectRatio", ImageBox.MinAspectRatio, ImageBox.MaxAspectRatio);
         ImageAnchor anchor = ReadAnchor(n);
+        var (alt, decorative) = ReadAlt(n, s);
         if (n.Child("graphic") is { } graphicName)
         {
             if (n.Has("image")) throw n.Error("give either \"image\" or \"graphic\", not both.");
-            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor }
+            return s.Resources.Graphics.TryGet(graphicName.Text, out PdfGraphic? graphic) ? new ImageBox(graphic, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor, Alt = alt, Decorative = decorative }
                 : throw graphicName.Error($"no graphic is named '{Shorten(graphicName.Text)}'; {s.Resources.Graphics.Describe()}.");
         }
         TemplateNode name = n.Required("image");
-        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor }
+        return s.Resources.Images.TryGet(name.Text, out PdfImage? image) ? new ImageBox(image, maxWidth, maxHeight, align) { Fit = fit, Crop = crop, AspectRatio = ratio, Anchor = anchor, Alt = alt, Decorative = decorative }
             : throw name.Error($"no image is named '{Shorten(name.Text)}'; {s.Resources.Images.Describe()}.");
+    }
+
+    // "alt": "Photo of {{product}}", or "decorative": true
+    private static (string? Alt, bool Decorative) ReadAlt(TemplateNode n, TemplateScope s)
+    {
+        bool decorative = n.Bool("decorative", false);
+        if (n.Child("alt") is not { } alt) return (null, decorative);
+        if (decorative) throw alt.Error("a decoration has no description: give either \"alt\" or \"decorative\".");
+        string text = s.Expand(alt);
+        // A placeholder whose value is empty leaves the picture without a description.
+        return (string.IsNullOrWhiteSpace(text) ? null : text, false);
+    }
+
+    private static void WriteAlt(string? alt, bool decorative, TemplateOutput w)
+    {
+        if (alt is not null) w.Text("alt", alt);
+        w.Bool("decorative", decorative, false);
     }
 
     private static readonly (string, ImageFit)[] Fits = [("contain", ImageFit.Contain), ("cover", ImageFit.Cover)];
@@ -82,6 +100,7 @@ internal static partial class TemplateCodec
             w.Json.WriteStringValue(VAligns.First(a => a.Item2 == e.Anchor.Vertical).Item1);
             w.Json.WriteEndArray();
         }
+        WriteAlt(e.Alt, e.Decorative, w);
         w.End();
     }
 
@@ -107,13 +126,14 @@ internal static partial class TemplateCodec
         TemplateNode text = n.Required("text");
         double width = n.RequiredLength("width"), height = n.RequiredLength("height");
         HAlign align = n.Choice("align", HAlign.Left, Aligns);
+        var (alt, decorative) = ReadAlt(n, s);
         string value = s.Expand(text);
         // In a check there is no data to encode; a text without placeholders is encoded, so a bad one is found.
-        if (s.Check && value != text.Text) return new BarcodeBox(new BarcodeMatrix(1, 1, 0), width, height, align);
+        if (s.Check && value != text.Text) return new BarcodeBox(new BarcodeMatrix(1, 1, 0), width, height, align) { Alt = alt, Decorative = decorative };
         if (value.Length > MaxBarcodeText) throw text.Error($"a barcode holds at most {MaxBarcodeText} characters.");
         try
         {
-            return new BarcodeBox(symbology, value, width, height, align);
+            return new BarcodeBox(symbology, value, width, height, align) { Alt = alt, Decorative = decorative };
         }
         catch (Exception e) when (e is ArgumentException or FormatException)
         {
@@ -151,6 +171,7 @@ internal static partial class TemplateCodec
         w.Number("width", e.BoxWidth);
         w.Number("height", e.BoxHeight);
         w.Choice("align", e.Align, HAlign.Left, Aligns);
+        WriteAlt(e.Alt, e.Decorative, w);
         w.End();
     }
 }

@@ -43,4 +43,7 @@ public abstract class Element
 
     /// <summary>Space wanted below the element when a <see cref="Column"/> stacks another below it.</summary>
     internal virtual double SpaceBelow => 0;
+
+    /// <summary>The element without the <see cref="Spaced"/> around it: what a container asks when an element's kind matters to it.</summary>
+    internal virtual Element Unspaced => this;
 }
