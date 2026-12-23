@@ -17,7 +17,7 @@ public sealed partial class FlowDocument
     public double PageWidth { get; init; } = PageSize.A4.Width;
     /// <summary>Page height in points (A4 by default).</summary>
     public double PageHeight { get; init; } = PageSize.A4.Height;
-    /// <summary>Space between the page edge and the content.</summary>
+    /// <summary>Space between the page edge and the content: 20 mm at the left and 15 mm at the other sides by default.</summary>
     public Margins Margins { get; init; } = Margins.Mm(20, 15, 15, 15);
 
     /// <summary>Builds the header for a page. Its height must not depend on <see cref="PageContext.PageCount"/>.</summary>
@@ -29,7 +29,7 @@ public sealed partial class FlowDocument
     /// <summary>What flows over the pages.</summary>
     public required Element Content { get; init; }
 
-    /// <summary>Gap between header and content, and between content and footer unless <see cref="FooterGap"/> is set.</summary>
+    /// <summary>Gap between header and content, and between content and footer unless <see cref="FooterGap"/> is set, in points; 4 mm by default.</summary>
     public double HeaderGap { get; init; } = Unit.Mm(4);
 
     /// <summary>Gap between content and footer, in points; null (the default) uses <see cref="HeaderGap"/>.</summary>

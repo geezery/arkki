@@ -10,7 +10,7 @@ public sealed class PdfSignatureOptions
     /// <summary>
     /// The signature field's name. When the document has an empty signature field of this name (one made with
     /// <c>PdfPage.AddSignatureField</c> or by another program), that field is signed; otherwise a new field is added,
-    /// and the name must be free.
+    /// and the name must be free. "Signature1" by default.
     /// </summary>
     public string FieldName { get; init; } = "Signature1";
 

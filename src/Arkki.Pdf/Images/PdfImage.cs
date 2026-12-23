@@ -40,6 +40,8 @@ public sealed partial class PdfImage
     internal bool HasSoftMask => _mask is not null;
 
     /// <summary>Loads a PNG or JPEG image.</summary>
+    /// <exception cref="InvalidDataException">The image file is damaged.</exception>
+    /// <exception cref="NotSupportedException">The file is not a PNG or JPEG image, or is of a kind that is not read.</exception>
     public static PdfImage Load(byte[] data) => Load(data, 0, 0);
 
     /// <summary>
@@ -48,6 +50,8 @@ public sealed partial class PdfImage
     /// Pick the limits from the printed size: a 60 mm wide logo needs about 710 pixels at 300 dpi.
     /// JPEG data is never re-encoded, so a JPEG keeps its size.
     /// </summary>
+    /// <exception cref="InvalidDataException">The image file is damaged.</exception>
+    /// <exception cref="NotSupportedException">The file is not a PNG or JPEG image, or is of a kind that is not read.</exception>
     public static PdfImage Load(byte[] data, int maxPixelWidth, int maxPixelHeight)
     {
         ArgumentNullException.ThrowIfNull(data);

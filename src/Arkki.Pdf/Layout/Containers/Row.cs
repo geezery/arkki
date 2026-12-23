@@ -29,7 +29,7 @@ public sealed class Row : Element
     /// <summary>The cells and their widths, left to right.</summary>
     internal IReadOnlyList<(Len Width, Element Child)> Cells => _cells;
 
-    /// <summary>Adds a cell of the given width: points, millimetres or a share of what is left (<see cref="Len.Star"/>).</summary>
+    /// <summary>Adds a cell of the given width: points, millimetres, the width of its content (<see cref="Len.Auto"/>) or a share of what is left (<see cref="Len.Star"/>).</summary>
     public Row Add(Len width, Element child) { _cells.Add((width, child)); return this; }
 
     /// <inheritdoc />

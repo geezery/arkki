@@ -21,6 +21,7 @@ public sealed class HttpRevocationClient : IRevocationClient
 
     private readonly HttpClient _http;
 
+    /// <summary>A client that asks through <paramref name="http"/>.</summary>
     /// <param name="http">The client to send with; its lifetime, timeout and proxy stay the caller's.</param>
     public HttpRevocationClient(HttpClient http)
     {

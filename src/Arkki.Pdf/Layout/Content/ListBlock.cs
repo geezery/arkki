@@ -11,6 +11,7 @@ public sealed class ListBlock : Element
 {
     private readonly List<Element> _items = [];
 
+    /// <summary>An empty list; add its items with <see cref="Add(string)"/>.</summary>
     /// <param name="style">The style of the markers, and of items added as text.</param>
     /// <param name="marker">How items are marked.</param>
     /// <param name="indent">The width of the marker column in points; items start this far right.</param>
@@ -32,7 +33,7 @@ public sealed class ListBlock : Element
     /// <summary>Vertical space between items, in points.</summary>
     public double Spacing { get; init; }
 
-    /// <summary>The number the first item gets in a numbered or lettered list.</summary>
+    /// <summary>The number the first item gets in a numbered or lettered list; 1 by default.</summary>
     public int Start { get; init; } = 1;
 
     /// <summary>Alignment of items added as text.</summary>

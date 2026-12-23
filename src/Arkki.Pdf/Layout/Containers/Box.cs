@@ -22,7 +22,7 @@ public sealed class Box : Element
     public Color? Background { get; init; }
     /// <summary>Colour of the border around the box; null for none.</summary>
     public Color? BorderColor { get; init; }
-    /// <summary>Border width in points.</summary>
+    /// <summary>Border width in points; 0.5 by default.</summary>
     public double BorderWidth { get; init; } = 0.5;
 
     /// <summary>

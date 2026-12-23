@@ -3,7 +3,10 @@ namespace Arkki.Pdf;
 /// <summary>The document's metadata (the information dictionary).</summary>
 public sealed class PdfInfo
 {
-    /// <summary>The document's title; viewers show it instead of the file name.</summary>
+    /// <summary>
+    /// The document's title. Viewers are told to show it in the title bar when <see cref="PdfDocument.PdfUA1"/> is set;
+    /// otherwise most show the file's name there.
+    /// </summary>
     public string? Title { get; set; }
     /// <summary>Who wrote the document.</summary>
     public string? Author { get; set; }
@@ -20,6 +23,9 @@ public sealed class PdfInfo
     /// <summary>When the file was last changed. Read from a file; a saved document uses its creation date.</summary>
     public DateTimeOffset? ModificationDate { get; set; }
 
-    /// <summary>Set to a fixed value to get byte-identical output for identical input.</summary>
+    /// <summary>
+    /// When the document was created; null (the default) is the time of saving. Set it to a fixed value to get
+    /// byte-identical output for identical input. An encrypted document differs all the same: its keys are random.
+    /// </summary>
     public DateTimeOffset? CreationDate { get; set; }
 }

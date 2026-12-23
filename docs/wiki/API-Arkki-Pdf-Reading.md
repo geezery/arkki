@@ -2,26 +2,28 @@
 
 Generated from the code; see [[API Reference]] for the other namespaces. `using Arkki.Pdf.Reading;`
 
+## Types
+
 | Type | Kind | Summary |
 |---|---|---|
 | [PdfActiveContent](#pdfactivecontent-class) | class | What a document could make a viewer do beyond showing pages: scripts, programs to start, addresses to open, files inside it. |
 | [PdfActiveContentItem](#pdfactivecontentitem-class) | class | One piece of active content: what it is, where it is and what sets it off. |
-| [PdfActiveContentKind](#pdfactivecontentkind-enum) | enum | What a piece of active content does when a viewer lets it: see `PdfReader.GetActiveContent`. |
-| [PdfActiveContentPlace](#pdfactivecontentplace-enum) | enum | Where in a document active content was found: see `PdfReader.GetActiveContent`. |
+| [PdfActiveContentKind](#pdfactivecontentkind-enum) | enum | What a piece of active content does when a viewer lets it: see [`PdfReader.GetActiveContent`](#getactivecontent). |
+| [PdfActiveContentPlace](#pdfactivecontentplace-enum) | enum | Where in a document active content was found: see [`PdfReader.GetActiveContent`](#getactivecontent). |
 | [PdfAnnotationFlags](#pdfannotationflags-enum) | enum | How viewers are asked to treat an annotation. |
 | [PdfAnnotationInfo](#pdfannotationinfo-class) | class | An annotation of a page: a reviewer's comment, marked text, a link, or a form field's place. |
-| [PdfAnnotationKind](#pdfannotationkind-enum) | enum | What an annotation is: see `PdfReader.GetAnnotations`. |
+| [PdfAnnotationKind](#pdfannotationkind-enum) | enum | What an annotation is: see [`PdfReader.GetAnnotations`](#getannotations). |
 | [PdfBookmarkInfo](#pdfbookmarkinfo-class) | class | A bookmark of a read document's outline: its title, the page it opens, and the bookmarks under it. |
 | [PdfBox](#pdfbox-record-struct) | record struct | A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. |
 | [PdfDestination](#pdfdestination-class) | class | A place in the document that a link leads to, or that a name stands for: a page and where on it. |
 | [PdfPageBoxes](#pdfpageboxes-class) | class | The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. |
-| [PdfReader](#pdfreader-class) | class | Reads an existing PDF file so that its pages can be imported into a `PdfDocument`. |
+| [PdfReader](#pdfreader-class) | class | Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). |
 | [PdfReaderOptions](#pdfreaderoptions-class) | class | How a file is opened: its password, and limits stricter than the reader's own, for a service that takes files from anywhere. |
 | [PdfRectangle](#pdfrectangle-record-struct) | record struct | A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. |
 | [PdfTextLine](#pdftextline-class) | class | A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. |
-| [PdfTextMatch](#pdftextmatch-class) | class | A place where searched text was found: see `PdfReader.SearchText`. |
+| [PdfTextMatch](#pdftextmatch-class) | class | A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext). |
 | [PdfTextRun](#pdftextrun-class) | class | A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. |
-| [PdfTextSearchOptions](#pdftextsearchoptions-class) | class | How `PdfReader.SearchText` compares letters. |
+| [PdfTextSearchOptions](#pdftextsearchoptions-class) | class | How [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext) compares letters. |
 
 ## PdfActiveContent class
 
@@ -29,11 +31,15 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 public sealed class PdfActiveContent
 ```
 
-What a document could make a viewer do beyond showing pages: scripts, programs to start, addresses to open, files inside it. Made by `PdfReader.GetActiveContent`, which runs and opens nothing.
+What a document could make a viewer do beyond showing pages: scripts, programs to start, addresses to open, files inside it. Made by [`PdfReader.GetActiveContent`](#getactivecontent), which runs and opens nothing.
 
 An empty report is not a promise that a file is harmless: a file can also attack a viewer through damaged fonts or images, which this does not look for.
 
+[All types](#types) · Members: [`HasEmbeddedFiles`](#hasembeddedfiles), [`HasExternalLinks`](#hasexternallinks), [`HasJavaScript`](#hasjavascript), [`HasLaunchActions`](#haslaunchactions), [`IsComplete`](#iscomplete), [`Items`](#items), [`RunsOnOpen`](#runsonopen), [`Has`](#has)
+
 ### Properties
+
+#### `HasEmbeddedFiles`
 
 ```csharp
 bool HasEmbeddedFiles { get; }
@@ -41,11 +47,15 @@ bool HasEmbeddedFiles { get; }
 
 True when there are files inside the document, attached to it, to a page or to a comment.
 
+#### `HasExternalLinks`
+
 ```csharp
 bool HasExternalLinks { get; }
 ```
 
 True when something opens an address or another document.
+
+#### `HasJavaScript`
 
 ```csharp
 bool HasJavaScript { get; }
@@ -53,23 +63,31 @@ bool HasJavaScript { get; }
 
 True when the file holds a script outside an XFA form, a link to a `javascript:` address included.
 
+#### `HasLaunchActions`
+
 ```csharp
 bool HasLaunchActions { get; }
 ```
 
 True when something starts a program or opens a file on the computer.
 
+#### `IsComplete`
+
 ```csharp
 bool IsComplete { get; }
 ```
 
-False when a part of the file could not be read, or held more than is listed (100 000 findings): there may then be more than `PdfActiveContent.Items` tells. Treat such a file as if it had what you look for.
+False when a part of the file could not be read, or held more than is listed (100 000 findings): there may then be more than [`PdfActiveContent.Items`](#items) tells. Treat such a file as if it had what you look for.
+
+#### `Items`
 
 ```csharp
 IReadOnlyList<PdfActiveContentItem> Items { get; }
 ```
 
 Everything found: first what belongs to the document, then its form, its pages in order, its bookmarks, and last what was found elsewhere in the file.
+
+#### `RunsOnOpen`
 
 ```csharp
 bool RunsOnOpen { get; }
@@ -78,6 +96,8 @@ bool RunsOnOpen { get; }
 True when something is set off by opening the document or one of its pages, without a click.
 
 ### Methods
+
+#### `Has`
 
 ```csharp
 bool Has(PdfActiveContentKind kind)
@@ -91,9 +111,13 @@ True when something of this kind was found.
 public sealed class PdfActiveContentItem
 ```
 
-One piece of active content: what it is, where it is and what sets it off. See `PdfReader.GetActiveContent`.
+One piece of active content: what it is, where it is and what sets it off. See [`PdfReader.GetActiveContent`](#getactivecontent).
+
+[All types](#types) · Members: [`Detail`](#detail), [`Kind`](#kind), [`Name`](#name), [`ObjectNumber`](#objectnumber), [`PageIndex`](#pageindex), [`Place`](#place), [`RunsOnOpen`](#runsonopen-1), [`Trigger`](#trigger), [`Type`](#type), [`ToString`](#tostring)
 
 ### Properties
+
+#### `Detail`
 
 ```csharp
 string? Detail { get; init; }
@@ -101,11 +125,15 @@ string? Detail { get; init; }
 
 What it is about: the address, the file's name, the viewer command, or for a script its length ("120 characters"). Null when there is nothing to tell. It is text from the file: do not open it, or show it as a link, unchecked.
 
+#### `Kind`
+
 ```csharp
-PdfActiveContentKind Kind { get; init; }
+required PdfActiveContentKind Kind { get; init; }
 ```
 
 What it does.
+
+#### `Name`
 
 ```csharp
 string? Name { get; init; }
@@ -113,11 +141,15 @@ string? Name { get; init; }
 
 The name of the form field, bookmark or listed script it belongs to; null when it has none.
 
+#### `ObjectNumber`
+
 ```csharp
 int? ObjectNumber { get; init; }
 ```
 
-The number of the object it was found in, for `PdfActiveContentPlace.Elsewhere`; otherwise null.
+The number of the object it was found in, for [`PdfActiveContentPlace.Elsewhere`](#pdfactivecontentplace-enum); otherwise null.
+
+#### `PageIndex`
 
 ```csharp
 int? PageIndex { get; init; }
@@ -125,11 +157,15 @@ int? PageIndex { get; init; }
 
 The page, counted from zero, for a page, an annotation, or a form field seen on a page; otherwise null.
 
+#### `Place`
+
 ```csharp
-PdfActiveContentPlace Place { get; init; }
+required PdfActiveContentPlace Place { get; init; }
 ```
 
 Where it was found.
+
+#### `RunsOnOpen`
 
 ```csharp
 bool RunsOnOpen { get; init; }
@@ -137,22 +173,28 @@ bool RunsOnOpen { get; init; }
 
 True when it needs no click: it is set off by opening the document or one of its pages, in a viewer that allows it.
 
+#### `Trigger`
+
 ```csharp
 string? Trigger { get; init; }
 ```
 
 What sets it off, in words, such as "the page is opened" or "a key is typed"; null when it is a click, or not known.
 
+#### `Type`
+
 ```csharp
-string Type { get; init; }
+required string Type { get; init; }
 ```
 
 The kind as the file names it, such as "JavaScript", "GoToR" or "FileAttachment".
 
 ### Methods
 
+#### `ToString`
+
 ```csharp
-string ToString()
+override string ToString()
 ```
 
 The finding in words, for a log.
@@ -163,11 +205,11 @@ The finding in words, for a log.
 public enum PdfActiveContentKind
 ```
 
-What a piece of active content does when a viewer lets it: see `PdfReader.GetActiveContent`.
+What a piece of active content does when a viewer lets it: see [`PdfReader.GetActiveContent`](#getactivecontent).
 
 | Value | Meaning |
 |---|---|
-| `Other` | An action of a kind this list does not name; `PdfActiveContentItem.Type` tells which. |
+| `Other` | An action of a kind this list does not name; [`PdfActiveContentItem.Type`](#type) tells which. |
 | `JavaScript` | Runs a script. |
 | `Launch` | Starts a program or opens a file on the computer. |
 | `Uri` | Opens an address, usually on the web. |
@@ -186,13 +228,15 @@ What a piece of active content does when a viewer lets it: see `PdfReader.GetAct
 | `XfaForm` | An XFA form: a second, XML description of the form, which some viewers use in place of the pages. It can hold scripts and addresses of its own, which are not listed. |
 | `ExternalStream` | Data the file leaves in another file or at an address, for the viewer to fetch. |
 
+[All types](#types)
+
 ## PdfActiveContentPlace enum
 
 ```csharp
 public enum PdfActiveContentPlace
 ```
 
-Where in a document active content was found: see `PdfReader.GetActiveContent`.
+Where in a document active content was found: see [`PdfReader.GetActiveContent`](#getactivecontent).
 
 | Value | Meaning |
 |---|---|
@@ -207,27 +251,32 @@ Where in a document active content was found: see `PdfReader.GetActiveContent`.
 | `Annotation` | An annotation on a page, such as a link. |
 | `Bookmark` | A bookmark. |
 
+[All types](#types)
+
 ## PdfAnnotationFlags enum
 
 ```csharp
+[Flags]
 public enum PdfAnnotationFlags
 ```
 
 How viewers are asked to treat an annotation. The values are those of the PDF standard (ISO 32000-2, 12.5.3).
 
-| Value | Meaning |
-|---|---|
-| `None` | Nothing special. Such an annotation is shown on screen but not printed. |
-| `Invisible` | Not shown when the viewer does not know the annotation's kind. |
-| `Hidden` | Neither shown nor printed. |
-| `Print` | Printed with the page. |
-| `NoZoom` | Keeps its size when the page is zoomed. |
-| `NoRotate` | Stays upright when the page is turned. |
-| `NoView` | Not shown on screen, though it may be printed. |
-| `ReadOnly` | The user may not change it. |
-| `Locked` | It may not be moved or deleted. |
-| `ToggleNoView` | `PdfAnnotationFlags.NoView` is turned round while the pointer is over it. |
-| `LockedContents` | Its text may not be changed. |
+| Value | Number | Meaning |
+|---|---|---|
+| `None` | 0 | Nothing special. Such an annotation is shown on screen but not printed. |
+| `Invisible` | 1 | Not shown when the viewer does not know the annotation's kind. |
+| `Hidden` | 2 | Neither shown nor printed. |
+| `Print` | 4 | Printed with the page. |
+| `NoZoom` | 8 | Keeps its size when the page is zoomed. |
+| `NoRotate` | 16 | Stays upright when the page is turned. |
+| `NoView` | 32 | Not shown on screen, though it may be printed. |
+| `ReadOnly` | 64 | The user may not change it. |
+| `Locked` | 128 | It may not be moved or deleted. |
+| `ToggleNoView` | 256 | `PdfAnnotationFlags.NoView` is turned round while the pointer is over it. |
+| `LockedContents` | 512 | Its text may not be changed. |
+
+[All types](#types)
 
 ## PdfAnnotationInfo class
 
@@ -235,9 +284,13 @@ How viewers are asked to treat an annotation. The values are those of the PDF st
 public sealed class PdfAnnotationInfo
 ```
 
-An annotation of a page: a reviewer's comment, marked text, a link, or a form field's place. Everything in it is what the file says; the author's name, for one, is proof of nothing. See `PdfReader.GetAnnotations`.
+An annotation of a page: a reviewer's comment, marked text, a link, or a form field's place. Everything in it is what the file says; the author's name, for one, is proof of nothing. See [`PdfReader.GetAnnotations`](#getannotations).
+
+[All types](#types) · Members: [`Author`](#author), [`Bounds`](#bounds), [`Boxes`](#boxes), [`Color`](#color), [`Contents`](#contents), [`Destination`](#destination), [`Flags`](#flags), [`IsOpen`](#isopen), [`Kind`](#kind-1), [`Modified`](#modified), [`ModifiedText`](#modifiedtext), [`ReplyTo`](#replyto), [`Subject`](#subject), [`Subtype`](#subtype), [`Uri`](#uri), [`ToString`](#tostring-1)
 
 ### Properties
+
+#### `Author`
 
 ```csharp
 string? Author { get; init; }
@@ -245,17 +298,23 @@ string? Author { get; init; }
 
 Who made it, as the program that wrote it put it; null when not given. For a form field, null.
 
+#### `Bounds`
+
 ```csharp
-PdfBox Bounds { get; init; }
+required PdfBox Bounds { get; init; }
 ```
 
 The rectangle the annotation takes, in the page's canvas coordinates.
 
+#### `Boxes`
+
 ```csharp
-IReadOnlyList<PdfBox> Boxes { get; init; }
+required IReadOnlyList<PdfBox> Boxes { get; init; }
 ```
 
-The places marked, in the page's canvas coordinates: a highlight over three lines has three boxes. The bounds alone when the file does not list them. `PdfReader.ExtractText` gives the text in one.
+The places marked, in the page's canvas coordinates: a highlight over three lines has three boxes. The bounds alone when the file does not list them. [`PdfReader.ExtractText(int, PdfBox)`](#extracttext) gives the text in one.
+
+#### `Color`
 
 ```csharp
 Color? Color { get; init; }
@@ -263,11 +322,15 @@ Color? Color { get; init; }
 
 Its colour; null when it has none. A grey or CMYK colour is converted to RGB.
 
+#### `Contents`
+
 ```csharp
 string? Contents { get; init; }
 ```
 
 The comment's text, or the description of what has none; null when not given.
+
+#### `Destination`
 
 ```csharp
 PdfDestination? Destination { get; init; }
@@ -275,11 +338,15 @@ PdfDestination? Destination { get; init; }
 
 The place in this document a link leads to; null when it leads to none.
 
+#### `Flags`
+
 ```csharp
 PdfAnnotationFlags Flags { get; init; }
 ```
 
 Whether it is hidden, printed, locked and so on.
+
+#### `IsOpen`
 
 ```csharp
 bool? IsOpen { get; init; }
@@ -287,11 +354,15 @@ bool? IsOpen { get; init; }
 
 Whether it is shown open, for a note or its pop-up window; null when the file does not say.
 
+#### `Kind`
+
 ```csharp
-PdfAnnotationKind Kind { get; init; }
+required PdfAnnotationKind Kind { get; init; }
 ```
 
 What the annotation is.
+
+#### `Modified`
 
 ```csharp
 DateTimeOffset? Modified { get; init; }
@@ -299,11 +370,15 @@ DateTimeOffset? Modified { get; init; }
 
 When it was last changed; null when not given or not written as a PDF date.
 
+#### `ModifiedText`
+
 ```csharp
 string? ModifiedText { get; init; }
 ```
 
 When it was last changed, exactly as the file writes it, which can be in any form; null when not given.
+
+#### `ReplyTo`
 
 ```csharp
 int? ReplyTo { get; init; }
@@ -311,17 +386,23 @@ int? ReplyTo { get; init; }
 
 The index, in the same list, of the annotation this one replies to; null when it is not a reply.
 
+#### `Subject`
+
 ```csharp
 string? Subject { get; init; }
 ```
 
 What it is about; null when not given.
 
+#### `Subtype`
+
 ```csharp
-string Subtype { get; init; }
+required string Subtype { get; init; }
 ```
 
 The kind as the file names it, such as "Highlight" or "Stamp"; empty when it names none.
+
+#### `Uri`
 
 ```csharp
 string? Uri { get; init; }
@@ -331,8 +412,10 @@ The address a link opens; null when it opens none. It is as the file writes it a
 
 ### Methods
 
+#### `ToString`
+
 ```csharp
-string ToString()
+override string ToString()
 ```
 
 The kind and the text, for debugging.
@@ -343,11 +426,11 @@ The kind and the text, for debugging.
 public enum PdfAnnotationKind
 ```
 
-What an annotation is: see `PdfReader.GetAnnotations`.
+What an annotation is: see [`PdfReader.GetAnnotations`](#getannotations).
 
 | Value | Meaning |
 |---|---|
-| `Other` | A kind this list does not name, such as a stamp or a drawing; `PdfAnnotationInfo.Subtype` tells which. |
+| `Other` | A kind this list does not name, such as a stamp or a drawing; [`PdfAnnotationInfo.Subtype`](#subtype) tells which. |
 | `Text` | A note shown as an icon that opens. |
 | `FreeText` | Text written straight on the page. |
 | `Link` | A link to a web address or a place in the document. |
@@ -355,7 +438,9 @@ What an annotation is: see `PdfReader.GetAnnotations`.
 | `Underline` | Underlined text. |
 | `StrikeOut` | Text struck out. |
 | `Squiggly` | Text underlined with a wavy line. |
-| `Widget` | A form field's place on the page; `PdfReader.GetFormFields` gives its value. |
+| `Widget` | A form field's place on the page; [`PdfReader.GetFormFields`](#getformfields) gives its value. |
+
+[All types](#types)
 
 ## PdfBookmarkInfo class
 
@@ -365,7 +450,11 @@ public sealed class PdfBookmarkInfo
 
 A bookmark of a read document's outline: its title, the page it opens, and the bookmarks under it.
 
+[All types](#types) · Members: [`Children`](#children), [`IsOpen`](#isopen-1), [`PageIndex`](#pageindex-1), [`Title`](#title), [`Top`](#top)
+
 ### Properties
+
+#### `Children`
 
 ```csharp
 IReadOnlyList<PdfBookmarkInfo> Children { get; }
@@ -373,11 +462,15 @@ IReadOnlyList<PdfBookmarkInfo> Children { get; }
 
 Nested bookmarks.
 
+#### `IsOpen`
+
 ```csharp
 bool IsOpen { get; }
 ```
 
 True when the bookmark's children show when the document opens.
+
+#### `PageIndex`
 
 ```csharp
 int? PageIndex { get; }
@@ -385,11 +478,15 @@ int? PageIndex { get; }
 
 The zero-based page the bookmark opens; null for a heading that only groups others, and for a bookmark that does something else, such as opening a web address.
 
+#### `Title`
+
 ```csharp
 string Title { get; }
 ```
 
 The text shown in the viewer's bookmark panel.
+
+#### `Top`
 
 ```csharp
 double Top { get; }
@@ -400,23 +497,18 @@ Points from the top of the page that the bookmark scrolls to; 0 when it names no
 ## PdfBox record struct
 
 ```csharp
-public record struct PdfBox
+public readonly record struct PdfBox
 ```
 
-A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. Its numbers can be handed straight to `PdfCanvas`, or to a method such as `PdfPage.AddSignatureField`, on the same page.
+A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. Its numbers can be handed straight to [`PdfCanvas`](API-Arkki-Pdf#pdfcanvas-class), or to a method such as [`PdfPage.AddSignatureField`](API-Arkki-Pdf#addsignaturefield), on the same page.
 
-- `X`: The left edge.
-- `Y`: The top edge.
-- `Width`: The width.
-- `Height`: The height.
+[All types](#types) · Members: [`Bottom`](#bottom), [`Height`](#height), [`Right`](#right), [`Width`](#width), [`X`](#x), [`Y`](#y)
 
 ### Constructors
 
 ```csharp
 PdfBox(double X, double Y, double Width, double Height)
 ```
-
-A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. Its numbers can be handed straight to `PdfCanvas`, or to a method such as `PdfPage.AddSignatureField`, on the same page.
 
 - `X`: The left edge.
 - `Y`: The top edge.
@@ -425,11 +517,15 @@ A rectangle on a page, in the coordinates the page's canvas draws in: points fro
 
 ### Properties
 
+#### `Bottom`
+
 ```csharp
 double Bottom { get; }
 ```
 
 The bottom edge.
+
+#### `Height`
 
 ```csharp
 double Height { get; init; }
@@ -437,11 +533,15 @@ double Height { get; init; }
 
 The height.
 
+#### `Right`
+
 ```csharp
 double Right { get; }
 ```
 
 The right edge.
+
+#### `Width`
 
 ```csharp
 double Width { get; init; }
@@ -449,11 +549,15 @@ double Width { get; init; }
 
 The width.
 
+#### `X`
+
 ```csharp
 double X { get; init; }
 ```
 
 The left edge.
+
+#### `Y`
 
 ```csharp
 double Y { get; init; }
@@ -467,9 +571,13 @@ The top edge.
 public sealed class PdfDestination
 ```
 
-A place in the document that a link leads to, or that a name stands for: a page and where on it. See `PdfReader.GetNamedDestinations` and `PdfAnnotationInfo.Destination`.
+A place in the document that a link leads to, or that a name stands for: a page and where on it. See [`PdfReader.GetNamedDestinations`](#getnameddestinations) and [`PdfAnnotationInfo.Destination`](#destination).
+
+[All types](#types) · Members: [`Left`](#left), [`Name`](#name-1), [`PageIndex`](#pageindex-2), [`Top`](#top-1), [`ToString`](#tostring-2)
 
 ### Properties
+
+#### `Left`
 
 ```csharp
 double? Left { get; }
@@ -477,17 +585,23 @@ double? Left { get; }
 
 How far from the left edge of the page the place is, in the page's canvas coordinates; null when not given.
 
+#### `Name`
+
 ```csharp
 string? Name { get; }
 ```
 
 The destination's name, such as "chapter-3"; null when a link gives the place itself.
 
+#### `PageIndex`
+
 ```csharp
 int? PageIndex { get; }
 ```
 
 The page, counted from zero; null when the file does not say, or names a page or a destination it does not have.
+
+#### `Top`
 
 ```csharp
 double? Top { get; }
@@ -497,8 +611,10 @@ How far down from the top of the page the place is, in the page's canvas coordin
 
 ### Methods
 
+#### `ToString`
+
 ```csharp
-string ToString()
+override string ToString()
 ```
 
 The name and the page, for debugging.
@@ -511,7 +627,11 @@ public sealed class PdfPageBoxes
 
 The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. They are in PDF user space, y up, before the page's rotation. A box the file leaves out has the value the standard gives it (ISO 32000-2, 14.11.2), and every box is cut to the media box.
 
+[All types](#types) · Members: [`ArtBox`](#artbox), [`BleedBox`](#bleedbox), [`CropBox`](#cropbox), [`MediaBox`](#mediabox), [`Rotation`](#rotation), [`TrimBox`](#trimbox), [`ToCanvas`](#tocanvas)
+
 ### Properties
+
+#### `ArtBox`
 
 ```csharp
 PdfRectangle ArtBox { get; }
@@ -519,11 +639,15 @@ PdfRectangle ArtBox { get; }
 
 The page's meaningful content, as its maker states it. The crop box when the file gives none.
 
+#### `BleedBox`
+
 ```csharp
 PdfRectangle BleedBox { get; }
 ```
 
 What a printer needs, with the bleed that is cut away. The crop box when the file gives none.
+
+#### `CropBox`
 
 ```csharp
 PdfRectangle CropBox { get; }
@@ -531,17 +655,23 @@ PdfRectangle CropBox { get; }
 
 The visible page: what a viewer shows and the canvas covers. The media box when the file gives none.
 
+#### `MediaBox`
+
 ```csharp
 PdfRectangle MediaBox { get; }
 ```
 
 The whole sheet the page is printed on.
 
+#### `Rotation`
+
 ```csharp
 int Rotation { get; }
 ```
 
 How viewers turn the page, clockwise: 0, 90, 180 or 270 degrees. The boxes are of the page before that.
+
+#### `TrimBox`
 
 ```csharp
 PdfRectangle TrimBox { get; }
@@ -551,11 +681,13 @@ The finished page after cutting. The crop box when the file gives none.
 
 ### Methods
 
+#### `ToCanvas`
+
 ```csharp
 PdfBox ToCanvas(PdfRectangle rectangle)
 ```
 
-A rectangle of this page, such as `PdfPageBoxes.TrimBox`, in the page's canvas coordinates. What lies outside the visible page gets coordinates below zero or beyond its size.
+A rectangle of this page, such as [`PdfPageBoxes.TrimBox`](#trimbox), in the page's canvas coordinates. What lies outside the visible page gets coordinates below zero or beyond its size.
 
 ## PdfReader class
 
@@ -563,9 +695,13 @@ A rectangle of this page, such as `PdfPageBoxes.TrimBox`, in the page's canvas c
 public sealed class PdfReader
 ```
 
-Reads an existing PDF file so that its pages can be imported into a `PdfDocument`. Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after `PdfReader.Open` apart from an internal object cache, so one reader is used by one thread at a time.
+Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after [`PdfReader.Open(byte[], string)`](#open) apart from an internal object cache, so one reader is used by one thread at a time.
+
+[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetTextLines`](#gettextlines), [`Open`](#open), [`SearchText`](#searchtext)
 
 ### Properties
+
+#### `Info`
 
 ```csharp
 PdfInfo Info { get; }
@@ -573,11 +709,15 @@ PdfInfo Info { get; }
 
 The document information: title, author and the rest, as the file states them.
 
+#### `IsEncrypted`
+
 ```csharp
 bool IsEncrypted { get; }
 ```
 
 True when the file is encrypted (and was opened with a password that works).
+
+#### `Language`
 
 ```csharp
 string? Language { get; }
@@ -585,17 +725,23 @@ string? Language { get; }
 
 The natural language the catalog declares, such as "fi-FI"; null when none.
 
+#### `PageCount`
+
 ```csharp
 int PageCount { get; }
 ```
 
 Number of pages.
 
+#### `Permissions`
+
 ```csharp
 PdfPermissions Permissions { get; }
 ```
 
-What the file permits a reader without the owner password; `PdfPermissions.All` for an unencrypted file or the owner.
+What the file permits a reader without the owner password; [`PdfPermissions.All`](API-Arkki-Pdf#pdfpermissions-enum) for an unencrypted file or the owner.
+
+#### `Version`
 
 ```csharp
 string Version { get; }
@@ -605,17 +751,15 @@ The version from the file header, for example "1.7".
 
 ### Methods
 
-```csharp
-(double, double) GetPageSize(int index)
-```
-
-Page size in points, as the page's crop box (falling back to its media box) gives it, before rotation.
+#### `ExtractText`
 
 ```csharp
 string ExtractText()
 ```
 
 The text of every page, pages separated by a blank line.
+
+**Throws** `InvalidDataException`: A page is damaged, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
 
 ```csharp
 string ExtractText(int pageIndex)
@@ -632,29 +776,35 @@ string ExtractText(int pageIndex, PdfBox area)
 The text inside a rectangle of a page (zero-based), in lines from top to bottom separated by line breaks: one box of a form, one column of a page. A character belongs to it when its middle lies inside. Empty when there is no text there.
 
 - `pageIndex`: The page.
-- `area`: The rectangle, in the page's canvas coordinates (see `PdfBox`).
+- `area`: The rectangle, in the page's canvas coordinates (see [`PdfBox`](#pdfbox-record-struct)).
 
 **Throws** `ArgumentException`: The rectangle's width or height is negative, or a number is not finite.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or is damaged.
 
+#### `ExtractTextRuns`
+
 ```csharp
 IReadOnlyList<PdfTextRun> ExtractTextRuns(int pageIndex)
 ```
 
-The text of a page (zero-based) as runs with the boxes they cover, in drawing order. A run is text written in one go on one line: a word or a line of a paragraph, a table cell. The boxes are in the coordinates the page's canvas draws in (see `PdfTextRun`), so text that is turned, or drawn on a page whose visible area does not start at the sheet's corner, still gets the box it shows in.
+The text of a page (zero-based) as runs with the boxes they cover, in drawing order. A run is text written in one go on one line: a word or a line of a paragraph, a table cell. The boxes are in the coordinates the page's canvas draws in (see [`PdfTextRun`](#pdftextrun-class)), so text that is turned, or drawn on a page whose visible area does not start at the sheet's corner, still gets the box it shows in.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does.
+
+#### `FindText`
 
 ```csharp
 IReadOnlyList<PdfTextRun> FindText(int pageIndex, string text, bool ignoreCase = false)
 ```
 
-Finds every place `text` is written on a page (zero-based) and returns each as a run holding just the found text and its box: for putting a signature field next to "Signature:", say. The text is looked for inside each run of `PdfReader.ExtractTextRuns`, so it is found when it lies on one line; letters are compared one by one, with or without regard to case.
+Finds every place `text` is written on a page (zero-based) and returns each as a run holding just the found text and its box: for putting a signature field next to "Signature:", say. The text is looked for inside each run of [`PdfReader.ExtractTextRuns`](#extracttextruns), so it is found when it lies on one line; letters are compared one by one, with or without regard to case.
 
-Use this for a short label that is written in one go. For text that the page may draw in several pieces or wrap onto the next line, for a whole document, or for whole words, use `PdfReader.SearchText`.
+Use this for a short label that is written in one go. For text that the page may draw in several pieces or wrap onto the next line, for a whole document, or for whole words, use [`PdfReader.SearchText(int, string, PdfTextSearchOptions)`](#searchtext).
 
 **Throws** `ArgumentException`: `text` is empty.
+
+#### `GetActiveContent`
 
 ```csharp
 PdfActiveContent GetActiveContent()
@@ -664,23 +814,29 @@ Reports what the document could make a viewer do beyond showing its pages: scrip
 
 Every object of the file is looked at, so on a large file this takes as long as reading all of it.
 
-**Throws** `InvalidDataException`: The file is over a limit set in `PdfReaderOptions`. Damage does not throw: it makes `PdfActiveContent.IsComplete` false.
+**Throws** `InvalidDataException`: The file is over a limit set in [`PdfReaderOptions`](#pdfreaderoptions-class). Damage does not throw: it makes [`PdfActiveContent.IsComplete`](#iscomplete) false.
+
+#### `GetAnnotations`
 
 ```csharp
 IReadOnlyList<PdfAnnotationInfo> GetAnnotations(int pageIndex)
 ```
 
-The annotations of a page (zero-based), in the order the file lists them, which is the order they are drawn in: reviewers' comments and marked text, links, and the places of form fields. One that is damaged is listed as `PdfAnnotationKind.Other` with nothing in it. At most 100 000 are listed.
+The annotations of a page (zero-based), in the order the file lists them, which is the order they are drawn in: reviewers' comments and marked text, links, and the places of form fields. One that is damaged is listed as [`PdfAnnotationKind.Other`](#pdfannotationkind-enum) with nothing in it. At most 100 000 are listed.
 
 **Throws** `InvalidDataException`: The page's list is damaged.
+
+#### `GetAttachments`
 
 ```csharp
 IReadOnlyList<PdfAttachment> GetAttachments()
 ```
 
-The files embedded in the document, in the order the file lists them: each with its name, description, MIME type and relationship to the document. An attachment's bytes are read when its `PdfAttachment.Data` is first asked for.
+The files embedded in the document, in the order the file lists them: each with its name, description, MIME type and relationship to the document. An attachment's bytes are read when its [`PdfAttachment.Data`](API-Arkki-Pdf#data) is first asked for.
 
 **Throws** `InvalidDataException`: The list of attachments is damaged.
+
+#### `GetBookmarks`
 
 ```csharp
 IReadOnlyList<PdfBookmarkInfo> GetBookmarks()
@@ -690,6 +846,8 @@ The document's outline: the top-level bookmarks, each with its title, the page i
 
 **Throws** `InvalidDataException`: The outline is damaged.
 
+#### `GetFormFields`
+
 ```csharp
 IReadOnlyList<PdfFormField> GetFormFields()
 ```
@@ -697,6 +855,8 @@ IReadOnlyList<PdfFormField> GetFormFields()
 The form fields (AcroForm) of the document, by their fully qualified names.
 
 **Throws** `InvalidDataException`: The form is damaged.
+
+#### `GetNamedDestinations`
 
 ```csharp
 IReadOnlyList<PdfDestination> GetNamedDestinations()
@@ -706,6 +866,8 @@ The places of the document that have a name, which links from inside and outside
 
 **Throws** `InvalidDataException`: The list is damaged.
 
+#### `GetPageBoxes`
+
 ```csharp
 PdfPageBoxes GetPageBoxes(int pageIndex)
 ```
@@ -713,6 +875,8 @@ PdfPageBoxes GetPageBoxes(int pageIndex)
 The boxes of a page (zero-based): the sheet, the visible page, and what a printer cuts and keeps. A box that is missing or damaged has the value the standard gives a missing one.
 
 **Throws** `InvalidDataException`: An object the page refers to is damaged.
+
+#### `GetPageLabels`
 
 ```csharp
 IReadOnlyList<string>? GetPageLabels()
@@ -722,11 +886,23 @@ The label of every page as viewers show it, in page order: "iv" for the fourth p
 
 **Throws** `InvalidDataException`: The labels are damaged.
 
+#### `GetPageRotation`
+
 ```csharp
 int GetPageRotation(int index)
 ```
 
 The page's /Rotate, normalised to 0, 90, 180 or 270.
+
+#### `GetPageSize`
+
+```csharp
+(double Width, double Height) GetPageSize(int index)
+```
+
+Page size in points, as the page's crop box (falling back to its media box) gives it, before rotation.
+
+#### `GetTextLines`
 
 ```csharp
 IReadOnlyList<PdfTextLine> GetTextLines(int pageIndex)
@@ -734,35 +910,41 @@ IReadOnlyList<PdfTextLine> GetTextLines(int pageIndex)
 
 The text of a page (zero-based) as lines in reading order, from top to bottom, whatever order the file draws it in. Text on one baseline is one line, read from left to right.
 
-Columns are not told apart: two columns of prose side by side give lines that run across both, as a label and its amount on an invoice should. To read one column, ask for its part of the page with `PdfReader.ExtractText`, or take `PdfTextLine.Runs`, whose boxes tell the columns apart. Text written in another direction than most of the page, such as a watermark, comes last.
+Columns are not told apart: two columns of prose side by side give lines that run across both, as a label and its amount on an invoice should. To read one column, ask for its part of the page with [`PdfReader.ExtractText(int, PdfBox)`](#extracttext), or take [`PdfTextLine.Runs`](#runs), whose boxes tell the columns apart. Text written in another direction than most of the page, such as a watermark, comes last.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or is damaged.
+
+#### `Open`
 
 ```csharp
 static PdfReader Open(Stream stream, PdfReaderOptions options)
 ```
 
-Reads a PDF from a stream with a password and limits of the application's own: see `PdfReaderOptions`. The stream is read to its end and not kept; it stays open.
+Reads a PDF from a stream with a password and limits of the application's own: see [`PdfReaderOptions`](#pdfreaderoptions-class). The stream is read to its end and not kept; it stays open.
 
 **Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair, or goes over a limit.
 
-**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+**Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The file is encrypted and the password does not open it.
 
 ```csharp
 static PdfReader Open(Stream stream, string? password = null)
 ```
 
-Reads a PDF from a stream (read to its end).
+Reads a PDF from a stream, which is read to its end and stays open.
+
+**Throws** `InvalidDataException`: The data is not a PDF file, or is damaged beyond repair.
+
+**Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The file is encrypted and the password does not open it.
 
 ```csharp
 static PdfReader Open(byte[] data, PdfReaderOptions options)
 ```
 
-Reads a PDF file with a password and limits of the application's own: see `PdfReaderOptions`.
+Reads a PDF file with a password and limits of the application's own: see [`PdfReaderOptions`](#pdfreaderoptions-class).
 
 **Throws** `InvalidDataException`: The data is not a PDF file, is damaged beyond repair, or goes over a limit.
 
-**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+**Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The file is encrypted and the password does not open it.
 
 ```csharp
 static PdfReader Open(byte[] data, string? password = null)
@@ -772,13 +954,18 @@ Reads a PDF file. An encrypted file opens with its user or owner password (or no
 
 **Throws** `InvalidDataException`: The data is not a PDF file, or is damaged beyond repair.
 
-**Throws** `PdfPasswordException`: The file is encrypted and the password does not open it.
+**Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The file is encrypted and the password does not open it.
+
+#### `SearchText`
 
 ```csharp
-IReadOnlyList<PdfTextMatch> SearchText(int pageIndex, string text, PdfTextSearchOptions? options = null)
+IReadOnlyList<PdfTextMatch> SearchText(
+    int pageIndex,
+    string text,
+    PdfTextSearchOptions? options = null)
 ```
 
-Finds every place a text is written on one page (zero-based), as `PdfReader.SearchText` does.
+Finds every place a text is written on one page (zero-based), as `PdfReader.SearchText(string, PdfTextSearchOptions)` does.
 
 **Throws** `ArgumentException`: `text` is empty or only white space.
 
@@ -811,7 +998,11 @@ How a file is opened: its password, and limits stricter than the reader's own, f
 
 A file that goes over a limit set here is refused with `InvalidDataException`, whose message names the limit: when the file is opened, or later by the method that reads the part concerned.
 
+[All types](#types) · Members: [`MaxCharactersPerPage`](#maxcharactersperpage), [`MaxDecodedStreamBytes`](#maxdecodedstreambytes), [`MaxNestingDepth`](#maxnestingdepth), [`MaxObjects`](#maxobjects), [`MaxPages`](#maxpages), [`MaxTotalDecodedBytes`](#maxtotaldecodedbytes), [`Password`](#password)
+
 ### Properties
+
+#### `MaxCharactersPerPage`
 
 ```csharp
 int MaxCharactersPerPage { get; init; }
@@ -819,11 +1010,15 @@ int MaxCharactersPerPage { get; init; }
 
 The most characters of text read from one page. The built-in value, which is also the maximum, is 4 000 000; a dense page of text has some thousands.
 
+#### `MaxDecodedStreamBytes`
+
 ```csharp
 int MaxDecodedStreamBytes { get; init; }
 ```
 
 The most bytes one compressed or plain stream (a page's content, a font's character map, an attachment) may hold once decoded. The built-in value, which is also the maximum, is 256 MB (268 435 456).
+
+#### `MaxNestingDepth`
 
 ```csharp
 int MaxNestingDepth { get; init; }
@@ -831,11 +1026,15 @@ int MaxNestingDepth { get; init; }
 
 How deep arrays and dictionaries may nest inside one another in one object. The built-in value, which is also the maximum, is 256; ordinary files stay below ten.
 
+#### `MaxObjects`
+
 ```csharp
 int MaxObjects { get; init; }
 ```
 
 The most objects the file may list in its cross-reference, unused ones included. Unless it is set, only a file that lists more than 10 000 000 is refused.
+
+#### `MaxPages`
 
 ```csharp
 int MaxPages { get; init; }
@@ -843,11 +1042,15 @@ int MaxPages { get; init; }
 
 The most pages the file may have. Unlimited unless set.
 
+#### `MaxTotalDecodedBytes`
+
 ```csharp
 long MaxTotalDecodedBytes { get; init; }
 ```
 
 The most bytes all the streams one reader decodes may hold together, from opening the file on. Every decoding counts, so reading the text of the same page twice counts its content twice. Unlimited unless set.
+
+#### `Password`
 
 ```csharp
 string? Password { get; init; }
@@ -858,23 +1061,18 @@ The user or owner password of an encrypted file; null for none.
 ## PdfRectangle record struct
 
 ```csharp
-public record struct PdfRectangle
+public readonly record struct PdfRectangle
 ```
 
-A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. `PdfPageBoxes.ToCanvas` converts it to the canvas's coordinates.
+A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. [`PdfPageBoxes.ToCanvas`](#tocanvas) converts it to the canvas's coordinates.
 
-- `Left`: The left edge.
-- `Bottom`: The bottom edge.
-- `Right`: The right edge.
-- `Top`: The top edge.
+[All types](#types) · Members: [`Bottom`](#bottom-1), [`Height`](#height-1), [`Left`](#left-1), [`Right`](#right-1), [`Top`](#top-2), [`Width`](#width-1)
 
 ### Constructors
 
 ```csharp
 PdfRectangle(double Left, double Bottom, double Right, double Top)
 ```
-
-A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. `PdfPageBoxes.ToCanvas` converts it to the canvas's coordinates.
 
 - `Left`: The left edge.
 - `Bottom`: The bottom edge.
@@ -883,11 +1081,15 @@ A rectangle in PDF user space, the coordinates a file itself uses: points with y
 
 ### Properties
 
+#### `Bottom`
+
 ```csharp
 double Bottom { get; init; }
 ```
 
 The bottom edge.
+
+#### `Height`
 
 ```csharp
 double Height { get; }
@@ -895,11 +1097,15 @@ double Height { get; }
 
 The height.
 
+#### `Left`
+
 ```csharp
 double Left { get; init; }
 ```
 
 The left edge.
+
+#### `Right`
 
 ```csharp
 double Right { get; init; }
@@ -907,11 +1113,15 @@ double Right { get; init; }
 
 The right edge.
 
+#### `Top`
+
 ```csharp
 double Top { get; init; }
 ```
 
 The top edge.
+
+#### `Width`
 
 ```csharp
 double Width { get; }
@@ -925,9 +1135,13 @@ The width.
 public sealed class PdfTextLine
 ```
 
-A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. Made by `PdfReader.GetTextLines`.
+A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. Made by [`PdfReader.GetTextLines`](#gettextlines).
+
+[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-3)
 
 ### Properties
+
+#### `Box`
 
 ```csharp
 PdfBox Box { get; }
@@ -935,11 +1149,15 @@ PdfBox Box { get; }
 
 The box around the whole line, in the page's canvas coordinates.
 
+#### `Runs`
+
 ```csharp
 IReadOnlyList<PdfTextRun> Runs { get; }
 ```
 
 The runs of the line, each with its own box: the cells of a table row, for example.
+
+#### `Text`
 
 ```csharp
 string Text { get; }
@@ -949,8 +1167,10 @@ The text, with one space where two runs stand apart, however wide the gap betwee
 
 ### Methods
 
+#### `ToString`
+
 ```csharp
-string ToString()
+override string ToString()
 ```
 
 The text, for debugging.
@@ -961,9 +1181,13 @@ The text, for debugging.
 public sealed class PdfTextMatch
 ```
 
-A place where searched text was found: see `PdfReader.SearchText`.
+A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext).
+
+[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-3), [`Text`](#text-1), [`ToString`](#tostring-4)
 
 ### Properties
+
+#### `Boxes`
 
 ```csharp
 IReadOnlyList<PdfBox> Boxes { get; }
@@ -971,11 +1195,15 @@ IReadOnlyList<PdfBox> Boxes { get; }
 
 Where the text is, in the page's canvas coordinates: one box for each line it touches, in reading order. There is always at least one.
 
+#### `PageIndex`
+
 ```csharp
 int PageIndex { get; }
 ```
 
 The page the text is on, counted from zero.
+
+#### `Text`
 
 ```csharp
 string Text { get; }
@@ -985,8 +1213,10 @@ The text as the page has it, with a line break (`\n`) where it wraps.
 
 ### Methods
 
+#### `ToString`
+
 ```csharp
-string ToString()
+override string ToString()
 ```
 
 The text and its page, for debugging.
@@ -997,9 +1227,13 @@ The text and its page, for debugging.
 public sealed class PdfTextRun
 ```
 
-A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. The box is in the coordinates the page's canvas draws in: the origin at the top-left corner of the visible page (its crop box), y down, in points, before the page's rotation. So a box can be handed straight to `PdfCanvas` or to a method such as `PdfPage.AddSignatureField` on the same page.
+A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. The box is in the coordinates the page's canvas draws in: the origin at the top-left corner of the visible page (its crop box), y down, in points, before the page's rotation. So a box can be handed straight to [`PdfCanvas`](API-Arkki-Pdf#pdfcanvas-class) or to a method such as [`PdfPage.AddSignatureField`](API-Arkki-Pdf#addsignaturefield) on the same page.
+
+[All types](#types) · Members: [`FontSize`](#fontsize), [`Height`](#height-2), [`Text`](#text-2), [`Width`](#width-2), [`X`](#x-1), [`Y`](#y-1)
 
 ### Properties
+
+#### `FontSize`
 
 ```csharp
 double FontSize { get; }
@@ -1007,11 +1241,15 @@ double FontSize { get; }
 
 The size the text shows at, in points, after any scaling the page applies.
 
+#### `Height`
+
 ```csharp
 double Height { get; }
 ```
 
 The height of the box: from the top of the font's tall letters to the bottom of its descenders.
+
+#### `Text`
 
 ```csharp
 string Text { get; }
@@ -1019,17 +1257,23 @@ string Text { get; }
 
 The text.
 
+#### `Width`
+
 ```csharp
 double Width { get; }
 ```
 
 The width of the box.
 
+#### `X`
+
 ```csharp
 double X { get; }
 ```
 
 The left edge of the box.
+
+#### `Y`
 
 ```csharp
 double Y { get; }
@@ -1043,9 +1287,13 @@ The top edge of the box.
 public sealed class PdfTextSearchOptions
 ```
 
-How `PdfReader.SearchText` compares letters. With nothing set, letters must be the same characters. No option depends on a language or on the machine's settings.
+How [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext) compares letters. With nothing set, letters must be the same characters. No option depends on a language or on the machine's settings.
+
+[All types](#types)
 
 ### Properties
+
+#### `IgnoreCase`
 
 ```csharp
 bool IgnoreCase { get; init; }
@@ -1053,11 +1301,15 @@ bool IgnoreCase { get; init; }
 
 Upper and lower case match each other.
 
+#### `IgnoreCharacterForms`
+
 ```csharp
 bool IgnoreCharacterForms { get; init; }
 ```
 
 Characters that differ only in form match each other (Unicode's compatibility equivalence, NFKC): the ligature "ﬁ" matches "fi", a full-width "１" matches "1", and "ä" matches an "a" followed by a combining diaeresis, which is how some programs write it. An "a" still does not match "ä".
+
+#### `WholeWords`
 
 ```csharp
 bool WholeWords { get; init; }

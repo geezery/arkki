@@ -128,7 +128,9 @@ public sealed partial class TrueTypeFont
     /// <summary>True for an OpenType font with CFF outlines ('OTTO'); see <see cref="PdfDocument.SubsetCffFonts"/>.</summary>
     public bool IsCff { get; }
 
-    /// <summary>Reads a .ttf or .otf file. Throws <see cref="InvalidDataException"/> for a file that is not a usable font.</summary>
+    /// <summary>Reads a .ttf or .otf file.</summary>
+    /// <exception cref="InvalidDataException">The file is not a usable font.</exception>
+    /// <exception cref="NotSupportedException">The file is a font collection (.ttc), or a font without a Unicode character map.</exception>
     public static TrueTypeFont Load(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);

@@ -8,6 +8,7 @@ public sealed class HttpTimestampClient : ITimestampClient
     private readonly HttpClient _http;
     private readonly Uri _url;
 
+    /// <summary>A client of the authority at <paramref name="url"/>.</summary>
     /// <param name="http">The client to send with; its lifetime stays the caller's.</param>
     /// <param name="url">The authority's address.</param>
     public HttpTimestampClient(HttpClient http, Uri url)

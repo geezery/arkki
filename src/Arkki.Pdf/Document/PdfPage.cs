@@ -96,7 +96,9 @@ public sealed class PdfPage
     /// <summary>
     /// Adds a text field the reader can type in. <paramref name="name"/> is the field's name in the form; dots make it a
     /// path, so "customer.name" and "customer.email" are the fields "name" and "email" under one parent, "customer".
-    /// <paramref name="fontSize"/> 0 sizes the text to the box.
+    /// <paramref name="fontSize"/> 0 sizes the text to the box. <paramref name="multiline"/> lets it have several lines,
+    /// <paramref name="readOnly"/> keeps the reader from changing it, and <paramref name="maxLength"/> is the most
+    /// characters it takes, 0 for no limit.
     /// </summary>
     public PdfFormField AddTextField(string name, double x, double y, double width, double height, string value = "",
         double fontSize = 10, bool multiline = false, bool readOnly = false, int maxLength = 0)
@@ -124,7 +126,8 @@ public sealed class PdfPage
     /// <summary>
     /// Adds a radio button of <paramref name="size"/> points square to the group <paramref name="group"/>; the first
     /// button of a name creates the group, and its buttons can lie on any pages of the document. Choosing a button gives
-    /// the group that button's <paramref name="value"/>, which is a plain name: ASCII letters, digits, '.', '_' and '-'.
+    /// the group that button's <paramref name="value"/>, which is a plain name: ASCII letters, digits, '.', '_' and '-', not "Off",
+    /// and not one the group already has.
     /// <paramref name="selected"/> chooses this button; <paramref name="readOnly"/> locks the whole group.
     /// </summary>
     public PdfFormField AddRadioButton(string group, string value, double x, double y, double size, bool selected = false, bool readOnly = false)

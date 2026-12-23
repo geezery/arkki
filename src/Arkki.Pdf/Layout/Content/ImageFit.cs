@@ -10,8 +10,8 @@ public enum ImageFit
     Contain,
 
     /// <summary>
-    /// The box filled exactly, keeping the picture's shape: the picture is scaled until it covers the box and centred,
-    /// and what reaches past the box is cut off. For a photo that must fill a frame, such as an ID card's portrait or a
+    /// The box filled exactly, keeping the picture's shape: the picture is scaled until it covers the box, placed as
+    /// <see cref="ImageBox.Anchor"/> says (centred by default), and what reaches past the box is cut off. For a photo that must fill a frame, such as an ID card's portrait or a
     /// product tile.
     /// </summary>
     Cover,

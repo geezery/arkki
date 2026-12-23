@@ -14,6 +14,7 @@ public readonly record struct Color(double R, double G, double B)
     public static Color Gray(double level) => new(level, level, level);
 
     /// <summary>Parses "#RRGGBB" or "RRGGBB".</summary>
+    /// <exception cref="FormatException">The text is not of that form.</exception>
     public static Color FromHex(string hex)
     {
         ArgumentNullException.ThrowIfNull(hex);

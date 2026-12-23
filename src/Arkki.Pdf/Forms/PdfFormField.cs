@@ -16,8 +16,9 @@ public sealed class PdfFormField
     public PdfFieldKind Kind { get; }
 
     /// <summary>
-    /// The value: the text of a text or choice field, the export value of the chosen button ("Yes", or "Off" when a
-    /// check box is not checked), null when the field has none.
+    /// The value: the text of a text field, the value the form stores for the chosen option (it can differ from the text
+    /// in <see cref="Options"/>), the export value of the chosen button ("Yes", or "Off" when a check box is not
+    /// checked), null when the field has none.
     /// </summary>
     public string? Value { get; internal set; }
 

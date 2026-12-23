@@ -7,6 +7,7 @@ namespace Arkki.Pdf.Layout;
 /// </summary>
 public sealed class TabStop
 {
+    /// <summary>A stop at <paramref name="position"/>.</summary>
     /// <param name="position">Distance from the paragraph's left edge in points. A stop past the right edge sits at the edge.</param>
     /// <param name="align">Whether the text after the tab starts or ends at the stop.</param>
     /// <param name="leader">Text repeated to fill the gap the tab leaves, such as "." for a row of dots; null leaves it empty.</param>

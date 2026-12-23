@@ -74,9 +74,9 @@ public sealed partial class Table : Element
     /// <see cref="HeaderBackground"/> and <see cref="HeaderRule"/>.
     /// </summary>
     public RowStyle? HeaderStyle { get; set; }
-    /// <summary>Space left and right inside each cell, in points.</summary>
+    /// <summary>Space left and right inside each cell, in points; 3 by default.</summary>
     public double CellPaddingX { get; set; } = 3;
-    /// <summary>Space above and below inside each cell, in points.</summary>
+    /// <summary>Space above and below inside each cell, in points; 2.5 by default.</summary>
     public double CellPaddingY { get; set; } = 2.5;
     /// <summary>Fill behind the header row; null for none.</summary>
     public Color? HeaderBackground { get; set; }
@@ -95,7 +95,10 @@ public sealed partial class Table : Element
     /// </summary>
     public RowStripes? Stripes { get; set; }
 
-    /// <summary>Width of rules in points.</summary>
+    /// <summary>
+    /// Width of the rule under each row in points, 0.4 by default; the header's rule is twice as wide. A row with a
+    /// <see cref="RowStyle"/> of its own uses that style's width.
+    /// </summary>
     public double RuleWidth { get; set; } = 0.4;
     /// <summary>Number of body rows.</summary>
     public int RowCount => _rows.Count;

@@ -1,10 +1,10 @@
 # API reference
 
-Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the documentation that ships in the packages. The pages are generated from the code (`dotnet run --project tests/Arkki.Tests -- --api-docs`) and a test keeps them in step with it, so nothing here can be out of date. For explanations and examples, start from the guides in the sidebar.
+Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the documentation that ships in the packages. The pages are generated from the code (`dotnet run --project tests/Arkki.Tests -- --api-docs`) and a test keeps them in step with it, so no member is missing and every signature is current. For explanations and examples, start from the guides in the sidebar.
 
 | Namespace | Package | Types | What it holds |
 |---|---|---|---|
-| [Arkki.Pdf](API-Arkki-Pdf) | `Arkki.Pdf` | 32 | Documents and pages, the canvas, colours, images, page graphics, forms, encryption |
+| [Arkki.Pdf](API-Arkki-Pdf) | `Arkki.Pdf` | 32 | Documents and pages, the canvas, colours, images, page graphics, forms, tagged PDF, PDF/A, redaction, encryption |
 | [Arkki.Pdf.Barcodes](API-Arkki-Pdf-Barcodes) | `Arkki.Pdf` | 9 | Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417 |
 | [Arkki.Pdf.Fonts](API-Arkki-Pdf-Fonts) | `Arkki.Pdf` | 1 | TrueType and OpenType fonts |
 | [Arkki.Pdf.Layout](API-Arkki-Pdf-Layout) | `Arkki.Pdf` | 57 | The layout engine: text, tables, containers, pagination, templates |

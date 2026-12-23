@@ -77,6 +77,8 @@ public sealed partial class Table
     }
 
     /// <summary>Ends the group of rows started last with a closing row of text cells, each aligned as its column says.</summary>
+    /// <exception cref="ArgumentException">There are more cells than the table has columns.</exception>
+    /// <exception cref="InvalidOperationException">No group is open, or a cell spanning rows still covers rows to come.</exception>
     public Table EndGroup(TextStyle style, params string[] cells)
     {
         ArgumentNullException.ThrowIfNull(style);

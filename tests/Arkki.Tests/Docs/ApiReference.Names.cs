@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Arkki.Tests;
 
@@ -22,6 +23,7 @@ internal static partial class ApiReference
     {
         string kind = Kind(t);
         string modifiers = t.IsEnum || t.IsInterface || t.IsValueType || kind == "static class" ? "" : t.IsAbstract ? "abstract " : t.IsSealed ? "sealed " : "";
+        if (t.IsValueType && !t.IsEnum && t.IsDefined(typeof(IsReadOnlyAttribute))) modifiers = "readonly ";
         var bases = new List<string>();
         if (t.BaseType is { } b && b != typeof(object) && b != typeof(ValueType) && b != typeof(Enum) && !typeof(Delegate).IsAssignableFrom(t))
             bases.Add(Friendly(b));
@@ -45,9 +47,31 @@ internal static partial class ApiReference
         return t.DeclaringType is { } outer && !bare ? TypeName(outer) + "." + name : name;
     }
 
-    private static string Parameters(MethodBase m) => Parameters(m.GetParameters());
+    /// <summary>What stands before a member's type: how it can be overridden, or that it is static.</summary>
+    private static string Modifiers(Type t, MethodInfo m) =>
+        m.IsStatic ? "static "
+        : t.IsInterface ? ""
+        : m.IsAbstract ? "abstract "
+        : m.GetBaseDefinition() != m ? "override "
+        : m.IsVirtual && !m.IsFinal ? "virtual "
+        : "";
 
-    private static string Parameters(ParameterInfo[] ps) => string.Join(", ", ps.Select(p =>
+    /// <summary>An accessor as the declaration writes it; a protected one is shown where a class can be derived.</summary>
+    private static string Accessor(Type t, MethodInfo? m, string word) =>
+        m is null ? "" : m.IsPublic ? word + "; " : (m.IsFamily || m.IsFamilyOrAssembly) && !t.IsSealed ? $"protected {word}; " : "";
+
+    /// <summary>A method's or constructor's signature, on one line or, when that is long, with one parameter to a line.</summary>
+    private static string Call(string head, MethodBase m)
+    {
+        string[] parameters = [.. ParameterList(m.GetParameters())];
+        if (m.IsDefined(typeof(ExtensionAttribute))) parameters[0] = "this " + parameters[0];
+        string line = $"{head}({string.Join(", ", parameters)})";
+        return line.Length <= SignatureWidth ? line : $"{head}(\n    {string.Join(",\n    ", parameters)})";
+    }
+
+    private static string Parameters(ParameterInfo[] ps) => string.Join(", ", ParameterList(ps));
+
+    private static IEnumerable<string> ParameterList(ParameterInfo[] ps) => ps.Select(p =>
     {
         string modifier = p.IsOut ? "out " : p.ParameterType.IsByRef ? (p.IsIn ? "in " : "ref ") : "";
         if (p.GetCustomAttributes().Any(a => a.GetType().Name == "ParamArrayAttribute" || a.GetType().Name == "ParamCollectionAttribute")) modifier = "params " + modifier;
@@ -55,7 +79,7 @@ internal static partial class ApiReference
         string text = $"{modifier}{Friendly(type, p)} {p.Name}";
         if (p.HasDefaultValue) text += " = " + Default(p.DefaultValue, type);
         return text;
-    }));
+    });
 
     private static string Default(object? value, Type type) => value switch
     {
@@ -82,17 +106,20 @@ internal static partial class ApiReference
             FieldInfo f => Nullability.Create(f),
             _ => null,
         };
-        return Friendly(t, info);
+        // The names of a tuple's elements, in the order the compiler keeps them: a tuple's own, then those inside it.
+        var names = owner?.GetCustomAttributes(typeof(TupleElementNamesAttribute), false) is [TupleElementNamesAttribute a, ..]
+            ? new Queue<string?>(a.TransformNames) : null;
+        return Friendly(t, info, names);
     }
 
     private static readonly NullabilityInfoContext Nullability = new();
 
-    private static string Friendly(Type t, NullabilityInfo? info)
+    private static string Friendly(Type t, NullabilityInfo? info, Queue<string?>? names)
     {
         if (t.IsByRef) t = t.GetElementType()!;
-        if (Nullable.GetUnderlyingType(t) is { } inner) return Friendly(inner, (NullabilityInfo?)null) + "?";
+        if (Nullable.GetUnderlyingType(t) is { } inner) return Friendly(inner, null, names) + "?";
         string mark = info is { ReadState: NullabilityState.Nullable } && !t.IsValueType ? "?" : "";
-        if (t.IsArray) return Friendly(t.GetElementType()!, info?.ElementType) + "[]" + mark;
+        if (t.IsArray) return Friendly(t.GetElementType()!, info?.ElementType, names) + "[]" + mark;
         if (t.IsGenericParameter) return t.Name + mark;
         // An enum has the type code of the number it is kept in; it is written by its name.
         string? keyword = t.IsEnum ? null : Type.GetTypeCode(t) switch
@@ -108,9 +135,12 @@ internal static partial class ApiReference
         {
             Type[] args = t.GetGenericArguments();
             NullabilityInfo[] argInfo = info?.GenericTypeArguments ?? [];
-            string Arg(int i) => Friendly(args[i], i < argInfo.Length ? argInfo[i] : null);
+            string Arg(int i) => Friendly(args[i], i < argInfo.Length ? argInfo[i] : null, names);
             if (t.FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true)
-                return "(" + string.Join(", ", args.Select((_, i) => Arg(i))) + ")" + mark;
+            {
+                string?[] own = [.. args.Select(_ => names?.Dequeue())];
+                return "(" + string.Join(", ", args.Select((_, i) => own[i] is { } n ? $"{Arg(i)} {n}" : Arg(i))) + ")" + mark;
+            }
             string name = t.Name[..t.Name.IndexOf('`')];
             return name + "<" + string.Join(", ", args.Select((_, i) => Arg(i))) + ">" + mark;
         }
@@ -120,6 +150,12 @@ internal static partial class ApiReference
     // ---- documentation IDs, as the compiler writes them (ECMA-334, annex D) ----
 
     private static string DocId(Type t) => (t.FullName ?? t.Name).Replace('+', '.');
+
+    private static string MethodId(MethodInfo m)
+    {
+        string id = "M:" + DocId(m.DeclaringType!) + "." + m.Name + (m.IsGenericMethodDefinition ? "``" + m.GetGenericArguments().Length : "") + ParameterIds(m);
+        return m.Name is "op_Implicit" or "op_Explicit" ? id + "~" + TypeId(m.ReturnType) : id;
+    }
 
     private static string ParameterIds(MethodBase m) => ParameterIds(m.GetParameters());
 
@@ -139,26 +175,11 @@ internal static partial class ApiReference
         return t.FullName!.Replace('+', '.');
     }
 
-    /// <summary>Writes the pages into the wiki folder, removing reference pages of namespaces that are gone.</summary>
-    public static void Write()
+    private static string Operator(string name) => name switch
     {
-        SortedDictionary<string, string> pages = Pages();
-        foreach (string old in Directory.GetFiles(WikiDir, "API-*.md"))
-            if (!pages.ContainsKey(Path.GetFileName(old))) File.Delete(old);
-        foreach (var (name, text) in pages) File.WriteAllText(Path.Combine(WikiDir, name), text);
-        Console.WriteLine($"Wrote {pages.Count} API reference pages to {WikiDir}.");
-    }
-
-    /// <summary>The test: the committed pages are what the code gives.</summary>
-    public static void Run()
-    {
-        foreach (var (name, text) in Pages())
-        {
-            string path = Path.Combine(WikiDir, name);
-            string? committed = File.Exists(path) ? File.ReadAllText(path).Replace("\r\n", "\n") : null;
-            Assert.Check($"API reference {name} is up to date (run the tests with --api-docs)", committed == text);
-        }
-        foreach (string page in Directory.GetFiles(WikiDir, "API-*.md"))
-            Assert.Check($"API reference {Path.GetFileName(page)} belongs to a namespace", Pages().ContainsKey(Path.GetFileName(page)));
-    }
+        "op_Equality" => "==", "op_Inequality" => "!=", "op_Implicit" => "implicit", "op_Explicit" => "explicit",
+        "op_Addition" => "+", "op_Subtraction" => "-", "op_Multiply" => "*", "op_Division" => "/",
+        "op_LessThan" => "<", "op_GreaterThan" => ">", "op_LessThanOrEqual" => "<=", "op_GreaterThanOrEqual" => ">=",
+        _ => name,
+    };
 }
