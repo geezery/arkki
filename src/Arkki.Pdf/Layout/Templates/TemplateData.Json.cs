@@ -10,11 +10,11 @@ public sealed partial class TemplateData
     /// Reads the data from UTF-8 JSON, such as the answer of a web service or a file next to the template. The keys of
     /// the object are the names:
     /// <code>
-    /// { "number": "1187", "customer": { "name": "Maija" }, "lines": [ { "name": "Machining", "total": "258,00" } ] }
+    /// { "number": "1187", "customer": { "name": "Maija" }, "lines": [ { "name": "Machining", "total": 258.00 } ] }
     /// </code>
     /// A text is a text, and a list of objects is a list for <c>"repeat"</c>. An object inside an object gives its values
-    /// under names with a point, here <c>{{customer.name}}</c>. A number is printed as it is written in the JSON, so
-    /// amounts and dates come as finished texts. Null and false are empty texts and true is the text "true", so
+    /// under names with a point, here <c>{{customer.name}}</c>. A number is a number, for
+    /// <c>{{total:money}}</c>; without a format it prints as it is written in the JSON. Null and false are empty texts and true is the text "true", so
     /// <c>"when"</c> works with a yes or no. <see cref="Set(string, string)"/> adds to what was read or replaces it.
     /// </summary>
     /// <exception cref="InvalidDataException">
@@ -71,6 +71,8 @@ public sealed partial class TemplateData
             try
             {
                 if (property.Value.ValueKind == JsonValueKind.Array) Set(name, property.Value.EnumerateArray().Select((item, i) => Read(item, $"{at}[{i}]")));
+                else if (property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetDecimal(out decimal number))
+                    Set(name, new TemplateNumber(number, property.Value.GetRawText()));
                 else Set(name, TextOf(property.Value));
             }
             catch (ArgumentException e)
@@ -83,6 +85,7 @@ public sealed partial class TemplateData
     private static string TextOf(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.String => value.GetString()!,
+        // One too large to be an amount: it still prints as it is written.
         JsonValueKind.Number => value.GetRawText(),
         JsonValueKind.True => "true",
         _ => "",

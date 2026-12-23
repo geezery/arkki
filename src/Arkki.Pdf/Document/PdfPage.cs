@@ -134,7 +134,7 @@ public sealed class PdfPage
     {
         ArgumentException.ThrowIfNullOrEmpty(group);
         ArgumentException.ThrowIfNullOrEmpty(value);
-        if (value == "Off" || value.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')))
+        if (!IsRadioValue(value))
             throw new ArgumentException($"'{value}' cannot be a radio button's value: use ASCII letters, digits, '.', '_' and '-', and not \"Off\".", nameof(value));
         PdfFormField? field = Document.Form.Find(group);
         if (field is null)
@@ -208,6 +208,10 @@ public sealed class PdfPage
         AddField(a);
         return field;
     }
+
+    /// <summary>True for a value a radio button can have: a plain name, which "Off" is too but means that no button is chosen.</summary>
+    internal static bool IsRadioValue(string value) =>
+        value.Length > 0 && value != "Off" && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 
     internal double OriginX { get; }
     internal double OriginY { get; }

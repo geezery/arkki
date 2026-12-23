@@ -29,6 +29,11 @@ internal sealed class TemplateScope
         public int Depth, Elements;
         public long Characters;
         public readonly List<string> OpenParts = [];
+        public int FieldCount;
+        // The names of the form fields so far; a radio group's with the values of its buttons.
+        public readonly Dictionary<string, HashSet<string>?> Fields = new(StringComparer.Ordinal);
+        // What stands before a dot in those names: "customer" of "customer.name".
+        public readonly HashSet<string> FieldParents = new(StringComparer.Ordinal);
     }
 
     /// <param name="resources">The application's fonts, styles, images and hyphenators.</param>
@@ -42,6 +47,7 @@ internal sealed class TemplateScope
         Check = data is null;
         _styles = styles;
         Page = page;
+        Numbers = resources.Numbers;
         _budget = new Budget();
     }
 
@@ -54,6 +60,8 @@ internal sealed class TemplateScope
         Page = from.Page;
         Parts = from.Parts;
         Theme = from.Theme;
+        Numbers = from.Numbers;
+        RepeatedPlace = from.RepeatedPlace;
         _data.AddRange(frames);
     }
 
@@ -62,6 +70,15 @@ internal sealed class TemplateScope
 
     /// <summary>The theme in force: the template's own values with the application's laid on top.</summary>
     public TemplateTheme? Theme { get; init; }
+
+    /// <summary>How the template's numbers are written; null when neither the template nor the application says.</summary>
+    public NumberStyle? Numbers { get; set; }
+
+    /// <summary>
+    /// What is being read when it is drawn again on every page, such as "the header"; null for what is drawn once. A form
+    /// field has one place, so it cannot be there.
+    /// </summary>
+    public string? RepeatedPlace { get; init; }
 
     /// <summary>Starts reading a part; pair with <see cref="LeavePart"/>. A part that uses itself, directly or through others, is refused.</summary>
     public void EnterPart(TemplateNode use, string name)
@@ -98,6 +115,9 @@ internal sealed class TemplateScope
     /// <summary>A scope that sees the data of <paramref name="frames"/>, under the same limits as this one.</summary>
     public TemplateScope Fork(TemplateData[] frames) => new(this, frames);
 
+    /// <summary>The same scope for reading what is drawn again on every page.</summary>
+    public TemplateScope Repeated(string place) => new(this, [.. _data]) { RepeatedPlace = place };
+
     /// <summary>The application's objects.</summary>
     public TemplateResources Resources { get; }
     /// <summary>True when the template is only checked, with no data.</summary>
@@ -119,6 +139,44 @@ internal sealed class TemplateScope
     public void Count(TemplateNode node)
     {
         if (++_budget.Elements > MaxElements) throw node.Error($"the document grows past {MaxElements} elements; a repeat inside a repeat, or a part used in a part, multiplies.");
+    }
+
+    // ---- form fields ----
+
+    /// <summary>How many form fields one document may have, a radio group's every button counted: a form compares the names of all of them.</summary>
+    public const int MaxFields = 10_000;
+    private const int MaxFieldName = 256;
+
+    /// <summary>
+    /// Takes a field's name into the document, so that one the form would refuse while the document is drawn is found now.
+    /// <paramref name="button"/> is the button's value when the field is a radio group.
+    /// </summary>
+    public void AddField(TemplateNode node, string name, string? button)
+    {
+        if (RepeatedPlace is { } place) throw node.Error($"a form field has one place in the document, and {place} is drawn on every page.");
+        if (++_budget.FieldCount > MaxFields) throw node.Error($"the document has more than {MaxFields} form fields.");
+        if (name.Length > MaxFieldName) throw node.Error($"a field's name has at most {MaxFieldName} characters.");
+        if (name.Length == 0 || name[0] == '.' || name[^1] == '.' || name.Contains("..", StringComparison.Ordinal))
+            throw node.Error($"'{name}' is not a field name: it cannot be empty, and neither can a part of it between dots.");
+        // In a check a name or a value may be a placeholder, and two fields of which only one is ever present may share a name.
+        if (Check) return;
+
+        if (_budget.Fields.TryGetValue(name, out HashSet<string>? buttons))
+        {
+            if (button is null || buttons is null) throw node.Error($"the document already has a field named '{name}'; in a repeat, make the name from the item's data, such as \"line.{{{{number}}}}\".");
+            if (!buttons.Add(button)) throw node.Error($"the radio group '{name}' already has a button with the value '{button}'.");
+            return;
+        }
+        if (_budget.FieldParents.Contains(name)) throw Clash(name + ".…");
+        for (int dot = name.IndexOf('.'); dot >= 0; dot = name.IndexOf('.', dot + 1))
+        {
+            string parent = name[..dot];
+            if (_budget.Fields.ContainsKey(parent)) throw Clash(parent);
+            _budget.FieldParents.Add(parent);
+        }
+        _budget.Fields.Add(name, button is null ? null : new HashSet<string>(StringComparer.Ordinal) { button });
+
+        InvalidDataException Clash(string other) => node.Error($"the document has a field named '{other}', so '{name}' cannot be a field too: one would be a part of the other's name.");
     }
 
     // ---- styles ----
@@ -149,7 +207,7 @@ internal sealed class TemplateScope
         string result;
         try
         {
-            result = TemplateText.Expand(text.Text, (Scope: this, Node: text), static (s, name) => s.Scope.Value(s.Node, name));
+            result = TemplateText.Expand(text.Text, (Scope: this, Node: text), static (s, name, format) => s.Scope.Value(s.Node, name, format));
         }
         catch (FormatException e)
         {
@@ -159,17 +217,33 @@ internal sealed class TemplateScope
         return result;
     }
 
-    private string Value(TemplateNode node, string name)
+    private string Value(TemplateNode node, string name, TemplateFormat? format)
     {
+        // Said in a check too, whose placeholders are otherwise empty.
+        if (format is not null && Numbers is null)
+            throw node.Error($"'{name}' has a number format, and nothing says how numbers are written: give the template \"numbers\", such as \"fi\", or set TemplateResources.Numbers.");
         if (name is TemplateText.PageNumber or TemplateText.PageCount)
         {
+            if (format is not null) throw node.Error($"{{{{{name}}}}} takes no format.");
             if (Page is not { } page) throw node.Error($"{{{{{name}}}}} is known only in the header and the footer.");
             return (name == TemplateText.PageNumber ? page.PageNumber : page.PageCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         if (Check) return "";
         if (!TryGet(name, out object value)) throw node.Error($"the data has no value named '{name}'.");
-        return value as string ?? throw node.Error($"'{name}' is a list in the data; a placeholder takes a text.");
+        return value switch
+        {
+            TemplateNumber number => format is { } f ? f.Write(number.Value, Numbers!) : number.Text,
+            // Nothing prints as nothing, with a format too: a value that is not known is not zero.
+            string { Length: 0 } => "",
+            string text => format is null ? text
+                : throw node.Error($"'{name}' is a text in the data, and a format takes a number: set it as a decimal, or without quotes in JSON."),
+            _ => throw node.Error($"'{name}' is a list in the data; a placeholder takes a text."),
+        };
     }
+
+    /// <summary>The number a text passes on when it is one placeholder and nothing else; null when it is a text.</summary>
+    public TemplateNumber? PassedNumber(TemplateNode text) =>
+        TemplateText.OnlyName(text.Text) is { } name && TryGet(name, out object value) ? value as TemplateNumber : null;
 
     /// <summary>True when the data has a text that is not empty, or a list that is not empty, under the name.</summary>
     public bool IsPresent(TemplateNode node, string name)

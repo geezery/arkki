@@ -88,7 +88,8 @@ public abstract class FieldElement : Element
     /// <inheritdoc />
     public override LayoutResult Layout(double width, double height)
     {
-        double boxWidth = BoxWidth ?? width, boxHeight = BoxHeight;
+        // A field needs some width, also where the layout has left it none.
+        double boxWidth = BoxWidth ?? Math.Max(1, width), boxHeight = BoxHeight;
         TextFragment? label = null;
         double left = 0, boxY = 0, labelX = 0, labelY = 0, total = boxHeight;
         if (HasLabelBeside)

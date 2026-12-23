@@ -63,7 +63,7 @@ internal sealed class TemplateOutput(Utf8JsonWriter json, TemplateResources reso
     {
         try
         {
-            TemplateText.Expand(text, 0, static (_, _) => "");
+            TemplateText.Expand(text, 0, static (_, _, _) => "");
         }
         catch (FormatException e)
         {

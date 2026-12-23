@@ -19,7 +19,7 @@ internal static class TemplateFuzzTests
         int iterations = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_ITERATIONS"), out int n) ? n : 150;
         int fuzzSeed = int.TryParse(Environment.GetEnvironmentVariable("ARKKI_FUZZ_SEED"), out int sd) ? sd : 20261220;
         var rng = new Random(fuzzSeed);
-        string[] seeds = [TemplateSamples.Invoice, Everything(), NewKeys];
+        string[] seeds = [TemplateSamples.Invoice, Everything(), NewKeys, Fields];
         var failures = new List<string>();
         var watch = Stopwatch.StartNew();
         int cases = 0, rendered = 0;
@@ -107,7 +107,24 @@ internal static class TemplateFuzzTests
                 { "cells": [ "Total", "", "{{total}}" ] } ] } ] } }
         """;
 
-    private static readonly TemplateData Data = TemplateSamples.InvoiceData().Set("name", "Arkki").Set("due", "7.12.2026");
+    /// <summary>Form fields of every kind, some made from the data, and numbers with formats.</summary>
+    private const string Fields = """
+        { "version": 1, "numbers": { "language": "fi", "currency": "SEK", "groupSeparator": ".", "decimalSeparator": ",", "currencyFirst": true },
+          "styles": { "body": { "font": "sans", "size": 9 } },
+          "content": { "type": "column", "spacing": 4, "children": [
+            { "type": "text", "text": "{{sum:money}} {{sum:number 0-3}} {{sum:percent 1}}", "style": "body" },
+            { "type": "textField", "name": "a.b", "value": "{{name}}", "lines": 3, "maxLength": 50, "fontSize": 9, "height": 40, "label": "Name", "labelStyle": "body", "labelGap": 2 },
+            { "type": "row", "cells": [ { "width": "*", "content": { "type": "checkBox", "name": "a.c", "checked": "{{name}}", "size": 10, "align": "right", "description": "{{name}}" } },
+                                        { "width": "20mm", "content": { "type": "signatureField", "name": "sign", "height": 30, "background": "#eeeeee" } } ] },
+            { "type": "radioButton", "name": "way", "value": "x", "selected": "{{name}}", "label": { "type": "text", "text": "X", "style": "body" } },
+            { "type": "radioButton", "name": "way", "value": "y", "selected": true, "readOnly": true },
+            { "type": "comboBox", "name": "city", "options": [ "Turku", "{{name}}" ], "value": "{{name}}", "editable": true },
+            { "type": "listBox", "name": "days", "options": [ "Mon", "Tue" ], "values": [ "Mon", "Tue" ], "multiSelect": true, "height": 30, "fontSize": 0 },
+            { "type": "table", "textStyle": "body", "columns": [ { "width": "*", "decimal": "auto" }, { "width": "*" } ],
+              "rows": [ { "repeat": "lines", "item": { "cells": [ "{{sum:number}}", { "when": "name", "type": "textField", "name": "line.{{name}}" } ] } } ] } ] } }
+        """;
+
+    private static readonly TemplateData Data = TemplateSamples.InvoiceData().Set("name", "Arkki").Set("due", "7.12.2026").Set("sum", -1234.565m);
 
     /// <summary>Parses, checks, binds and renders; null when it ended acceptably.</summary>
     private static string? Exercise(byte[] json, ref int rendered)
@@ -187,19 +204,19 @@ internal static class TemplateFuzzTests
     private static readonly string[] Wrong =
     [
         "null", "true", "-1", "0", "1", "3.5", "1e9", "1e308", "1e999", "99999999999999999999", "\"\"", "\"x\"", "\"{{\"", "\"{{name}}\"", "\"{{lines}}\"",
-        "\"{{page}}\"", "\"{{nothing}}\"", "\"*\"", "\"0*\"", "\"1e5*\"", "\"99999999mm\"", "\"0.001pt\"", "\"#zzzzzz\"", "\"#000000\"", "[]", "{}", "[1, 2, 3]",
+        "\"{{page}}\"", "\"{{nothing}}\"", "\"{{sum:money}}\"", "\"{{name:number}}\"", "\"{{sum:number 9999999999}}\"", "\"*\"", "\"0*\"", "\"1e5*\"", "\"99999999mm\"", "\"0.001pt\"", "\"#zzzzzz\"", "\"#000000\"", "[]", "{}", "[1, 2, 3]",
         "\"body\"", "\"sans\"", "\"logo\"", "\"lines\"", "\"text\"", "\"table\"", "\"column\"", "\"qr\"", "{\"type\": \"pageBreak\"}",
         "{\"type\": \"spacer\", \"height\": 100000}", "{\"type\": \"text\", \"text\": \"{{name}}\", \"style\": \"body\"}",
         "{\"repeat\": \"lines\", \"item\": {\"type\": \"text\", \"text\": \"{{name}}\", \"style\": \"body\"}}", "{\"font\": \"sans\", \"size\": 0.0001, \"lineHeight\": 0.0001}",
     ];
 
     private static readonly string[] Keys =
-        ["type", "when", "repeat", "item", "text", "style", "child", "children", "cells", "rows", "columns", "content", "width", "height", "size", "version", "x"];
+        ["type", "when", "name", "value", "label", "options", "numbers", "repeat", "item", "text", "style", "child", "children", "cells", "rows", "columns", "content", "width", "height", "size", "version", "x"];
 
     private static readonly double[] Numbers = [0, 0.001, 0.5, 1, 7, 50, 300, 842, 5000, 99999];
 
     private static readonly string[] Texts =
-        ["", " ", "{{name}}", "{{ due }} {{name}}", "\n\n\n", "word word word word word word word word word word word word word word", "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "é\u00ad\u200b\ud83d\ude00"];
+        ["", " ", "{{name}}", "{{ due }} {{name}}", "{{sum:number 0-28}}", "\n\n\n", "word word word word word word word word word word word word word word", "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "é\u00ad\u200b\ud83d\ude00"];
 
     /// <summary>
     /// Changes one to three places of the JSON, keeping it JSON. With <paramref name="wrong"/> the changes

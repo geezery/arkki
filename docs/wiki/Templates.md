@@ -14,6 +14,7 @@ an invoice that each tenant of a system adjusts.
 [The page](#the-page) ·
 [Values](#values) ·
 [Elements](#elements) ·
+[Form fields](#form-fields) ·
 [The format's version](#the-formats-version) ·
 [A template is untrusted input](#a-template-is-untrusted-input) ·
 [Writing a template from code](#writing-a-template-from-code)
@@ -42,7 +43,8 @@ template.Bind(resources, data).RenderTo(doc);
 data always give the same bytes.
 
 Finished examples: the [gallery](https://geezery.github.io/arkki/gallery.html#tag=JSON%20template) has a statement, a
-letter, a gift card, a timetable and payslips in four languages, each with its template and its data.
+repair estimate to fill in, a letter, a gift card, a timetable and payslips in four languages, each with its
+template and its data.
 
 ## A whole template
 
@@ -111,11 +113,11 @@ A name is 1 to 64 letters, digits, `_`, `.` or `-`.
 ## Data: placeholders, repeats and "when"
 
 There are three ways for data to enter a template, and no more. There are no
-expressions, no arithmetic and no formats: dates, numbers and money look
-different in every country, so the application formats them and passes texts,
-for example with [`NumberStyle`](Layout#numbers-and-money).
+expressions and no arithmetic. A number may say what it is, see
+[Numbers and money](#numbers-and-money); anything else, such as a date, comes
+as a finished text.
 
-**A placeholder** `{{name}}` in any text takes the text set under that name.
+**A placeholder** `{{name}}` in any text takes the value set under that name.
 Spaces inside the braces are allowed. A name the data does not have is an
 error. A value set to `null` is an empty text. Values are not read again, so
 braces in the data print as they are. A template's own text cannot hold `{{`
@@ -159,7 +161,7 @@ TemplateData data = TemplateData.Parse("""
       "number": "1187",
       "customer": { "name": "Maija", "city": "Turku" },
       "paid": false,
-      "lines": [ { "name": "Machining", "amount": "258,00" }, { "name": "Freight", "amount": "12,00" } ]
+      "lines": [ { "name": "Machining", "amount": 258.00 }, { "name": "Freight", "amount": 12.00 } ]
     }
     """);
 data.Set("today", "23.12.2026");                               // code can add to it
@@ -168,11 +170,64 @@ data.Set("today", "23.12.2026");                               // code can add t
 The keys are the names. An object inside an object gives its values under names
 with a point, `{{customer.name}}`; the object has no value of its own, so `"when"`
 and `"repeat"` do not know the name `customer`. A list of objects is for
-`"repeat"`. A number prints as it is written in the JSON, so send amounts and
-dates as finished texts. `null` and `false` are empty texts and `true` is a text,
+`"repeat"`. A number is a number, for a placeholder with a
+[format](#numbers-and-money); without one it prints as it is written in the
+JSON. Send dates as finished texts. `null` and `false` are empty texts and `true` is a text,
 so `"when"` works with a yes or no. Anything else, such as a list of plain texts
 or the same name twice, is an `InvalidDataException` that says where. The size of
 the data has no limit here: set one where you receive it.
+
+### Numbers and money
+
+A placeholder can say what a number is: `{{total:money}}`, `{{quantity:number}}`
+or `{{vat:percent}}`. How that looks is said once for the template, by
+`"numbers"`:
+
+<!-- snippet: templates-numbers -->
+```csharp
+DocumentTemplate template = DocumentTemplate.Parse("""
+    {
+      "version": 1,
+      "numbers": "fi",
+      "styles": { "body": { "font": "sans", "size": 10 } },
+      "content": { "type": "text", "style": "body",
+        "text": "{{total:money}}, VAT {{vat:percent}}, {{quantity:number 0-3}} h" }
+    }
+    """);
+var data = new TemplateData().Set("total", 1234.5m).Set("vat", 25.5m).Set("quantity", 1.50m);
+FlowDocument bound = template.Bind(resources, data);     // 1 234,50 €, VAT 25,5 %, 1,5 h
+```
+
+| Format | Gives, with `"fi"` |
+|---|---|
+| `number` | 1 234,50: two decimals |
+| `number 0` | 1 235: a fixed count, 0 to 28 |
+| `number 0-3` | 1 234,5: the fewest and the most decimals |
+| `money`, `money 0` | 1 234,50 €, 1 235 €: the currency on its side of the amount |
+| `percent`, `percent 1`, `percent 0-3` | 25,5 %: at most two decimals unless it says otherwise. The number is given as it reads, 25.5 |
+
+`"numbers"` is a language, `"fi"`, `"sv"`, `"nb"` (also `"nn"` and `"no"`),
+`"da"`, `"et"`, `"de"` or `"en"`, with or without a country after it
+(`"en-GB"`), or an object that starts from one and changes it. Both take
+placeholders, so one template can serve every language and currency:
+
+```json
+"numbers": { "language": "{{language}}", "currency": "{{currency}}" }
+```
+
+Its other keys are `currencyFirst`, `groupSeparator`, `decimalSeparator`,
+`negativeSign` and `percentSign`, as in [`NumberStyle`](Layout#numbers-and-money).
+A template that says nothing is written in the application's style,
+`TemplateResources.Numbers`, and with neither a format is an error: Arkki does
+not guess a country.
+
+- A format needs a number: `Set("total", 1234.5m)` in code, or a JSON number.
+  A text under a format is an error, also one that looks like a number. An
+  empty value (`null`) prints nothing; zero prints as zero.
+- A part's `"with"` value that is one placeholder and nothing else,
+  `"value": "{{total}}"`, passes the number on, so the part can format it.
+- `"decimal": "auto"` on a table column lines its numbers up on the separator of
+  the template's numbers.
 
 ### Carried forward and brought forward
 
@@ -390,6 +445,12 @@ classes on [[Layout]].
 | `pageBreak` | |
 | `image` | `image` or `graphic`, `maxWidth`, `maxHeight`, `align`, `fit` (`contain`, `cover`), `crop` (`[left, top, right, bottom]`, fractions), `aspectRatio` (width divided by height, 0.001 to 1000), `anchor` (`["left", "top"]`: `left`, `center` or `right`, then `top`, `middle` or `bottom`), `alt`, `decorative` |
 | `part` | `name`, `with` (values for the part, each a text with placeholders) |
+| `textField` | `value`, `lines`, `maxLength`, `fontSize`, `height`, and the [keys of every field](#form-fields) |
+| `checkBox` | `checked` (true, false or a text with placeholders), `size`, `align` |
+| `radioButton` | `value`, `selected` (true, false or a text with placeholders), `size`, `align` |
+| `comboBox` | `options` (texts), `value`, `editable`, `fontSize`, `height` |
+| `listBox` | `options` (texts), `values` (texts), `multiSelect`, `fontSize`, `height` |
+| `signatureField` | `height` |
 | `barcode` | `symbology` (`code128`, `ean13`, `itf14`, `qr`, `dataMatrix`, `pdf417`), `text`, `width`, `height`, `align`; for `qr` `errorCorrection` (`L`, `M`, `Q`, `H`); for `dataMatrix` `gs1`; for `pdf417` `errorCorrectionLevel` (0 to 8) and `columns` (1 to 30); `alt`, `decorative` |
 
 Every element also takes `spaceBefore` and `spaceAfter`, as a paragraph does:
@@ -406,8 +467,8 @@ A table row, and the table's `header`, is `{ "cells": [ … ] }` with an optiona
 in the row's `textStyle`, or else the table's, aligned as its column says.
 `verticalAlign` is `top`, `middle` or `bottom`.
 
-A column's `"decimal": ","` lines its numbers up on the comma; see
-[[Tables]].
+A column's `"decimal": ","` lines its numbers up on the comma, and `"auto"` on
+the separator of the template's numbers; see [[Tables]].
 
 ### Links and mixed styles
 
@@ -457,6 +518,64 @@ later pages; the header when absent), `"rows"` (rows, repeats and `"when"` as
 anywhere else; no groups inside) and `"footer"`. The header and footer may
 leave columns at the right empty.
 
+## Form fields
+
+A template can hold the fields a reader fills in. They are the elements of
+[[Layout]]'s [form fields](Layout#form-fields-in-the-flow), and stand wherever
+an element does, also in a repeat:
+
+<!-- snippet: templates-fields -->
+```csharp
+DocumentTemplate template = DocumentTemplate.Parse("""
+    {
+      "version": 1,
+      "styles": { "body": { "font": "sans", "size": 10 } },
+      "content": { "type": "column", "spacing": 8, "children": [
+        { "type": "textField", "name": "email", "value": "{{email}}",
+          "label": "Email", "labelStyle": "body" },
+        { "repeat": "jobs", "item": { "type": "checkBox", "name": "job.{{id}}",
+          "label": "{{name}}", "labelStyle": "body" } },
+        { "type": "signatureField", "name": "customer",
+          "label": "Signature", "labelStyle": "body" } ] }
+    }
+    """);
+TemplateData data = TemplateData.Parse("""
+    { "email": "maija@example.com",
+      "jobs": [ { "id": "brakes", "name": "New brakes" }, { "id": "oil", "name": "Oil change" } ] }
+    """);
+template.Bind(resources, data).RenderTo(doc);     // email, job.brakes, job.oil and customer
+```
+
+Every field takes these keys beside its own:
+
+| Key | What |
+|---|---|
+| `name` | The field's name in the form, which must be there. A radio button's is that of its group |
+| `label` | A text with a `labelStyle`, or a whole element of the type `text`. It stands above the field, or to the right of a check box or a radio button |
+| `labelGap` | The space between the two: 3 points above, 5 beside |
+| `description` | What a screen reader calls the field, when not by its label. In a radio group give every button the same: the question it answers |
+| `background`, `readOnly` | A fill under the field; a field that cannot be changed |
+
+- Each field needs a name of its own. In a repeat, make it from the item's data:
+  `"name": "job.{{id}}"`. The dots separate parts, so `job` and `job.oil` cannot
+  both be fields.
+- `"checked": "{{paid}}"` checks the box unless the value is empty or the text
+  `false` or `Off`; `true` and `false` in JSON data do what they say.
+  `"selected": "{{delivery}}"` chooses the button whose `value` is the same, so
+  all buttons of a group say the same.
+- `options` and `values` may hold a `"repeat"`, whose `"item"` is a text. An
+  empty `value` chooses nothing.
+- A field has one place, so none can stand in what every page repeats: the
+  header, the footer, a table's `header`, `continued`, `carriedForward` and
+  `broughtForward` rows, and a group's `header` without a `continued` row.
+- The font the fields are typed in is set in code, `doc.Form.FieldFont`. A
+  document that must be accessible needs one; see [[Accessibility]].
+
+A name that is taken, a value that is no option and the like are found when the
+template is bound. `Validate` has no data, so it cannot know the names that
+placeholders make. A name an earlier part of the same `PdfDocument` has used is
+found only when the document is drawn.
+
 ## The format's version
 
 Every template says `"version": 1`. **The number stays 1 for keys that only
@@ -487,6 +606,9 @@ templates for a known library version:
 | `"heading"`, `"language"` on a text, `"linkDescription"` on a text or a span | 1.3.0 |
 | `"alt"`, `"decorative"` on an image or a barcode | 1.3.0 |
 | `"rowHeader"` on a column | 1.3.0 |
+| `"numbers"`, `{{name:number}}`, `{{name:money}}`, `{{name:percent}}` | the release after 1.3.0 |
+| `"auto"` for `"decimal"` on a column | the release after 1.3.0 |
+| `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox`, `signatureField` | the release after 1.3.0 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0
@@ -521,6 +643,7 @@ The limits, so that no template can grow without end:
 | Keys of one object | 64; so at most 64 colours, 64 sizes and 64 font roles in a theme. The names under `"styles"`, `"parts"` and `"with"` are not counted |
 | Elements, rows and repeated items in one document | 250 000 |
 | Text in one document, placeholders filled | 16 000 000 characters |
+| Form fields | 10 000, each radio button counted; a name of 256 characters; 5 000 options in one field |
 | A barcode's text | 8 000 characters |
 | A page | 14 400 points on a side |
 

@@ -61,7 +61,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Table](#table-class) | class | A table that breaks between rows and repeats its header on every page it continues on. |
 | [TableColumn](#tablecolumn-record) | record | A table column. |
 | [TablePart](#tablepart-record-struct) | record struct | One page's part of a table, as [`Table.Footer`](#footer-1) and [`Table.Opening`](#opening) see it. |
-| [TemplateData](#templatedata-class) | class | The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. |
+| [TemplateData](#templatedata-class) | class | The values a template is filled with, by name: texts and numbers for its placeholders and lists for its repeated rows. |
 | [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
 | [TemplateTheme](#templatetheme-class) | class | Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. |
 | [TextBlock](#textblock-class) | class | A paragraph of text in one style or several ([`TextSpan`](#textspan-record)). |
@@ -575,7 +575,7 @@ var data = new TemplateData().Set("number", "1187");
 template.Bind(resources, data).RenderTo(document);
 ```
 
-A template names its fonts and images and never a file to open; the application supplies the objects. It has placeholders (`{{name}}`), repeated entries (`"repeat"`) and elements that are present only `"when"` a value is, and no expressions or formats: the application passes finished texts.
+A template names its fonts and images and never a file to open; the application supplies the objects. It has placeholders (`{{name}}`), repeated entries (`"repeat"`) and elements that are present only `"when"` a value is, and says of a number what it is (`{{total:money}}`) and not how a country writes it. It has no expressions and calculates nothing.
 
 A template is treated as untrusted input. One that is not valid JSON, has a key or a value the format does not know, names something the application did not supply, is larger than 4 MiB or grows past the limits on nesting, elements and text is refused with `InvalidDataException` and a message that says where, as a JSON path. The same template, resources and data always give the same document.
 
@@ -3345,14 +3345,14 @@ How many body rows have started by the end of this part.
 public sealed class TemplateData
 ```
 
-The values a template is filled with, by name: texts for its placeholders and lists for its repeated rows. Texts arrive formatted. Dates, numbers and money look different in every country and a template has no formatting language, so the application formats them and passes strings.
+The values a template is filled with, by name: texts and numbers for its placeholders and lists for its repeated rows. A number is written as its placeholder asks, such as `{{total:money}}`, in the way of the template's language or of [`TemplateResources.Numbers`](#numbers). Anything else, such as a date, arrives as a finished text.
 
 ```csharp
 var data = new TemplateData()
     .Set("number", "1187")
     .Set("lines", order.Lines.Select(l => new TemplateData()
         .Set("name", l.Name)
-        .Set("total", l.Total.ToString("N2", fi))));
+        .Set("total", l.Total)));      // a decimal, for {{total:money}}
 ```
 
 Inside a repeated row a name is looked up in the row's item first and then in the data around it, so a row can also show a value of the whole document.
@@ -3370,10 +3370,10 @@ static TemplateData Parse(ReadOnlySpan<byte> utf8Json)
 Reads the data from UTF-8 JSON, such as the answer of a web service or a file next to the template. The keys of the object are the names:
 
 ```csharp
-{ "number": "1187", "customer": { "name": "Maija" }, "lines": [ { "name": "Machining", "total": "258,00" } ] }
+{ "number": "1187", "customer": { "name": "Maija" }, "lines": [ { "name": "Machining", "total": 258.00 } ] }
 ```
 
-A text is a text, and a list of objects is a list for `"repeat"`. An object inside an object gives its values under names with a point, here `{{customer.name}}`. A number is printed as it is written in the JSON, so amounts and dates come as finished texts. Null and false are empty texts and true is the text "true", so `"when"` works with a yes or no. [`TemplateData.Set(string, string)`](#set) adds to what was read or replaces it.
+A text is a text, and a list of objects is a list for `"repeat"`. An object inside an object gives its values under names with a point, here `{{customer.name}}`. A number is a number, for `{{total:money}}`; without a format it prints as it is written in the JSON. Null and false are empty texts and true is the text "true", so `"when"` works with a yes or no. [`TemplateData.Set(string, string)`](#set) adds to what was read or replaces it.
 
 **Throws** `InvalidDataException`: The text is not a JSON object, a key cannot be used as a name or comes twice, or a list holds something other than objects. The message says where, as a JSON path.
 
@@ -3397,6 +3397,15 @@ Sets the list a `"repeat"` entry of the template goes through: one item for each
 - `items`: The values of each row. The list is copied now; later changes to it are not seen.
 
 ```csharp
+TemplateData Set(string name, decimal? value)
+```
+
+Sets a number. The placeholder says what it is: `{{name:number}}`, `{{name:money}}` or `{{name:percent}}`, with the decimals after it when they matter, such as `{{name:number 0-3}}`. Without a format it prints as plain digits with a point, the same in every language. Null counts as an empty text, also with a format; zero does not.
+
+- `name`: Letters, digits, '_', '.' and '-'.
+- `value`: The number. A percentage is given as it reads: 25.5 for 25.5 %.
+
+```csharp
 TemplateData Set(string name, string? value)
 ```
 
@@ -3417,7 +3426,7 @@ The objects a template names: font families, text styles, images, page graphics 
 var resources = new TemplateResources().AddFont("sans", fonts).AddImage("logo", logo);
 ```
 
-[All types](#types) · Members: [`LastPageOverlay`](#lastpageoverlay-1), [`PageBackground`](#pagebackground-1), [`PageOverlay`](#pageoverlay-1), [`Theme`](#theme), [`AddFont`](#addfont), [`AddGraphic`](#addgraphic), [`AddHyphenator`](#addhyphenator), [`AddImage`](#addimage), [`AddPart`](#addpart), [`AddStyle`](#addstyle)
+[All types](#types) · Members: [`LastPageOverlay`](#lastpageoverlay-1), [`Numbers`](#numbers), [`PageBackground`](#pagebackground-1), [`PageOverlay`](#pageoverlay-1), [`Theme`](#theme), [`AddFont`](#addfont), [`AddGraphic`](#addgraphic), [`AddHyphenator`](#addhyphenator), [`AddImage`](#addimage), [`AddPart`](#addpart), [`AddStyle`](#addstyle)
 
 ### Properties
 
@@ -3428,6 +3437,14 @@ Action<PdfCanvas, PageContext>? LastPageOverlay { get; set; }
 ```
 
 Becomes [`FlowDocument.LastPageOverlay`](#lastpageoverlay) of the bound document: drawn on the last page, such as a payment slip in the space the template keeps free with `"lastPageReserve"`.
+
+#### `Numbers`
+
+```csharp
+NumberStyle? Numbers { get; set; }
+```
+
+How numbers are written where a placeholder has a format, such as `{{total:money}}`: [`NumberStyle.Finnish`](API-Arkki-Pdf#finnish) or a style of your own. A template that says `"numbers"` itself is written that way. Null (the default) leaves it to the template, and one that has a format but no `"numbers"` is then refused.
 
 #### `PageBackground`
 

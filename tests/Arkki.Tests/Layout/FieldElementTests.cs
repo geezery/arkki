@@ -205,6 +205,5 @@ internal static class FieldElementTests
         var once = new TextField("once");
         once.DrawOn(c, 0, 0, 100);
         Throws<ArgumentException>("a field has one place", () => once.DrawOn(c, 0, 50, 100));
-        Throws<NotSupportedException>("a template cannot hold a field", () => DocumentTemplate.From(new FlowDocument { Content = new TextField("t") }, new TemplateResources()));
     }
 }

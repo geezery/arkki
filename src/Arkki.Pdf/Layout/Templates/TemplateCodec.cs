@@ -25,7 +25,7 @@ internal static partial class TemplateCodec
     private static readonly (string, QrErrorCorrection)[] QrLevels =
         [("L", QrErrorCorrection.L), ("M", QrErrorCorrection.M), ("Q", QrErrorCorrection.Q), ("H", QrErrorCorrection.H)];
 
-    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode, part";
+    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode, part, textField, checkBox, radioButton, comboBox, listBox, signatureField";
 
     /// <summary>
     /// Reads the element a JSON object describes. Null when the object has a <c>"when"</c> whose value is
@@ -57,6 +57,12 @@ internal static partial class TemplateCodec
                 "image" => ReadImage(n, s),
                 "barcode" => ReadBarcode(n, s),
                 "part" => ReadPart(n, s),
+                "textField" => ReadTextField(n, s),
+                "checkBox" => ReadCheckBox(n, s),
+                "radioButton" => ReadRadioButton(n, s),
+                "comboBox" => ReadComboBox(n, s),
+                "listBox" => ReadListBox(n, s),
+                "signatureField" => ReadSignatureField(n, s),
                 _ => throw n.Error("type", $"must be one of: {Types}."),
             };
             // A text has the two of its own; around anything else they are a wrapper, and one left out stays the element's own.
@@ -107,6 +113,7 @@ internal static partial class TemplateCodec
             case PageBreak: w.Begin("pageBreak"); w.End(); break;
             case ImageBox e: WriteImage(e, w); break;
             case BarcodeBox e: WriteBarcode(e, w); break;
+            case FieldElement e: WriteField(e, w); break;
             case Custom:
                 throw new NotSupportedException("A Custom element draws with code, which a template cannot store. Build the tree without it to write a template.");
             default:

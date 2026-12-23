@@ -17,8 +17,8 @@ namespace Arkki.Pdf.Layout;
 /// </code>
 /// A template names its fonts and images and never a file to open; the application supplies the
 /// objects. It has placeholders (<c>{{name}}</c>), repeated entries (<c>"repeat"</c>) and elements that
-/// are present only <c>"when"</c> a value is, and no expressions or formats: the application passes
-/// finished texts.
+/// are present only <c>"when"</c> a value is, and says of a number what it is (<c>{{total:money}}</c>) and not how a
+/// country writes it. It has no expressions and calculates nothing.
 /// <para>
 /// A template is treated as untrusted input. One that is not valid JSON, has a key or a value the format
 /// does not know, names something the application did not supply, is larger than 4 MiB or grows past the

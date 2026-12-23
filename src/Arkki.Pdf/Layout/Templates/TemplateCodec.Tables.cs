@@ -17,10 +17,11 @@ internal static partial class TemplateCodec
         {
             Len width = ReadWidth(column);
             char? separator = null;
-            // The separator may come from the data, "{{separator}}", so one template serves "," and "." languages.
+            // "auto" is the separator of the template's numbers. One from the data, "{{separator}}", also serves "," and "." languages.
             if (column.Child("decimal") is { } given && s.Expand(given) is var d && !(s.Check && d.Length == 0))
-                separator = d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
-                    : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\".");
+                separator = d == "auto" ? (s.Numbers ?? throw column.Error("decimal", "\"auto\" takes the separator of the template's \"numbers\", and nothing says how numbers are written.")).DecimalSeparator
+                    : d.Length == 1 && !char.IsControl(d[0]) && !char.IsWhiteSpace(d[0]) && !char.IsSurrogate(d[0]) ? d[0]
+                    : throw column.Error("decimal", "the decimal separator is one visible character, such as \",\" or \".\", or \"auto\".");
             columns.Add(new TableColumn(width, column.Choice("align", HAlign.Left, Aligns)) { DecimalSeparator = separator, RowHeader = column.Bool("rowHeader", false) });
             column.Done();
         }
@@ -41,7 +42,7 @@ internal static partial class TemplateCodec
         };
         if (n.Child("header") is { } header)
         {
-            var (cells, style) = ReadTableRow(header, columns, textStyle, s, null);
+            var (cells, style) = ReadTableRow(header, columns, textStyle, s.Repeated("a table's header"), null);
             try
             {
                 if (style is null) table.SetHeader(cells);
@@ -105,8 +106,10 @@ internal static partial class TemplateCodec
             s.Count(g);
             if (covered.Any(c => c > 0)) throw g.Error("a group cannot start while a cell spanning rows still covers rows to come.");
             TemplateNode headerNode = g.Required("header");
-            var (header, headerStyle) = ReadTableRow(headerNode, columns, textStyle, s, null);
-            Element[]? continued = g.Child("continued") is { } c ? ReadTableRow(c, columns, textStyle, s, null).Cells : null;
+            TemplateNode? continuedNode = g.Child("continued");
+            // Without a row of its own for them, the header is what the group's later pages repeat.
+            var (header, headerStyle) = ReadTableRow(headerNode, columns, textStyle, continuedNode is null ? s.Repeated("a group's header with no \"continued\" row") : s, null);
+            Element[]? continued = continuedNode is null ? null : ReadTableRow(continuedNode, columns, textStyle, s.Repeated("a \"continued\" row"), null).Cells;
             try { table.AddGroup(headerStyle, header, continued); }
             catch (ArgumentException e) { throw headerNode.Error(e.Message, e); }
             Remember();
@@ -155,6 +158,7 @@ internal static partial class TemplateCodec
     private static Func<int, Element[]> PartRow(TemplateNode node, List<TableColumn> columns, TextStyle? textStyle, TemplateScope s,
         List<TemplateData[]> rowData, TemplateData[] around, out RowStyle? style)
     {
+        s = s.Repeated("a row between pages");
         (Element[] Cells, RowStyle? Style) Build(TemplateScope scope, int row) =>
             ReadTableRow(node.Again(), columns, textStyle, scope.Fork(row >= 0 && row < rowData.Count ? rowData[row] : around), null);
         // Read now under the binding's limits, so a mistake or a part that uses itself stops the binding.

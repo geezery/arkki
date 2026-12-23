@@ -54,7 +54,7 @@ internal static class TemplateDataTests
           "notes": [ { "text": "Payment in 14 days" }, { "text": "Penalty interest 8 %" } ] }
         """;
 
-    private static string Text(TemplateData data, string name) => data.TryGet(name, out object value) ? (string)value : "(absent)";
+    private static string Text(TemplateData data, string name) => data.TryGet(name, out object value) ? value as string ?? ((TemplateNumber)value).Text : "(absent)";
 
     private static TemplateData[] List(TemplateData data, string name) => data.TryGet(name, out object value) ? (TemplateData[])value : [];
 

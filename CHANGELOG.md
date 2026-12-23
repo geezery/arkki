@@ -18,6 +18,12 @@ project uses [semantic versioning](https://semver.org/).
 - `NumberStyle`: numbers, money and percentages as they are written in Finnish, Swedish, Norwegian, Danish, Estonian,
   German and English, or in a style of your own. `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 € on every machine,
   whatever its culture settings.
+- Form fields in templates: `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox` and `signatureField`, also
+  made from the data with `"repeat"`. What a form would refuse, such as a name used twice, is found when the template is
+  bound, with its place. `DocumentTemplate.From` writes the fields of a tree built in code.
+- Numbers in templates: `{{total:money}}`, `{{quantity:number 0-3}}` and `{{vat:percent}}`, written as `"numbers": "fi"` in
+  the template or `TemplateResources.Numbers` says. `TemplateData.Set(name, decimal)` sets a number, and
+  `"decimal": "auto"` lines a column up on the separator. Without a format a number prints as before.
 - `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
   drawn by hand, and returns the height it took.
 - `PdfCanvas.Tag(tag, draw)` and `Tag(tag, alt, draw)`: what a piece of code draws is one paragraph, heading or described
@@ -30,6 +36,8 @@ project uses [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- A signature field laid out in a place of no width stopped the document while it was drawn. A field is now at least a
+  point wide.
 - A long line in a multiline text field was drawn on one line and cut off at the edge of the field when Arkki made its
   appearance. It now wraps, as it does in a viewer.
 - `PdfFontUsage.IsSubset` was false for every font with CFF outlines. It now says what the file holds: true when

@@ -217,7 +217,8 @@ row, a box or the cell of a table.
 - A field exists once, so an element with a field cannot be drawn twice: not in
   the header or footer of a document of several pages, nor in the header of a
   table.
-- JSON templates have no fields.
+- In a JSON template they are elements too: see
+  [form fields in templates](Templates#form-fields).
 
 The rest of this section places fields by hand.
 

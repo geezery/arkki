@@ -46,6 +46,7 @@ internal static partial class TemplateCodec
 
         var styles = new Dictionary<string, TextStyle>(StringComparer.Ordinal);
         var scope = new TemplateScope(resources, data, styles, null) { Parts = parts, Theme = theme };
+        scope.Numbers = ReadNumbers(root.Child("numbers"), scope) ?? resources.Numbers;
         if (root.Child("styles") is { } definedStyles)
         {
             // In the order written: a style may build on one above it, or on one the application supplies.
@@ -64,7 +65,7 @@ internal static partial class TemplateCodec
         // if on a page; one the content uses is read again, as content, where it is used.
         if (scope.Check)
         {
-            var asOnPage = new TemplateScope(resources, null, styles, new PageContext(1, 1)) { Parts = parts, Theme = theme };
+            var asOnPage = new TemplateScope(resources, null, styles, new PageContext(1, 1)) { Parts = parts, Theme = theme, Numbers = scope.Numbers };
             foreach (var (name, part) in parts) ReadPartBody(asOnPage, root, name, part, $"$.parts.{name}");
         }
 
@@ -117,8 +118,8 @@ internal static partial class TemplateCodec
         return new FlowDocument
         {
             PageWidth = width, PageHeight = height, Margins = margins,
-            Header = PageElement(header, scope, resources, data, styles),
-            Footer = PageElement(footer, scope, resources, data, styles),
+            Header = PageElement(header, "the header", scope, resources, data, styles),
+            Footer = PageElement(footer, "the footer", scope, resources, data, styles),
             Content = content,
             HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
             PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
@@ -130,10 +131,11 @@ internal static partial class TemplateCodec
     /// <c>{{pages}}</c> differ from page to page. It is read once here too, so that a mistake in it stops
     /// the binding and not the rendering.
     /// </summary>
-    private static Func<PageContext, Element?>? PageElement(TemplateNode? node, TemplateScope content, TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles)
+    private static Func<PageContext, Element?>? PageElement(TemplateNode? node, string place, TemplateScope content, TemplateResources resources, TemplateData? data, Dictionary<string, TextStyle> styles)
     {
         if (node is null) return null;
-        Element? Build(PageContext page) => Read(node.Again(), new TemplateScope(resources, data, styles, page) { Parts = content.Parts, Theme = content.Theme });
+        Element? Build(PageContext page) => Read(node.Again(),
+            new TemplateScope(resources, data, styles, page) { Parts = content.Parts, Theme = content.Theme, Numbers = content.Numbers, RepeatedPlace = place });
         Build(new PageContext(1, 1));
         return Build;
     }
@@ -194,6 +196,8 @@ internal static partial class TemplateCodec
                 // JSON lets a key come twice; everywhere else a template refuses that, and so does "with".
                 if (!seen.Add(key)) throw given.Error(key, "the key is given twice.");
                 with.Set(key, s.Expand(value));
+                // A number stays one, so the part can say how it is written.
+                if (s.PassedNumber(value) is { } number) with.Set(key, number);
             }
         }
         if (with is not null) s.PushData(with);

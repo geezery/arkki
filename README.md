@@ -189,8 +189,11 @@ template.Bind(resources, data).RenderTo(doc);
 - A template names its fonts, images, page graphics and styles; the application supplies the objects. It
   never names a file.
 - Data enters in three ways: a placeholder `{{name}}`, an entry repeated for each item of a list, and an
-  element present only `"when"` a value is. There are no expressions and no formats: pass finished texts.
-  A table's `"carriedForward"` and `"broughtForward"` rows show the running total the application set on
+  element present only `"when"` a value is. A number says what it is, `{{total:money}}` or `{{vat:percent}}`,
+  and `"numbers": "fi"` says once how the country writes it. There are no expressions.
+- A template can hold form fields too: text fields, check boxes, radio buttons, lists and signature fields,
+  also one for each item of the data.
+- A table's `"carriedForward"` and `"broughtForward"` rows show the running total the application set on
   the last row before a page break.
 - A template is untrusted input. A mistake ends in `InvalidDataException` with its place as a JSON path
   (`$.content.children[2].rows[0]`), and size, nesting and repeats are bounded. `Validate` checks a template
