@@ -24,6 +24,7 @@ internal static class FacturXTests
         if (validate)
         {
             PdfA3bTests.Validate("Factur-X hybrid invoice", pdf);
+            Mustang.Validate("Factur-X hybrid invoice", pdf);
             return;
         }
 

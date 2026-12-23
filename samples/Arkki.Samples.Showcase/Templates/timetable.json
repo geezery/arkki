@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "page": { "size": "A4", "landscape": true, "margins": "12mm", "footerGap": 6 },
+  "theme": { "colors": { "ink": "#17324D", "line": "#FFFFFF", "head": "#17324D", "maths": "#FFD166", "language": "#9AD1D4", "science": "#B8E0A5", "arts": "#F6BDC0", "sport": "#C9C2F0", "break": "#EEF1F4" }, "sizes": { "cell": 9.5 } },
+  "styles": {
+    "body": { "font": "sans", "size": "@cell", "ink": "@ink" },
+    "bold": { "base": "body", "bold": true },
+    "small": { "base": "body", "size": 7.5 },
+    "head": { "base": "bold", "ink": "#FFFFFF" }
+  },
+  "parts": {
+    "lesson": { "type": "box", "left": 4, "right": 4, "top": 3, "bottom": 3, "child": { "type": "column", "children": [
+      { "type": "text", "text": "{{subject}}", "style": "bold" }, { "type": "text", "text": "{{where}}", "style": "small" } ] } }
+  },
+  "footer": { "type": "text", "text": "{{note}}", "style": "small", "align": "center" },
+  "content": { "type": "column", "spacing": 10, "children": [
+    { "type": "row", "verticalAlign": "bottom", "cells": [
+      { "width": "*", "content": { "type": "text", "text": "Timetable, class {{class}}", "style": { "font": "display", "size": 28, "ink": "@ink" }, "heading": 1 } },
+      { "width": "auto", "content": { "type": "text", "text": "{{school}}\n{{term}}", "style": "body", "align": "right" } } ] },
+    { "type": "table", "textStyle": "body", "cellPaddingX": 5, "cellPaddingY": 5, "headerBackground": "@head", "verticalAlign": "middle",
+      "columns": [ { "width": 82, "rowHeader": true }, { "width": "*" }, { "width": "*" }, { "width": "*" }, { "width": "*" }, { "width": "*" } ],
+      "header": { "textStyle": "head", "cells": [ "", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" ] },
+      "rows": [
+        { "style": { "minHeight": 66 }, "cells": [ "8:15–9:00",
+          { "type": "cellFill", "background": "@language", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Finnish", "where": "Room 12" } } },
+          { "type": "cellFill", "background": "@maths", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Mathematics", "where": "Room 7" } } },
+          { "type": "cellFill", "background": "@maths", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Mathematics", "where": "Room 7" } } },
+          { "type": "cellFill", "background": "@science", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Biology", "where": "Lab 1" } } },
+          { "type": "cellFill", "background": "@language", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "English", "where": "Room 14" } } } ] },
+        { "style": { "minHeight": 66 }, "cells": [ "9:15–10:00",
+          { "type": "cellFill", "background": "@maths", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Mathematics", "where": "Room 7" } } },
+          { "type": "rowSpan", "rows": 2, "content": { "type": "cellFill", "background": "@science", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Chemistry, practical", "where": "Lab 2" } } } },
+          { "type": "cellFill", "background": "@language", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Swedish", "where": "Room 15" } } },
+          { "type": "cellFill", "background": "@maths", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Mathematics", "where": "Room 7" } } },
+          { "type": "rowSpan", "rows": 2, "content": { "type": "cellFill", "background": "@sport", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Sport, double", "where": "Hall" } } } } ] },
+        { "style": { "minHeight": 66 }, "cells": [ "10:15–11:00",
+          { "type": "cellFill", "background": "@language", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "English", "where": "Room 14" } } },
+          { "type": "cellFill", "background": "@arts", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "History", "where": "Room 9" } } },
+          { "type": "cellFill", "background": "@science", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Physics", "where": "Lab 1" } } } ] },
+        { "style": { "minHeight": 34 }, "cells": [ "11:00–11:45", { "type": "columnSpan", "columns": 5, "content": { "type": "cellFill", "background": "@break", "border": "@line", "borderWidth": 2, "content": { "type": "text", "text": "Lunch: {{lunch}}", "style": "body", "align": "center" } } } ] },
+        { "style": { "minHeight": 66 }, "cells": [ "11:45–12:30",
+          { "type": "rowSpan", "rows": 2, "content": { "type": "cellFill", "background": "@arts", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Art, double", "where": "Studio" } } } },
+          { "type": "cellFill", "background": "@language", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Finnish", "where": "Room 12" } } },
+          { "type": "rowSpan", "rows": 2, "content": { "type": "cellFill", "background": "@sport", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Skating or skiing", "where": "Out of doors" } } } },
+          { "type": "cellFill", "background": "@science", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Geography", "where": "Room 9" } } },
+          { "type": "cellFill", "background": "@maths", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Coding", "where": "Room 7" } } } ] },
+        { "style": { "minHeight": 66 }, "cells": [ "12:45–13:30",
+          { "type": "cellFill", "background": "@science", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Chemistry", "where": "Lab 2" } } },
+          { "type": "cellFill", "background": "@arts", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Music", "where": "Room 3" } } }, { "type": "cellFill", "background": "@arts", "border": "@line", "borderWidth": 2, "content": { "type": "part", "name": "lesson", "with": { "subject": "Class hour", "where": "Room {{homeRoom}}" } } } ] } ] } ] }
+}

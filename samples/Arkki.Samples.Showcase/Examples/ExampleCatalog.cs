@@ -1,0 +1,27 @@
+using Arkki.Pdf;
+
+namespace Arkki.Samples.Showcase;
+
+/// <summary>The examples whose result is text and not a document, each run on a document of the showcase.</summary>
+public static class ExampleCatalog
+{
+    public static IReadOnlyList<(string Name, Func<string> Run)> Items { get; } =
+    [
+        ("Everything a file says about itself", () => ReadingExample.Examine(BoardPack.Build())),
+        ("The fields of a form", () => ReadingExample.Examine(InspectionProtocol.Build())),
+        ("A locked file without its password", () => ReadingExample.Examine(LabReport.BuildEncrypted())),
+        ("A locked file with its password", () => ReadingExample.Examine(LabReport.BuildEncrypted(), LabReport.Password)),
+        ("The message inside an invoice, read back", () => ReadingExample.ReadInvoice(FinnishInvoice.Build()) + ReadingExample.ReadInvoice(CountryInvoice.BuildGermany())),
+        ("Finding a text and what stands beside it", () => ReadingExample.Find(LabReport.Build(), "ferritin")),
+        ("One file for each page", () => string.Join("\n", PagesExample.Separate(Agreement.Build()).Select(f => $"{f.Key} {f.Value.Length} bytes")) + "\n"),
+        ("Pages in another order", () => ReadingExample.Examine(PagesExample.Rearrange(Agreement.Build(), Certificate.Build()))),
+        ("What a document holds", () => PagesExample.Contents(AnnualReport.Document())),
+        ("What a hybrid invoice adds", () => PagesExample.Contents(CountryInvoice.GermanDocument())),
+        ("What a redaction removed", () => PagesExample.RedactionReport(LabReport.Build(), "Eero Nieminen", "131052-308T")),
+        ("Why the pages broke where they did", LayoutExample.Explain),
+        ("A layout as a template", LayoutExample.AsTemplate),
+        ("What a font can write", () => LayoutExample.Fonts("Пётр Лебедев, 5 €")),
+        ("Barcode numbers", LayoutExample.Codes),
+        ("Checking the signatures of an agreement", () => SignatureExample.CheckAsync(Agreement.BuildSigned(), []).GetAwaiter().GetResult()),
+    ];
+}

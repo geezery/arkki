@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery: documents made with Arkki</title>
+<meta name="description" content="Invoices, reports, forms, tickets, labels and signed agreements made with Arkki, the PDF library for .NET. Each with its PDF and the code that makes it.">
+<link rel="canonical" href="https://geezery.github.io/arkki/gallery.html">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#1f5eff">
+<meta property="og:site_name" content="Arkki">
+<meta property="og:title" content="Gallery: documents made with Arkki">
+<meta property="og:description" content="Invoices, reports, forms, tickets, labels and signed agreements, each with its PDF and the code that makes it.">
+<meta property="og:image" content="https://geezery.github.io/arkki/assets/social-preview.png">
+<meta property="og:url" content="https://geezery.github.io/arkki/gallery.html">
+<meta property="og:type" content="website">
+<style>
+@font-face{font-family:Geist;font-weight:400;font-display:swap;src:url(fonts/geist-400.woff2) format("woff2")}
+@font-face{font-family:Geist;font-weight:500;font-display:swap;src:url(fonts/geist-500.woff2) format("woff2")}
+@font-face{font-family:Geist;font-weight:600;font-display:swap;src:url(fonts/geist-600.woff2) format("woff2")}
+@font-face{font-family:Geist;font-weight:700;font-display:swap;src:url(fonts/geist-700.woff2) format("woff2")}
+
+/* Layout: a paper-white page, one blue, and ink-dark code sheets. Copy on the left, the thing itself on the right. */
+:root{
+  --bg:#f6f8fc;--surface:#ffffff;--ink:#0e1726;--text:#36435a;--muted:#5a6880;--line:#dde4ef;
+  --brand:#1f5eff;--brand-hover:#1a4fdb;--link:#1648d8;--tint:rgba(31,94,255,.08);
+  --code-bg:#0e1726;--code-line:#0e1726;--code-ink:#dbe4f5;
+  --paper:#ffffff;--paper-back:#cdd8ee;--paper-ink:#0e1726;--paper-rule:#d5ddeb;--fold:#b7c9ff;
+  --shadow:0 30px 70px rgba(14,23,38,.16);
+  --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#090f1a;--surface:#101929;--ink:#f3f6fc;--text:#c3cddd;--muted:#8f9cb3;--line:#1e2a3f;
+  --brand:#1f5eff;--brand-hover:#3b72ff;--link:#8fb0ff;--tint:rgba(80,130,255,.14);
+  --code-bg:#0d1524;--code-line:#1e2a3f;--code-ink:#dbe4f5;
+  --paper:#f7f9fd;--paper-back:#27344d;--paper-ink:#0e1726;--paper-rule:#d5ddeb;--fold:#b7c9ff;
+  --shadow:0 30px 80px rgba(0,0,0,.55);
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--link)}
+img,svg{max-width:100%}
+:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:16px;top:12px;z-index:20;background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:8px}
+code,pre,kbd{font-family:var(--mono)}
+p code,li code,td code{font-size:.88em;padding:2px 6px;border-radius:6px;background:var(--tint);color:var(--ink);overflow-wrap:anywhere}
+
+/* Nav */
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none;font-size:19px;letter-spacing:-.02em}
+.logo img{width:30px;height:30px;display:block}
+nav .links{margin-left:auto;display:flex;gap:22px;align-items:center;font-size:15px}
+nav .links a{text-decoration:none;color:var(--muted)}
+nav .links a:hover{color:var(--ink)}
+@media (max-width:720px){nav .links a.opt{display:none}}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 20px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;transition:background .15s ease,transform .15s ease}
+.btn:active{transform:translateY(1px)}
+.btn.primary,nav .links a.btn.primary{background:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-hover)}
+.btn.ghost{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);background:var(--surface)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.btn.small{padding:8px 14px;font-size:14px;border-radius:10px}
+
+/* Gallery */
+main.wrap{padding-top:64px}
+h1{margin:0;font-size:clamp(34px,5vw,52px);line-height:1.06;letter-spacing:-.03em;color:var(--ink);font-weight:700;text-wrap:balance}
+.lede{margin:18px 0 0;max-width:680px}
+[hidden]{display:none!important}
+.filter{margin:32px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.filter button{font:500 14.5px Geist,sans-serif;color:var(--text);background:var(--surface);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:8px 14px;min-height:38px;cursor:pointer}
+.filter button:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.filter button span{color:var(--muted);font-variant-numeric:tabular-nums;margin-left:3px}
+.filter button[aria-pressed=true]{background:var(--brand);color:#fff;box-shadow:none}
+.filter button[aria-pressed=true] span{color:#fff}
+.count{margin:18px 0 0;font-size:14.5px;color:var(--muted)}
+.cards{margin:20px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:44px 32px}
+.cards>li{min-width:0;display:flex;flex-direction:column}
+.cards>li[hidden]{display:none}
+.sheet{height:320px;display:flex;align-items:center;justify-content:center;background:var(--tint);border-radius:16px;padding:22px}
+.sheet img{max-width:100%;max-height:100%;width:auto;height:auto;display:block;box-shadow:0 10px 28px rgba(14,23,38,.22);transition:transform .2s ease}
+.sheet:hover img{transform:translateY(-4px)}
+.cards h2{margin:16px 0 0;font-size:19px;letter-spacing:-.01em;line-height:1.25}
+.cards h2 a{color:var(--ink);text-decoration:none}
+.cards h2 a:hover{text-decoration:underline}
+.cards p{margin:6px 0 0;font-size:15.5px;line-height:1.5}
+.tags{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.tags li{font-size:13px;line-height:1.3;color:var(--link);background:var(--tint);padding:4px 9px;border-radius:7px}
+.go{margin-top:auto;padding-top:14px;display:flex;gap:20px;font-size:15px;font-weight:600}
+footer{margin-top:96px;border-top:1px solid var(--line);padding:36px 0 48px;font-size:14.5px;color:var(--muted)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
+footer a{text-decoration:none;color:var(--muted)}
+footer a:hover{color:var(--ink)}
+footer .right{margin-left:auto}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.sheet img{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="logo" href="index.html"><img src="icon.png" alt="" width="30" height="30">Arkki</a>
+    <div class="links">
+      <a class="opt" href="index.html#features">Features</a>
+      <a class="opt" href="gallery.html" aria-current="page">Gallery</a>
+      <a class="opt" href="https://github.com/geezery/arkki/wiki">Docs</a>
+      <a class="opt" href="https://github.com/geezery/arkki">GitHub</a>
+      <a class="btn primary small" href="https://www.nuget.org/packages/Arkki.Pdf">NuGet</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main" class="wrap">
+  <h1>Documents made with Arkki</h1>
+  <p class="lede">Each one is a real PDF made by one file of code: open it, or read how it was made. The people and companies are invented. Every document is built and checked again by the tests of the library.</p>
+
+  <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
+  <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
+<!-- filter -->
+    <button type="button" aria-pressed="true" data-tag="">All <span>39</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>35</span></button>
+    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>28</span></button>
+    <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>13</span></button>
+    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>11</span></button>
+    <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>10</span></button>
+    <button type="button" aria-pressed="false" data-tag="Images">Images <span>9</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>9</span></button>
+    <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>8</span></button>
+    <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>8</span></button>
+    <button type="button" aria-pressed="false" data-tag="Bookmarks">Bookmarks <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="OpenType fonts">OpenType fonts <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="Links">Links <span>5</span></button>
+    <button type="button" aria-pressed="false" data-tag="Typography">Typography <span>5</span></button>
+    <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>4</span></button>
+    <button type="button" aria-pressed="false" data-tag="Lists">Lists <span>4</span></button>
+    <button type="button" aria-pressed="false" data-tag="Form filling">Form filling <span>3</span></button>
+    <button type="button" aria-pressed="false" data-tag="Signatures">Signatures <span>3</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF graphics">PDF graphics <span>2</span></button>
+    <button type="button" aria-pressed="false" data-tag="Editing and merging">Editing and merging <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="Encryption">Encryption <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="Flattening">Flattening <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="Own elements">Own elements <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="Redaction">Redaction <span>1</span></button>
+    <!-- /filter -->
+  </div>
+  <p class="count" id="count" role="status"></p>
+
+  <ul class="cards" id="cards">
+<!-- cards -->
+    <li id="annual-report" data-tags="Tables|Charts|Drawing|Bookmarks|Attachments|Links|Accessible|PDF/A">
+      <a class="sheet" href="showcase/annual-report.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/annual-report.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/annual-report.pdf">Annual report</a></h2>
+      <p>A drawn cover, charts, financial statements with groups and totals. Accessible and archival at once, bookmarks, the figures attached as XML, packed objects.</p>
+      <ul class="tags" aria-label="Features"><li>Tables</li><li>Charts</li><li>Drawing</li><li>Bookmarks</li><li>Attachments</li><li>Links</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/annual-report.pdf" aria-label="Open the PDF: Annual report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/AnnualReport.cs" aria-label="See the code: Annual report">See the code</a></div>
+    </li>
+    <li id="portfolio-report" data-tags="Tables|Charts|Bookmarks|Accessible|PDF/A">
+      <a class="sheet" href="showcase/portfolio-report.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/portfolio-report.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/portfolio-report.pdf">Portfolio report</a></h2>
+      <p>Grouped tables with sparklines, decimal alignment, striped rows, a balance carried over pages.</p>
+      <ul class="tags" aria-label="Features"><li>Tables</li><li>Charts</li><li>Bookmarks</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/portfolio-report.pdf" aria-label="Open the PDF: Portfolio report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/PortfolioReport.cs" aria-label="See the code: Portfolio report">See the code</a></div>
+    </li>
+    <li id="invoice-finland" data-tags="E-invoice|Tables|Barcodes|Images|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-finland.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-finland.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-finland.pdf">Invoice, Finland</a></h2>
+      <p>Made from a Finvoice message, with the credit transfer form, bank barcode and payment QR code. The message is inside the PDF.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>Images</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-finland.pdf" aria-label="Open the PDF: Invoice, Finland">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/FinnishInvoice.cs" aria-label="See the code: Invoice, Finland">See the code</a></div>
+    </li>
+    <li id="invoice-sweden" data-tags="E-invoice|Tables|Barcodes|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-sweden.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-sweden.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-sweden.pdf">Invoice, Sweden</a></h2>
+      <p>Swedish: bankgiro, OCR number, rounding to whole kronor, a QR code for payment. The Peppol message is inside.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-sweden.pdf" aria-label="Open the PDF: Invoice, Sweden">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/CountryInvoice.cs" aria-label="See the code: Invoice, Sweden">See the code</a></div>
+    </li>
+    <li id="invoice-norway" data-tags="E-invoice|Tables|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-norway.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-norway.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-norway.pdf">Invoice, Norway</a></h2>
+      <p>Norwegian: KID, bank account and IBAN, organisation number with MVA. The Peppol (EHF) message is inside.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-norway.pdf" aria-label="Open the PDF: Invoice, Norway">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/CountryInvoice.cs" aria-label="See the code: Invoice, Norway">See the code</a></div>
+    </li>
+    <li id="invoice-denmark" data-tags="E-invoice|Tables|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-denmark.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-denmark.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-denmark.pdf">Invoice, Denmark</a></h2>
+      <p>Danish: an FIK payment code (+71), CVR numbers, points between thousands. The Peppol message is inside.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-denmark.pdf" aria-label="Open the PDF: Invoice, Denmark">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/CountryInvoice.cs" aria-label="See the code: Invoice, Denmark">See the code</a></div>
+    </li>
+    <li id="invoice-estonia" data-tags="E-invoice|Tables|Barcodes|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-estonia.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-estonia.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-estonia.pdf">Invoice, Estonia</a></h2>
+      <p>Estonian: IBAN, an RF reference and the European payment QR code. The Peppol message is inside.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-estonia.pdf" aria-label="Open the PDF: Invoice, Estonia">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/CountryInvoice.cs" aria-label="See the code: Invoice, Estonia">See the code</a></div>
+    </li>
+    <li id="invoice-germany" data-tags="E-invoice|Tables|Barcodes|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-germany.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-germany.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-germany.pdf">Invoice, Germany</a></h2>
+      <p>German: a Factur-X (ZUGFeRD) hybrid, the same invoice for a person and as EN 16931 XML for a program, with a GiroCode.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-germany.pdf" aria-label="Open the PDF: Invoice, Germany">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/CountryInvoice.cs" aria-label="See the code: Invoice, Germany">See the code</a></div>
+    </li>
+    <li id="catalogue" data-tags="Images|PDF graphics|Tables|Barcodes|Links|Bookmarks|Drawing">
+      <a class="sheet" href="showcase/catalogue.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/catalogue.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/catalogue.pdf">Product catalogue</a></h2>
+      <p>Full-bleed pictures made of PDF graphics and images, cropping, links between pages, cells over several rows, EAN-13 codes, Cyrillic from a fallback font.</p>
+      <ul class="tags" aria-label="Features"><li>Images</li><li>PDF graphics</li><li>Tables</li><li>Barcodes</li><li>Links</li><li>Bookmarks</li><li>Drawing</li></ul>
+      <div class="go"><a href="showcase/catalogue.pdf" aria-label="Open the PDF: Product catalogue">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Catalogue.cs" aria-label="See the code: Product catalogue">See the code</a></div>
+    </li>
+    <li id="menu" data-tags="Typography|Drawing|Tables|Accessible">
+      <a class="sheet" href="showcase/menu.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/menu.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/menu.pdf">Restaurant menu</a></h2>
+      <p>Tall pages, dot leaders, kerning and ligatures, ornaments drawn on the canvas.</p>
+      <ul class="tags" aria-label="Features"><li>Typography</li><li>Drawing</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/menu.pdf" aria-label="Open the PDF: Restaurant menu">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Menu.cs" aria-label="See the code: Restaurant menu">See the code</a></div>
+    </li>
+    <li id="programme" data-tags="Tables|Drawing|Accessible">
+      <a class="sheet" href="showcase/programme.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/programme.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/programme.pdf">Conference programme</a></h2>
+      <p>An A3 landscape timetable whose cells span rows and columns, each in the colour of its theme.</p>
+      <ul class="tags" aria-label="Features"><li>Tables</li><li>Drawing</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/programme.pdf" aria-label="Open the PDF: Conference programme">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Programme.cs" aria-label="See the code: Conference programme">See the code</a></div>
+    </li>
+    <li id="datasheet" data-tags="Drawing|Tables|Charts|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/datasheet.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/datasheet.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/datasheet.pdf">Engineering drawing</a></h2>
+      <p>A flange to scale: dash patterns, clipping, hatching, rotated dimensions, a title block, OpenType (CFF) fonts as subsets.</p>
+      <ul class="tags" aria-label="Features"><li>Drawing</li><li>Tables</li><li>Charts</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/datasheet.pdf" aria-label="Open the PDF: Engineering drawing">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Datasheet.cs" aria-label="See the code: Engineering drawing">See the code</a></div>
+    </li>
+    <li id="certificate" data-tags="Drawing|Barcodes|Accessible|PDF/A">
+      <a class="sheet" href="showcase/certificate.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/certificate.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/certificate.pdf">Diploma</a></h2>
+      <p>An engraved border and a seal, drawn with curves; a QR code for checking it.</p>
+      <ul class="tags" aria-label="Features"><li>Drawing</li><li>Barcodes</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/certificate.pdf" aria-label="Open the PDF: Diploma">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Certificate.cs" aria-label="See the code: Diploma">See the code</a></div>
+    </li>
+    <li id="certificate-signed" data-tags="Signatures|Forms|Drawing|Barcodes|Images|Accessible">
+      <a class="sheet" href="showcase/certificate-signed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/certificate-signed.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/certificate-signed.pdf">Diploma, signed</a></h2>
+      <p>Signed with an elliptic curve key that stays outside the library, as in a hardware module; certified against any change.</p>
+      <ul class="tags" aria-label="Features"><li>Signatures</li><li>Forms</li><li>Drawing</li><li>Barcodes</li><li>Images</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/certificate-signed.pdf" aria-label="Open the PDF: Diploma, signed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Certificate.cs" aria-label="See the code: Diploma, signed">See the code</a></div>
+    </li>
+    <li id="lab-report" data-tags="Tables|Charts|Barcodes|Accessible">
+      <a class="sheet" href="showcase/lab-report.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/lab-report.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/lab-report.pdf">Laboratory report</a></h2>
+      <p>Results drawn on their reference ranges, superscripts, trends.</p>
+      <ul class="tags" aria-label="Features"><li>Tables</li><li>Charts</li><li>Barcodes</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/lab-report.pdf" aria-label="Open the PDF: Laboratory report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/LabReport.cs" aria-label="See the code: Laboratory report">See the code</a></div>
+    </li>
+    <li id="lab-report-encrypted" data-tags="Encryption|Tables|Charts|Barcodes|Accessible">
+      <a class="sheet" href="showcase/lab-report-encrypted.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/lab-report-encrypted.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/lab-report-encrypted.pdf">Laboratory report, encrypted</a></h2>
+      <p>AES-256: a password opens it, printing is allowed and changing is not. The password is K4-lumi-882.</p>
+      <ul class="tags" aria-label="Features"><li>Encryption</li><li>Tables</li><li>Charts</li><li>Barcodes</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/lab-report-encrypted.pdf" aria-label="Open the PDF: Laboratory report, encrypted">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/LabReport.cs" aria-label="See the code: Laboratory report, encrypted">See the code</a></div>
+    </li>
+    <li id="lab-report-redacted" data-tags="Redaction|Tables|Charts">
+      <a class="sheet" href="showcase/lab-report-redacted.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/lab-report-redacted.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/lab-report-redacted.pdf">Laboratory report, redacted</a></h2>
+      <p>The person is removed from the file itself, not covered: found by text and by place.</p>
+      <ul class="tags" aria-label="Features"><li>Redaction</li><li>Tables</li><li>Charts</li></ul>
+      <div class="go"><a href="showcase/lab-report-redacted.pdf" aria-label="Open the PDF: Laboratory report, redacted">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/LabReport.cs" aria-label="See the code: Laboratory report, redacted">See the code</a></div>
+    </li>
+    <li id="agreement" data-tags="Typography|Forms|Lists|Bookmarks|Tables|Accessible">
+      <a class="sheet" href="showcase/agreement.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/agreement.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/agreement.pdf">Agreement</a></h2>
+      <p>Finnish: justified text hyphenated by a hyphenator of your own, nested lists, an annex, signature fields.</p>
+      <ul class="tags" aria-label="Features"><li>Typography</li><li>Forms</li><li>Lists</li><li>Bookmarks</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/agreement.pdf" aria-label="Open the PDF: Agreement">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Agreement.cs" aria-label="See the code: Agreement">See the code</a></div>
+    </li>
+    <li id="agreement-signed" data-tags="Signatures|Forms|Typography|Lists|Bookmarks|Tables|Accessible">
+      <a class="sheet" href="showcase/agreement-signed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/agreement-signed.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/agreement-signed.pdf">Agreement, signed</a></h2>
+      <p>Two PAdES signatures one after the other: a certification, then a signature that locks every field.</p>
+      <ul class="tags" aria-label="Features"><li>Signatures</li><li>Forms</li><li>Typography</li><li>Lists</li><li>Bookmarks</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/agreement-signed.pdf" aria-label="Open the PDF: Agreement, signed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Agreement.cs" aria-label="See the code: Agreement, signed">See the code</a></div>
+    </li>
+    <li id="application-form" data-tags="Forms|Accessible">
+      <a class="sheet" href="showcase/application-form.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/application-form.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/application-form.pdf">Application form</a></h2>
+      <p>Every kind of field, with a description for screen readers.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/application-form.pdf" aria-label="Open the PDF: Application form">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ApplicationForm.cs" aria-label="See the code: Application form">See the code</a></div>
+    </li>
+    <li id="application-form-filled" data-tags="Forms|Form filling|Accessible">
+      <a class="sheet" href="showcase/application-form-filled.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/application-form-filled.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/application-form-filled.pdf">Application form, filled</a></h2>
+      <p>Filled by an incremental update, in the form&#39;s own font.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/application-form-filled.pdf" aria-label="Open the PDF: Application form, filled">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ApplicationForm.cs" aria-label="See the code: Application form, filled">See the code</a></div>
+    </li>
+    <li id="order-form" data-tags="Forms|Accessible">
+      <a class="sheet" href="showcase/order-form.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/order-form.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/order-form.pdf">Order form</a></h2>
+      <p>Values filled in and locked beforehand, an editable drop-down list, a list of several choices.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/order-form.pdf" aria-label="Open the PDF: Order form">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/OrderForm.cs" aria-label="See the code: Order form">See the code</a></div>
+    </li>
+    <li id="expense-claim" data-tags="Forms|Tables|Accessible">
+      <a class="sheet" href="showcase/expense-claim.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/expense-claim.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/expense-claim.pdf">Expense claim</a></h2>
+      <p>A table whose cells are fields, with read-only totals.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/expense-claim.pdf" aria-label="Open the PDF: Expense claim">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ExpenseClaim.cs" aria-label="See the code: Expense claim">See the code</a></div>
+    </li>
+    <li id="expense-claim-closed" data-tags="Forms|Form filling|Flattening|Tables">
+      <a class="sheet" href="showcase/expense-claim-closed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/expense-claim-closed.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/expense-claim-closed.pdf">Expense claim, closed</a></h2>
+      <p>Filled by a program and flattened: only the signature fields stay fields.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Flattening</li><li>Tables</li></ul>
+      <div class="go"><a href="showcase/expense-claim-closed.pdf" aria-label="Open the PDF: Expense claim, closed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ExpenseClaim.cs" aria-label="See the code: Expense claim, closed">See the code</a></div>
+    </li>
+    <li id="inspection" data-tags="Forms|Tables|Accessible">
+      <a class="sheet" href="showcase/inspection.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/inspection.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/inspection.pdf">Inspection protocol</a></h2>
+      <p>A form over two pages with a row of radio buttons for each point.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/inspection.pdf" aria-label="Open the PDF: Inspection protocol">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/InspectionProtocol.cs" aria-label="See the code: Inspection protocol">See the code</a></div>
+    </li>
+    <li id="inspection-signed" data-tags="Signatures|Forms|Form filling|Tables|Images|Accessible">
+      <a class="sheet" href="showcase/inspection-signed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/inspection-signed.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/inspection-signed.pdf">Inspection protocol, signed</a></h2>
+      <p>Signed in the form&#39;s own field: the results are locked, one field stays open for an answer.</p>
+      <ul class="tags" aria-label="Features"><li>Signatures</li><li>Forms</li><li>Form filling</li><li>Tables</li><li>Images</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/inspection-signed.pdf" aria-label="Open the PDF: Inspection protocol, signed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/InspectionProtocol.cs" aria-label="See the code: Inspection protocol, signed">See the code</a></div>
+    </li>
+    <li id="payslip-fi" data-tags="JSON template|Tables|Images|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/payslip-fi.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/payslip-fi.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/payslip-fi.pdf">Payslip, Finnish</a></h2>
+      <p>Pay by kind, deductions, tax card, totals of the year and holidays. A JSON template with a shared letterhead and a theme.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Tables</li><li>Images</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/payslip-fi.pdf" aria-label="Open the PDF: Payslip, Finnish">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Payslip.cs" aria-label="See the code: Payslip, Finnish">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.json" aria-label="Template: Payslip, Finnish">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.fi.json" aria-label="Data: Payslip, Finnish">Data</a></div>
+    </li>
+    <li id="payslip-sv" data-tags="JSON template|Languages|Tables|Images|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/payslip-sv.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/payslip-sv.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/payslip-sv.pdf">Payslip, Swedish</a></h2>
+      <p>The same payslip in Swedish: the words come from a file for each language.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Languages</li><li>Tables</li><li>Images</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/payslip-sv.pdf" aria-label="Open the PDF: Payslip, Swedish">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Payslip.cs" aria-label="See the code: Payslip, Swedish">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.json" aria-label="Template: Payslip, Swedish">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.sv.json" aria-label="Data: Payslip, Swedish">Data</a></div>
+    </li>
+    <li id="payslip-en" data-tags="JSON template|Languages|Tables|Images|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/payslip-en.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/payslip-en.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/payslip-en.pdf">Payslip, English</a></h2>
+      <p>Another employer and theme, with English numbers and dates.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Languages</li><li>Tables</li><li>Images</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/payslip-en.pdf" aria-label="Open the PDF: Payslip, English">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Payslip.cs" aria-label="See the code: Payslip, English">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.json" aria-label="Template: Payslip, English">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.en.json" aria-label="Data: Payslip, English">Data</a></div>
+    </li>
+    <li id="payslip-uk" data-tags="JSON template|Languages|Tables|Images|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/payslip-uk.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/payslip-uk.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/payslip-uk.pdf">Payslip, Ukrainian</a></h2>
+      <p>The same in Ukrainian: Cyrillic, with headings from a fallback font.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Languages</li><li>Tables</li><li>Images</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/payslip-uk.pdf" aria-label="Open the PDF: Payslip, Ukrainian">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Payslip.cs" aria-label="See the code: Payslip, Ukrainian">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.json" aria-label="Template: Payslip, Ukrainian">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/payslip.uk.json" aria-label="Data: Payslip, Ukrainian">Data</a></div>
+    </li>
+    <li id="statement" data-tags="JSON template|Tables|Links|Accessible">
+      <a class="sheet" href="showcase/statement.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/statement.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/statement.pdf">Statement of account</a></h2>
+      <p>Nothing but JSON: a template and its data. A balance carried from page to page, stripes, numbers lined up on the point, a warning shown only when something is overdue, a link to pay.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Tables</li><li>Links</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/statement.pdf" aria-label="Open the PDF: Statement of account">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: Statement of account">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/statement.json" aria-label="Template: Statement of account">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/statement.data.json" aria-label="Data: Statement of account">Data</a></div>
+    </li>
+    <li id="letter" data-tags="JSON template|Lists|Languages|Links|Typography|Accessible">
+      <a class="sheet" href="showcase/letter.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/letter.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/letter.pdf">Letter</a></h2>
+      <p>Nothing but JSON. One address block used twice as a part, paragraphs and steps repeated for each item, a sentence in another language, an email link.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Lists</li><li>Languages</li><li>Links</li><li>Typography</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/letter.pdf" aria-label="Open the PDF: Letter">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: Letter">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/letter.json" aria-label="Template: Letter">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/letter.data.json" aria-label="Data: Letter">Data</a></div>
+    </li>
+    <li id="gift-card" data-tags="JSON template|Barcodes|Images|Accessible">
+      <a class="sheet" href="showcase/gift-card.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/gift-card.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/gift-card.pdf">Gift card</a></h2>
+      <p>Nothing but JSON. A page of its own size, a picture that covers its side, two bar codes, a greeting shown only when there is one.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Barcodes</li><li>Images</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/gift-card.pdf" aria-label="Open the PDF: Gift card">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: Gift card">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/gift-card.json" aria-label="Template: Gift card">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/gift-card.data.json" aria-label="Data: Gift card">Data</a></div>
+    </li>
+    <li id="timetable" data-tags="JSON template|Tables|Accessible">
+      <a class="sheet" href="showcase/timetable.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/timetable.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/timetable.pdf">School timetable</a></h2>
+      <p>Nothing but JSON. Cells over several rows and columns, each subject in a colour of the theme.</p>
+      <ul class="tags" aria-label="Features"><li>JSON template</li><li>Tables</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/timetable.pdf" aria-label="Open the PDF: School timetable">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/JsonDocuments.cs" aria-label="See the code: School timetable">See the code</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/timetable.json" aria-label="Template: School timetable">Template</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Templates/timetable.data.json" aria-label="Data: School timetable">Data</a></div>
+    </li>
+    <li id="tickets" data-tags="Barcodes|Drawing|Accessible">
+      <a class="sheet" href="showcase/tickets.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/tickets.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/tickets.pdf">Tickets</a></h2>
+      <p>A boarding pass and a concert ticket, with PDF417, QR and Data Matrix codes.</p>
+      <ul class="tags" aria-label="Features"><li>Barcodes</li><li>Drawing</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/tickets.pdf" aria-label="Open the PDF: Tickets">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/BoardingPass.cs" aria-label="See the code: Tickets">See the code</a></div>
+    </li>
+    <li id="labels" data-tags="Barcodes|Drawing|OpenType fonts|Accessible">
+      <a class="sheet" href="showcase/labels.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/labels.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/labels.pdf">Labels</a></h2>
+      <p>Parcel, pallet and shelf labels at their real size: Code 128, GS1 Data Matrix, ITF-14, EAN-13.</p>
+      <ul class="tags" aria-label="Features"><li>Barcodes</li><li>Drawing</li><li>OpenType fonts</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/labels.pdf" aria-label="Open the PDF: Labels">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ShippingLabels.cs" aria-label="See the code: Labels">See the code</a></div>
+    </li>
+    <li id="receipt" data-tags="Barcodes|Typography|Drawing|Accessible">
+      <a class="sheet" href="showcase/receipt.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/receipt.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/receipt.pdf">Till receipt</a></h2>
+      <p>An 80 mm roll whose length is measured from its content; tab stops and kept spaces.</p>
+      <ul class="tags" aria-label="Features"><li>Barcodes</li><li>Typography</li><li>Drawing</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/receipt.pdf" aria-label="Open the PDF: Till receipt">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Receipt.cs" aria-label="See the code: Till receipt">See the code</a></div>
+    </li>
+    <li id="project-plan" data-tags="Own elements|Tables|Lists|Accessible">
+      <a class="sheet" href="showcase/project-plan.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/project-plan.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/project-plan.pdf">Project plan</a></h2>
+      <p>Elements of your own in the layout: a progress bar and a bar in the margin that goes on over a page break; a stamp on the last page.</p>
+      <ul class="tags" aria-label="Features"><li>Own elements</li><li>Tables</li><li>Lists</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/project-plan.pdf" aria-label="Open the PDF: Project plan">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Examples/LayoutExample.cs" aria-label="See the code: Project plan">See the code</a></div>
+    </li>
+    <li id="board-pack" data-tags="Editing and merging|PDF graphics|Forms|Bookmarks|Attachments|Links">
+      <a class="sheet" href="showcase/board-pack.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/board-pack.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/board-pack.pdf">Board pack</a></h2>
+      <p>Pages of four finished PDFs in one file, stamped, with thumbnails, links, bookmarks and the sources attached.</p>
+      <ul class="tags" aria-label="Features"><li>Editing and merging</li><li>PDF graphics</li><li>Forms</li><li>Bookmarks</li><li>Attachments</li><li>Links</li></ul>
+      <div class="go"><a href="showcase/board-pack.pdf" aria-label="Open the PDF: Board pack">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/BoardPack.cs" aria-label="See the code: Board pack">See the code</a></div>
+    </li>
+    <!-- /cards -->
+  </ul>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Arkki · MPL-2.0</span>
+    <a href="https://github.com/geezery/arkki">GitHub</a>
+    <a href="https://github.com/geezery/arkki/wiki">Docs</a>
+    <a href="https://github.com/geezery/arkki/wiki/API-Reference">API reference</a>
+    <a href="https://github.com/geezery/arkki/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/geezery/arkki/issues">Issues</a>
+    <a href="https://www.nuget.org/packages/Arkki.Pdf">NuGet</a>
+    <a href="https://github.com/geezery/arkki/releases">Releases</a>
+    <span class="right">Set in <a href="fonts/LICENSE-Geist.txt">Geist</a> (SIL OFL 1.1)</span>
+  </div>
+</footer>
+
+<script>
+// The filter needs a script, so it only shows when there is one. The chosen feature is in the address: #tag=Forms can be linked to.
+const buttons = [...document.querySelectorAll("#filter button")], cards = [...document.querySelectorAll("#cards > li")];
+function choose(tag) {
+  let shown = 0;
+  for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.tag === tag);
+  for (const c of cards) { c.hidden = tag !== "" && !c.dataset.tags.split("|").includes(tag); if (!c.hidden) shown++; }
+  document.getElementById("count").textContent = tag === "" ? shown + " documents" : shown + (shown === 1 ? " document uses " : " documents use ") + tag;
+}
+function fromAddress() {
+  const m = /^#tag=(.*)$/.exec(location.hash), tag = m ? decodeURIComponent(m[1]) : "";
+  choose(buttons.some(b => b.dataset.tag === tag) ? tag : "");
+}
+for (const b of buttons) b.addEventListener("click", () => { history.replaceState(null, "", b.dataset.tag ? "#tag=" + encodeURIComponent(b.dataset.tag) : location.pathname); choose(b.dataset.tag); });
+addEventListener("hashchange", fromAddress);
+document.getElementById("filter").hidden = false;
+fromAddress();
+</script>
+</body>
+</html>

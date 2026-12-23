@@ -10,3 +10,5 @@
 *.bin binary
 # Embedded as they are: a sample's XML must have the same bytes on every system, or the PDF/A sample changes.
 *.xml text eol=lf
+# Embedded in the samples too, and shown on the gallery page.
+samples/**/*.json text eol=lf

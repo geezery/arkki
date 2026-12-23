@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "page": { "size": "A4", "margins": { "left": "25mm", "top": "16mm", "right": "25mm", "bottom": "14mm" }, "headerGap": 26 },
+  "theme": { "colors": { "brand": "#00696B", "ink": "#1D2424", "muted": "#5F6B6B", "pale": "#E8F3F2" }, "sizes": { "gap": 11 }, "fonts": { "heading": "display", "text": "serif", "label": "sans" } },
+  "styles": {
+    "body": { "font": "@text", "size": 11, "ink": "@ink", "lineHeight": 1.45, "kerning": true, "ligatures": true },
+    "small": { "font": "@label", "size": 8, "ink": "@muted", "lineHeight": 1.4 },
+    "label": { "base": "small", "bold": true, "ink": "@brand" },
+    "heading": { "font": "@heading", "size": 17, "ink": "@brand" }
+  },
+  "parts": {
+    "address": { "type": "column", "children": [
+      { "type": "text", "text": "{{role}}", "style": "label" },
+      { "type": "text", "text": "{{name}}", "style": { "font": "@label", "size": 10.5, "bold": true, "ink": "@ink" } },
+      { "type": "text", "text": "{{street}}\n{{city}}", "style": { "font": "@label", "size": 9.5, "ink": "@ink", "lineHeight": 1.4 } } ] }
+  },
+  "header": { "type": "row", "verticalAlign": "middle", "cells": [
+    { "width": "*", "content": { "type": "text", "text": "{{sender.name}}", "style": { "font": "@heading", "size": 19, "ink": "@brand" } } },
+    { "width": "auto", "content": { "type": "text", "text": "{{date}}", "style": "small", "align": "right" } } ] },
+  "footer": { "type": "text", "text": "{{sender.name}}  ·  {{sender.street}}, {{sender.city}}  ·  {{sender.email}}", "style": "small", "align": "center" },
+  "content": { "type": "column", "spacing": "@gap", "children": [
+    { "type": "row", "spacing": 30, "cells": [
+      { "width": "*", "content": { "type": "part", "name": "address", "with": { "role": "TO", "name": "{{recipient.name}}", "street": "{{recipient.street}}", "city": "{{recipient.city}}" } } },
+      { "width": "*", "content": { "type": "part", "name": "address", "with": { "role": "FROM", "name": "{{sender.name}}", "street": "{{sender.street}}", "city": "{{sender.city}}" } } } ] },
+    { "type": "spacer", "height": 10 },
+    { "type": "text", "text": "{{subject}}", "style": { "base": "heading", "size": 24 }, "heading": 1 },
+    { "type": "text", "text": "Dear {{recipient.first}},", "style": "body" },
+    { "repeat": "paragraphs", "item": { "type": "text", "text": "{{text}}", "style": "body", "align": "justify", "minLinesAtBreak": 2 } },
+    { "type": "keepWithNext", "child": { "type": "text", "text": "Before you arrive", "style": "heading", "heading": 2, "spaceBefore": 6 } },
+    { "type": "list", "style": "body", "marker": "number", "indent": 20, "spacing": 4, "items": [ { "repeat": "steps", "item": { "type": "text", "text": "{{text}}", "style": "body" } } ] },
+    { "type": "box", "when": "note", "background": "@pale", "cornerRadius": 5, "padding": 13, "child": { "type": "text", "text": "{{note}}", "style": { "base": "body", "italic": true } } },
+    { "type": "text", "style": "body", "spans": [
+      { "text": "Questions? Write to " }, { "text": "{{sender.email}}", "style": { "base": "body", "bold": true, "ink": "@brand" }, "link": "mailto:{{sender.email}}", "linkDescription": "Write to {{sender.name}}" }, { "text": "." } ] },
+    { "type": "keepTogether", "child": { "type": "column", "spacing": 2, "children": [
+      { "type": "text", "text": "{{greeting}}", "language": "{{greetingLanguage}}", "style": "body" },
+      { "type": "text", "text": "{{signer}}", "style": { "font": "@text", "size": 20, "italic": true, "ink": "@brand" } },
+      { "type": "text", "text": "{{signerRole}}", "style": "small" } ] } } ] }
+}

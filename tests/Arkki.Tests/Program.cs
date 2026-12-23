@@ -18,6 +18,12 @@ if (args is ["--update-docs"])
     return 0;
 }
 
+if (args is ["--update-showcase"])
+{
+    ShowcaseTests.Write();
+    return 0;
+}
+
 if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
@@ -29,6 +35,7 @@ if (args is ["--pdfa"])
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
     InvoiceRenderTests.Run(validate: true);
+    ShowcaseTests.Run(validate: true);
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -67,6 +74,7 @@ TextFlowTests.Run();
 KeepAndSpaceTests.Run();
 DocumentGapTests.Run();
 ColumnTests.Run();
+DrawOnTests.Run();
 TextFeatureTests.Run();
 FallbackFontTests.Run();
 LastResortTests.Run();
@@ -143,6 +151,8 @@ FacturXTests.Run();
 
 // The report sample
 ReportSampleTests.Run();
+FeatureExampleTests.Run();
+ShowcaseTests.Run();
 
 // Secure redaction
 RedactionSuites.Run();

@@ -41,6 +41,9 @@ template.Bind(resources, data).RenderTo(doc);
 `Bind` returns an ordinary `FlowDocument`. The same template, resources and
 data always give the same bytes.
 
+Finished examples: the [gallery](https://geezery.github.io/arkki/gallery.html#tag=JSON%20template) has a statement, a
+letter, a gift card, a timetable and payslips in four languages, each with its template and its data.
+
 ## A whole template
 
 ```json

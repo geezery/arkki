@@ -1,0 +1,40 @@
+{
+  "date": "1 March 2027",
+  "sender": {
+    "name": "Majatalo Kaarna",
+    "street": "Rantatie 3",
+    "city": "99870 Inari",
+    "email": "kaarna@example.fi"
+  },
+  "recipient": {
+    "name": "Helena Brandt",
+    "first": "Helena",
+    "street": "Lindenallee 14",
+    "city": "22391 Hamburg"
+  },
+  "subject": "Your week in Inari",
+  "paragraphs": [
+    {
+      "text": "Thank you for your booking. The lake cabin is yours from Saturday 20 March to Saturday 27 March, and the stove will be warm when you come. The ice is still thick in March, the days are long and the snow is at its best."
+    },
+    {
+      "text": "We have set aside two pairs of skis and a sledge. The guide you asked for, Aslak, meets you on Monday at ten by the smoke sauna and takes you over the lake to the wilderness church, about eighteen kilometres there and back."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Tell us your shoe sizes, so that the ski boots fit."
+    },
+    {
+      "text": "Take the bus that leaves Ivalo airport at 15.40; we meet it at the shop in Inari."
+    },
+    {
+      "text": "Pack wool. Everything else can be borrowed."
+    }
+  ],
+  "note": "The northern lights were seen on eleven nights in March last year. We knock on the door if you wish.",
+  "greeting": "Tervetuloa!",
+  "greetingLanguage": "fi",
+  "signer": "Inka Saijets",
+  "signerRole": "Host"
+}
