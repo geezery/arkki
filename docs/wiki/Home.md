@@ -62,7 +62,7 @@ CFF fonts, and space around any element. See
 
 | Page | What it covers |
 |---|---|
-| [[Security Model]] | What Arkki treats as untrusted, every limit, and how to take files from the internet |
+| [[Security Model]] | What Arkki treats as untrusted, its limits, and how to take files from the internet |
 | [[Diagnostics]] | Missing letters, page breaks explained, templates validated |
 | [[Troubleshooting]] | Exceptions and what they mean, threads, missing letters |
 | [[Performance]] | Numbers and habits for documents by the thousand |
