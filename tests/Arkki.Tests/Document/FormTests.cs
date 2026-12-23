@@ -7,6 +7,39 @@ namespace Arkki.Tests;
 /// <summary>Form fields: created here, read back, filled in this and other producers' files.</summary>
 internal static class FormTests
 {
+    /// <summary>What a viewer wraps while it is typed is wrapped in the appearance too, which is what prints.</summary>
+    private static void MultilineWraps()
+    {
+        static string Wrap(string value, double width) => string.Join("|", FieldLines.Wrap(value, width, t => t.Length));
+        Equal("wrap: at spaces", "one two|three|four", Wrap("one two three four", 8));
+        Equal("wrap: a line that fits keeps its spaces", "a  b |c", Wrap("a  b \nc", 5));
+        Equal("wrap: the space at the edge is not a character of the next line", "abcd|ef", Wrap("abcd ef", 4));
+        Equal("wrap: a word wider than the field is divided", "abc|def|g h", Wrap("abcdefg h", 3));
+        Equal("wrap: empty lines stay", "a||b", Wrap("a\r\n\nb", 3));
+        Equal("wrap: a pair of surrogates stays together", "\U0001F600|\U0001F600", Wrap("\U0001F600\U0001F600", 1));
+        Equal("wrap: no room at all still ends", "a|b", Wrap("ab", 0));
+        string huge = new('x', 3_000_000);
+        long start = Environment.TickCount64;
+        Check("wrap: a value of millions of characters", string.Concat(FieldLines.Wrap(huge, 80, t => t.Length)) == huge && Environment.TickCount64 - start < 20_000);
+
+        const string text = "A sentence that is much too long for one line of the field it was typed into, so the end of it was cut away.";
+        foreach (bool own in new[] { false, true })
+        {
+            var doc = new PdfDocument();
+            if (own) doc.Form.FieldFont = TestData.Regular;
+            doc.AddPage().AddTextField("notes", 72, 100, 200, 80, text, multiline: true);
+            byte[] pdf = doc.ToArray();
+            Equal("a wrapped value reads back whole", text, PdfReader.Open(pdf).GetFormFields()[0].Value);
+            PdfDocument flat = PdfDocument.Open(pdf);
+            flat.Form.Flatten();
+            PdfReader page = PdfReader.Open(flat.ToArray());
+            var runs = page.ExtractTextRuns(0);
+            // The file has no widths for Helvetica, which is not embedded, so the reader only guesses them.
+            double Width(PdfTextRun r) => own ? r.Width : Helvetica.Width(r.Text, r.FontSize);
+            Check("every line of a long value stands inside the field", runs.Count > 2 && runs.All(r => r.X >= 72 && r.X + Width(r) <= 272), string.Join("|", runs.Select(r => FormattableString.Invariant($"{r.X:0.#}+{Width(r):0.#} {r.Text}"))));
+        }
+    }
+
     public static void Run()
     {
         // Create a form.
@@ -31,6 +64,8 @@ internal static class FormTests
         if (py is not null) Check("pypdf reads the fields", py.Contains("('agree', '/Yes')") && py.Contains("('customer.name', 'Matti Meikäläinen')"), py);
         string? shown = External.PopplerText(pdf);
         if (shown is not null) Check("the value shows on the page", shown.Contains("Matti Meikäläinen"), shown);
+
+        MultilineWraps();
 
         // Fill it: values and appearances change, the rest stays.
         PdfDocument fill = PdfDocument.Open(pdf);

@@ -195,6 +195,9 @@ page.AddTextField("code", x: 50, y: 200, width: 60, height: 18, maxLength: 6);
 page.AddCheckBox("newsletter", x: 50, y: 230, size: 12, isChecked: true);
 ```
 
+In a multiline field, a line longer than the field is wide wraps, also when the
+field is filled later.
+
 A font size of 0 sizes a text field's text to its box. A check box's value is
 `"Yes"` when checked and `"Off"` when not.
 
