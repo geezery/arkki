@@ -60,7 +60,7 @@ var table = new Table([
     .SetHeader(bold, "Code", "Item", "Qty", "Amount");
 foreach (Line l in lines)
     table.AddRow(body, l.Code, l.Item,
-        l.Quantity.ToString(CultureInfo.InvariantCulture), Money(l.Amount));
+        NumberStyle.Finnish.Number(l.Quantity, 0, 3), Money(l.Amount));
 string Total(int rows) => Money(lines.Take(rows).Sum(l => l.Amount));
 table.Footer = part => part.IsLast
     ? [new TextBlock("Total", bold).SpanColumns(3), new TextBlock(Total(part.RowsThrough), bold)]
@@ -98,8 +98,8 @@ flow.RenderTo(doc);
 byte[] pdf = doc.ToArray();
 ```
 
-`Money` formats a `decimal` with a comma and a no-break space: Arkki formats
-nothing itself, so the numbers look the way your readers expect. For the
+`Money` is `NumberStyle.Finnish.Number(value)`: a comma, and a no-break space
+between the thousands. See [numbers and money](Layout#numbers-and-money). For the
 Finnish bank barcode and the SEPA payment QR code see the
 [Finvoice sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.Finvoice).
 

@@ -15,7 +15,6 @@ namespace Arkki.Samples.Showcase;
 /// </summary>
 internal static class CountryInvoice
 {
-    private const char Space = '\u00A0';
     private static readonly DateOnly Issued = new(2027, 3, 1);
 
     private enum Look { Cover, Side, Plain }
@@ -30,15 +29,14 @@ internal static class CountryInvoice
     private sealed record Party(string Name, string Street, string City, string Id);
 
     private sealed record Sheet(string Language, Look Look, Color Main, Color Accent, string Tagline, Party Seller, Party Buyer, string YourRef, string Contact, string Footer, string InvoiceNumber, DateOnly Due,
-        string Currency, decimal VatRate, char Group, char Decimal, string DateFormat, Words Words, Line[] Lines, Func<Sheet, Typeset, Element> Pay, bool WholeCrowns = false)
+        string Currency, decimal VatRate, NumberStyle Numbers, string DateFormat, Words Words, Line[] Lines, Func<Sheet, Typeset, Element> Pay, bool WholeCrowns = false)
     {
         public decimal Net => Lines.Sum(l => l.Net);
         public decimal Vat => Math.Round(Net * VatRate / 100, 2, MidpointRounding.AwayFromZero);
         public decimal Rounding => WholeCrowns ? Math.Round(Net + Vat, 0, MidpointRounding.AwayFromZero) - Net - Vat : 0;
         public decimal Total => Net + Vat + Rounding;
 
-        // Written out and not taken from the system's cultures, which differ between computers.
-        public string Amount(decimal v, int decimals = 2) => v.ToString("N" + decimals, new NumberFormatInfo { NumberGroupSeparator = Group.ToString(), NumberDecimalSeparator = Decimal.ToString() });
+        public string Amount(decimal v) => Numbers.Number(v);
         public string Day(DateOnly d) => d.ToString(DateFormat, CultureInfo.InvariantCulture);
     }
 
@@ -46,10 +44,10 @@ internal static class CountryInvoice
     {
         string ocr = WithLuhn("270318");
         return Render(new("SE", "0007", "Godkänd för F-skatt"), new("30", ocr, "99123458", "SE:BANKGIRO"), new("sv", Look.Cover, Color.FromHex("#1D3557"), Color.FromHex("#E9A23B"), "Möbler i björk och ull", new("Björkhaga Möbler AB", "Slöjdgatan 14", "553 16 Jönköping", WithLuhn("559900123").Insert(6, "-")), new("Hotell Tärnan AB", "Strandvägen 3", "621 55 Visby", "Org.nr " + WithLuhn("559900456").Insert(6, "-")),
-            "Ingrid Åkesson", "order@bjorkhaga.example  \u00B7  036-555 01 40", "Godkänd för F-skatt  \u00B7  Momsreg.nr SE" + WithLuhn("559900123") + "01  \u00B7  Styrelsens säte: Jönköping", "270318", Issued.AddDays(30), "SEK", 25, Space, ',', "yyyy-MM-dd",
+            "Ingrid Åkesson", "order@bjorkhaga.example  \u00B7  036-555 01 40", "Godkänd för F-skatt  \u00B7  Momsreg.nr SE" + WithLuhn("559900123") + "01  \u00B7  Styrelsens säte: Jönköping", "270318", Issued.AddDays(30), "SEK", 25, NumberStyle.Swedish, "yyyy-MM-dd",
             new("Faktura", "Fakturanummer", "Fakturadatum", "Förfallodatum", "Faktureras", "Er referens", "Benämning", "Antal", "À-pris", "Belopp", "Netto", "Moms", "Att betala", "sida", "Betalningsvillkor 30 dagar netto. Vid försenad betalning debiteras dröjsmålsränta enligt räntelagen."),
             [new("Fåtölj Vinga", "Björk, ullklädsel sjögrön", 12, "st", 6450.00m), new("Bord Holme, runt 70 cm", "Massiv björk, oljad", 6, "st", 3895.50m), new("Pall Sälen", "Fårskinn, natur", 12, "st", 1290.00m), new("Leverans och montering", "Visby, två dagar", 1, "st", 8400.40m)],
-            (s, type) => Slip(s, type, "Inbetalning / Girering", [("Till bankgiro", "9912-3458"), ("OCR-nummer", ocr), ("Belopp", $"{s.Amount(s.Total)} kr"), ("Betalas senast", s.Day(s.Due)), ("Betalningsmottagare", s.Seller.Name)],
+            (s, type) => Slip(s, type, "Inbetalning / Girering", [("Till bankgiro", "9912-3458"), ("OCR-nummer", ocr), ("Belopp", s.Numbers.Money(s.Total)), ("Betalas senast", s.Day(s.Due)), ("Betalningsmottagare", s.Seller.Name)],
                 // The code of the UsingQR scheme, which Swedish banks read.
                 $$"""{"uqr":1,"tp":1,"nme":"{{s.Seller.Name}}","cid":"{{s.Seller.Id}}","iref":"{{ocr}}","idt":"{{Issued:yyyyMMdd}}","ddt":"{{s.Due:yyyyMMdd}}","due":{{s.Total.ToString("0.00", CultureInfo.InvariantCulture)}},"vat":{{s.Vat.ToString("0.00", CultureInfo.InvariantCulture)}},"cur":"SEK","pt":"BG","acc":"9912-3458"}""", "Skanna och betala",
                 $"#  {ocr} #  {s.Total:0} 00   {Luhn($"{s.Total:0}00")} >  99123458#41#"), WholeCrowns: true));
@@ -59,30 +57,30 @@ internal static class CountryInvoice
     {
         string kid = WithLuhn("00427031870"), id = WithMod11("92361845", [3, 2, 7, 6, 5, 4, 3, 2]), account = WithMod11("9710270318", [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]);
         return Render(new("NO", "0192", "Foretaksregisteret"), new("30", kid, account), new("nb", Look.Side, Color.FromHex("#0E4749"), Color.FromHex("#E55934"), "Båtverksted siden 1974", new("Skarven Båtverksted AS", "Kaiveien 22", "5353 Straume", $"Org.nr {Spaced(id, 3)} MVA"), new("Lofoten Sjøtur AS", "Torget 5", "8300 Svolvær", "Org.nr " + Spaced(WithMod11("91847205", [3, 2, 7, 6, 5, 4, 3, 2]), 3)),
-            "Sindre Mørk", "post@skarven.example  \u00B7  55 55 01 90", "Foretaksregisteret  \u00B7  skarven.example", "70318", Issued.AddDays(14), "NOK", 25, Space, ',', "dd.MM.yyyy",
+            "Sindre Mørk", "post@skarven.example  \u00B7  55 55 01 90", "Foretaksregisteret  \u00B7  skarven.example", "70318", Issued.AddDays(14), "NOK", 25, NumberStyle.Norwegian, "dd.MM.yyyy",
             new("Faktura", "Fakturanr.", "Fakturadato", "Forfallsdato", "Kunde", "Deres ref.", "Beskrivelse", "Antall", "Pris", "Beløp", "Netto", "MVA", "Å betale", "side", "Betalingsfrist 14 dager. Ved for sen betaling beregnes forsinkelsesrente etter forsinkelsesrenteloven."),
             [new("Overhaling av motor", "Firesylindret diesel, 1 850 timer", 26, "t", 1190.00m), new("Impellersett", "Originaldel", 2, "stk", 1465.00m), new("Bunnsmøring, to strøk", "Skrog 11,3 m", 1, "stk", 9800.00m), new("Kranløft ut og inn", "", 2, "stk", 2650.00m), new("Vinterlagring inne", "Oktober til mars", 6, "mnd", 1875.00m)],
-            (s, type) => Slip(s, type, "Betalingsinformasjon", [("Til konto", $"{account[..4]} {account[4..6]} {account[6..]}"), ("KID", kid), ("Beløp", $"kr {s.Amount(s.Total)}"), ("Forfallsdato", s.Day(s.Due)), ("Betales til", s.Seller.Name), ("IBAN", Iban.Format(WithIban("NO", account)))], null, null, null)));
+            (s, type) => Slip(s, type, "Betalingsinformasjon", [("Til konto", $"{account[..4]} {account[4..6]} {account[6..]}"), ("KID", kid), ("Beløp", s.Numbers.Money(s.Total)), ("Forfallsdato", s.Day(s.Due)), ("Betales til", s.Seller.Name), ("IBAN", Iban.Format(WithIban("NO", account)))], null, null, null)));
     }
 
     public static byte[] BuildDenmark()
     {
         string cvr = WithMod11("3104827", [2, 7, 6, 5, 4, 3, 2]), payment = WithLuhn("00002703180042");
         return Render(new("DK", "0184", null), new("93", $"71#{payment}", "89270318"), new("da", Look.Cover, Color.FromHex("#B3262E"), Color.FromHex("#F3D9C9"), "Cykler til hele byen", new("Nørrevang Cykler ApS", "Fælledvej 9", "2200 København N", "CVR " + cvr), new("Aarhus Bycykler I/S", "Havnegade 41", "8000 Aarhus C", "CVR " + WithMod11("2765108", [2, 7, 6, 5, 4, 3, 2])),
-            "Freja Lund", "hej@norrevang.example  \u00B7  35 55 01 20", $"CVR {cvr}  \u00B7  norrevang.example", "2027-0318", Issued.AddDays(8), "DKK", 25, '.', ',', "dd.MM.yyyy",
+            "Freja Lund", "hej@norrevang.example  \u00B7  35 55 01 20", $"CVR {cvr}  \u00B7  norrevang.example", "2027-0318", Issued.AddDays(8), "DKK", 25, NumberStyle.Danish, "dd.MM.yyyy",
             new("Faktura", "Fakturanr.", "Fakturadato", "Forfaldsdato", "Kunde", "Deres ref.", "Varenavn", "Antal", "Stykpris", "Beløb", "Subtotal", "Moms", "I alt at betale", "side", "Netto 8 dage. Ved betaling efter forfald tilskrives renter efter renteloven."),
             [new("Ladcykel Oxford", "Olivengrøn, elmotor 250 W", 4, "stk", 21995.00m), new("Børnesæde til ladcykel", "", 8, "stk", 749.50m), new("Batteri 625 Wh", "Ekstra", 4, "stk", 4295.00m), new("Klargøring og levering", "Aarhus C", 1, "stk", 2400.00m)],
-            (s, type) => Slip(s, type, "Betaling", [("Betalings-ID", payment), ("Kreditornummer", "89270318"), ("Beløb", $"{s.Amount(s.Total)} kr."), ("Betales senest", s.Day(s.Due)), ("Modtager", s.Seller.Name)], null, null, $"+71<{payment}+89270318<")));
+            (s, type) => Slip(s, type, "Betaling", [("Betalings-ID", payment), ("Kreditornummer", "89270318"), ("Beløb", s.Numbers.Money(s.Total)), ("Betales senest", s.Day(s.Due)), ("Modtager", s.Seller.Name)], null, null, $"+71<{payment}+89270318<")));
     }
 
     public static byte[] BuildEstonia()
     {
         string iban = WithIban("EE", "7700771000270318"), reference = PaymentReference.ToRf(PaymentReference.CreateNational("270318"));
         return Render(new("EE", "0191", null), new("58", reference, iban), new("et", Look.Plain, Color.FromHex("#0A2540"), Color.FromHex("#00A7B5"), "Tarkvara sadamatele", new("Meretuul Tarkvara OÜ", "Telliskivi 60", "10412 Tallinn", "Reg-kood 12345678"), new("Saarte Praam AS", "Sadama 2", "93001 Kuressaare", "Reg-kood 87654321"),
-            "Kadri Õunapuu", "arved@meretuul.example  \u00B7  +372 5550 1270", "KMKR EE123456789  \u00B7  meretuul.example", "27-0318", Issued.AddDays(14), "EUR", 24, Space, ',', "dd.MM.yyyy",
-            new("Arve", "Arve number", "Kuupäev", "Maksetähtaeg", "Maksja", "Teie viide", "Nimetus", "Kogus", "Hind", "Summa", "Summa ilma käibemaksuta", "Käibemaks", "Tasuda", "lk", "Maksetähtaeg 14 päeva. Viivis 0,05 % päevas."),
+            "Kadri Õunapuu", "arved@meretuul.example  \u00B7  +372 5550 1270", "KMKR EE123456789  \u00B7  meretuul.example", "27-0318", Issued.AddDays(14), "EUR", 24, NumberStyle.Estonian, "dd.MM.yyyy",
+            new("Arve", "Arve number", "Kuupäev", "Maksetähtaeg", "Maksja", "Teie viide", "Nimetus", "Kogus", "Hind", "Summa", "Summa ilma käibemaksuta", "Käibemaks", "Tasuda", "lk", "Maksetähtaeg 14 päeva. Viivis 0,05% päevas."),
             [new("Sadamakalender, kuutasu", "Märts 2027, 14 kasutajat", 14, "tk", 24.00m), new("Liidestus kaaluga", "Paigaldus ja testimine", 18, "h", 85.00m), new("Kasutajakoolitus", "Kuressaare, pool päeva", 1, "tk", 420.00m)],
-            (s, type) => Slip(s, type, "Makseandmed", [("Saaja", s.Seller.Name), ("IBAN", Iban.Format(iban)), ("Viitenumber", PaymentReference.Format(reference)), ("Summa", $"{s.Amount(s.Total)} \u20AC"), ("Maksetähtaeg", s.Day(s.Due))],
+            (s, type) => Slip(s, type, "Makseandmed", [("Saaja", s.Seller.Name), ("IBAN", Iban.Format(iban)), ("Viitenumber", PaymentReference.Format(reference)), ("Summa", s.Numbers.Money(s.Total)), ("Maksetähtaeg", s.Day(s.Due))],
                 PaymentQr.TryBuild(iban, null, s.Seller.Name, s.Total, reference, null, null), "Skaneeri ja maksa", null)));
     }
 
@@ -92,10 +90,10 @@ internal static class CountryInvoice
     {
         string iban = WithIban("DE", "100500000270318004"), reference = PaymentReference.ToRf(PaymentReference.CreateNational("270318"));
         Sheet sheet = new("de", Look.Side, Color.FromHex("#2B2D42"), Color.FromHex("#D90429"), "Ingenieure für Fördertechnik", new("Kessler & Brandt GmbH", "Werkstraße 18", "70435 Stuttgart", "USt-IdNr. DE123456789"), new("Hafen Lübeck Logistik GmbH", "Am Kai 7", "23552 Lübeck", "USt-IdNr. DE987654321"),
-            "Jörg Süßmann", "rechnung@kessler-brandt.example  \u00B7  0711 555 0140", "Amtsgericht Stuttgart HRB 727031  \u00B7  Geschäftsführung: Anke Brandt", "RE-2027-0318", Issued.AddDays(30), "EUR", 19, '.', ',', "dd.MM.yyyy",
+            "Jörg Süßmann", "rechnung@kessler-brandt.example  \u00B7  0711 555 0140", "Amtsgericht Stuttgart HRB 727031  \u00B7  Geschäftsführung: Anke Brandt", "RE-2027-0318", Issued.AddDays(30), "EUR", 19, NumberStyle.German, "dd.MM.yyyy",
             new("Rechnung", "Rechnungsnr.", "Rechnungsdatum", "Fällig am", "Rechnung an", "Ihr Zeichen", "Leistung", "Menge", "Einzelpreis", "Betrag", "Nettobetrag", "USt", "Rechnungsbetrag", "Seite", "Zahlbar innerhalb von 30 Tagen ohne Abzug. Leistungszeitraum: Februar 2027."),
             [new("Konzept Containerbrücke 4", "Machbarkeit, Varianten, Kosten", 38, "h", 145.00m), new("Statische Berechnung", "Nachweis nach EN 13001", 52, "h", 155.00m), new("Abnahme vor Ort", "Lübeck, zwei Ingenieure", 16, "h", 145.00m), new("Reisekosten", "Bahn und Übernachtung", 1, "Psch", 486.20m)],
-            (s, type) => Slip(s, type, "Zahlung per Überweisung", [("Empfänger", s.Seller.Name), ("IBAN", Iban.Format(iban)), ("Referenz", PaymentReference.Format(reference)), ("Betrag", $"{s.Amount(s.Total)} \u20AC"), ("Fällig am", s.Day(s.Due))],
+            (s, type) => Slip(s, type, "Zahlung per Überweisung", [("Empfänger", s.Seller.Name), ("IBAN", Iban.Format(iban)), ("Referenz", PaymentReference.Format(reference)), ("Betrag", s.Numbers.Money(s.Total)), ("Fällig am", s.Day(s.Due))],
                 PaymentQr.TryBuild(iban, null, s.Seller.Name, s.Total, reference, null, null), "GiroCode", null));
         PdfDocument doc = Document(sheet);
         HybridInvoice.Embed(doc, CrossIndustryInvoiceWriter.Write(Message(sheet, iban, reference)), CrossIndustryInvoiceWriter.Profile);
@@ -169,13 +167,13 @@ internal static class CountryInvoice
         foreach (Line l in s.Lines)
         {
             Element name = l.Note.Length == 0 ? new TextBlock(l.Name, body with { Bold = true }) : new Column(new TextBlock(l.Name, body with { Bold = true }), new TextBlock(l.Note, small));
-            table.AddRow(name, new TextBlock(l.Quantity.ToString("0.##", CultureInfo.InvariantCulture), body, HAlign.Right), new TextBlock(l.Unit, body), new TextBlock(s.Amount(l.Price), body, HAlign.Right), new TextBlock(s.Amount(l.Net), body, HAlign.Right));
+            table.AddRow(name, new TextBlock(s.Numbers.Number(l.Quantity, 0, 2), body, HAlign.Right), new TextBlock(l.Unit, body), new TextBlock(s.Amount(l.Price), body, HAlign.Right), new TextBlock(s.Amount(l.Net), body, HAlign.Right));
         }
 
         var sums = new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Auto(), HAlign.Right)]) { CellPaddingX = 8, CellPaddingY = 4 };
-        sums.AddRow(body, s.Words.Net, s.Amount(s.Net)).AddRow(body, $"{s.Words.Vat} {s.VatRate:0} %", s.Amount(s.Vat));
+        sums.AddRow(body, s.Words.Net, s.Amount(s.Net)).AddRow(body, $"{s.Words.Vat} {s.Numbers.Percent(s.VatRate)}", s.Amount(s.Vat));
         if (s.WholeCrowns) sums.AddRow(body, "Öresavrundning", s.Amount(s.Rounding));
-        sums.AddRow(new RowStyle(Background: s.Main, PaddingTop: 8, PaddingBottom: 8) { VerticalAlign = VAlign.Middle }, new TextBlock(s.Words.Total, body with { Bold = true, Ink = Color.White }), new TextBlock($"{s.Amount(s.Total)} {s.Currency}", new TextStyle(type.Sans, 14, Bold: true, Ink: Color.White), HAlign.Right));
+        sums.AddRow(new RowStyle(Background: s.Main, PaddingTop: 8, PaddingBottom: 8) { VerticalAlign = VAlign.Middle }, new TextBlock(s.Words.Total, body with { Bold = true, Ink = Color.White }), new TextBlock(s.Numbers.Money(s.Total, s.Currency), new TextStyle(type.Sans, 14, Bold: true, Ink: Color.White), HAlign.Right));
 
         Element heading = cover
             ? new Column(

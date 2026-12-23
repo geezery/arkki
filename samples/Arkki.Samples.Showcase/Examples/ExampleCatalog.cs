@@ -21,6 +21,7 @@ public static class ExampleCatalog
         ("Why the pages broke where they did", LayoutExample.Explain),
         ("A layout as a template", LayoutExample.AsTemplate),
         ("What a font can write", () => LayoutExample.Fonts("Пётр Лебедев, 5 €")),
+        ("An amount in every language", () => LayoutExample.Numbers(-1234.5m)),
         ("Barcode numbers", LayoutExample.Codes),
         ("Checking the signatures of an agreement", () => SignatureExample.CheckAsync(Agreement.BuildSigned(), []).GetAwaiter().GetResult()),
     ];

@@ -9,6 +9,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [Color](#color-record-struct) | record struct | An RGB color with components in the 0..1 range. |
 | [LineCap](#linecap-enum) | enum | How the ends of a stroked line, and of each dash, are drawn. |
 | [LineJoin](#linejoin-enum) | enum | How the corner where two stroked segments of a path meet is drawn. |
+| [NumberStyle](#numberstyle-record) | record | How numbers and amounts of money are written: `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 €. |
 | [PageSize](#pagesize-static-class) | static class | Common paper sizes in points, portrait (width less than height). |
 | [PdfAProfile](#pdfaprofile-enum) | enum | The kind of archival file [`PdfDocument.PdfA`](#pdfa) asks for: a part of the PDF/A standard (2 or 3) and a level of conformance in it. |
 | [PdfAttachment](#pdfattachment-class) | class | A file embedded in the document, listed by viewers among its attachments: one added with [`PdfDocument.Attach`](#attach), or one found in a file that was read. |
@@ -154,6 +155,180 @@ How the corner where two stroked segments of a path meet is drawn.
 | `Bevel` | The corner is cut off straight. |
 
 [All types](#types)
+
+## NumberStyle record
+
+```csharp
+public sealed record NumberStyle
+```
+
+How numbers and amounts of money are written: `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 €. The rules are held here and not read from the culture data of the machine, so a document is the same wherever it is made, also in a container without that data. Arkki never picks a style: the program does. The ready ones can be changed with `with`.
+
+Spaces inside a number, and before a currency or a percent sign, are no-break spaces, so nothing is split at the end of a line.
+
+[All types](#types) · Members: [`Currency`](#currency), [`CurrencyFirst`](#currencyfirst), [`Danish`](#danish), [`DecimalSeparator`](#decimalseparator), [`English`](#english), [`Estonian`](#estonian), [`Finnish`](#finnish), [`German`](#german), [`GroupSeparator`](#groupseparator), [`NegativeSign`](#negativesign), [`Norwegian`](#norwegian), [`PercentSign`](#percentsign), [`Rounding`](#rounding), [`Swedish`](#swedish), [`Money`](#money), [`Number`](#number), [`Percent`](#percent)
+
+### Properties
+
+#### `Currency`
+
+```csharp
+string Currency { get; init; }
+```
+
+The currency [`NumberStyle.Money`](#money) writes unless it is given another: € by default.
+
+#### `CurrencyFirst`
+
+```csharp
+bool CurrencyFirst { get; init; }
+```
+
+Whether the currency stands before the number. False by default.
+
+#### `Danish`
+
+```csharp
+static NumberStyle Danish { get; }
+```
+
+1.234,50 kr. and 25,5 %.
+
+#### `DecimalSeparator`
+
+```csharp
+char DecimalSeparator { get; init; }
+```
+
+What stands before the decimals: a comma by default. A table column lines up on it when it is given as [`TableColumn.DecimalSeparator`](API-Arkki-Pdf-Layout#decimalseparator).
+
+#### `English`
+
+```csharp
+static NumberStyle English { get; }
+```
+
+€1,234.50 and 25.5%. For pounds or dollars set [`NumberStyle.Currency`](#currency), or give it to [`NumberStyle.Money`](#money).
+
+#### `Estonian`
+
+```csharp
+static NumberStyle Estonian { get; }
+```
+
+1 234,50 € and 25,5%.
+
+#### `Finnish`
+
+```csharp
+static NumberStyle Finnish { get; }
+```
+
+1 234,50 € and 25,5 %.
+
+#### `German`
+
+```csharp
+static NumberStyle German { get; }
+```
+
+1.234,50 € and 25,5 %.
+
+#### `GroupSeparator`
+
+```csharp
+string GroupSeparator { get; init; }
+```
+
+What stands between groups of three digits: a no-break space by default, "" for none.
+
+#### `NegativeSign`
+
+```csharp
+string NegativeSign { get; init; }
+```
+
+What stands before a negative number: the minus sign (U+2212) by default. Set "-" for a font without it, or for a program that reads the text.
+
+#### `Norwegian`
+
+```csharp
+static NumberStyle Norwegian { get; }
+```
+
+kr 1 234,50 and 25,5 %.
+
+#### `PercentSign`
+
+```csharp
+string PercentSign { get; init; }
+```
+
+What follows a percentage, with its space when it has one: a no-break space and % by default.
+
+#### `Rounding`
+
+```csharp
+MidpointRounding Rounding { get; init; }
+```
+
+Which way a number exactly halfway is rounded: away from zero by default, as invoices do (0.125 is 0.13).
+
+#### `Swedish`
+
+```csharp
+static NumberStyle Swedish { get; }
+```
+
+1 234,50 kr and 25,5 %.
+
+### Methods
+
+#### `Money`
+
+```csharp
+string Money(decimal value, string? currency = null, int decimals = 2)
+```
+
+An amount with its currency: 1 234,50 €, €1,234.50, kr 1 234,50. A currency placed first that ends in a letter gets a space after it, and one placed last always gets one before it. "" writes the number alone.
+
+- `value`: The amount.
+- `currency`: A symbol or a code, such as "£" or "USD"; [`NumberStyle.Currency`](#currency) when null.
+- `decimals`: How many decimals: 0 for whole crowns or yen.
+
+**Throws** `ArgumentOutOfRangeException`: `decimals` is not 0 to 28.
+
+#### `Number`
+
+```csharp
+string Number(decimal value, int decimals = 2)
+```
+
+A number rounded to `decimals` decimals, always written out: 1 234,50.
+
+**Throws** `ArgumentOutOfRangeException`: `decimals` is not 0 to 28.
+
+```csharp
+string Number(decimal value, int minDecimals, int maxDecimals)
+```
+
+A number rounded to `maxDecimals` decimals, without the zeros at its end past `minDecimals`: with 0 and 3, a quantity of 2.500 is 2,5 and one of 3 is 3.
+
+**Throws** `ArgumentOutOfRangeException`: A count is not 0 to 28, or the largest is below the smallest.
+
+#### `Percent`
+
+```csharp
+string Percent(decimal value, int minDecimals = 0, int maxDecimals = 2)
+```
+
+A percentage: 25.5 is 25,5 %. The number is written as it is and not multiplied by a hundred.
+
+- `value`: The percentage.
+- `minDecimals`: The fewest decimals.
+- `maxDecimals`: The most decimals; zeros at the end are left out down to `minDecimals`.
+
+**Throws** `ArgumentOutOfRangeException`: A count is not 0 to 28, or the largest is below the smallest.
 
 ## PageSize static class
 
@@ -2552,7 +2727,7 @@ public sealed class PdfXmpSchema
 
 Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with [`PdfDocument.AddXmpSchema`](#addxmpschema). In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
-[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-20), [`Set`](#set)
+[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-21), [`Set`](#set)
 
 ### Properties
 

@@ -52,7 +52,7 @@ internal static class PortfolioReport
                 decimal rise = (Value(h) - h.Cost) / h.Cost * 100;
                 holdings.AddRow(
                     new TextBlock([new TextSpan(h.Name + "\n", cell), new TextSpan(h.Isin, small with { Size = 6.5 })]), Charts.Spark(20, color, h.Year, $"{h.Name}, six months: {(h.Year[^1] >= h.Year[0] ? "up" : "down")} {Typeset.Number((decimal)Math.Abs(h.Year[^1] / h.Year[0] - 1) * 100, 0)} %"),
-                    new TextBlock(h.Units.ToString("#,##0.##", System.Globalization.CultureInfo.InvariantCulture), cell, HAlign.Right), new TextBlock(h.Price.ToString("#,##0.00#", System.Globalization.CultureInfo.InvariantCulture), cell, HAlign.Right),
+                    new TextBlock(NumberStyle.English.Number(h.Units, 0, 2), cell, HAlign.Right), new TextBlock(NumberStyle.English.Number(h.Price, 2, 3), cell, HAlign.Right),
                     new TextBlock(Typeset.Number(Value(h)), cell, HAlign.Right), new TextBlock((rise < 0 ? "\u2212" : "+") + Typeset.Number(Math.Abs(rise), 1) + " %", cell with { Ink = rise < 0 ? Red : Green }, HAlign.Right));
             }
             holdings.EndGroup(new RowStyle(Background: Tint, RuleAbove: color), new TextBlock($"{name} together, {Typeset.Number(items.Sum(Value) / total * 100, 1)} % of the portfolio", bold).SpanColumns(4), new TextBlock(Typeset.Number(items.Sum(Value)), bold, HAlign.Right), new TextBlock("", bold));
@@ -70,8 +70,8 @@ internal static class PortfolioReport
         var first = new Column(
             new TextBlock("Your portfolio on 31 December 2026", title) { HeadingLevel = 1 },
             new Row { Spacing = 14 }
-                .Add(Len.Star(1.35), Figure("Value", "\u20AC" + Typeset.Number(total), Ink))
-                .Add(Len.Star(), Figure("Gain since purchase", "\u20AC" + Typeset.Number(gain, 0), Green))
+                .Add(Len.Star(1.35), Figure("Value", NumberStyle.English.Money(total), Ink))
+                .Add(Len.Star(), Figure("Gain since purchase", NumberStyle.English.Money(gain, decimals: 0), Green))
                 .Add(Len.Star(0.8), Figure("Return in 2026", "+7.4 %", Green))
                 .Space(12, 14),
             new Row { Spacing = 24 }
@@ -99,7 +99,7 @@ internal static class PortfolioReport
             decimal amount = amounts[i * 3 % 7] + (i % 7 == 1 ? 0 : i * 1.37m % 90);
             balance.Add(balance[^1] + amount);
             table.AddRow(new TextBlock(date.ToString("d.M.yyyy", System.Globalization.CultureInfo.InvariantCulture), cell), new TextBlock(texts[i * 3 % 7], cell),
-                new TextBlock((amount < 0 ? "\u2212" : "") + Typeset.Number(Math.Abs(amount)), cell with { Ink = amount < 0 ? Red : Ink }, HAlign.Right), new TextBlock(Typeset.Number(balance[^1]), cell, HAlign.Right));
+                new TextBlock(Typeset.Number(amount), cell with { Ink = amount < 0 ? Red : Ink }, HAlign.Right), new TextBlock(Typeset.Number(balance[^1]), cell, HAlign.Right));
             date = date.AddDays(i % 4 == 0 ? 3 : 2);
         }
         Element[] Carried(string text, int row) => [new TextBlock("", cell), new TextBlock(text, cell with { Bold = true, Ink = Green }), new TextBlock("", cell), new TextBlock(Typeset.Number(balance[row]), cell with { Bold = true, Ink = Green }, HAlign.Right)];

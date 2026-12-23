@@ -97,21 +97,21 @@ internal static class Payslip
     private sealed class Texts
     {
         private readonly Dictionary<string, string> _texts;
-        private readonly NumberFormatInfo _numbers;
+        private readonly NumberStyle _numbers;
 
         public Texts(string language)
         {
             _texts = JsonSerializer.Deserialize<Dictionary<string, string>>(Faces.Bytes($"payslip.{language}.json"))!;
-            _numbers = new() { NumberGroupSeparator = this["thousandsSeparator"], NumberDecimalSeparator = this["decimalSeparator"], NegativeSign = "\u2212" };
+            _numbers = new() { GroupSeparator = this["thousandsSeparator"], DecimalSeparator = this["decimalSeparator"][0], PercentSign = this["percent"] };
         }
 
         public IEnumerable<KeyValuePair<string, string>> All => _texts;
 
         public string this[string key] => _texts[key];
 
-        public string Number(decimal value, int decimals = 2) => value.ToString("N" + decimals, _numbers);
+        public string Number(decimal value, int decimals = 2) => _numbers.Number(value, decimals);
 
-        public string Percent(decimal value) => Number(value, 1) + this["percent"];
+        public string Percent(decimal value) => _numbers.Percent(value, 1, 1);
 
         public string Date(int day, int month, int year) => new DateOnly(year, month, day).ToString(this["dateFormat"], CultureInfo.InvariantCulture);
     }

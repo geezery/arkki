@@ -8,6 +8,7 @@ out over as many pages as it needs. Sizes are in points (1/72 inch);
 **On this page:** [The page: FlowDocument](#the-page-flowdocument) ·
 [Paper sizes](#paper-sizes) ·
 [Text](#text) ·
+[Numbers and money](#numbers-and-money) ·
 [Lists](#lists) ·
 [Tables](#tables) ·
 [Rows, columns and boxes](#rows-columns-and-boxes) ·
@@ -312,6 +313,36 @@ var slip = new TextBlock("OSTO          125,50 EUR", mono) { KeepSpaces = true }
   the spaces at the end of a wrapped line do not count when the line is
   centred, set right or justified.
 - They are ordinary spaces in the file, so extracted text has them.
+
+## Numbers and money
+
+`NumberStyle` writes a number the way its readers expect, and the same on every
+machine: it does not read the system's cultures, which differ between computers
+and can be missing in a container.
+
+<!-- snippet: layout-numbers -->
+```csharp
+NumberStyle fi = NumberStyle.Finnish;
+string total = fi.Money(1234.5m);             // 1 234,50 €
+string quantity = fi.Number(2.500m, 0, 3);    // 2,5: from none to three decimals
+string vat = fi.Percent(25.5m);               // 25,5 %
+
+string inPounds = NumberStyle.English.Money(1234.5m, "£");              // £1,234.50
+NumberStyle swiss = NumberStyle.English with { GroupSeparator = "’", Currency = "CHF" };
+
+var prices = new Table([new TableColumn(Len.Star()),
+    new TableColumn(Len.Auto(), HAlign.Right) { DecimalSeparator = fi.DecimalSeparator }]);
+prices.AddRow(body, "Machining", fi.Number(258));
+```
+
+- Ready styles: `Finnish`, `Swedish`, `Norwegian`, `Danish`, `Estonian`,
+  `German` and `English`. Change one with `with`, or make your own.
+- The program chooses the style. `PdfDocument.Language` changes no numbers.
+- An amount is never split at the end of a line, and halves round away from zero
+  (`Rounding`).
+- A negative number has a real minus sign (U+2212). For a font that lacks it, or
+  a program that reads the text, use `with { NegativeSign = "-" }`.
+- `Percent(25.5m)` is 25,5 %: the number is not multiplied by a hundred.
 
 ## Lists
 

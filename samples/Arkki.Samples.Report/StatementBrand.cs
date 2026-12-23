@@ -31,6 +31,9 @@ public sealed class StatementBrand
     /// </summary>
     public TemplateTheme? Theme { get; init; }
 
-    /// <summary>How amounts are written: the culture's decimal separator is also the one the amount column lines up on.</summary>
-    public System.Globalization.CultureInfo Culture { get; init; } = System.Globalization.CultureInfo.InvariantCulture;
+    /// <summary>How amounts are written: its decimal separator is also the one the amount column lines up on.</summary>
+    public NumberStyle Numbers { get; init; } = NumberStyle.English;
+
+    /// <summary>How dates are written, as a .NET format.</summary>
+    public string DateFormat { get; init; } = "MM/dd/yyyy";
 }

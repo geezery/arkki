@@ -171,8 +171,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
 - **Templates.** `DocumentTemplate` is the element tree as JSON, for layouts kept as data. It sits on
   top of the layout and adds nothing to it: binding builds the elements code would build, and from then
   on there is no template. Data enters as placeholders, repeated entries and elements present "when" a
-  value is. There are no expressions and no formats, since formatting needs a culture and Arkki has
-  none. Fonts and images are named in the template and supplied by the application, so a template can
+  value is. There are no expressions and no formats: which language's numbers to write is the program's
+  to say, with `NumberStyle` or its own code. Fonts and images are named in the template and supplied by the application, so a template can
   never reach the file system or the network. The JSON is read with `JsonDocument` and written with
   `Utf8JsonWriter` by hand: no serializer, no reflection. A tenant writes the template, so it is
   untrusted input: every value is checked as it is read, a complaint carries a JSON path, and the
@@ -195,7 +195,7 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 ```
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
-  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize   (Arkki.Pdf)
+  Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize, NumberStyle   (Arkki.Pdf)
   Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
   Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)

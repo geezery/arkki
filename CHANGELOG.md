@@ -15,6 +15,9 @@ project uses [semantic versioning](https://semver.org/).
 - Form fields as elements of the layout: `TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`,
   `ListBoxField` and `SignatureField`. They stand in columns, rows, boxes and table cells like any other element, stay
   with their `Label` at a page break, and in a tagged document the label is read with the field and describes it.
+- `NumberStyle`: numbers, money and percentages as they are written in Finnish, Swedish, Norwegian, Danish, Estonian,
+  German and English, or in a style of your own. `NumberStyle.Finnish.Money(1234.5m)` is 1 234,50 € on every machine,
+  whatever its culture settings.
 - `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
   drawn by hand, and returns the height it took.
 - `PdfCanvas.Tag(tag, draw)` and `Tag(tag, alt, draw)`: what a piece of code draws is one paragraph, heading or described

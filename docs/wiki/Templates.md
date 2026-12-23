@@ -112,7 +112,8 @@ A name is 1 to 64 letters, digits, `_`, `.` or `-`.
 
 There are three ways for data to enter a template, and no more. There are no
 expressions, no arithmetic and no formats: dates, numbers and money look
-different in every country, so the application formats them and passes texts.
+different in every country, so the application formats them and passes texts,
+for example with [`NumberStyle`](Layout#numbers-and-money).
 
 **A placeholder** `{{name}}` in any text takes the text set under that name.
 Spaces inside the braces are allowed. A name the data does not have is an

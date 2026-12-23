@@ -67,6 +67,7 @@ ShapingTests.Run();
 FontCoverageTests.Run();
 LayoutTests.Run();
 CanvasPathTests.Run();
+NumberStyleTests.Run();
 SpanAndBreakTests.Run();
 RowStyleTests.Run();
 RichTextTests.Run();

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Arkki.Pdf;
 using Arkki.Pdf.Layout;
 
@@ -36,7 +35,7 @@ internal sealed class Typeset
         new() { PdfUA1 = accessible, CompressObjects = accessible, Language = language, ThrowOnMissingGlyph = true, Info = { Title = title, Author = author, Creator = "Arkki.Samples.Showcase", CreationDate = Today } };
 
     /// <summary>A number as English text: 1,234.50.</summary>
-    public static string Number(decimal value, int decimals = 2) => value.ToString("N" + decimals, CultureInfo.InvariantCulture);
+    public static string Number(decimal value, int decimals = 2) => NumberStyle.English.Number(value, decimals);
 
     /// <summary>A number as an accountant writes it: a negative one in brackets.</summary>
     public static string Accounting(decimal value, int decimals = 0) => value < 0 ? $"({Number(-value, decimals)})" : Number(value, decimals);

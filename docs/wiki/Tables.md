@@ -116,9 +116,10 @@ amounts.AddRow(body, "Materials", "312,125");
   string[])` makes, or a `TextBlock` you pass with a single span).
 - The widest fraction among the body rows ends at the cell's right edge;
   the header and other cells keep the column's `Align`.
-- Arkki formats nothing: pass the numbers as finished text, with the
-  separator your readers expect. A total in the footer with more decimals than
-  the body rows reaches past the others' right edge.
+- Cells are text: write the numbers with a
+  [`NumberStyle`](Layout#numbers-and-money) or your own code, with the separator
+  your readers expect. A total in the footer with more decimals than the body
+  rows reaches past the others' right edge.
 - The separator is the **last** occurrence of the character. Signs, brackets,
   grouping and units need no rule of their own: `-1 234,50`, `(12,5)`,
   `12,50 €` and `1,5 %` line up, since only the widths on either side of the

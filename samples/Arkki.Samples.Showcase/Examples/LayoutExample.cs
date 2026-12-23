@@ -201,6 +201,15 @@ public static class LayoutExample
         return o.ToString();
     }
 
+    /// <summary>One amount as each language writes it, and a style of one's own.</summary>
+    public static string Numbers(decimal amount)
+    {
+        NumberStyle yen = NumberStyle.English with { Currency = "\u00A5", Rounding = MidpointRounding.ToEven, NegativeSign = "-" };
+        NumberStyle swiss = NumberStyle.German with { GroupSeparator = "\u2019", DecimalSeparator = '.', Currency = "CHF", CurrencyFirst = true };
+        NumberStyle[] styles = [NumberStyle.Finnish, NumberStyle.Swedish, NumberStyle.Norwegian, NumberStyle.Danish, NumberStyle.Estonian, NumberStyle.German, NumberStyle.English, swiss];
+        return $"{string.Join(" | ", styles.Select(s => s.Money(amount)))} | {yen.Money(amount, decimals: 0)}\n";
+    }
+
     /// <summary>Barcode contents worked out by hand: the check digit of a carton, and a Code 128 symbol as numbers.</summary>
     public static string Codes()
     {

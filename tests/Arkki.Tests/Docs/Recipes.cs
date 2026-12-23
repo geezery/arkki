@@ -26,6 +26,7 @@ internal static partial class Recipes
         LayoutDiagnose();
         RunDiagnosticsRecipes();
         FontsCoverage();
+        LayoutNumbers();
         FormsInLayout();
         FormsFieldFont();
         TemplatesTheme();
@@ -220,6 +221,28 @@ internal static partial class Recipes
         foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
         #endregion
         Check("recipe fonts-coverage: Liberation Sans has Turkish letters", missing.Count == 0 && coverage.IsComplete);
+    }
+
+    private static void LayoutNumbers()
+    {
+        var (doc, _, body) = Given();
+        #region layout-numbers
+        NumberStyle fi = NumberStyle.Finnish;
+        string total = fi.Money(1234.5m);             // 1 234,50 €
+        string quantity = fi.Number(2.500m, 0, 3);    // 2,5: from none to three decimals
+        string vat = fi.Percent(25.5m);               // 25,5 %
+
+        string inPounds = NumberStyle.English.Money(1234.5m, "£");              // £1,234.50
+        NumberStyle swiss = NumberStyle.English with { GroupSeparator = "’", Currency = "CHF" };
+
+        var prices = new Table([new TableColumn(Len.Star()),
+            new TableColumn(Len.Auto(), HAlign.Right) { DecimalSeparator = fi.DecimalSeparator }]);
+        prices.AddRow(body, "Machining", fi.Number(258));
+        #endregion
+        prices.AddRow(body, total, quantity).AddRow(body, vat, inPounds);
+        new FlowDocument { Content = prices }.RenderTo(doc);
+        Equal("recipe layout-numbers", "CHF 1’234.50", swiss.Money(1234.5m).Replace('\u00A0', ' '));
+        Check("recipe layout-numbers: what its comments say", PdfReader.Open(doc.ToArray()).ExtractText(0).Replace('\u00A0', ' ') is var text && text.Contains("1 234,50 €") && text.Contains("25,5 %") && text.Contains("£1,234.50"));
     }
 
     private static void FormsInLayout()

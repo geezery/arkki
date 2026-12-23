@@ -35,11 +35,11 @@ public static class StatementRenderer
         return doc;
     }
 
-    /// <summary>The data the template reads. Arkki formats nothing: every amount and date is written here.</summary>
+    /// <summary>The data the template reads. A template formats nothing: every amount and date is written here.</summary>
     private static TemplateData Data(Statement s, StatementBrand brand)
     {
-        string Money(decimal value) => value.ToString("#,##0.00", brand.Culture);
-        string Date(DateOnly d) => d.ToString("d", brand.Culture);
+        string Money(decimal value) => brand.Numbers.Number(value);
+        string Date(DateOnly d) => d.ToString(brand.DateFormat, CultureInfo.InvariantCulture);
         decimal running = 0;
         var accounts = new List<TemplateData>();
         foreach (StatementAccount account in s.Accounts)
@@ -57,7 +57,7 @@ public static class StatementRenderer
             .Set("company", brand.Company).Set("companyAddress", brand.Address)
             .Set("number", s.Number).Set("customer", s.Customer).Set("street", s.Street).Set("city", s.City)
             .Set("customerNumber", s.CustomerNumber).Set("period", s.Period)
-            .Set("separator", brand.Culture.NumberFormat.NumberDecimalSeparator)
+            .Set("separator", brand.Numbers.DecimalSeparator.ToString())
             .Set("running", Money(0))
             .Set("total", Money(s.Accounts.Sum(a => a.Balance)))
             .Set("accounts", accounts);

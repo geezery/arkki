@@ -32,9 +32,8 @@ internal static partial class Recipes
         public decimal Amount => Quantity * Price;
     }
 
-    private static string Money(decimal value) => value.ToString("#,##0.00", Fi);
+    private static string Money(decimal value) => NumberStyle.Finnish.Number(value);
 
-    private static readonly NumberFormatInfo Fi = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "\u00A0" };
 
     private static void CookInvoice()
     {
@@ -58,7 +57,7 @@ internal static partial class Recipes
             .SetHeader(bold, "Code", "Item", "Qty", "Amount");
         foreach (Line l in lines)
             table.AddRow(body, l.Code, l.Item,
-                l.Quantity.ToString(CultureInfo.InvariantCulture), Money(l.Amount));
+                NumberStyle.Finnish.Number(l.Quantity, 0, 3), Money(l.Amount));
         string Total(int rows) => Money(lines.Take(rows).Sum(l => l.Amount));
         table.Footer = part => part.IsLast
             ? [new TextBlock("Total", bold).SpanColumns(3), new TextBlock(Total(part.RowsThrough), bold)]
