@@ -568,6 +568,22 @@ A node of the document tree. Elements are plain data: they can be built in code,
 
 ### Methods
 
+#### `DrawOn`
+
+```csharp
+double DrawOn(PdfCanvas canvas, double x, double y, double width, double? height = null)
+```
+
+Draws the element at one place on a page, with its top left corner at (`x`, `y`) in points, and returns the height it took: a table in a corner of a drawing, a paragraph on a label. A flow of pages is a [`FlowDocument`](#flowdocument-class); this draws all of the element or nothing.
+
+- `canvas`: The canvas to draw on.
+- `x`: Points from the left edge of the page.
+- `y`: Points from the top edge of the page.
+- `width`: The width the element is laid out in, in points.
+- `height`: The most height it may take, in points; what is left of the page below `y` when null.
+
+**Throws** `InvalidOperationException`: The element does not fit; nothing is drawn.
+
 #### `Layout`
 
 ```csharp

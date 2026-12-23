@@ -630,6 +630,18 @@ var signatureLine = new Custom(40, (canvas, x, y, width) =>
     canvas.Line(x, y + 30, x + width / 2, y + 30));
 ```
 
+The other way round, `DrawOn` draws one element at a place on a page you draw by
+hand: a table in the corner of a drawing, a paragraph on a label. It returns the
+height the element took, so the next one can go below it. An element that does
+not fit in the width and height given throws `InvalidOperationException` and
+nothing is drawn:
+
+```csharp
+double used = partsList.DrawOn(page.Canvas, x: 40, y: 500, width: 300);
+var note = new TextBlock("Weights without packing.", small);
+note.DrawOn(page.Canvas, 40, 506 + used, 300, height: 40);
+```
+
 ## How fast is it
 
 A 50 000-row table lays out to 1 021 pages in about 1.2 s and 1.5 MB on a

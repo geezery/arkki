@@ -11,6 +11,30 @@ public abstract class Element
     public abstract LayoutResult Layout(double width, double height);
 
     /// <summary>
+    /// Draws the element at one place on a page, with its top left corner at (<paramref name="x"/>, <paramref name="y"/>)
+    /// in points, and returns the height it took: a table in a corner of a drawing, a paragraph on a label. A flow of
+    /// pages is a <see cref="FlowDocument"/>; this draws all of the element or nothing.
+    /// </summary>
+    /// <param name="canvas">The canvas to draw on.</param>
+    /// <param name="x">Points from the left edge of the page.</param>
+    /// <param name="y">Points from the top edge of the page.</param>
+    /// <param name="width">The width the element is laid out in, in points.</param>
+    /// <param name="height">The most height it may take, in points; what is left of the page below <paramref name="y"/> when null.</param>
+    /// <exception cref="InvalidOperationException">The element does not fit; nothing is drawn.</exception>
+    public double DrawOn(PdfCanvas canvas, double x, double y, double width, double? height = null)
+    {
+        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        double room = height ?? canvas.Page.Height - y;
+        LayoutResult result = Layout(width, room, double.PositiveInfinity);
+        if (result.Status != LayoutStatus.Full || result.Fragment is not { } fragment)
+            throw new InvalidOperationException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{GetType().Name} does not fit in {width:0.#} x {room:0.#} pt. Give it more height or width, or let a FlowDocument divide it over pages."));
+        fragment.Draw(canvas, x, y);
+        return fragment.Height;
+    }
+
+    /// <summary>
     /// Lays the element out knowing <paramref name="page"/>, the height it would get at the top of an empty
     /// page. What is taller than that can never stay whole, so a container that knows it gives up, as a last
     /// resort, what it was asked to keep together. Positive infinity means the page is not known, and then
