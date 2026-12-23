@@ -8,12 +8,14 @@ namespace Arkki.Pdf;
 /// </summary>
 public sealed class PdfFontUsage
 {
-    internal PdfFontUsage(PdfFont font)
+    internal PdfFontUsage(PdfFont font, bool subsetCff)
     {
         Font = font;
         Characters = font.DrawnCharacters;
         GlyphCount = font.GlyphCount;
         MissingCharacters = font.MissingDrawn;
+        // Asked of the writer's own method: a CFF font may be subset unasked, or be embedded whole although asked.
+        IsSubset = !font.Face.IsCff || font.CffProgram(subsetCff) is not null;
     }
 
     /// <summary>The font, as added with <see cref="PdfDocument.AddFont(Fonts.TrueTypeFont)"/>.</summary>
@@ -29,10 +31,11 @@ public sealed class PdfFontUsage
     public int GlyphCount { get; }
 
     /// <summary>
-    /// True for a font with TrueType outlines, of which only the drawn glyphs are embedded. False for every font with CFF
-    /// outlines, also when <see cref="PdfDocument.SubsetCffFonts"/> or PDF/A makes it a subset.
+    /// True when only the drawn glyphs are embedded, false when the whole font is. A font with TrueType outlines is always
+    /// a subset. One with CFF outlines is when <see cref="PdfDocument.SubsetCffFonts"/> or PDF/A asks for it, as the
+    /// document was set when this report was made, and when its character ids are not its glyph numbers.
     /// </summary>
-    public bool IsSubset => !Font.Face.IsCff;
+    public bool IsSubset { get; }
 
     /// <summary>
     /// The characters drawn with this font that it has no glyph for, in code point order. They show as the font's empty
