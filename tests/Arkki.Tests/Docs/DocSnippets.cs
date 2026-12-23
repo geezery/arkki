@@ -69,16 +69,27 @@ internal static partial class DocSnippets
     [GeneratedRegex(@"\[\[(?:[^\]|]*\|)?(?<page>[^\]|]+)\]\]")]
     private static partial Regex WikiLinkPattern();
 
-    /// <summary>Every wiki link ([[Page Name]] or [[Text|Page-Name]]) leads to a page that exists.</summary>
+    [GeneratedRegex(@"\]\((?<page>[A-Za-z0-9_-]+)(?:#[^)]*)?\)")]
+    private static partial Regex PageLinkPattern();
+
+    /// <summary>
+    /// Every link to a page ([[Page Name]], [[Text|Page-Name]] or [Text](Page-Name)) leads to one that exists, and no
+    /// table row holds the form with a bar: GitHub ends the cell at the bar and shows the brackets as text.
+    /// </summary>
     private static void Links()
     {
         var pages = new HashSet<string>(Directory.GetFiles(WikiDir, "*.md").Select(Path.GetFileNameWithoutExtension)!, StringComparer.OrdinalIgnoreCase);
         foreach (string file in Directory.GetFiles(WikiDir, "*.md").Order(StringComparer.Ordinal))
-            foreach (Match m in WikiLinkPattern().Matches(File.ReadAllText(file)))
+        {
+            string text = File.ReadAllText(file);
+            string? broken = text.Split('\n').FirstOrDefault(l => l.StartsWith('|') && WikiLinkPattern().Matches(l).Any(m => m.Value.Contains('|')));
+            Assert.Check($"{Path.GetFileName(file)}: no table row has a [[text|page]] link", broken is null, broken);
+            foreach (Match m in WikiLinkPattern().Matches(text).Concat(PageLinkPattern().Matches(text)))
             {
                 string target = m.Groups["page"].Value.Trim().Replace(' ', '-');
                 Assert.Check($"{Path.GetFileName(file)}: the link {m.Value} leads to a page", pages.Contains(target));
             }
+        }
     }
 
     /// <summary>Copies every region into the pages that show it.</summary>

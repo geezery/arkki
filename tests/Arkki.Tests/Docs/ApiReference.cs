@@ -43,7 +43,8 @@ internal static partial class ApiReference
             Type[] types = [.. group.OrderBy(t => TypeName(t), StringComparer.Ordinal)];
             pages[page + ".md"] = NamespacePage(group.Key, types, docs);
             string package = types[0].Assembly.GetName().Name!;
-            index.Append($"| [[{group.Key}|{page}]] | `{package}` | {types.Length} | {NamespaceBlurb(group.Key)} |\n");
+            // Not [[text|page]]: in a table its bar ends the cell.
+            index.Append($"| [{group.Key}]({page}) | `{package}` | {types.Length} | {NamespaceBlurb(group.Key)} |\n");
         }
         pages["API-Reference.md"] = index.ToString();
         return pages;
