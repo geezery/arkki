@@ -85,6 +85,7 @@ Both require .NET 10.
 ## Elsewhere
 
 - [Homepage](https://geezery.github.io/arkki/)
+- [Gallery](https://geezery.github.io/arkki/gallery.html): finished documents with their pictures and code
 - [Source and README](https://github.com/geezery/arkki)
 - [Arkki.Pdf on NuGet](https://www.nuget.org/packages/Arkki.Pdf)
 - [Changelog](https://github.com/geezery/arkki/blob/main/CHANGELOG.md)

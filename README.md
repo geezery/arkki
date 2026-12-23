@@ -616,13 +616,17 @@ Python with `pypdf`, `pyHanko` and `zxing-cpp` are installed, every generated fi
 every barcode is read back (CI installs them on Linux and fails if an external check is skipped). `ARKKI_FUZZ_ITERATIONS` and `ARKKI_FUZZ_SEED`
 widen the fuzz run.
 
-The `samples` folder shows a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
+[The gallery](https://geezery.github.io/arkki/gallery.html) shows some forty documents with their pictures, features
+and code: invoices of six countries, reports, forms, tickets, labels, signed agreements and documents that are only
+JSON. They are in [`docs/showcase`](https://github.com/geezery/arkki/tree/main/docs/showcase), made by `samples/Arkki.Samples.Showcase`.
+
+The `samples` folder also has a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode
 and its payment QR code, the same invoice as a Factur-X hybrid with its XML inside, and an account statement of
 several pages from one JSON template in two companies' themes; they are examples to copy, not part of the
 library.
 
 ## License
 
-MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The Liberation Sans fonts under `samples/fonts` are licensed separately
+MPL-2.0, see [`LICENSE`](https://github.com/geezery/arkki/blob/main/LICENSE). The fonts under `samples/fonts` are licensed separately
 under the SIL Open Font License 1.1, and [`THIRD-PARTY-NOTICES.md`](https://github.com/geezery/arkki/blob/main/THIRD-PARTY-NOTICES.md)
 names the two pieces of data in the package that others made. See [`CHANGELOG.md`](https://github.com/geezery/arkki/blob/main/CHANGELOG.md) for what changed.

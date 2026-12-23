@@ -16,8 +16,9 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 | `src/Arkki.Pdf.Signing/` | PAdES signing and verification; depends on `System.Security.Cryptography.Pkcs` only. |
 | `tests/Arkki.Tests/` | A console test program (no test framework): `Program.cs` calls each suite's `Run()`; `Assert.cs` has `Check`, `Equal`, `Throws`; `External.cs` asks qpdf, poppler, pypdf, pyHanko and zxing-cpp (which reads the barcodes back) when they are installed. Suites mirror the source folders. |
 | `tests/Arkki.Tests/Data/Pdf/` | Files from other producers, described in that folder's README. |
-| `samples/` | A Finnish Finvoice invoice with a credit transfer form, bank barcode and payment QR code, and the same invoice as a Factur-X hybrid (`Arkki.Samples.FacturX`): examples, not part of the library. |
-| `site/`, `docs/assets/` | Homepage (one static HTML file, self-hosted fonts) and the logo, icon and banner; deployed by `.github/workflows/pages.yml`. |
+| `samples/` | A Finnish Finvoice invoice with a credit transfer form, bank barcode and payment QR code, and the same invoice as a Factur-X hybrid (`Arkki.Samples.FacturX`); `Arkki.Samples.Showcase`, some forty documents that between them use every public member (a test compares). Examples, not part of the library. |
+| `docs/showcase/`, `site/gallery.html` | The documents of the showcase with their pictures, and the gallery. Written by `dotnet run --project tests/Arkki.Tests -- --update-showcase`, never by hand; a test compares them with the code. |
+| `site/`, `docs/assets/` | Homepage and gallery (static HTML, self-hosted fonts) and the logo, icon and banner; deployed by `.github/workflows/pages.yml`. |
 | `docs/wiki/` | GitHub wiki pages, synced by `.github/workflows/wiki.yml`. |
 | `.github/workflows/` | `ci.yml` (build, test and pack on Linux, Windows and macOS), `release.yml` (on a `v*` tag), `pages.yml`, `wiki.yml`. |
 

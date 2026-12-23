@@ -220,6 +220,9 @@ samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Sample
   Invoices/      FinvoiceRenderer, InvoiceTheme, InvoiceTexts + invoice-texts-fi.json
 samples/Arkki.Samples.FacturX/    not part of the library          (Arkki.Samples.FacturX)
                  HybridInvoice (the PDF side), CrossIndustryInvoiceWriter (the XML)
+samples/Arkki.Samples.Showcase/   not part of the library          (Arkki.Samples.Showcase)
+                 ShowcaseCatalog: every document with its features; Documents/ in code, Templates/ in JSON,
+                 Examples/ whose result is text; built into docs/showcase and site/gallery.html
 tests/Arkki.Tests/  one file per feature; sample tests under Samples/
   Docs/          the API reference generator, the wiki's compiled recipes and the checks that keep the wiki true
 ```
@@ -274,8 +277,8 @@ Open points, to be checked against a printed original:
 - `PrintScaling /None` is set so viewers print at actual size; printing with "fit to page"
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
-- The Factur-X sample's XML has not been validated against the Factur-X schema and business rules;
-  veraPDF checks the PDF/A side in CI.
+- In CI, Mustang checks the XML of the Factur-X samples and the Peppol messages of the showcase against the schemas and
+  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA.
 
 ## Roadmap
 

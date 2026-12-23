@@ -12,8 +12,15 @@ project uses [semantic versioning](https://semver.org/).
   40 rows is then 19 kB and not 46, and one of 5 000 rows 0.6 MB and not 3.9. Works with PDF/A, PDF/UA, encryption,
   forms and signatures. False by default: a document that does not ask for it is written byte for byte as before.
 
+- `Element.DrawOn(canvas, x, y, width, height)`: draws one element, such as a table or a paragraph, at a place on a page
+  drawn by hand, and returns the height it took.
+- [A gallery](https://geezery.github.io/arkki/gallery.html) of some forty documents, with the code and the templates that
+  make them (`samples/Arkki.Samples.Showcase`, `docs/showcase`). A test holds that every public member is used in a sample.
+
 ### Fixed
 
+- A long line in a multiline text field was drawn on one line and cut off at the edge of the field when Arkki made its
+  appearance. It now wraps, as it does in a viewer.
 - `PdfFontUsage.IsSubset` was false for every font with CFF outlines. It now says what the file holds: true when
   `PdfDocument.SubsetCffFonts` or PDF/A makes the font a subset, and for a font that is always embedded as one because
   its character ids are not its glyph numbers.
