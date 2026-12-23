@@ -10,7 +10,7 @@
     <Version>1.3.0</Version>
     <!-- The last release on nuget.org. Packing compares the public API with it and fails when a member
          has gone or changed (the two libraries set EnablePackageValidation). RELEASING.md says when to move it. -->
-    <PackageValidationBaselineVersion>1.2.2</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.3.0</PackageValidationBaselineVersion>
     <Authors>Arkki contributors</Authors>
     <Copyright>Arkki contributors</Copyright>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
