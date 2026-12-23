@@ -24,6 +24,9 @@ public static class PdfSignatureVerifier
     /// <summary>Verifies with the file's own data only; nothing is fetched.</summary>
     /// <param name="pdf">The signed file.</param>
     /// <param name="trustedRoots">Root certificates to build chains to; null skips the chain check.</param>
+    /// <returns>One result for each signature and document timestamp; empty when the file has none.</returns>
+    /// <exception cref="InvalidDataException">The data is not a PDF file, or is damaged beyond repair.</exception>
+    /// <exception cref="PdfPasswordException">The file is encrypted and the password does not open it.</exception>
     public static IReadOnlyList<PdfSignatureInfo> Verify(byte[] pdf, X509Certificate2Collection? trustedRoots = null) =>
         // Without a revocation client nothing is awaited: the task is already complete.
         VerifyAsync(pdf, new PdfVerificationOptions { TrustedRoots = trustedRoots }).GetAwaiter().GetResult();

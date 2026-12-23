@@ -8,6 +8,7 @@ public sealed class BarcodeMatrix
 {
     private readonly bool[] _dark;
 
+    /// <summary>A grid of light modules, for a symbology of your own to darken.</summary>
     /// <param name="columns">Width in modules.</param>
     /// <param name="rows">Height in modules.</param>
     /// <param name="quietZone">Light modules the symbology needs around the symbol for scanners.</param>

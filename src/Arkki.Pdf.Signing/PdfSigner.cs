@@ -29,6 +29,7 @@ public static partial class PdfSigner
     /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
     /// <exception cref="InvalidOperationException">
     /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+    /// Or <see cref="PdfSignatureOptions.Timestamp"/> is set.
     /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
     /// <exception cref="InvalidDataException">

@@ -125,7 +125,7 @@ public sealed partial class PdfCanvas
         _b.Ascii(" Tj ET\n");
     }
 
-    /// <summary>Draws text aligned so that it ends at <paramref name="xRight"/>.</summary>
+    /// <summary>Draws text aligned so that it ends at <paramref name="xRight"/>, with its baseline at <paramref name="y"/>.</summary>
     public void TextRight(PdfFont font, double size, double xRight, double y, ReadOnlySpan<char> text) =>
         Text(font, size, xRight - font.Width(text, size), y, text);
 

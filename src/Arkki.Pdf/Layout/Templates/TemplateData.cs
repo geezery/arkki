@@ -7,7 +7,9 @@ namespace Arkki.Pdf.Layout;
 /// <code>
 /// var data = new TemplateData()
 ///     .Set("number", "1187")
-///     .Set("lines", order.Lines.Select(l => new TemplateData().Set("name", l.Name).Set("total", l.Total.ToString("N2", fi))));
+///     .Set("lines", order.Lines.Select(l => new TemplateData()
+///         .Set("name", l.Name)
+///         .Set("total", l.Total.ToString("N2", fi))));
 /// </code>
 /// Inside a repeated row a name is looked up in the row's item first and then in the data around it, so a
 /// row can also show a value of the whole document.

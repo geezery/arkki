@@ -1,5 +1,29 @@
 # Fonts, images and barcodes
 
+What a page is made of besides text and lines: the fonts it is written in, pictures,
+pages of other PDFs, and barcodes.
+
+<!-- contents: full -->
+- [Fonts](#fonts)
+  - [Subsets of .otf fonts](#subsets-of-otf-fonts)
+  - [Families: bold and italic](#families-bold-and-italic)
+  - [Fallback families](#fallback-families)
+  - [A character no font has](#a-character-no-font-has)
+  - [Kerning and ligatures](#kerning-and-ligatures)
+  - [Scripts](#scripts)
+- [Images](#images)
+  - [Fitting a picture into a frame](#fitting-a-picture-into-a-frame)
+  - [A frame that keeps its shape](#a-frame-that-keeps-its-shape)
+  - [Large pictures, and photos on their side](#large-pictures-and-photos-on-their-side)
+  - [Pictures for a screen reader](#pictures-for-a-screen-reader)
+- [A PDF page as a graphic](#a-pdf-page-as-a-graphic)
+- [Barcodes](#barcodes)
+  - [Data Matrix](#data-matrix)
+  - [PDF417](#pdf417)
+  - [ITF-14](#itf-14)
+  - [Another symbology](#another-symbology)
+- [Size](#size)
+
 ## Fonts
 
 Fonts are loaded from bytes you pass in; Arkki never looks for system fonts.
@@ -39,7 +63,8 @@ doc.AddPage().Canvas.Text(font, 12, 40, 60, "Order 1187");
   viewers would draw wrong characters from it.
 - A font whose outlines cannot be read, or that makes accented letters in an
   old way, is embedded whole. In PDF/A saving then throws.
-- Variable fonts (CFF2) are not supported.
+- Variable fonts with CFF2 outlines and font collections (.ttc) are not
+  supported.
 
 ### Families: bold and italic
 
@@ -143,7 +168,10 @@ fractions off each side of the picture first:
 var portrait = new ImageBox(photo, Unit.Mm(30), Unit.Mm(40)) { Fit = ImageFit.Cover };
 
 // A product shot without its white margins: a tenth off each side, then fitted whole.
-var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center) { Crop = new ImageCrop(0.1, 0.1, 0.1, 0.1) };
+var product = new ImageBox(photo, Unit.Mm(60), Unit.Mm(60), HAlign.Center)
+{
+    Crop = new ImageCrop(0.1, 0.1, 0.1, 0.1),
+};
 ```
 
 - The crop fractions apply to the picture as it is shown, after a JPEG's
@@ -196,6 +224,8 @@ sides cut away are never seen, not even in the room beside a contained picture.
   or a table's.
 - In a template: `"aspectRatio": 0.75, "anchor": ["center", "top"]`.
 
+### Large pictures, and photos on their side
+
 A PNG that is larger than it prints can be shrunk as it is loaded. Pick the
 limits from the printed size: a 60 mm wide logo needs about 710 pixels at
 300 dpi.
@@ -210,6 +240,11 @@ A photo from a phone or a camera is often stored on its side, with a note in
 its EXIF data on how to turn it. Arkki draws such a JPEG upright, the way
 viewers show it, and `Width` and `Height` report the picture as shown.
 
+### Pictures for a screen reader
+
+In a tagged document give an `ImageBox` or a `BarcodeBox` an `Alt` text, or mark
+it `Decorative`; see [[Accessibility]].
+
 ## A PDF page as a graphic
 
 A letterhead kept as a PDF, or a logo that exists only as vector art, goes in
@@ -218,15 +253,16 @@ vector, so it stays sharp at any size. This is how vector art gets into a
 document; export an SVG to PDF with the drawing program first.
 
 ```csharp
-PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));            // the first page
-PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("brand.pdf"), pageIndex: 2);         // another page
+PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));  // the first page
+PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("brand.pdf"), pageIndex: 2);
 PdfGraphic secret = PdfGraphic.Load(File.ReadAllBytes("locked.pdf"), 0, password: "open");
 Console.WriteLine($"{logo.Width} × {logo.Height} points");
 
 // On the canvas, into a rectangle:
 var doc = new PdfDocument();
 PdfPage page = doc.AddPage();
-page.Canvas.Graphic(logo, Unit.Mm(20), Unit.Mm(20), Unit.Mm(40), Unit.Mm(40) * logo.Height / logo.Width);
+page.Canvas.Graphic(logo, Unit.Mm(20), Unit.Mm(20),
+    Unit.Mm(40), Unit.Mm(40) * logo.Height / logo.Width);
 
 // In the flow, scaled to fit a box, like an image:
 var inFlow = new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20));
@@ -234,7 +270,8 @@ var inFlow = new ImageBox(logo, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20));
 // Under every page of a flow document:
 var flow = new FlowDocument
 {
-    PageBackground = (canvas, context) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    PageBackground = (canvas, context) =>
+        canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
     Content = inFlow,
 };
 ```
@@ -246,7 +283,7 @@ var flow = new FlowDocument
   fonts and images once, however many pages draw it.
 - The page's links, form fields and other annotations are not part of the
   picture.
-- PDF/A refuses a page graphic, as it refuses imported pages: Arkki
+- PDF/A and PDF/UA-1 refuse a page graphic, as they refuse imported pages: Arkki
   cannot vouch for what another file's page holds.
 - `Canvas.Graphic` fills the rectangle you give; keep the proportions of
   `Width` and `Height` unless you mean to stretch it.
@@ -269,8 +306,10 @@ var doc = new PdfDocument();
 PdfPage page = doc.AddPage();
 
 page.Canvas.Barcode(new Code128().Encode("A-1187"), x: 50, y: 50, width: 150, height: 36);
-page.Canvas.Barcode(new Ean13().Encode(Ean13.WithCheckDigit("640123456789")), x: 50, y: 110, width: 110, height: 60);
-page.Canvas.Barcode(new QrCode(QrErrorCorrection.M).Encode("https://example.com"), x: 50, y: 190, width: 80, height: 80);
+page.Canvas.Barcode(new Ean13().Encode(Ean13.WithCheckDigit("640123456789")),
+    x: 50, y: 110, width: 110, height: 60);
+page.Canvas.Barcode(new QrCode(QrErrorCorrection.M).Encode("https://example.com"),
+    x: 50, y: 190, width: 80, height: 80);
 
 // In the flow:
 var inFlow = new BarcodeBox(new QrCode(), "https://example.com", width: 80, height: 80, HAlign.Center);
@@ -290,10 +329,11 @@ characters. The text is stored as ISO 8859-1; a character outside it, such as
 With `Gs1 = true` the text is a GS1 element string as it is written for people,
 each application identifier in parentheses. The parentheses are not encoded:
 the symbol starts with FNC1, and an element whose length its identifier does
-not fix ends with FNC1, so a scanner reports GS1 data.
+not fix ends with FNC1 unless it is the last, so a scanner reports GS1 data.
 
 ```csharp
-var pack = new BarcodeBox(new DataMatrix { Gs1 = true }, "(01)09506000134352(17)271231(10)A1B2", width: 60, height: 60);
+var pack = new BarcodeBox(new DataMatrix { Gs1 = true },
+    "(01)09506000134352(17)271231(10)A1B2", width: 60, height: 60);
 var part = new BarcodeBox(new DataMatrix(), "P/N 4471-B  S/N 000318", width: 50, height: 50);
 ```
 
@@ -316,7 +356,9 @@ unless you set them:
 var carrier = new Pdf417 { Columns = 8 };
 BarcodeMatrix symbol = carrier.Encode("Arkki Oy;Satamakatu 1;00160;Helsinki;FI;12,5 kg");
 double module = 0.9;   // points: the width of the narrowest bar
-var label = new BarcodeBox(symbol, (symbol.Columns + 2 * symbol.QuietZone) * module, (symbol.Rows + 2 * symbol.QuietZone) * module);
+var label = new BarcodeBox(symbol,
+    (symbol.Columns + 2 * symbol.QuietZone) * module,
+    (symbol.Rows + 2 * symbol.QuietZone) * module);
 ```
 
 Each row of the symbol is three modules high in the matrix, the least a scanner

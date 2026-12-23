@@ -27,6 +27,7 @@ public sealed partial class PdfCanvas
     }
 
     /// <summary>Adds a straight line from the current point to (x, y).</summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void LineTo(double x, double y)
     {
         F(x); F(y);
@@ -42,6 +43,7 @@ public sealed partial class PdfCanvas
     /// Adds a cubic Bezier curve from the current point to (x, y). The curve leaves towards the first control point
     /// (x1, y1) and arrives from the second (x2, y2).
     /// </summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void CurveTo(double x1, double y1, double x2, double y2, double x, double y)
     {
         F(x1); F(y1); F(x2); F(y2); F(x); F(y);
@@ -54,6 +56,7 @@ public sealed partial class PdfCanvas
     }
 
     /// <summary>Closes the current part of the path with a straight line back to where it started.</summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void ClosePath()
     {
         NeedPoint();
@@ -61,12 +64,15 @@ public sealed partial class PdfCanvas
     }
 
     /// <summary>Fills the path in the fill colour. Open parts are closed first. The path is then used up.</summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void Fill() => Paint("f\n");
 
     /// <summary>Draws the outline of the path in the stroke colour, line width and stroke style. The path is then used up.</summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void Stroke() => Paint("S\n");
 
     /// <summary>Fills the path and then draws its outline on top. The path is then used up.</summary>
+    /// <exception cref="InvalidOperationException">The path has no starting point: <see cref="MoveTo"/> was not called.</exception>
     public void FillAndStroke() => Paint("B\n");
 
     private void NeedPoint()

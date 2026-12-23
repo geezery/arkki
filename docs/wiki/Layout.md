@@ -4,7 +4,21 @@ You describe a document as a tree of elements, and `FlowDocument` lays the tree
 out over as many pages as it needs. Sizes are in points (1/72 inch);
 `Unit.Mm(20)` and `Len.Mm(20)` convert from millimetres.
 
-The snippets on this page use a `body` style made as in [[Getting Started]].
+<!-- contents -->
+**On this page:** [The page: FlowDocument](#the-page-flowdocument) ·
+[Paper sizes](#paper-sizes) ·
+[Text](#text) ·
+[Lists](#lists) ·
+[Tables](#tables) ·
+[Rows, columns and boxes](#rows-columns-and-boxes) ·
+[Keeping things together, and breaking pages](#keeping-things-together-and-breaking-pages) ·
+[Images and barcodes in the flow](#images-and-barcodes-in-the-flow) ·
+[When you need exact positions: the canvas](#when-you-need-exact-positions-the-canvas) ·
+[How fast is it](#how-fast-is-it)
+
+The snippets on this page use a `doc` and a `body` style made as in
+[[Getting Started]]; `bold` is `body with { Bold = true }`, and `page` is a page
+of the document.
 
 ## The page: FlowDocument
 
@@ -21,8 +35,22 @@ new FlowDocument
 ```
 
 The header and footer are functions of the page, so they can show the page
-number and the page count, or differ on the first page (`page.IsFirst`) and the
-last (`page.IsLast`). Return `null` for a page that has none.
+number and the page count, or differ on the first page (`page.IsFirst`). Return
+`null` for a page that has none. Their text may depend on the page count or on
+`page.IsLast`, but their height may not: room is set aside before the number of
+pages is known, so a footer returned only on the last page would be drawn over
+the content. For something on the last page only, end `Content` with it, or use
+`LastPageReserve` and `LastPageOverlay`:
+
+```csharp
+var invoice = new FlowDocument
+{
+    Content = new TextBlock("Hello", body),
+    LastPageReserve = Unit.Mm(95),       // kept free at the bottom of the last page
+    LastPageOverlay = (canvas, page) =>  // draws there, such as a payment slip
+        canvas.Text(body.Font, 10, Unit.Mm(20), PageSize.A4.Height - Unit.Mm(80), "Payment slip"),
+};
+```
 
 `HeaderGap` (4 mm by default) is the space below the header. `FooterGap` is the
 space above the footer; leave it unset and it is the same as `HeaderGap`:
@@ -64,7 +92,8 @@ PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));
 var onLetterhead = new FlowDocument
 {
     Margins = Margins.Mm(45, 20, 25, 20),
-    PageBackground = (canvas, page) => canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
+    PageBackground = (canvas, page) =>
+        canvas.Graphic(letterhead, 0, 0, PageSize.A4.Width, PageSize.A4.Height),
     Content = new TextBlock("Dear customer", body),
 };
 ```
@@ -76,7 +105,8 @@ renders them into one document: each keeps its own page size, margins, header
 and footer, and the page number and the page count run over all of them.
 
 ```csharp
-Element Numbered(PageContext page) => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body, HAlign.Right);
+Element Numbered(PageContext page) =>
+    new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body, HAlign.Right);
 var report = new FlowDocument { Footer = Numbered, Content = new TextBlock("Report", body) };
 var appendix = new FlowDocument
 {
@@ -106,6 +136,8 @@ double used = size.LastPageUsed;        // height of the content on the last pag
 
 `LastPageFree` is what is left between the content and the footer, after
 `LastPageReserve`. Use it to choose a layout before rendering, or in a test.
+`flow.Diagnose()` also says why each page ended and what is too wide; see
+[[Diagnostics]].
 
 ## Paper sizes
 
@@ -130,12 +162,15 @@ A `TextBlock` is one or more paragraphs in one style, or in several:
 ```csharp
 var plain = new TextBlock("Delivered within two weeks of the order.", body);
 var centred = new TextBlock("Order confirmation", body with { Size = 18, Bold = true }, HAlign.Center);
-var justified = new TextBlock("Long terms of delivery that wrap and are justified …", body, HAlign.Justify);
+var justified = new TextBlock(
+    "Long terms of delivery that wrap and are justified …", body, HAlign.Justify);
 var mixed = new TextBlock([new("Due ", body), new("7.12.2026", body with { Bold = true })]);
 var red = new TextBlock("Overdue", body with { Ink = Color.FromHex("#c0392b") });
 ```
 
 - Text is set left, right, centred or justified (`HAlign`).
+- A `TextStyle` is 9 points unless you give a size, and its lines are 1.25 times
+  the size apart; `body with { LineHeight = 1.4 }` opens them up.
 - A soft hyphen (U+00AD) in the text and a compound word's own hyphen are break
   points.
 - Arkki ships no hyphenation dictionaries. Plug in your language's rules with
@@ -198,7 +233,8 @@ var footer = new TextBlock([
 ```
 
 Links are allowed in PDF/A documents too. In a tagged document a link says its
-text, or its `LinkDescription`; see [[Accessibility]].
+text, or its `LinkDescription`. `HeadingLevel` and `Language` on a `TextBlock`
+tell a screen reader what the text is; see [[Accessibility]].
 
 ### Tab stops and leaders
 
@@ -208,7 +244,8 @@ at the stop; with a right-aligned one it ends there. A leader is text repeated
 across the gap. A table of contents line:
 
 ```csharp
-TabStop[] stops = [new TabStop(double.MaxValue, TabAlign.Right, ".")];   // past the right edge = at the edge
+// A stop past the right edge sits at the edge.
+TabStop[] stops = [new TabStop(double.MaxValue, TabAlign.Right, ".")];
 var contents = new Column(
     new TextBlock("1 Terms of delivery\t3", body) { TabStops = stops },
     new TextBlock("2 Prices and payment\t12", body) { TabStops = stops });
@@ -263,7 +300,8 @@ A paragraph makes one space of a run of spaces. A card terminal's receipt, or
 any text laid out in columns with spaces, needs them all:
 
 ```csharp
-var slip = new TextBlock("OSTO          125,50 EUR", mono) { KeepSpaces = true };   // mono: a style in a fixed-pitch font
+// mono: a style in a fixed-pitch font
+var slip = new TextBlock("OSTO          125,50 EUR", mono) { KeepSpaces = true };
 ```
 
 - Every space takes its width, also at the start of a line. Use a fixed-pitch
@@ -290,6 +328,9 @@ var nested = new ListBlock(body, ListMarker.Bullet)
 ```
 
 The markers are `Bullet`, `Dash`, `Number`, `LowerLetter` and `None`.
+`new ListBlock(body, ListMarker.Number, indent: 20) { Start = 4, Spacing = 3 }`
+numbers from 4 with 3 points between the items; the indent is 14 points unless
+you give one. `Align` aligns the items added as text.
 
 ## Tables
 
@@ -339,13 +380,16 @@ leave the cell's columns out. Rows joined this way stay on one page, and a
 rule between them stops at the cell:
 
 ```csharp
-var grid = new Table([new TableColumn(Len.Mm(30)), new TableColumn(Len.Star()), new TableColumn(Len.Mm(30))])
+var grid = new Table([
+    new TableColumn(Len.Mm(30)), new TableColumn(Len.Star()), new TableColumn(Len.Mm(30))])
 {
     RowRule = Color.Gray(0.7),
     VerticalAlign = VAlign.Middle,       // Top is the default; Bottom is the third
 };
-grid.AddRow(new TextBlock("Payee", body).SpanRows(2), new TextBlock("Konepaja Oy", body), new TextBlock("1187", body));
-grid.AddRow(new TextBlock("Teollisuustie 1", body), new TextBlock("", body));      // two cells: the first column is covered
+grid.AddRow(new TextBlock("Payee", body).SpanRows(2),
+    new TextBlock("Konepaja Oy", body), new TextBlock("1187", body));
+// Two cells: the first column is covered.
+grid.AddRow(new TextBlock("Teollisuustie 1", body), new TextBlock("", body));
 grid.AddRow(new RowStyle { VerticalAlign = VAlign.Bottom },
     new TextBlock("Note", body), new TextBlock("One\nTwo", body).SpanColumns(2));
 ```
@@ -392,10 +436,6 @@ functions are called more than once for a part, the first time before its
 rows are known: a footer's height may depend on `IsLast` but not on
 `RowsThrough`, and an opening row's height may depend on `RowsBefore` only.
 
-Canvas text is placed by its baseline. To place it by its top edge, pass
-`TextAnchor.Top` to `Text`, `TextRight` or `TextCentered`:
-`canvas.Text(font, 10, x, y, "Payee", TextAnchor.Top)`.
-
 ## Rows, columns and boxes
 
 `Column` stacks elements, `Row` puts them side by side, and the extension
@@ -417,11 +457,17 @@ var note = new TextBlock("Payment within 14 days.", body)
 var content = new Column(top, new Spacer(12), new Rule(Color.Black), note) { Spacing = 6 };
 ```
 
+A row does not split across pages: when it does not fit, it moves to the next
+page whole, and only one taller than an empty page breaks. A column splits between and inside its children. Cells shorter
+than the row sit at its top; `new Row { VerticalAlign = VAlign.Middle }` or
+`VAlign.Bottom` moves them.
+
 A box's background and border can have rounded corners: give the modifiers a
 radius in points, or set `CornerRadius` on a `Box` that has both:
 
 ```csharp
-var rounded = new TextBlock("Total 258,00", body).Padding(6).Background(Color.Gray(0.95), cornerRadius: 4);
+var rounded = new TextBlock("Total 258,00", body)
+    .Padding(6).Background(Color.Gray(0.95), cornerRadius: 4);
 
 var framed = new Box(new TextBlock("Total 258,00", body))
 {
@@ -467,16 +513,13 @@ Two neighbours' spaces do not add up: the largest of the two and the column's
 where a `Spacer` would leave its own. Around a paragraph, `Space` takes the
 place of the paragraph's own two spaces.
 
-A row does not split across pages: when it does not fit, it moves to the next
-page whole. A column splits between and inside its children. Cells shorter
-than the row sit at its top; `new Row { VerticalAlign = VAlign.Middle }` or
-`VAlign.Bottom` moves them.
-
 ## Keeping things together, and breaking pages
 
 ```csharp
-var heading = new TextBlock("Terms", body with { Bold = true }).KeepWithNext();   // not left alone at a page's end
-var block = new Column(new TextBlock("Signed", body), new Spacer(30)).KeepTogether();   // moves whole to the next page
+// Not left alone at a page's end:
+var heading = new TextBlock("Terms", body with { Bold = true }).KeepWithNext();
+// Moves whole to the next page:
+var block = new Column(new TextBlock("Signed", body), new Spacer(30)).KeepTogether();
 var content = new Column(heading, block, new PageBreak(), new TextBlock("Appendix", body));
 ```
 
@@ -512,8 +555,6 @@ An `ImageBox` shows the whole picture by default; `Fit = ImageFit.Cover`
 fills its box and cuts off the overflow, and `Crop` cuts the sides away
 first. More in [[Fonts Images Barcodes]].
 
-More in [[Fonts Images Barcodes]].
-
 ## When you need exact positions: the canvas
 
 Every page has a canvas with its origin at the top-left corner, y down, in
@@ -532,6 +573,14 @@ page.Canvas.Line(Unit.Mm(20), Unit.Mm(34), Unit.Mm(190), Unit.Mm(34));
 page.Canvas.Barcode(new Code128().Encode("A-1187"), Unit.Mm(20), Unit.Mm(40), 150, 36);
 page.AddLink(Unit.Mm(20), Unit.Mm(60), 100, 14, new Uri("https://example.com"));
 ```
+
+Canvas text is placed by its baseline. To place it by its top edge, pass
+`TextAnchor.Top` to `Text`, `TextRight` or `TextCentered`:
+`canvas.Text(font, 10, x, y, "Payee", TextAnchor.Top)`.
+
+`ClipRect` limits what is drawn until `Restore`, `SetOpacity` makes it
+translucent, and `page.AddLink(x, y, width, height, otherPage)` links to a page
+of the same document.
 
 ### Shapes, paths and dashed lines
 
@@ -577,7 +626,8 @@ Inside a flow, `Custom` reserves a fixed height and hands you the canvas and the
 area's position and width:
 
 ```csharp
-var signatureLine = new Custom(40, (canvas, x, y, width) => canvas.Line(x, y + 30, x + width / 2, y + 30));
+var signatureLine = new Custom(40, (canvas, x, y, width) =>
+    canvas.Line(x, y + 30, x + width / 2, y + 30));
 ```
 
 ## How fast is it

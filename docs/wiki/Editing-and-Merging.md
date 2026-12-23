@@ -3,6 +3,17 @@
 Arkki opens PDF files other programs made. Saving always writes a new file; the
 input is not changed.
 
+<!-- contents -->
+**On this page:** [Open a file for changes](#open-a-file-for-changes) ·
+[Stamp: draw over a page](#stamp-draw-over-a-page) ·
+[Pages: insert, remove, move, rotate](#pages-insert-remove-move-rotate) ·
+[Merge, extract and split](#merge-extract-and-split) ·
+[Bookmarks, links and attachments](#bookmarks-links-and-attachments) ·
+[Custom XMP metadata](#custom-xmp-metadata) ·
+[Redact: remove what lies in an area](#redact-remove-what-lies-in-an-area) ·
+[Read without changing](#read-without-changing) ·
+[What the reader handles](#what-the-reader-handles)
+
 ## Open a file for changes
 
 `PdfDocument.Open` imports every page along with the document information, the
@@ -39,7 +50,10 @@ c.Restore();
 File.WriteAllBytes("stamped.pdf", doc.ToArray());
 ```
 
-The canvas is described in [[Layout]].
+[[Layout]] shows the canvas at work; every method is in the reference,
+[[Arkki.Pdf|API-Arkki-Pdf]]. To draw a page of another PDF, such as a letterhead,
+load it with `PdfGraphic.Load` and draw it with `canvas.Graphic`; see
+[[Fonts Images Barcodes]].
 
 ## Pages: insert, remove, move, rotate
 
@@ -60,6 +74,7 @@ The canvas of a rotated page still draws in the unrotated page's coordinates.
 ## Merge, extract and split
 
 ```csharp
+// invoicePdfs: the bytes of each file, in order
 byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);
@@ -108,7 +123,9 @@ A file opened with `PdfDocument.Open` keeps the bookmarks and attachments it
 had: they are listed in `doc.Outline` and `doc.Attachments` next to the ones you
 add, and saved with the pages. A bookmark to a page you removed is dropped.
 Page labels ("iv") and the names links use for places are kept too.
-`Merge`, `ExtractPages` and `ImportPages` take pages only.
+`Merge`, `ExtractPages`, `Split` and `ImportPages` take the pages with their
+annotations and form fields, and leave the bookmarks, attachments, page labels and
+named places behind.
 
 An attachment can say what it is to the document:
 
@@ -153,7 +170,8 @@ PdfRedactionResult result = PdfRedactor.Redact(pdf, plan =>
     plan.Area(0, 72, 108, 200, 16);            // and an area of the first page, in canvas points
 });
 foreach (PdfRedactionAreaReport area in result.Areas)
-    Console.WriteLine($"page {area.PageIndex + 1}: {area.Glyphs} glyphs, {area.ImagesBlanked} images blanked, {area.Paths} paths cut");
+    Console.WriteLine($"page {area.PageIndex + 1}: {area.Glyphs} glyphs, "
+        + $"{area.ImagesBlanked} images blanked, {area.Paths} paths cut");
 Console.WriteLine("removed: " + string.Join(", ", result.RemovedFromDocument));
 File.WriteAllBytes("redacted.pdf", result.Pdf);
 ```
@@ -182,9 +200,9 @@ What goes from each page:
 | Drawings | A path is cut at the area's edge: what lies outside is painted as before, so a long rule keeps both ends. A paint with a pattern that reaches the area, and a shading whose clip does, go whole. |
 | Annotations and fields | An annotation whose box touches an area goes; a form field goes with its value and all its widgets. Annotations and fields whose text, caption, address, script or appearance holds a text given to `plan.Text`, as a string or a name, go anywhere in the document. |
 
-The document loses its XMP metadata, information, bookmarks, named
-destinations, attachments, signatures and structure tree. The plan can keep
-three of them by name:
+The document loses its XMP metadata, information, bookmarks, named destinations,
+page labels, attachments, signatures, structure tree, XFA form, and the scripts and
+actions of the document itself. The plan can keep three of them by name:
 
 <!-- snippet: redact-keep-items -->
 ```csharp
@@ -199,14 +217,17 @@ PdfRedactionResult result = PdfRedactor.Redact(pdf, plan =>
 
 A page whose content Arkki cannot follow exactly (an operator with the wrong
 operands, text shown outside a text object, a filter other than Flate) ends the
-call with an exception, and no file: nothing is redacted by guess. The result
-is not encrypted. What redaction claims, and what it does not, is on
+call with an exception, and no file: nothing is redacted by guess. That is
+`InvalidDataException`, or `NotSupportedException` for a filter.
+`InvalidOperationException` means that the check of the new file still found
+something. The result is not encrypted; an encrypted file is opened with
+`PdfRedactor.Redact(pdf, plan => …, new PdfReaderOptions { Password = password })`. What redaction claims, and what it does not, is on
 [[Security Model]].
 
 ## Read without changing
 
 `PdfReader` reads a file's pages, text, metadata, form fields, attachments and
-bookmarks:
+bookmarks. This is the short version; [[Reading]] covers all of it.
 
 ```csharp
 PdfReader reader = PdfReader.Open(pdf);
@@ -256,7 +277,8 @@ points, before the page's rotation. So a box can be handed to the canvas or to
 that is itself turned gets the upright box that encloses it.
 
 `FindText` looks inside each run, so it finds text that lies on one line;
-pass `ignoreCase: true` to ignore case. Text in Type 3 fonts and vertical
+pass `ignoreCase: true` to ignore case. For text that wraps or that a page draws
+in pieces use `SearchText`, and `GetTextLines` for reading order. Text in Type 3 fonts and vertical
 writing is not placed.
 
 ## What the reader handles

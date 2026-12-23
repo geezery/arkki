@@ -34,7 +34,7 @@ public sealed class TemplateResources
     public TemplateResources AddHyphenator(string name, IHyphenator hyphenator) { _hyphenators.Add(name, hyphenator); return this; }
 
     /// <summary>
-    /// The colours and sizes that <c>"@name"</c> stands for in a template; they take the place of the template's own
+    /// The colours, sizes and font roles that <c>"@name"</c> stands for in a template; they take the place of the template's own
     /// <c>"theme"</c> values of the same name. Null (the default) leaves the template's own.
     /// </summary>
     public TemplateTheme? Theme { get; set; }

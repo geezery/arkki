@@ -34,7 +34,7 @@ public enum PdfTag
     Div,
     /// <summary>A list, of <see cref="LI"/>; it holds nothing drawn itself.</summary>
     L,
-    /// <summary>A list item, of an <see cref="Lbl"/> and an <see cref="LBody"/>; it holds nothing drawn itself.</summary>
+    /// <summary>A list item, holding <see cref="Lbl"/> and <see cref="LBody"/>; it holds nothing drawn itself.</summary>
     LI,
     /// <summary>A list item's bullet or number.</summary>
     Lbl,

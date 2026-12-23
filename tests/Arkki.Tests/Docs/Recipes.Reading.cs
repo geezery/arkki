@@ -86,7 +86,7 @@ internal static partial class Recipes
         }
         catch (PdfPasswordException) { Console.WriteLine("The file needs a password, or another one."); }
         catch (InvalidDataException e) { Console.WriteLine($"The file is damaged or refused: {e.Message}"); }
-        catch (NotSupportedException e) { Console.WriteLine($"The file uses something Arkki does not read: {e.Message}"); }
+        catch (NotSupportedException e) { Console.WriteLine($"Arkki does not read this: {e.Message}"); }
         #endregion
         Check("recipe reading-failures", printed.Text.StartsWith("The file is damaged or refused: Not a PDF file"));
     }
@@ -103,7 +103,12 @@ internal static partial class Recipes
         Equal("recipe reading-search", "page 1: Invoice number 12345\npage 2: Invoice number 12345\n", printed.Text);
 
         #region reading-search-label
-        var loose = new PdfTextSearchOptions { IgnoreCase = true, IgnoreCharacterForms = true, WholeWords = true };
+        var loose = new PdfTextSearchOptions
+        {
+            IgnoreCase = true,
+            IgnoreCharacterForms = true,
+            WholeWords = true,
+        };
         PdfTextMatch label = reader.SearchText(0, "signature of the authorised representative", loose)[0];
 
         // The label wraps, so it has two boxes. The field goes under the last one.
@@ -160,7 +165,8 @@ internal static partial class Recipes
         void Print(int index, int depth)
         {
             PdfAnnotationInfo note = notes[index];
-            if (note.Contents is not null) Console.WriteLine($"{new string(' ', depth * 2)}{note.Author}: {note.Contents}");
+            string indent = new(' ', depth * 2);
+            if (note.Contents is not null) Console.WriteLine($"{indent}{note.Author}: {note.Contents}");
             if (depth < 50) foreach (int reply in replies[index]) Print(reply, depth + 1);
         }
         foreach (int start in replies[null]) Print(start, 0);
@@ -174,8 +180,9 @@ internal static partial class Recipes
         #region reading-marked
         foreach (PdfAnnotationInfo a in reader.GetAnnotations(0))
         {
+            string words = string.Join(" ", a.Boxes.Select(b => reader.ExtractText(0, b)));
             if (a.Kind is PdfAnnotationKind.Highlight or PdfAnnotationKind.StrikeOut)
-                Console.WriteLine($"{a.Kind}: \"{string.Join(" ", a.Boxes.Select(b => reader.ExtractText(0, b)))}\"");
+                Console.WriteLine($"{a.Kind}: \"{words}\"");
             if (a.Kind == PdfAnnotationKind.Link)
                 Console.WriteLine($"Link to {a.Uri ?? $"page {a.Destination?.PageIndex + 1}"}");
         }
@@ -199,7 +206,7 @@ internal static partial class Recipes
         Console.WriteLine(hold ? "Hold this file for a closer look." : "Nothing found.");
 
         foreach (PdfActiveContentItem item in report.Items)
-            Console.WriteLine(item);          // "JavaScript in document, when the document is opened: 12 characters"
+            Console.WriteLine(item);   // "JavaScript in document, when the document is opened: 12 characters"
         #endregion
         Equal("recipe reading-active-content", "Hold this file for a closer look.\nJavaScript in document, when the document is opened: 12 characters\n"
             + "URI in annotation (page index 0): https://example.com/\n", printed.Text);
@@ -220,7 +227,8 @@ internal static partial class Recipes
         #region reading-labels
         IReadOnlyList<string>? labels = reader.GetPageLabels();       // "i", "ii", "1", "2", "A-1", "A-2"
         string shown = labels?[4] ?? "5";                             // null: the pages have numbers only
-        int index = labels is null ? 3 : labels.ToList().IndexOf("2"); // the page a person calls "2"; -1 when there is none
+        // The page a person calls "2"; -1 when there is none.
+        int index = labels is null ? 3 : labels.ToList().IndexOf("2");
         #endregion
         #region reading-destinations
         foreach (PdfDestination d in reader.GetNamedDestinations())   // what manual.pdf#chapter-1 opens
@@ -233,7 +241,8 @@ internal static partial class Recipes
         printed = new Printed();
         #region reading-boxes
         PdfPageBoxes boxes = reader.GetPageBoxes(0);
-        Console.WriteLine($"finished size {boxes.TrimBox.Width} x {boxes.TrimBox.Height} points, turned {boxes.Rotation} degrees");
+        Console.WriteLine($"finished size {boxes.TrimBox.Width} x {boxes.TrimBox.Height} points, "
+            + $"turned {boxes.Rotation} degrees");
 
         PdfBox trim = boxes.ToCanvas(boxes.TrimBox);                  // where to draw on the page's canvas
         doc.Pages[0].Canvas.StrokeRect(trim.X, trim.Y, trim.Width, trim.Height);

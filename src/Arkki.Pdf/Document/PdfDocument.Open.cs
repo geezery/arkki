@@ -8,11 +8,13 @@ public sealed partial class PdfDocument
 {
     /// <summary>
     /// Opens an existing PDF for changes: every page is imported (and can be drawn on), along with the document
-    /// information, the language, the form fields, the bookmarks and the attachments. Save writes a new file; the
-    /// input is not changed.
+    /// information, the language, the form fields, the bookmarks, the attachments, the page labels and the named places.
+    /// Save writes a new file; the input is not changed.
     /// </summary>
     /// <param name="pdf">The file's bytes.</param>
     /// <param name="password">The user or owner password of an encrypted file.</param>
+    /// <exception cref="InvalidDataException">The data is not a PDF file, or is damaged beyond repair.</exception>
+    /// <exception cref="PdfPasswordException">The file is encrypted and the password does not open it.</exception>
     public static PdfDocument Open(byte[] pdf, string? password = null) => From(PdfReader.Open(pdf, password));
 
     /// <summary>

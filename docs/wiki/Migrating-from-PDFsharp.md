@@ -5,6 +5,14 @@ application, when the last MIT-licensed release (6.2) became the last one
 that application could use. This page maps what you know from them to Arkki,
 and lists the differences that matter when you move a code base.
 
+<!-- contents -->
+**On this page:** [Before you start: four differences](#before-you-start-four-differences) ·
+[PDFsharp: drawing](#pdfsharp-drawing) ·
+[PDFsharp: existing files](#pdfsharp-existing-files) ·
+[MigraDoc: documents](#migradoc-documents) ·
+[MigraDoc: tables](#migradoc-tables) ·
+[What you gain, and what to watch](#what-you-gain-and-what-to-watch)
+
 The names on the left are those of PDFsharp and MigraDoc 6.x. Nothing here
 claims that one library is better than the other at what it does; it is a
 dictionary.
@@ -44,7 +52,7 @@ dictionary.
 | `XPen.DashStyle` | `canvas.SetDash(3, 2)` |
 | `gfx.DrawImage(XImage.FromFile(path), x, y, w, h)` | `canvas.Image(PdfImage.Load(bytes), x, y, w, h)` |
 | A PDF page as `XPdfForm` | `PdfGraphic.Load(pdfBytes, pageIndex)`, `canvas.Graphic(g, x, y, w, h)` |
-| `gfx.RotateAtTransform` for rotated text | `canvas.TextRotated(font, size, x, y, degrees, text)` |
+| `gfx.RotateAtTransform(degrees, point)` for rotated text | `canvas.TextRotated(font, size, x, y, -degrees, text)`: Arkki turns counter-clockwise, PDFsharp clockwise |
 | `gfx.Save()`, `gfx.Restore(state)` | `canvas.Save()`, `canvas.Restore()` |
 | `gfx.IntersectClip(rect)` | `canvas.ClipRect(x, y, w, h)` (until `Restore`) |
 | `XColor.FromArgb(r, g, b)` | `new Color(r / 255.0, g / 255.0, b / 255.0)`, `Color.FromHex("#1a3c6e")`, `Color.Gray(0.5)` |
@@ -71,6 +79,7 @@ and also QR Code, Data Matrix, PDF417, EAN-13 and ITF-14
 | Text extraction by walking content streams | `reader.ExtractText(page)`, `ExtractTextRuns`, `SearchText`, `GetTextLines` ([[Reading]]) |
 | `document.AcroForm.Fields["name"]` and `field.Value = new PdfString(…)` | `doc.Form.SetValue("name", "…")`, which also draws the field's appearance |
 | Filling a signed file | `PdfForm.Fill(pdf, form => …)` appends an update, so signatures stay valid |
+| A black rectangle drawn over text | `PdfRedactor.Redact(pdf, plan => plan.Text("…"))`, which removes the text itself ([[Editing and Merging]]) |
 | Digital signatures (`PdfSharp.Pdf.Signatures`) | The `Arkki.Pdf.Signing` package: PAdES B-B to B-LTA and verification ([[Encryption and Signing]]) |
 
 ## MigraDoc: documents

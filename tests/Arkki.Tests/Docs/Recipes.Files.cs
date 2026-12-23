@@ -48,7 +48,8 @@ internal static partial class Recipes
         #region files-invoice-xml
         PdfReader reader = PdfReader.Open(received);
         PdfAttachment? invoice = reader.GetAttachments()
-            .FirstOrDefault(a => a.Name.ToLowerInvariant() is "factur-x.xml" or "zugferd-invoice.xml" or "xrechnung.xml");
+            .FirstOrDefault(a => a.Name.ToLowerInvariant()
+                is "factur-x.xml" or "zugferd-invoice.xml" or "xrechnung.xml");
         byte[]? xml = invoice?.Data;        // null: an ordinary PDF, without data for a program
         #endregion
         Equal("recipe files-invoice-xml", "<Invoice/>", Encoding.UTF8.GetString(xml!));
@@ -59,7 +60,11 @@ internal static partial class Recipes
         byte[] received = HybridFile();
         var printed = new Printed();
         #region files-check
-        PdfReader reader = PdfReader.Open(received, new PdfReaderOptions { MaxPages = 1000, MaxTotalDecodedBytes = 256L * 1024 * 1024 });
+        PdfReader reader = PdfReader.Open(received, new PdfReaderOptions
+        {
+            MaxPages = 1000,
+            MaxTotalDecodedBytes = 256L * 1024 * 1024,
+        });
         PdfActiveContent report = reader.GetActiveContent();
 
         if (!report.IsComplete) Console.WriteLine("A part of the file cannot be read.");
@@ -74,7 +79,8 @@ internal static partial class Recipes
         byte[] pdf = ReceivedInvoice();
         #region files-label-field
         PdfReader reader = PdfReader.Open(pdf);
-        PdfTextMatch? label = reader.SearchText("Total", new PdfTextSearchOptions { WholeWords = true }).FirstOrDefault();
+        var whole = new PdfTextSearchOptions { WholeWords = true };
+        PdfTextMatch? label = reader.SearchText("Total", whole).FirstOrDefault();
         if (label is null) throw new InvalidOperationException("The label is not in the document.");
 
         PdfDocument doc = PdfDocument.Open(pdf);
@@ -97,9 +103,11 @@ internal static partial class Recipes
         {
             foreach (PdfAnnotationInfo note in reader.GetAnnotations(page))
             {
-                if (note.Kind is PdfAnnotationKind.Link or PdfAnnotationKind.Widget || note.Contents is null) continue;
+                if (note.Kind is PdfAnnotationKind.Link or PdfAnnotationKind.Widget) continue;
+                if (note.Contents is null) continue;
                 string about = string.Join(" ", note.Boxes.Select(b => reader.ExtractText(page, b)));
-                Console.WriteLine($"Page {page + 1}, {note.Author}: {note.Contents}{(about.Length > 0 ? $" (about \"{about}\")" : "")}");
+                string marked = about.Length > 0 ? $" (about \"{about}\")" : "";
+                Console.WriteLine($"Page {page + 1}, {note.Author}: {note.Contents}{marked}");
             }
         }
         #endregion
@@ -133,7 +141,8 @@ internal static partial class Recipes
         {
             try
             {
-                var pages = PdfReader.Open(pdf).SearchText("konepaja oy", new PdfTextSearchOptions { IgnoreCase = true })
+                var pages = PdfReader.Open(pdf)
+                    .SearchText("konepaja oy", new PdfTextSearchOptions { IgnoreCase = true })
                     .Select(m => m.PageIndex + 1).Distinct().ToList();
                 if (pages.Count > 0) Console.WriteLine($"{name}: page {string.Join(", ", pages)}");
             }
@@ -171,8 +180,11 @@ internal static partial class Recipes
         IReadOnlyList<string> labels = reader.GetPageLabels()
             ?? throw new InvalidOperationException("The pages have no labels to split by.");
 
-        // "A-1" and "A-2" are the part "A-"; "1" and "2" the part ""; "i" and "ii", which end in no digit, "front".
-        static string Part(string label) => label.Length > 0 && char.IsAsciiDigit(label[^1]) ? label.TrimEnd("0123456789".ToCharArray()) : "front";
+        // "A-1" and "A-2" are the part "A-"; "1" and "2" the part "";
+        // "i" and "ii", which end in no digit, are "front".
+        static string Part(string label) => label.Length > 0 && char.IsAsciiDigit(label[^1])
+            ? label.TrimEnd("0123456789".ToCharArray())
+            : "front";
 
         var parts = new Dictionary<string, byte[]>();
         foreach (var part in Enumerable.Range(0, reader.PageCount).GroupBy(page => Part(labels[page])))
@@ -208,7 +220,7 @@ internal static partial class Recipes
         PdfDocument doc = PdfDocument.Open(form);
         doc.Form.SetValue("seller.name", "Konepaja Oy");
         doc.Form.SetValue("price", "12 500 €");
-        doc.Form.Flatten();                                // the values become page content; empty signature fields stay
+        doc.Form.Flatten();     // the values become page content; empty signature fields stay
         byte[] finished = doc.ToArray();
         #endregion
         PdfReader r = PdfReader.Open(finished);
@@ -221,7 +233,7 @@ internal static partial class Recipes
         const string oldPassword = "owner", newPassword = "correct horse battery staple";
         #region files-reencrypt
         PdfDocument doc = PdfDocument.Open(old, oldPassword);
-        doc.Encryption = new PdfEncryption(userPassword: newPassword);     // AES-256; leave it null for no password
+        doc.Encryption = new PdfEncryption(userPassword: newPassword);   // AES-256; null: no password
         byte[] renewed = doc.ToArray();
         #endregion
         Check("recipe files-reencrypt", PdfReader.Open(renewed, newPassword) is { IsEncrypted: true, PageCount: > 0 });
@@ -239,7 +251,7 @@ internal static partial class Recipes
             PdfPageBoxes boxes = reader.GetPageBoxes(page);
             double width = boxes.TrimBox.Width, height = boxes.TrimBox.Height;
             if (boxes.Rotation is 90 or 270) (width, height) = (height, width);
-            bool a4 = Math.Abs(width - 595.28) < 3 && Math.Abs(height - 841.89) < 3;      // a millimetre either way
+            bool a4 = Math.Abs(width - 595.28) < 3 && Math.Abs(height - 841.89) < 3;   // 1 mm either way
             if (!a4) Console.WriteLine($"Page {page + 1} is {width} x {height} points, not A4.");
         }
         #endregion
@@ -259,8 +271,10 @@ internal static partial class Recipes
         byte[] prepared = doc.ToArray();
 
         // Each signature is appended, so the first stays valid when the second is made.
-        byte[] once = PdfSigner.Sign(prepared, firstCert, new PdfSignatureOptions { FieldName = "first", Reason = "Approved" });
-        byte[] twice = PdfSigner.Sign(once, secondCert, new PdfSignatureOptions { FieldName = "second", Reason = "Approved" });
+        byte[] once = PdfSigner.Sign(prepared, firstCert,
+            new PdfSignatureOptions { FieldName = "first", Reason = "Approved" });
+        byte[] twice = PdfSigner.Sign(once, secondCert,
+            new PdfSignatureOptions { FieldName = "second", Reason = "Approved" });
         #endregion
         var found = PdfSignatureVerifier.Verify(twice);
         Check("recipe files-two-parties", found.Count == 2 && found.All(s => s.IsIntact && s.IsVisible) && found.Single(s => s.FieldName == "first").LaterChanges == PdfLaterChanges.Permitted);
@@ -276,17 +290,21 @@ internal static partial class Recipes
         if (signatures.Count == 0) Console.WriteLine("The file is not signed.");
         foreach (PdfSignatureInfo s in signatures)
         {
-            // The name in the certificate is what the authority vouches for; SignerName is only what the signer wrote.
+            // The authority vouches for the name in the certificate; SignerName is only what the signer wrote.
             string who = s.Certificate?.GetNameInfo(X509NameType.SimpleName, forIssuer: false) ?? "unknown";
-            Console.WriteLine($"{s.FieldName}: {(s.IsDocumentTimestamp ? "timestamp by" : "signed by")} {who}, level {s.Level}");
-            Console.WriteLine($"  intact {s.IsIntact}, trusted {s.ChainTrusted}, revocation {s.Revocation}, later changes {s.LaterChanges}");
-            Console.WriteLine(s.TimestampTime is { } proven ? $"  existed at {proven:u}" : $"  says it was signed at {s.ClaimedSigningTime:u}, unproven");
+            string kind = s.IsDocumentTimestamp ? "timestamp by" : "signed by";
+            Console.WriteLine($"{s.FieldName}: {kind} {who}, level {s.Level}");
+            Console.WriteLine($"  intact {s.IsIntact}, trusted {s.ChainTrusted}, revocation {s.Revocation}");
+            Console.WriteLine($"  later changes {s.LaterChanges}");
+            Console.WriteLine(s.TimestampTime is { } proven
+                ? $"  existed at {proven:u}"
+                : $"  says it was signed at {s.ClaimedSigningTime:u}, unproven");
             foreach (string problem in s.LaterChangeProblems.Prepend(s.Problem ?? "").Where(p => p.Length > 0))
                 Console.WriteLine($"  {problem}");
         }
         #endregion
         string text = printed.Text;
-        Check("recipe files-signature-report", text.StartsWith("Approval: signed by ") && text.Contains("intact True, trusted True, revocation NotChecked, later changes None\n") && text.Contains($"{FieldLockTests.Time:u}, unproven"), text);
+        Check("recipe files-signature-report", text.StartsWith("Approval: signed by ") && text.Contains("intact True, trusted True, revocation NotChecked\n  later changes None\n") && text.Contains($"{FieldLockTests.Time:u}, unproven"), text);
     }
 
     private static async Task FilesArchive(TestPki pki)
@@ -296,12 +314,13 @@ internal static partial class Recipes
         IRevocationClient revocation = pki.Revocation();
         var issuers = new X509Certificate2Collection(pki.Root);
         #region files-archive
-        // signed: a signature with a timestamp (B-T). First the certificates and revocation answers go in the file (B-LT),
-        // then a timestamp over all of it (B-LTA).
+        // signed: a signature with a timestamp (B-T). First the certificates and revocation answers
+        // go in the file (B-LT), then a timestamp over all of it (B-LTA).
         byte[] longTerm = await PdfSigner.AddValidationDataAsync(signed, revocation, issuers);
         byte[] archived = await PdfSigner.AddDocumentTimestampAsync(longTerm, authority);
 
-        PadesLevel level = PdfSignatureVerifier.Verify(archived, issuers).First(s => !s.IsDocumentTimestamp).Level;
+        PadesLevel level = PdfSignatureVerifier.Verify(archived, issuers)
+            .First(s => !s.IsDocumentTimestamp).Level;
         #endregion
         Equal("recipe files-archive", PadesLevel.BaselineLTA, level);
         byte[] untimed = PdfSigner.Sign(ReceivedInvoice(), pki.Signer);

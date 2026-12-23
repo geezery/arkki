@@ -62,6 +62,7 @@ public sealed partial class PdfReader
     }
 
     /// <summary>The text of every page, pages separated by a blank line.</summary>
+    /// <exception cref="InvalidDataException">A page is damaged, or goes over a limit of <see cref="PdfReaderOptions"/>.</exception>
     public string ExtractText() => string.Join("\n\n", Enumerable.Range(0, PageCount).Select(ExtractText));
 
     /// <summary>Reads a PDF file. An encrypted file opens with its user or owner password (or none, when its user password is empty).</summary>
@@ -73,7 +74,9 @@ public sealed partial class PdfReader
         return OpenCore(data, password is null ? PdfReaderOptions.Default : new PdfReaderOptions { Password = password });
     }
 
-    /// <summary>Reads a PDF from a stream (read to its end).</summary>
+    /// <summary>Reads a PDF from a stream, which is read to its end and stays open.</summary>
+    /// <exception cref="InvalidDataException">The data is not a PDF file, or is damaged beyond repair.</exception>
+    /// <exception cref="PdfPasswordException">The file is encrypted and the password does not open it.</exception>
     public static PdfReader Open(Stream stream, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(stream);

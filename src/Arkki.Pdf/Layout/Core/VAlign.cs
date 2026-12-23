@@ -1,13 +1,13 @@
 namespace Arkki.Pdf.Layout;
 
-/// <summary>Vertical alignment of content that is shorter than the row it sits in.</summary>
+/// <summary>Vertical alignment of content that is shorter than the space it sits in, such as a table's row.</summary>
 public enum VAlign
 {
-    /// <summary>At the top of the row.</summary>
+    /// <summary>At the top of the space.</summary>
     Top,
-    /// <summary>Centred between the top and the bottom of the row.</summary>
+    /// <summary>Centred between the top and the bottom of the space.</summary>
     Middle,
-    /// <summary>At the bottom of the row.</summary>
+    /// <summary>At the bottom of the space.</summary>
     Bottom,
 }
 

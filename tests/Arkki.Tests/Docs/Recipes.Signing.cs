@@ -65,7 +65,7 @@ internal static partial class Recipes
         byte[] sold = PdfSigner.Sign(offer, sellerCert, new PdfSignatureOptions
         {
             FieldName = "seller.signature",
-            Certification = PdfCertificationLevel.FormFilling,           // later: filling and signing, nothing else
+            Certification = PdfCertificationLevel.FormFilling,   // later: filling and signing only
             FieldLock = PdfFieldLock.Only("seller.name", "price"),
         });
         #endregion
@@ -136,7 +136,8 @@ internal static partial class Recipes
         }
         catch (InvalidOperationException e)
         {
-            Console.WriteLine(e.Message);      // an earlier signature locked the field, or allows no changes at all
+            // An earlier signature locked the field, or allows no changes at all.
+            Console.WriteLine(e.Message);
         }
         #endregion
         string text = printed.Text;
@@ -171,7 +172,8 @@ internal static partial class Recipes
                     MaxCharactersPerPage = 200_000,
                 });
                 PdfActiveContent active = reader.GetActiveContent();
-                if (!active.IsComplete || active.HasJavaScript || active.HasLaunchActions || active.HasEmbeddedFiles)
+                if (!active.IsComplete || active.HasJavaScript
+                    || active.HasLaunchActions || active.HasEmbeddedFiles)
                     return (null, "The file holds more than pages.");
                 return (reader.ExtractText(), null);
             }
@@ -188,13 +190,15 @@ internal static partial class Recipes
     }
 
     #region security-http-handler
-    /// <summary>Lets requests through to the named hosts only, whatever address a certificate gives.</summary>
-    sealed class OnlyHosts(params string[] hosts) : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
+    /// <summary>Lets requests through to the named hosts only, whatever a certificate says.</summary>
+    sealed class OnlyHosts(params string[] hosts)
+        : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
             hosts.Contains(request.RequestUri!.Host, StringComparer.OrdinalIgnoreCase)
                 ? base.SendAsync(request, cancellationToken)
-                : throw new HttpRequestException($"{request.RequestUri.Host} is not a host this service calls.");
+                : throw new HttpRequestException($"{request.RequestUri.Host} is not an allowed host.");
     }
     #endregion
 

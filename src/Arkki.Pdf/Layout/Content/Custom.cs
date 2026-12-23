@@ -5,6 +5,8 @@ namespace Arkki.Pdf.Layout;
 /// (<see cref="PdfDocument.Tagged"/>) what it draws is decoration unless the callback tags it with
 /// <see cref="PdfCanvas.BeginTag"/>.
 /// </summary>
+/// <param name="fixedHeight">The height of the area in points.</param>
+/// <param name="draw">Draws the area: the canvas, its left and top edges on the page, and its width, in points.</param>
 public sealed class Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw) : Element
 {
     /// <inheritdoc />

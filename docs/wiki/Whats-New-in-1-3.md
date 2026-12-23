@@ -24,7 +24,9 @@ is checked with veraPDF.
 | `TextSpan.LinkDescription`, `PdfFormField.Description` | What is read aloud for a link and a form field |
 | `PdfCanvas.BeginTag`, `BeginArtifact` | Tags for what is drawn by hand |
 
-Templates take the same as keys. See [[Accessibility]].
+Templates take the same as keys. In a clone of the repository,
+`dotnet run --project samples/Arkki.Samples.Invoice -- --accessible` makes a
+whole invoice that is PDF/UA-1 and PDF/A-3a at once. See [[Accessibility]].
 
 ## Secure redaction
 

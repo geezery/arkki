@@ -16,7 +16,10 @@ public sealed partial class PdfForm
 {
     private readonly List<PdfFormField> _fields = [];
 
-    /// <summary>Every field: those of imported pages and those created in this document.</summary>
+    /// <summary>
+    /// Every field: those of imported pages and those created in this document. When several imported files have a field
+    /// of the same name, only the first is here; a flattened field is not here any more.
+    /// </summary>
     public IReadOnlyList<PdfFormField> Fields => _fields;
 
     /// <summary>The field with this full name, or null.</summary>
@@ -28,8 +31,11 @@ public sealed partial class PdfForm
     /// <summary>
     /// Sets a text field's text, chooses an option of a combo or list box, or chooses a radio button by its export
     /// value ("Off" chooses none). A choice must be one of <see cref="PdfFormField.Options"/>, unless the field is an
-    /// editable combo box.
+    /// editable combo box. A check box is cleared by "Off" or an empty text and checked by any other.
     /// </summary>
+    /// <exception cref="KeyNotFoundException">The form has no field of this name.</exception>
+    /// <exception cref="ArgumentException">The field has no such option or button.</exception>
+    /// <exception cref="InvalidOperationException">The field is a push button or a signature field, or a signature locked it.</exception>
     public void SetValue(string name, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -58,6 +64,9 @@ public sealed partial class PdfForm
     /// Chooses the options of a combo or list box: several for a list box that allows it
     /// (<see cref="PdfFormField.IsMultiSelect"/>), one otherwise, none to clear the choice.
     /// </summary>
+    /// <exception cref="KeyNotFoundException">The form has no field of this name.</exception>
+    /// <exception cref="ArgumentException">The field has no such option.</exception>
+    /// <exception cref="InvalidOperationException">The field is not a combo or list box, takes only one value, or a signature locked it.</exception>
     public void SetValues(string name, IEnumerable<string> values)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -71,6 +80,8 @@ public sealed partial class PdfForm
     }
 
     /// <summary>Checks or unchecks a check box.</summary>
+    /// <exception cref="KeyNotFoundException">The form has no field of this name.</exception>
+    /// <exception cref="InvalidOperationException">The field is not a check box, or a signature locked it.</exception>
     public void SetChecked(string name, bool on)
     {
         PdfFormField f = this[name];

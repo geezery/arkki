@@ -2,7 +2,8 @@ namespace Arkki.Pdf;
 
 /// <summary>
 /// The kind of archival file <see cref="PdfDocument.PdfA"/> asks for: a part of the PDF/A standard (2 or 3) and a level
-/// of conformance in it. Part 3 is part 2 that also allows attachments of any type, such as an invoice's XML.
+/// of conformance in it. Part 3 is part 2 that also allows attachments; Arkki writes XML
+/// ones, such as an invoice's data.
 /// </summary>
 public enum PdfAProfile
 {

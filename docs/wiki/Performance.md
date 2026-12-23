@@ -53,7 +53,8 @@ keep them in a static field or a singleton and add them to each document.
 
 ```csharp
 static readonly TrueTypeFont Regular = TrueTypeFont.Load(File.ReadAllBytes("Inter-Regular.ttf"));
-static readonly PdfImage Logo = PdfImage.Load(File.ReadAllBytes("logo.png"), maxPixelWidth: 710, maxPixelHeight: 710);
+static readonly PdfImage Logo = PdfImage.Load(File.ReadAllBytes("logo.png"),
+    maxPixelWidth: 710, maxPixelHeight: 710);
 ```
 
 **Build documents in parallel.** There is no global state and no lock: one
@@ -71,7 +72,7 @@ embedded as they are, never re-encoded: resize them before.
 **Subset your fonts.** TrueType fonts (.ttf) are embedded as subsets of the glyphs
 used, usually tens of kilobytes. OpenType fonts with CFF outlines (.otf) are
 embedded whole, often several hundred kilobytes, unless you set
-`PdfDocument.SubsetCffFonts`.
+`PdfDocument.SubsetCffFonts` or make a PDF/A document.
 
 **Merge what shares resources.** `PdfDocument.Merge` stores objects with
 identical bytes once: a batch of invoices with the same logo stores it once in

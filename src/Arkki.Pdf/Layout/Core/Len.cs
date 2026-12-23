@@ -17,7 +17,7 @@ public readonly record struct Len(double Value, bool IsStar)
     public static Len Pt(double points) => new(points, false);
     /// <summary>A fixed width in millimetres.</summary>
     public static Len Mm(double mm) => new(Unit.Mm(mm), false);
-    /// <summary>A share of the width the fixed columns leave; a weight of 2 takes twice as much as 1.</summary>
+    /// <summary>A share of the width the fixed and automatic columns leave; a weight of 2 takes twice as much as 1.</summary>
     public static Len Star(double weight = 1) => new(weight, true);
 
     /// <summary>

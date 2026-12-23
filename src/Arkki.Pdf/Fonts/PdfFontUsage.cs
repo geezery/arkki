@@ -23,12 +23,15 @@ public sealed class PdfFontUsage
     public string Characters { get; }
 
     /// <summary>
-    /// The number of glyphs the font program embedded in the file will hold: a TrueType font is subset to these, an
-    /// OpenType font with CFF outlines is embedded whole (<see cref="IsSubset"/>).
+    /// The number of glyphs the font program embedded in the file will hold: a TrueType font is subset to these, and
+    /// so is an OpenType font with CFF outlines when <see cref="PdfDocument.SubsetCffFonts"/> or PDF/A asks for it.
     /// </summary>
     public int GlyphCount { get; }
 
-    /// <summary>True when only the drawn glyphs are embedded; false for a CFF font, which is embedded whole.</summary>
+    /// <summary>
+    /// True for a font with TrueType outlines, of which only the drawn glyphs are embedded. False for every font with CFF
+    /// outlines, also when <see cref="PdfDocument.SubsetCffFonts"/> or PDF/A makes it a subset.
+    /// </summary>
     public bool IsSubset => !Font.Face.IsCff;
 
     /// <summary>

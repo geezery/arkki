@@ -102,7 +102,8 @@ signature covers the revisions up to its own.
 **Soft mask.** The transparency of an image, stored as a second, grey image.
 
 **Subset (font).** A font program cut down to the glyphs a document uses,
-which is what Arkki embeds for TrueType fonts.
+which is what Arkki embeds for TrueType fonts, and for OpenType fonts with CFF
+outlines when `SubsetCffFonts` or PDF/A is set.
 
 **Tagged PDF.** A PDF that also says what each mark on its pages is, such as a
 heading, a table cell or decoration, so that a screen reader can read it.
@@ -111,8 +112,9 @@ heading, a table cell or decoration, so that a screen reader can read it.
 letters, so text can be searched and copied.
 
 **XFA.** An older, XML-based form technology that some PDF files carry instead
-of, or beside, ordinary form fields. Arkki reads ordinary fields and refuses
-to fill XFA forms.
+of, or beside, ordinary form fields. Arkki reads the ordinary fields.
+`PdfForm.Fill` refuses an XFA form; a file opened with `PdfDocument.Open` is
+saved with its ordinary fields only.
 
 **XMP.** The XML metadata inside a PDF: title, author, dates, and for PDF/A
 and Factur-X, the facts those standards require.

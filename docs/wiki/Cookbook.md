@@ -10,13 +10,19 @@ and sign, files to check before opening) are in [[Cookbook Existing Files]].
 
 Some recipes take a few things as given: `doc` (a `PdfDocument`), `fonts` (a
 `FontFamily` of a regular and a bold face), `body` (a `TextStyle`), and
-`regular` and `boldFace` (`TrueTypeFont`s loaded once). [[Getting Started]]
-shows how each is made.
+`regular` and `boldFace` (`TrueTypeFont`s loaded once, from the regular and the
+bold font file). [[Getting Started]] shows how such objects are made.
+
+The rest is your own data: `lines` (records with a `Code`, `Item`, `Quantity`
+and `Amount`), `logo` (a `PdfImage`), `parcels` and `customers` (arrays of
+texts), `backgroundPdf` (a PDF's bytes), `wide` (any element, such as a wide
+table), `json` (a template), `tenants` (pairs of a company's name and its
+`Color`) and `Invoice(size)` (a method that builds the content in a font size).
 
 | Recipe | Shows |
 |---|---|
 | [An invoice](#an-invoice) | Automatic and decimal columns, a total carried over pages, a first-page header, a payment slip on the last page |
-| [A letter for a window envelope](#a-letter-for-a-window-envelope) | Exact placement and a flow on the same pages |
+| [A letter for a window envelope](#a-letter-for-a-window-envelope) | Exact placement and a flow on the same page |
 | [A sheet of labels](#a-sheet-of-labels) | A grid on the canvas, barcodes, a page per sheet |
 | [A certificate on a vector background](#a-certificate-on-a-vector-background) | Landscape, centred text, a PDF page as background |
 | [A report with a landscape appendix](#a-report-with-a-landscape-appendix) | Sections with their own page size and one page numbering |
@@ -52,11 +58,14 @@ var table = new Table([
         new TableColumn(Len.Mm(28), HAlign.Right) { DecimalSeparator = ',' }])
     { HeaderRule = Color.Black, RowRule = Color.Gray(0.85) }
     .SetHeader(bold, "Code", "Item", "Qty", "Amount");
-foreach (Line l in lines) table.AddRow(body, l.Code, l.Item, l.Quantity.ToString(CultureInfo.InvariantCulture), Money(l.Amount));
+foreach (Line l in lines)
+    table.AddRow(body, l.Code, l.Item,
+        l.Quantity.ToString(CultureInfo.InvariantCulture), Money(l.Amount));
 string Total(int rows) => Money(lines.Take(rows).Sum(l => l.Amount));
 table.Footer = part => part.IsLast
     ? [new TextBlock("Total", bold).SpanColumns(3), new TextBlock(Total(part.RowsThrough), bold)]
-    : [new TextBlock("Carried forward", body).SpanColumns(3), new TextBlock(Total(part.RowsThrough), body)];
+    : [new TextBlock("Carried forward", body).SpanColumns(3),
+       new TextBlock(Total(part.RowsThrough), body)];
 table.FooterStyle = new RowStyle(RuleAbove: Color.Black);
 
 var flow = new FlowDocument
@@ -66,7 +75,8 @@ var flow = new FlowDocument
             .Add(Len.Star(), new TextBlock("INVOICE 1187", body with { Size = 16, Bold = true }))
             .Add(Len.Auto(), new ImageBox(logo, Unit.Mm(40), Unit.Mm(14), HAlign.Right))
         : new TextBlock($"Invoice 1187, page {page.PageNumber} of {page.PageCount}", body, HAlign.Right),
-    Footer = page => new TextBlock("Arkki Oy · Satamakatu 1, 00160 Helsinki · Business ID 1234567-8", body, HAlign.Center),
+    Footer = page => new TextBlock("Arkki Oy · Satamakatu 1, 00160 Helsinki · Business ID 1234567-8",
+        body, HAlign.Center),
     Content = new Column(
         new TextBlock("Konepaja Oy\nTeollisuustie 1\n33100 Tampere", body) { SpaceAfter = 12 },
         table) { Spacing = 6 },
@@ -74,11 +84,14 @@ var flow = new FlowDocument
     LastPageReserve = Unit.Mm(95),
     LastPageOverlay = (canvas, page) =>
     {
+        double bottom = PageSize.A4.Height;
         canvas.SetDash(3, 2);
-        canvas.Line(0, PageSize.A4.Height - Unit.Mm(95), PageSize.A4.Width, PageSize.A4.Height - Unit.Mm(95));
+        canvas.Line(0, bottom - Unit.Mm(95), PageSize.A4.Width, bottom - Unit.Mm(95));
         canvas.SetDash();
-        canvas.Text(fonts.Bold, 9, Unit.Mm(20), PageSize.A4.Height - Unit.Mm(85), $"Due 7.1.2027 · EUR {Total(lines.Length)}");
-        canvas.Barcode(new Code128().Encode("RF18539007547034"), Unit.Mm(20), PageSize.A4.Height - Unit.Mm(30), Unit.Mm(105), Unit.Mm(12));
+        canvas.Text(fonts.Bold, 9, Unit.Mm(20), bottom - Unit.Mm(85),
+            $"Due 7.1.2027 · EUR {Total(lines.Length)}");
+        canvas.Barcode(new Code128().Encode("RF18539007547034"),
+            Unit.Mm(20), bottom - Unit.Mm(30), Unit.Mm(105), Unit.Mm(12));
     },
 };
 flow.RenderTo(doc);
@@ -97,17 +110,21 @@ exactly with the canvas, and the letter flows below it.
 
 <!-- snippet: cook-window-letter -->
 ```csharp
-// A C5/DL window envelope shows the address 20 mm from the left and 45 mm from the top of the page,
-// so the address is drawn there exactly, and the letter flows below it.
-PdfPage first = doc.AddPage(PageSize.A4);
-first.Canvas.Text(fonts.Regular, 10, Unit.Mm(20), Unit.Mm(50), "Maija Meikäläinen", TextAnchor.Top);
-first.Canvas.Text(fonts.Regular, 10, Unit.Mm(20), Unit.Mm(55), "Kauppatie 2 A 5", TextAnchor.Top);
-first.Canvas.Text(fonts.Regular, 10, Unit.Mm(20), Unit.Mm(60), "00100 HELSINKI", TextAnchor.Top);
-
-// The letter itself starts below the window; later pages use the whole page.
+// A C5/DL window envelope shows the address 20 mm from the left and 45 mm from the top of the
+// page, so the address is drawn there exactly, and the letter flows below it.
 var letter = new FlowDocument
 {
-    Margins = new Margins(Unit.Mm(25), Unit.Mm(100), Unit.Mm(20), Unit.Mm(20)),
+    Margins = Margins.Mm(25, 20, 20, 20),
+    // The first page's text starts at 100 mm, below the window: the margin's 20 mm, 76 mm of
+    // space and the header gap's 4 mm. Later pages use the whole page.
+    Header = page => page.IsFirst ? new Spacer(Unit.Mm(76)) : null,
+    PageOverlay = (canvas, page) =>
+    {
+        if (!page.IsFirst) return;
+        string[] address = ["Maija Meikäläinen", "Kauppatie 2 A 5", "00100 HELSINKI"];
+        for (int i = 0; i < address.Length; i++)
+            canvas.Text(fonts.Regular, 10, Unit.Mm(20), Unit.Mm(50 + 5 * i), address[i], TextAnchor.Top);
+    },
     Content = new Column(
         new TextBlock("Dear Maija,", body) { SpaceAfter = 8 },
         new TextBlock("Thank you for your order. Your parts are on their way.", body, HAlign.Justify)),
@@ -132,8 +149,10 @@ for (int i = 0; i < parcels.Length; i++)
     PdfCanvas c = doc.Pages[^1].Canvas;
     double x = i % Across * w, y = i / Across % Down * h;
     c.Text(fonts.Bold, 9, x + Unit.Mm(5), y + Unit.Mm(4), parcels[i], TextAnchor.Top);
-    c.Barcode(new Code128().Encode(parcels[i]), x + Unit.Mm(5), y + Unit.Mm(10), w - Unit.Mm(10), Unit.Mm(14));
-    c.Text(fonts.Regular, 7, x + Unit.Mm(5), y + Unit.Mm(27), "Arkki Oy, Satamakatu 1, Helsinki", TextAnchor.Top);
+    c.Barcode(new Code128().Encode(parcels[i]),
+        x + Unit.Mm(5), y + Unit.Mm(10), w - Unit.Mm(10), Unit.Mm(14));
+    c.Text(fonts.Regular, 7, x + Unit.Mm(5), y + Unit.Mm(27),
+        "Arkki Oy, Satamakatu 1, Helsinki", TextAnchor.Top);
 }
 ```
 
@@ -157,7 +176,8 @@ new FlowDocument
         new TextBlock("Certificate of Completion", body with { Size = 28, Bold = true }, HAlign.Center),
         new TextBlock("awarded to", body with { Size = 12 }, HAlign.Center),
         new TextBlock("Maija Meikäläinen", body with { Size = 22, Italic = true }, HAlign.Center),
-        new TextBlock("for completing PDF Production in .NET, 21 December 2026", body with { Size = 12 }, HAlign.Center)) { Spacing = 14 },
+        new TextBlock("for completing PDF Production in .NET, 21 December 2026",
+            body with { Size = 12 }, HAlign.Center)) { Spacing = 14 },
 }.RenderTo(doc);
 ```
 
@@ -186,11 +206,13 @@ for (int i = 0; i < labels.Length; i++)
 {
     double y = Unit.Mm(30 + 12 * i);
     c.Text(fonts.Regular, 10, Unit.Mm(20), y + 13, labels[i]);
-    page.AddTextField($"applicant.{labels[i].ToLowerInvariant().Replace(' ', '-')}", Unit.Mm(60), y, Unit.Mm(110), 18);
+    string name = labels[i].ToLowerInvariant().Replace(' ', '-');
+    page.AddTextField($"applicant.{name}", Unit.Mm(60), y, Unit.Mm(110), 18);
 }
 page.AddCheckBox("consent", Unit.Mm(20), Unit.Mm(85), 12);
 c.Text(fonts.Regular, 10, Unit.Mm(20) + 18, Unit.Mm(85) + 10, "I agree to the terms");
-page.AddComboBox("language", Unit.Mm(60), Unit.Mm(95), Unit.Mm(50), 18, ["suomi", "svenska", "English", "sámegiella"], "suomi");
+page.AddComboBox("language", Unit.Mm(60), Unit.Mm(95), Unit.Mm(50), 18,
+    ["suomi", "svenska", "English", "sámegiella"], "suomi");
 ```
 
 The field font makes "sámegiella" and any other value show in every viewer;
@@ -204,7 +226,8 @@ without it the appearance uses Helvetica's Western European letters. See
 // "DRAFT" across every page, over the content, at 15 % opacity.
 new FlowDocument
 {
-    Content = new TextBlock(string.Join("\n\n", Enumerable.Repeat("A paragraph of the draft contract.", 60)), body),
+    Content = new TextBlock(
+        string.Join("\n\n", Enumerable.Repeat("A paragraph of the draft contract.", 60)), body),
     PageOverlay = (canvas, page) =>
     {
         canvas.Save();
@@ -255,7 +278,7 @@ Parallel.For(0, customers.Length, i =>
     new FlowDocument { Content = new TextBlock($"Statement for {customers[i]}", body) }.RenderTo(doc);
     files[i] = doc.ToArray();
 });
-byte[] all = PdfDocument.Merge(files).ToArray();   // one file to print, identical fonts stored once
+byte[] all = PdfDocument.Merge(files).ToArray();   // one file to print, identical objects stored once
 ```
 
 ## A password-protected file
@@ -263,7 +286,8 @@ byte[] all = PdfDocument.Merge(files).ToArray();   // one file to print, identic
 <!-- snippet: cook-encrypted -->
 ```csharp
 // AES-256: the reader needs "4711" to open it, may print, and may not copy or change it.
-doc.Encryption = new PdfEncryption("4711", ownerPassword: "a long owner secret", PdfPermissions.Print | PdfPermissions.PrintHighQuality);
+doc.Encryption = new PdfEncryption("4711", ownerPassword: "a long owner secret",
+    PdfPermissions.Print | PdfPermissions.PrintHighQuality);
 byte[] pdf = doc.ToArray();
 ```
 
@@ -287,11 +311,16 @@ foreach (var (company, brand) in tenants)
 {
     var doc = new PdfDocument();
     var fonts = new FontFamily(doc.AddFont(regular), doc.AddFont(boldFace));
-    var resources = new TemplateResources { Theme = new TemplateTheme().SetColor("brand", brand).SetSize("title", 16) }
+    var theme = new TemplateTheme().SetColor("brand", brand).SetSize("title", 16);
+    var resources = new TemplateResources { Theme = theme }
         .AddFont("sans", fonts)
-        .AddPart("letterhead", $$"""{ "type": "text", "text": "{{company}}", "style": { "font": "sans", "size": 8, "ink": "@brand" }, "align": "right" }""");
+        .AddPart("letterhead", $$"""
+            { "type": "text", "text": "{{company}}", "align": "right",
+              "style": { "font": "sans", "size": 8, "ink": "@brand" } }
+            """);
     template.Validate(resources);
-    template.Bind(resources, new TemplateData().Set("number", "1187").Set("customer", "Maija")).RenderTo(doc);
+    var data = new TemplateData().Set("number", "1187").Set("customer", "Maija");
+    template.Bind(resources, data).RenderTo(doc);
     File.WriteAllBytes(Path.Combine(Path.GetTempPath(), $"{company}.pdf"), doc.ToArray());
 }
 ```

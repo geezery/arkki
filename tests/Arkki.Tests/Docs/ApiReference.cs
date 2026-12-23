@@ -1,6 +1,6 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Arkki.Tests;
@@ -15,7 +15,13 @@ internal static partial class ApiReference
 {
     private static readonly Assembly[] Assemblies = [typeof(Arkki.Pdf.PdfDocument).Assembly, typeof(Arkki.Pdf.Signing.PdfSigner).Assembly];
 
+    /// <summary>A longer signature is written with one parameter to a line: a wiki page is about this wide.</summary>
+    private const int SignatureWidth = 100;
+
     private static string WikiDir => Path.Combine(TestData.Root, "docs", "wiki");
+
+    /// <summary>One member of a type: its overloads share the name, and with it the heading.</summary>
+    private sealed record Member(string Group, string Name, string Signature, string Id, XElement? Doc);
 
     /// <summary>Every page, by file name, as the code gives them now.</summary>
     public static SortedDictionary<string, string> Pages()
@@ -27,23 +33,33 @@ internal static partial class ApiReference
             foreach (XElement m in XDocument.Load(xml).Descendants("member")) docs[(string)m.Attribute("name")!] = m;
         }
 
-        var byNamespace = Assemblies.SelectMany(a => a.GetExportedTypes())
+        (string Namespace, Type[] Types)[] namespaces = [.. Assemblies.SelectMany(a => a.GetExportedTypes())
             .GroupBy(t => t.Namespace!)
-            .OrderBy(g => g.Key, StringComparer.Ordinal);
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => (g.Key, g.OrderBy(t => TypeName(t), StringComparer.Ordinal).ToArray()))];
+
+        // The places of all types and members come first, because the text of one page links to the others.
+        var members = new Dictionary<Type, List<Member>>();
+        var places = new Places();
+        foreach (var (ns, types) in namespaces)
+        {
+            foreach (Type t in types) members[t] = Members(t, docs);
+            places.Add(ns, types, members);
+        }
+
         var pages = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var index = new StringBuilder();
         index.Append("# API reference\n\n");
         index.Append("Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the documentation that ships in the packages. ");
         index.Append("The pages are generated from the code (`dotnet run --project tests/Arkki.Tests -- --api-docs`) and a test keeps them in step with it, ");
-        index.Append("so nothing here can be out of date. For explanations and examples, start from the guides in the sidebar.\n\n");
+        index.Append("so no member is missing and every signature is current. For explanations and examples, start from the guides in the sidebar.\n\n");
         index.Append("| Namespace | Package | Types | What it holds |\n|---|---|---|---|\n");
-        foreach (var group in byNamespace)
+        foreach (var (ns, types) in namespaces)
         {
-            string page = "API-" + group.Key.Replace('.', '-');
-            Type[] types = [.. group.OrderBy(t => TypeName(t), StringComparer.Ordinal)];
-            pages[page + ".md"] = NamespacePage(group.Key, types, docs);
+            pages[Places.Page(ns) + ".md"] = NamespacePage(ns, types, members, docs, places);
             string package = types[0].Assembly.GetName().Name!;
-            index.Append($"| [[{group.Key}|{page}]] | `{package}` | {types.Length} | {NamespaceBlurb(group.Key)} |\n");
+            // Not [[text|page]]: in a table its bar ends the cell.
+            index.Append($"| [{ns}]({Places.Page(ns)}) | `{package}` | {types.Length} | {NamespaceBlurb(ns)} |\n");
         }
         pages["API-Reference.md"] = index.ToString();
         return pages;
@@ -51,93 +67,155 @@ internal static partial class ApiReference
 
     private static string NamespaceBlurb(string ns) => ns switch
     {
-        "Arkki.Pdf" => "Documents and pages, the canvas, colours, images, page graphics, forms, encryption",
+        "Arkki.Pdf" => "Documents and pages, the canvas, colours, images, page graphics, forms, tagged PDF, PDF/A, redaction, encryption",
         "Arkki.Pdf.Barcodes" => "Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417",
         "Arkki.Pdf.Fonts" => "TrueType and OpenType fonts",
         "Arkki.Pdf.Layout" => "The layout engine: text, tables, containers, pagination, templates",
         "Arkki.Pdf.Reading" => "Reading existing files: text, fields, bookmarks, attachments and more",
-        "Arkki.Pdf.Security" => "Encryption settings",
         "Arkki.Pdf.Signing" => "PAdES signatures and their verification",
-        _ => "",
+        _ => throw new InvalidOperationException($"Say in NamespaceBlurb what {ns} holds."),
     };
 
-    private static string NamespacePage(string ns, Type[] types, Dictionary<string, XElement> docs)
+    private static string NamespacePage(string ns, Type[] types, Dictionary<Type, List<Member>> members, Dictionary<string, XElement> docs, Places places)
     {
         var sb = new StringBuilder();
+        var top = new DocText(places, ns, null);
         sb.Append($"# {ns}\n\n");
         sb.Append($"Generated from the code; see [[API Reference]] for the other namespaces. `using {ns};`\n\n");
-        sb.Append("| Type | Kind | Summary |\n|---|---|---|\n");
-        foreach (Type t in types) sb.Append($"| [{Escape(TypeName(t))}](#{Anchor(TypeName(t) + " " + Kind(t))}) | {Kind(t)} | {Cell(FirstSentence(Summary(docs, "T:" + DocId(t))))} |\n");
+        sb.Append("## Types\n\n| Type | Kind | Summary |\n|---|---|---|\n");
+        foreach (Type t in types)
+        {
+            string summary = docs.GetValueOrDefault("T:" + DocId(t))?.Element("summary") is { } s ? top.Text(s) : "";
+            sb.Append($"| [{Escape(TypeName(t))}](#{places.Anchor("T:" + DocId(t))}) | {Kind(t)} | {Cell(FirstSentence(summary))} |\n");
+        }
         sb.Append('\n');
-        foreach (Type t in types) TypeSection(sb, t, docs);
+        foreach (Type t in types) TypeSection(sb, t, members[t], docs, places);
         return sb.ToString().TrimEnd('\n') + "\n";
     }
 
-    private static void TypeSection(StringBuilder sb, Type t, Dictionary<string, XElement> docs)
+    private static void TypeSection(StringBuilder sb, Type t, List<Member> members, Dictionary<string, XElement> docs, Places places)
     {
-        sb.Append($"## {TypeName(t)} {Kind(t)}\n\n");
-        sb.Append("```csharp\n").Append(Declaration(t)).Append("\n```\n\n");
-        XElement? doc = docs.GetValueOrDefault("T:" + DocId(t));
-        AppendDoc(sb, doc, t.IsEnum ? null : t);
+        string typeId = "T:" + DocId(t);
+        bool flags = t.IsEnum && t.IsDefined(typeof(FlagsAttribute));
+        sb.Append($"## {Escape(TypeHeading(t))}\n\n");
+        sb.Append("```csharp\n").Append(flags ? "[Flags]\n" : "").Append(Declaration(t)).Append("\n```\n\n");
+        XElement? doc = docs.GetValueOrDefault(typeId);
+        // A primary constructor has the type's own comment: its parameters are told there, the rest here.
+        bool primary = members.Any(m => IsPrimary(m, doc));
+        var text = new DocText(places, t.Namespace!, typeId);
+        text.Append(sb, doc, withParameters: !primary);
 
         if (t.IsEnum)
         {
-            sb.Append("| Value | Meaning |\n|---|---|\n");
+            sb.Append(flags ? "| Value | Number | Meaning |\n|---|---|---|\n" : "| Value | Meaning |\n|---|---|\n");
             foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Static))
-                sb.Append($"| `{f.Name}` | {Cell(Summary(docs, "F:" + DocId(t) + "." + f.Name))} |\n");
-            sb.Append('\n');
+            {
+                string meaning = docs.GetValueOrDefault("F:" + DocId(t) + "." + f.Name)?.Element("summary") is { } s ? Cell(text.Text(s)) : "";
+                sb.Append($"| `{f.Name}` | {(flags ? $"{f.GetRawConstantValue()} | " : "")}{meaning} |\n");
+            }
+            sb.Append("\n[All types](#types)\n\n");
             return;
         }
 
+        string[] links = [.. members.Where(m => m.Group != "Constructors").DistinctBy(m => (m.Group, m.Name))
+            .Select(m => $"[`{m.Name}`](#{places.Anchor(m.Id)})")];
+        sb.Append("[All types](#types)").Append(links.Length > 3 ? " · Members: " + string.Join(", ", links) : "").Append("\n\n");
+
+        foreach (var group in members.GroupBy(m => m.Group))
+        {
+            sb.Append($"### {group.Key}\n\n");
+            foreach (var named in group.GroupBy(m => m.Name))
+            {
+                if (group.Key != "Constructors") sb.Append($"#### `{named.Key}`\n\n");
+                foreach (Member m in named)
+                {
+                    sb.Append("```csharp\n").Append(m.Signature).Append("\n```\n\n");
+                    new DocText(places, t.Namespace!, typeId, m.Id).Append(sb, m.Doc, parametersOnly: IsPrimary(m, doc));
+                }
+            }
+        }
+    }
+
+    private static bool IsPrimary(Member m, XElement? type) => m.Group == "Constructors" && type is not null && m.Doc is not null
+        && type.Elements().Select(e => e.ToString()).SequenceEqual(m.Doc.Elements().Select(e => e.ToString()));
+
+    private static string TypeHeading(Type t) => $"{TypeName(t)} {Kind(t)}";
+
+    /// <summary>The members a type declares, in the order the page lists them.</summary>
+    private static List<Member> Members(Type t, Dictionary<string, XElement> docs)
+    {
         const BindingFlags Own = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        var members = new List<(string Group, string Signature, string Id)>();
+        var members = new List<Member>();
+        if (t.IsEnum) return members;
+        XElement? typeDoc = docs.GetValueOrDefault("T:" + DocId(t));
         foreach (ConstructorInfo c in t.GetConstructors(BindingFlags.Public | BindingFlags.Instance))
         {
             // A record struct's copy and parameterless constructors, and a class's implicit one, need no words.
             string id = "M:" + DocId(t) + ".#ctor" + ParameterIds(c);
             if (!docs.ContainsKey(id) && (c.GetParameters().Length == 0 || c.GetParameters() is [{ } only] && only.ParameterType == t)) continue;
-            members.Add(("Constructors", $"{TypeName(t, bare: true)}({Parameters(c)})", id));
+            string name = TypeName(t, bare: true);
+            members.Add(new("Constructors", name, Call(name, c), id, docs.GetValueOrDefault(id)));
         }
         foreach (PropertyInfo p in t.GetProperties(Own))
         {
             if (p.GetMethod is not { IsPublic: true } && p.SetMethod is not { IsPublic: true }) continue;
             if (IsRecordNoise(t, p.Name)) continue;
-            string accessors = (p.GetMethod?.IsPublic == true ? "get; " : "") + (p.SetMethod?.IsPublic == true ? (IsInit(p) ? "init; " : "set; ") : "");
-            string name = p.GetIndexParameters().Length > 0 ? $"this[{Parameters(p.GetIndexParameters())}]" : p.Name;
-            string id = "P:" + DocId(t) + "." + (p.GetIndexParameters().Length > 0 ? "Item" + ParameterIds(p.GetIndexParameters()) : p.Name);
-            members.Add(("Properties", $"{(p.GetMethod?.IsStatic == true ? "static " : "")}{Friendly(p.PropertyType, p)} {name} {{ {accessors}}}", id));
+            bool indexer = p.GetIndexParameters().Length > 0;
+            string accessors = Accessor(t, p.GetMethod, "get") + Accessor(t, p.SetMethod, IsInit(p) ? "init" : "set");
+            string written = indexer ? $"this[{Parameters(p.GetIndexParameters())}]" : p.Name;
+            string id = "P:" + DocId(t) + "." + (indexer ? "Item" + ParameterIds(p.GetIndexParameters()) : p.Name);
+            string modifiers = Modifiers(t, p.GetMethod ?? p.SetMethod!) + (p.IsDefined(typeof(RequiredMemberAttribute)) ? "required " : "");
+            // A positional record's property is described by the record's own <param> of the same name.
+            XElement? doc = Inherited(t, p.GetMethod ?? p.SetMethod!, docs.GetValueOrDefault(id), docs, property: p.Name);
+            if (doc is null && typeDoc?.Elements("param").FirstOrDefault(e => (string?)e.Attribute("name") == p.Name) is { } param)
+                doc = new XElement("member", new XElement("summary", param.Nodes()));
+            members.Add(new("Properties", indexer ? "this[]" : p.Name, $"{modifiers}{Friendly(p.PropertyType, p)} {written} {{ {accessors}}}", id, doc));
         }
         foreach (FieldInfo f in t.GetFields(Own))
-            members.Add(("Fields", $"{(f.IsLiteral ? "const " : f.IsStatic ? "static readonly " : "")}{Friendly(f.FieldType, f)} {f.Name}", "F:" + DocId(t) + "." + f.Name));
+        {
+            string id = "F:" + DocId(t) + "." + f.Name;
+            string value = f.IsLiteral ? " = " + Default(f.GetRawConstantValue(), f.FieldType) : "";
+            string modifiers = f.IsLiteral ? "const " : (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : "");
+            members.Add(new("Fields", f.Name, $"{modifiers}{Friendly(f.FieldType, f)} {f.Name}{value}", id, docs.GetValueOrDefault(id)));
+        }
         foreach (EventInfo e in t.GetEvents(Own))
-            members.Add(("Events", $"event {Friendly(e.EventHandlerType!)} {e.Name}", "E:" + DocId(t) + "." + e.Name));
+        {
+            string id = "E:" + DocId(t) + "." + e.Name;
+            members.Add(new("Events", e.Name, $"event {Friendly(e.EventHandlerType!)} {e.Name}", id, docs.GetValueOrDefault(id)));
+        }
         foreach (MethodInfo m in t.GetMethods(Own))
         {
             if (m.IsSpecialName && !m.Name.StartsWith("op_", StringComparison.Ordinal)) continue;
             // What the compiler writes for a record (equality, ToString, Deconstruct) works as for every record.
-            if (m.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute))) continue;
+            if (m.IsDefined(typeof(CompilerGeneratedAttribute))) continue;
             if (IsRecordNoise(t, m.Name)) continue;
+            string id = MethodId(m);
+            string type = Friendly(m.ReturnType, m.ReturnParameter);
             string generic = m.IsGenericMethodDefinition ? "<" + string.Join(", ", m.GetGenericArguments().Select(a => a.Name)) + ">" : "";
-            string id = "M:" + DocId(t) + "." + m.Name + (m.IsGenericMethodDefinition ? "``" + m.GetGenericArguments().Length : "") + ParameterIds(m);
-            if (m.Name is "op_Implicit" or "op_Explicit") id += "~" + TypeId(m.ReturnType);
-            string name = m.Name.StartsWith("op_", StringComparison.Ordinal) ? "operator " + Operator(m.Name) : m.Name;
-            members.Add(("Methods", $"{(m.IsStatic ? "static " : "")}{Friendly(m.ReturnType, m.ReturnParameter)} {name}{generic}({Parameters(m)})", id));
-        }
-
-        foreach (var group in members.GroupBy(m => m.Group))
-        {
-            sb.Append($"### {group.Key}\n\n");
-            foreach (var (_, signature, id) in group.OrderBy(m => MemberName(m.Signature), StringComparer.Ordinal).ThenBy(m => m.Signature, StringComparer.Ordinal))
+            (string name, string head) = m.Name switch
             {
-                sb.Append("```csharp\n").Append(signature).Append("\n```\n\n");
-                XElement? own = docs.GetValueOrDefault(id);
-                // A positional record's property is described by the record's own <param> of the same name.
-                if (own is null && id.StartsWith("P:", StringComparison.Ordinal) && doc?.Elements("param")
-                        .FirstOrDefault(p => (string?)p.Attribute("name") == id[(id.LastIndexOf('.') + 1)..]) is { } param)
-                    own = new XElement("member", new XElement("summary", param.Nodes()));
-                AppendDoc(sb, own, null);
-            }
+                "op_Implicit" or "op_Explicit" => ($"{Operator(m.Name)} operator {type}", $"{Operator(m.Name)} operator {type}"),
+                _ when m.Name.StartsWith("op_", StringComparison.Ordinal) => ($"operator {Operator(m.Name)}", $"{type} operator {Operator(m.Name)}"),
+                _ => (m.Name, $"{type} {m.Name}{generic}"),
+            };
+            members.Add(new("Methods", name, Call(Modifiers(t, m) + head, m), id, Inherited(t, m, docs.GetValueOrDefault(id), docs)));
         }
+        return [.. members.GroupBy(m => m.Group).SelectMany(g => g.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.Signature, StringComparer.Ordinal))];
+    }
+
+    /// <summary>The comment of a member; for one that says only <c>inheritdoc</c>, that of the member it overrides or implements.</summary>
+    private static XElement? Inherited(Type t, MethodInfo m, XElement? doc, Dictionary<string, XElement> docs, string? property = null)
+    {
+        if (doc?.Element("inheritdoc") is null) return doc;
+        var sources = new List<MethodInfo>();
+        if (m.GetBaseDefinition() is { } definition && definition != m) sources.Add(definition);
+        foreach (Type i in t.IsInterface ? [] : t.GetInterfaces())
+        {
+            InterfaceMapping map = t.GetInterfaceMap(i);
+            int at = Array.IndexOf(map.TargetMethods, m);
+            if (at >= 0) sources.Add(map.InterfaceMethods[at]);
+        }
+        return sources.Select(s => docs.GetValueOrDefault(property is null ? MethodId(s) : $"P:{DocId(s.DeclaringType!)}.{property}")).FirstOrDefault(d => d is not null);
     }
 
     // A record's compiler-made members (EqualityContract, Deconstruct, <Clone>$, PrintMembers) are not part of what a user writes.
@@ -145,131 +223,31 @@ internal static partial class ApiReference
         name is "EqualityContract" or "<Clone>$" or "PrintMembers" || (name == "Deconstruct" && t.GetMethod("<Clone>$") is not null)
         || (name == "Deconstruct" && t.IsValueType && t.GetMethods().Any(m => m.Name == "PrintMembers"));
 
-    /// <summary>The member's name in a signature, for sorting: the word before the parameters or the braces.</summary>
-    private static string MemberName(string signature)
-    {
-        int end = signature.IndexOfAny(['(', '{']);
-        string head = (end < 0 ? signature : signature[..end]).TrimEnd();
-        int generic = head.LastIndexOf('<');
-        if (generic > 0 && head.EndsWith('>') && !head.Contains(' ', StringComparison.Ordinal)) head = head[..generic];
-        return head[(head.LastIndexOf(' ') + 1)..];
-    }
-
     private static bool IsInit(PropertyInfo p) =>
         p.SetMethod?.ReturnParameter.GetRequiredCustomModifiers().Any(m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit") == true;
 
-    private static void AppendDoc(StringBuilder sb, XElement? doc, Type? type)
+    /// <summary>Writes the pages into the wiki folder, removing reference pages of namespaces that are gone.</summary>
+    public static void Write()
     {
-        if (doc is null)
+        SortedDictionary<string, string> pages = Pages();
+        foreach (string old in Directory.GetFiles(WikiDir, "API-*.md"))
+            if (!pages.ContainsKey(Path.GetFileName(old))) File.Delete(old);
+        foreach (var (name, text) in pages) File.WriteAllText(Path.Combine(WikiDir, name), text);
+        Console.WriteLine($"Wrote {pages.Count} API reference pages to {WikiDir}.");
+    }
+
+    /// <summary>The test: the committed pages are what the code gives, and every member on them says something.</summary>
+    public static void Run()
+    {
+        SortedDictionary<string, string> pages = Pages();
+        foreach (var (name, text) in pages)
         {
-            sb.Append("*No documentation.*\n\n");
-            return;
+            string path = Path.Combine(WikiDir, name);
+            string? committed = File.Exists(path) ? File.ReadAllText(path).Replace("\r\n", "\n") : null;
+            Assert.Check($"API reference {name} is up to date (run the tests with --api-docs)", committed == text);
+            Assert.Check($"API reference {name}: every type and member has a text", !text.Contains(DocText.Missing, StringComparison.Ordinal));
         }
-        if (doc.Element("summary") is { } summary) sb.Append(Text(summary)).Append("\n\n");
-        var parameters = doc.Elements("param").ToList();
-        if (parameters.Count > 0)
-        {
-            foreach (XElement p in parameters) sb.Append($"- `{(string)p.Attribute("name")!}`: {Inline(Text(p))}\n");
-            sb.Append('\n');
-        }
-        if (doc.Element("returns") is { } returns) sb.Append("**Returns:** ").Append(Text(returns)).Append("\n\n");
-        foreach (XElement e in doc.Elements("exception"))
-            sb.Append($"**Throws** `{CrefName((string)e.Attribute("cref")!)}`: {Inline(Text(e))}\n\n");
-        if (doc.Element("remarks") is { } remarks) sb.Append(Text(remarks)).Append("\n\n");
+        foreach (string page in Directory.GetFiles(WikiDir, "API-*.md"))
+            Assert.Check($"API reference {Path.GetFileName(page)} belongs to a namespace", pages.ContainsKey(Path.GetFileName(page)));
     }
-
-    private static string Summary(Dictionary<string, XElement> docs, string id) =>
-        docs.TryGetValue(id, out XElement? m) && m.Element("summary") is { } s ? Text(s) : "";
-
-    /// <summary>The documentation of one element as Markdown: references as code, paragraphs and code blocks kept.</summary>
-    private static string Text(XElement e)
-    {
-        var sb = new StringBuilder();
-        foreach (XNode node in e.Nodes())
-        {
-            switch (node)
-            {
-                case XText text:
-                    sb.Append(Regex.Replace(text.Value, @"\s+", " "));
-                    break;
-                case XElement x when x.Name == "see" || x.Name == "seealso":
-                    if (x.Attribute("cref") is { } cref) sb.Append('`').Append(CrefName(cref.Value)).Append('`');
-                    else if (x.Attribute("langword") is { } word) sb.Append('`').Append(word.Value).Append('`');
-                    else if (x.Attribute("href") is { } href) sb.Append('<').Append(href.Value).Append('>');
-                    break;
-                case XElement x when x.Name == "paramref" || x.Name == "typeparamref":
-                    sb.Append('`').Append((string)x.Attribute("name")!).Append('`');
-                    break;
-                case XElement x when x.Name == "c":
-                    sb.Append('`').Append(x.Value).Append('`');
-                    break;
-                case XElement x when x.Name == "para":
-                    sb.Append("\n\n").Append(Text(x).Trim()).Append("\n\n");
-                    break;
-                case XElement x when x.Name == "code":
-                    sb.Append("\n\n```csharp\n").Append(Dedent(x.Value)).Append("\n```\n\n");
-                    break;
-                case XElement x when x.Name == "list":
-                    sb.Append("\n\n");
-                    foreach (XElement item in x.Elements("item")) sb.Append("- ").Append(Text(item).Trim()).Append('\n');
-                    sb.Append('\n');
-                    break;
-                case XElement x:
-                    sb.Append(Text(x));
-                    break;
-            }
-        }
-        string result = Regex.Replace(sb.ToString(), @"[ \t]*\n[ \t]*\n[\s]*", "\n\n");
-        return Regex.Replace(result, "^ +| +$", "", RegexOptions.Multiline).Trim();
-    }
-
-    private static string Dedent(string code)
-    {
-        string[] lines = code.Replace("\r\n", "\n").Split('\n');
-        int start = 0, end = lines.Length;
-        while (start < end && string.IsNullOrWhiteSpace(lines[start])) start++;
-        while (end > start && string.IsNullOrWhiteSpace(lines[end - 1])) end--;
-        lines = lines[start..end];
-        int indent = lines.Where(l => l.Trim().Length > 0).Select(l => l.Length - l.TrimStart().Length).DefaultIfEmpty(0).Min();
-        return string.Join("\n", lines.Select(l => l.Length >= indent ? l[indent..] : l.TrimStart()));
-    }
-
-    private static string Inline(string text) => text.Replace("\n\n", " ").Replace('\n', ' ');
-
-    private static string FirstSentence(string text)
-    {
-        string first = text.Split("\n\n")[0];
-        int dot = first.IndexOf(". ", StringComparison.Ordinal);
-        return dot > 0 ? first[..(dot + 1)] : first;
-    }
-
-    private static string Cell(string text) => Inline(text).Replace("|", "\\|");
-
-    private static string Escape(string text) => text.Replace("<", "&lt;").Replace(">", "&gt;");
-
-    /// <summary>The anchor GitHub gives a heading: lower case, letters, digits, spaces as hyphens.</summary>
-    private static string Anchor(string heading) =>
-        Regex.Replace(heading.ToLowerInvariant(), @"[^\p{L}\p{N} _-]", "").Replace(' ', '-');
-
-    /// <summary>The short name a cref points at: "M:Arkki.Pdf.PdfPage.AddTextField(…)" becomes "PdfPage.AddTextField".</summary>
-    private static string CrefName(string cref)
-    {
-        string name = cref.Length > 2 && cref[1] == ':' ? cref[2..] : cref;
-        int paren = name.IndexOf('(');
-        if (paren >= 0) name = name[..paren];
-        name = Regex.Replace(name, @"`+\d+", "");
-        string[] parts = name.Split('.');
-        bool member = cref.StartsWith("M:", StringComparison.Ordinal) || cref.StartsWith("P:", StringComparison.Ordinal)
-            || cref.StartsWith("F:", StringComparison.Ordinal) || cref.StartsWith("E:", StringComparison.Ordinal);
-        string shown = member && parts.Length >= 2 ? parts[^2] + "." + parts[^1] : parts[^1];
-        return shown.Replace("#ctor", "new");
-    }
-
-    private static string Operator(string name) => name switch
-    {
-        "op_Equality" => "==", "op_Inequality" => "!=", "op_Implicit" => "implicit", "op_Explicit" => "explicit",
-        "op_Addition" => "+", "op_Subtraction" => "-", "op_Multiply" => "*", "op_Division" => "/",
-        "op_LessThan" => "<", "op_GreaterThan" => ">", "op_LessThanOrEqual" => "<=", "op_GreaterThanOrEqual" => ">=",
-        _ => name,
-    };
 }

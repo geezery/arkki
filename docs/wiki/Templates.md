@@ -5,9 +5,25 @@ tree of elements that [[Layout]] builds in code, with placeholders where the
 data goes. It is for a layout that lives in a database and not in code, such as
 an invoice that each tenant of a system adjusts.
 
+<!-- contents -->
+**On this page:** [A whole template](#a-whole-template) ·
+[Resources: what a template names](#resources-what-a-template-names) ·
+[Data: placeholders, repeats and "when"](#data-placeholders-repeats-and-when) ·
+[Themes: one template, many brands](#themes-one-template-many-brands) ·
+[Parts: elements shared by many templates](#parts-elements-shared-by-many-templates) ·
+[The page](#the-page) ·
+[Values](#values) ·
+[Elements](#elements) ·
+[The format's version](#the-formats-version) ·
+[A template is untrusted input](#a-template-is-untrusted-input) ·
+[Writing a template from code](#writing-a-template-from-code)
+
 It is also the answer to "can I give Arkki HTML?". No: there is no browser
 engine in Arkki. A template is the layout as data, read into the elements you
 would otherwise write in C#.
+
+Below, `json` is the template's text, `regular` and `bold` are the bytes of two
+font files, `logo` is a `PdfImage` and `lines` is a list of your own:
 
 ```csharp
 DocumentTemplate template = DocumentTemplate.Parse(json);       // once; safe to share between threads
@@ -30,7 +46,8 @@ data always give the same bytes.
 ```json
 {
   "version": 1,
-  "page": { "size": "A4", "margins": { "left": "20mm", "top": "15mm", "right": "15mm", "bottom": "15mm" } },
+  "page": { "size": "A4",
+            "margins": { "left": "20mm", "top": "15mm", "right": "15mm", "bottom": "15mm" } },
   "styles": {
     "body": { "font": "sans", "size": 9 },
     "bold": { "base": "body", "bold": true },
@@ -232,8 +249,10 @@ var resources = new TemplateResources()
     .AddFont("sans", fonts)
     .AddPart("address", """
         { "type": "column", "children": [
-            { "type": "text", "text": "{{name}}", "style": { "font": "sans", "size": 10, "bold": true } },
-            { "type": "text", "text": "{{street}}\n{{city}}", "style": { "font": "sans", "size": 10 } } ] }
+            { "type": "text", "text": "{{name}}",
+              "style": { "font": "sans", "size": 10, "bold": true } },
+            { "type": "text", "text": "{{street}}\n{{city}}",
+              "style": { "font": "sans", "size": 10 } } ] }
         """);
 ```
 
@@ -297,8 +316,8 @@ them.
   From 0 to 100 000 points.
 - **Width** of a table column or a row cell: a length, a share of what the
   fixed widths leave (`"*"`, `"2*"`), or `"auto"`, the width of the content.
-  A table column's `"minWidth"` and `"maxWidth"` hold a share or `"auto"`
-  between limits.
+  `"minWidth"` and `"maxWidth"` beside it hold a share or `"auto"` between
+  limits.
 - **Theme value:** `"@name"` wherever a colour, a length or a number goes,
   except the page's own `width` and `height`: a theme changes how a document
   looks, not the paper. The margins take theme sizes.
@@ -327,7 +346,7 @@ classes on [[Layout]].
 |---|---|
 | `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language` |
 | `column` | `children`, `spacing` |
-| `row` | `cells` (each `{ "width", "content" }`), `spacing`, `verticalAlign` |
+| `row` | `cells` (each `{ "width", "content", "minWidth", "maxWidth" }`), `spacing`, `verticalAlign` |
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius`, `minHeight`, `verticalAlign` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
@@ -359,33 +378,7 @@ in the row's `textStyle`, or else the table's, aligned as its column says.
 A column's `"decimal": ","` lines its numbers up on the comma; see
 [[Tables]].
 
-### Groups of rows
-
-Among a table's `"rows"`, an entry `{"group": {...}}` is a group of rows with a
-header that stays with its first row and is repeated on the pages it goes on
-to, and a closing row that stays with its last row. Repeat the group to make
-one for each customer:
-
-<!-- snippet: templates-groups -->
-```csharp
-const string json = """
-    { "version": 1,
-      "content": { "type": "table", "textStyle": "body",
-        "columns": [ { "width": "auto" }, { "width": "*" }, { "width": "30mm", "align": "right", "decimal": "," } ],
-        "header": { "textStyle": "bold", "cells": [ "Code", "Item", "Amount" ] },
-        "rows": [
-          { "repeat": "customers", "item": { "group": {
-              "header": { "textStyle": "bold", "cells": [ "{{name}}" ] },
-              "continued": { "textStyle": "bold", "cells": [ "{{name}} (continued)" ] },
-              "rows": [ { "repeat": "lines", "item": { "cells": [ "{{code}}", "{{item}}", "{{amount}}" ] } } ],
-              "footer": { "style": { "ruleAbove": "#000000" }, "cells": [ "", "Subtotal", "{{subtotal}}" ] } } } } ] } }
-    """;
-```
-
-The group's keys: `"header"` (required), `"continued"` (the row repeated on
-later pages; the header when absent), `"rows"` (rows, repeats and `"when"` as
-anywhere else; no groups inside) and `"footer"`. The header and footer may
-leave columns at the right empty.
+### Links and mixed styles
 
 A `"link"` on a text or a span is the address it opens when clicked. It may
 hold placeholders, so each invoice can open its own payment page, and it must
@@ -401,6 +394,37 @@ A paragraph that mixes styles:
 { "type": "text", "style": "body", "spans": [
   { "text": "Due " }, { "text": "{{due}}", "style": { "base": "body", "bold": true } } ] }
 ```
+
+### Groups of rows
+
+Among a table's `"rows"`, an entry `{"group": {...}}` is a group of rows with a
+header that stays with its first row and is repeated on the pages it goes on
+to, and a closing row that stays with its last row. Repeat the group to make
+one for each customer:
+
+<!-- snippet: templates-groups -->
+```csharp
+const string json = """
+    { "version": 1,
+      "content": { "type": "table", "textStyle": "body",
+        "columns": [ { "width": "auto" }, { "width": "*" },
+                     { "width": "30mm", "align": "right", "decimal": "," } ],
+        "header": { "textStyle": "bold", "cells": [ "Code", "Item", "Amount" ] },
+        "rows": [
+          { "repeat": "customers", "item": { "group": {
+              "header": { "textStyle": "bold", "cells": [ "{{name}}" ] },
+              "continued": { "textStyle": "bold", "cells": [ "{{name}} (continued)" ] },
+              "rows": [ { "repeat": "lines",
+                          "item": { "cells": [ "{{code}}", "{{item}}", "{{amount}}" ] } } ],
+              "footer": { "style": { "ruleAbove": "#000000" },
+                          "cells": [ "", "Subtotal", "{{subtotal}}" ] } } } } ] } }
+    """;
+```
+
+The group's keys: `"header"` (required), `"continued"` (the row repeated on
+later pages; the header when absent), `"rows"` (rows, repeats and `"when"` as
+anywhere else; no groups inside) and `"footer"`. The header and footer may
+leave columns at the right empty.
 
 ## The format's version
 
@@ -459,11 +483,11 @@ A template of a newer `"version"` than the library reads fails with
 
 The limits, so that no template can grow without end:
 
-| | Limit |
+| What | Limit |
 |---|---|
 | The template | 4 MiB of UTF-8 |
 | Elements nested | 64 deep, parts included |
-| Keys of one object | 64; so at most 64 colours and 64 sizes in a template's theme |
+| Keys of one object | 64; so at most 64 colours, 64 sizes and 64 font roles in a theme. The names under `"styles"`, `"parts"` and `"with"` are not counted |
 | Elements, rows and repeated items in one document | 250 000 |
 | Text in one document, placeholders filled | 16 000 000 characters |
 | A barcode's text | 8 000 characters |
@@ -488,8 +512,8 @@ string json = template.ToJson();     // indented, with line feeds; ToUtf8Json() 
 ```
 
 - The resources give the names: a font family, an image, a page graphic or a
-  hyphenator the tree uses must be in them. A text style they do not name is defined in the
-  template as `style1`, `style2`, ….
+  hyphenator the tree uses must be in them. A text style they do not name is
+  defined in the template as `style1`, `style2`, ….
 - Texts keep their placeholders. Repeats and `"when"` have no element in code;
   add them to the JSON.
 - What is code cannot be data and is refused with `NotSupportedException`: a

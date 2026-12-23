@@ -38,7 +38,8 @@ public sealed partial class PdfDocument
 
     /// <summary>
     /// When true (default) viewers are told not to scale the page when printing, which keeps
-    /// forms and barcodes at their exact physical size.
+    /// forms and barcodes at their exact physical size. False for a document made from existing files with Open, Merge,
+    /// ExtractPages or Split.
     /// </summary>
     public bool PrintAtActualSize { get; set; } = true;
 
@@ -246,6 +247,7 @@ public sealed partial class PdfDocument
     // ---- Saving ------------------------------------------------------------------------------
 
     /// <summary>Writes the document and returns its bytes.</summary>
+    /// <exception cref="InvalidOperationException">As for <see cref="Save(Stream)"/>.</exception>
     public byte[] ToArray()
     {
         using var ms = new MemoryStream(64 * 1024);
@@ -254,6 +256,10 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>Writes the document to <paramref name="output"/>, which stays open.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The document has no pages, or something that <see cref="PdfA"/>, <see cref="PdfUA1"/> or <see cref="Tagged"/>
+    /// does not allow; the message says what.
+    /// </exception>
     public void Save(Stream output)
     {
         ArgumentNullException.ThrowIfNull(output);

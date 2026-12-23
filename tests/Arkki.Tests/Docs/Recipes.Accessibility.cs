@@ -35,14 +35,18 @@ internal static partial class Recipes
 
         new FlowDocument
         {
-            Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body),   // not read aloud
+            Footer = page => new TextBlock($"Page {page.PageNumber} ({page.PageCount})", body), // not read aloud
             Content = new Column(
                 new TextBlock("Annual report 2026", bold with { Size = 18 }) { HeadingLevel = 1 },
                 new TextBlock("Sales grew in every region.", body),
                 new ImageBox(chart, 300, 150) { Alt = "Sales by region: north 40 %, south 35 %, west 25 %" },
                 new TextBlock("Regions", bold) { HeadingLevel = 2 },
-                new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Star(), HAlign.Right)])
-                    .SetHeader(bold, "Region", "Sales").AddRow(body, "North", "400").AddRow(body, "South", "350")),
+                new Table([
+                        new TableColumn(Len.Star()) { RowHeader = true },
+                        new TableColumn(Len.Star(), HAlign.Right)])
+                    .SetHeader(bold, "Region", "Sales")
+                    .AddRow(body, "North", "400")
+                    .AddRow(body, "South", "350")),
         }.RenderTo(doc);
         #endregion
         doc.Info.CreationDate = TestData.Date;

@@ -89,10 +89,13 @@ using Arkki.Pdf.Signing;    // PdfSigner, PdfSignatureVerifier (the Arkki.Pdf.Si
 
 ## Where to next
 
-- [[Layout]] for text, lists and tables.
+- [[Concepts]] for the ideas behind the API, and [[Cookbook]] for whole documents
+  to copy.
+- [[Layout]] for text and lists, [[Tables]] for tables, and [[Templates]] for
+  layouts stored as JSON.
 - [[Forms]] to fill a form someone sent you, or to make one.
 - [[Editing and Merging]] to work on files that already exist.
 - The [samples folder](https://github.com/geezery/arkki/tree/main/samples)
   shows a complete Finnish Finvoice invoice with the credit transfer form, its
-  bank barcode and its payment QR code, and the same invoice as a Factur-X
-  hybrid. They are examples to copy, not part of the library.
+  bank barcode and its payment QR code, the same invoice as a Factur-X
+  hybrid, and an account statement made from a template. They are examples to copy, not part of the library.

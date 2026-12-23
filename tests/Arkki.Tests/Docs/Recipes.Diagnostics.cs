@@ -16,20 +16,22 @@ internal static partial class Recipes
         #region layout-places
         foreach (ElementBox box in report.Pages[0].Elements)
             if (box.Area == PageArea.Content && box.Element.StartsWith("text \"Total"))
-                Console.WriteLine($"The total is {box.X:0} pt from the left and {box.Y:0} pt from the top, {box.Height:0} pt tall");
+                Console.WriteLine($"The total is {box.X:0} pt from the left, {box.Y:0} pt from the top");
         #endregion
         Check("recipe layout-places finds the total", report.Pages[0].Elements.Any(b => b.Element == "text \"Total to pay\""));
 
         #region layout-overflow
         foreach (PageReport page in report.Pages)
             foreach (LayoutOverflow overflow in page.Overflows)
-                Console.WriteLine($"Page {page.PageNumber}: {overflow.Element} is {overflow.Excess:0.#} pt too wide");
+                Console.WriteLine(
+                    $"Page {page.PageNumber}: {overflow.Element} is {overflow.Excess:0.#} pt too wide");
         #endregion
         Check("recipe layout-overflow finds the table", report.Pages[0].Overflows is [{ Element: "table of 1 rows" }]);
 
         var appendix = new FlowDocument { Content = new TextBlock("Appendix", body) };
         #region layout-diagnose-all
-        LayoutReport whole = FlowDocument.DiagnoseAll(flow, appendix);   // as FlowDocument.RenderAll(doc, flow, appendix)
+        // The sections FlowDocument.RenderAll(doc, flow, appendix) would render.
+        LayoutReport whole = FlowDocument.DiagnoseAll(flow, appendix);
         #endregion
         Check("recipe layout-diagnose-all numbers the pages over both", whole.Pages[^1].PageNumber == 2);
     }
