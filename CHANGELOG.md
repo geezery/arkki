@@ -3,7 +3,11 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-27
+
+Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
+further, and keep their tags and their PDF/A conformance when they are changed. The public API only grew, and a new
+document that uses none of this is written byte for byte as by 1.3.1; what changed for opened files is under Changed.
 
 ### Added
 
@@ -35,9 +39,16 @@ project uses [semantic versioning](https://semver.org/).
   and mixed directions by the Unicode Bidirectional Algorithm, everywhere text is drawn or measured.
   `FlowDocument.Direction`, `TextBlock.Direction` and `element.Direction(...)` turn paragraphs, tables, rows, lists, tab
   stops and fields around; templates have `"direction"` and the element `directed`.
+- `PdfReader.RenderPage`: a page of any ordinary PDF as a picture, as PNG, JPEG or pixels, the same on every machine.
+  `PdfRenderOptions` sets the resolution or width, the background, a part of the page, whether annotations are drawn, a
+  limit for the size, and `FindFont`, which gives fonts the file only names. `PdfPageImage.Issues` lists what could not
+  be drawn as the file has it: replaced fonts, missing characters, and pictures in JBIG2, JPEG 2000 or progressive JPEG.
+  The package has letters of its own for fonts that are not in the file, and is about 100 kB larger for them.
 
 ### Changed
 
+- The boxes of text in one of the 14 standard fonts, such as Helvetica, are as wide as the font's letters also when the file
+  gives no widths.
 - `PdfRedactionResult.RemovedFromDocument` no longer lists "Structure tree" for a file whose tags are kept.
 - Filling or signing a PDF/A file in a way that would end its conformance is refused with `InvalidOperationException`,
   whose message lists the reasons. `PdfForm.AllowBreakingPdfA` and `PdfSignatureOptions.AllowBreakingPdfA` allow it.
@@ -630,6 +641,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2
