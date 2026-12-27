@@ -25,6 +25,7 @@ internal static class SvgTests
         Texts();
         Copies();
         Refused();
+        PictureAfterAFadedShape();
         Damaged();
         Traps();
         Documents();
@@ -225,6 +226,18 @@ internal static class SvgTests
             try { Graphic("\n" + content); } catch (NotSupportedException e) { message = e.Message; }
             Check($"svg: refused with its place: {what}", message.Contains(what, StringComparison.Ordinal) && message.Contains("line 2", StringComparison.Ordinal), message);
         }
+    }
+
+    /// <summary>A picture after a shape that is partly seen through: the picture itself is not.</summary>
+    private static void PictureAfterAFadedShape()
+    {
+        string red = Convert.ToBase64String(Arkki.Pdf.Rendering.PngWriter.Write([255, 0, 0, 255], 1, 1, 72));
+        PdfGraphic graphic = PdfGraphic.FromSvg(Svg($"<rect width=\"50\" height=\"100\" fill=\"#00f\" fill-opacity=\".3\"/><image href=\"data:image/png;base64,{red}\" x=\"50\" width=\"50\" height=\"100\" preserveAspectRatio=\"none\"/>"));
+        var doc = new PdfDocument();
+        doc.AddPage(100, 100).Canvas.Graphic(graphic, 0, 0, 100, 100);
+        ReadOnlySpan<byte> pixels = Arkki.Pdf.Reading.PdfReader.Open(doc.ToArray()).RenderPage(0, new Arkki.Pdf.Reading.PdfRenderOptions { Dpi = 72 }).Pixels.Span;
+        int at = (50 * 100 + 75) * 4;
+        Check("svg: a picture after a faded shape is not faded", pixels[at] == 255 && pixels[at + 1] == 0 && pixels[at + 2] == 0, $"{pixels[at]} {pixels[at + 1]} {pixels[at + 2]}");
     }
 
     private static void Damaged()

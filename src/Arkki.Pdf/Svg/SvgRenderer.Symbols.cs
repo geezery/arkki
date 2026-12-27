@@ -124,6 +124,7 @@ internal sealed partial class SvgRenderer
         if (double.IsNaN(height)) height = width * image.Height / image.Width;
         if (!(width > 0 && height > 0)) return;
         _out.Save();
+        Alpha(1, 1); // a picture is painted with the opacity of fills, and that of the shape before it is still set
         _out.Concat(new Affine(1, 0, 0, 1, X("x", 0), Y("y", 0)));
         Clip(SvgPath.Rectangle(0, 0, width, height), false);
         _out.Concat(SvgValues.Fit(node, new Rect(0, 0, image.Width, image.Height), width, height));
