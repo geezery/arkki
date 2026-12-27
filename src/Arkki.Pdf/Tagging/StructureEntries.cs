@@ -17,8 +17,10 @@ internal sealed class StructureEntries(PdfReader reader, SourceStructure structu
     private static readonly HashSet<string> Owners = ["Layout", "List", "Table", "PrintField"];
     private static readonly HashSet<string> KnownNamespaces = ["http://iso.org/pdf/ssn", "http://iso.org/pdf2/ssn", "http://www.w3.org/1998/Math/MathML"];
 
-    public void Write(ByteBuf b, PdfDict element, bool touched, string? added, string? language)
+    public void Write(ByteBuf b, PdfDict element, bool touched, string? added, string? language, string? actualText = null)
     {
+        // What the element is read as, when it had no such text of its own.
+        if (actualText is not null && reader.Resolve(element.Get("ActualText")) is null) PdfSerializer.WriteString(b.Ascii(" /ActualText "), PdfSerializer.TextBytes(actualText), hex: true);
         if (reader.Resolve(element.Get("Lang")) is null && language is not null) PdfSerializer.WriteString(b.Ascii(" /Lang "), PdfSerializer.TextBytes(language), hex: false);
         if (policy.Redacts) Known(b, element, touched);
         else

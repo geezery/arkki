@@ -12,7 +12,7 @@ internal class TagPolicy
     public virtual bool IsDropped(PdfReader reader, int number) => false;
 
     /// <summary>The marked content an annotation became, with the attributes that describe it; null for one that stayed.</summary>
-    public virtual (int Mark, string Attributes)? Flattened(PdfReader reader, int number, int page) => null;
+    public virtual (int Mark, string Attributes, string? ActualText)? Flattened(PdfReader reader, int number, int page) => null;
 
     /// <summary>True when marked content of a page, or of a form XObject on it (<paramref name="stream"/>, else 0), has nothing left.</summary>
     public virtual bool IsGone(int page, int stream, int mark) => false;

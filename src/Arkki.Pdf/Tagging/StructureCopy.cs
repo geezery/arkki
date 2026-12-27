@@ -30,6 +30,7 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
         /// <summary>The first page of the new file that has something of it.</summary>
         public int First { get; set; } = int.MaxValue;
         public string? Attributes { get; set; }
+        public string? ActualText { get; set; }
         public byte[]? Name { get; set; }
         public List<(Node? Element, int Page, int Number, int Mark)> Kids { get; } = [];
     }
@@ -143,7 +144,7 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
                 // A form's sequences have one element each, so those of a page's second copy have none.
                 if (number > 0 && !ClaimStream(part, number)) continue;
             }
-            else if (policy.Flattened(part.Reader, number, page) is { } flat) (number, mark, node.Attributes) = (0, flat.Mark, flat.Attributes);
+            else if (policy.Flattened(part.Reader, number, page) is { } flat) (number, mark, node.Attributes, node.ActualText) = (0, flat.Mark, flat.Attributes, flat.ActualText);
             else if (policy.IsDropped(part.Reader, number))
             {
                 node.Touched = true;
@@ -226,7 +227,7 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
         if (own >= 0) b.Ascii(" /Pg ").Int(pageIds[own]).Ascii(" 0 R");
         if (node.Name is { } id) PdfSerializer.WriteString(b.Ascii(" /ID "), id, hex: false);
         var entries = new StructureEntries(part.Reader, part.Structure, importer, names, policy, part.Ids);
-        entries.Write(b, node.Source.Dict, node.Touched || node.State == State.Hollow, node.Attributes, language);
+        entries.Write(b, node.Source.Dict, node.Touched || node.State == State.Hollow, node.Attributes, language, node.ActualText);
         if (part.Reader.Resolve(node.Source.Dict.Get("Ref")) is PdfArray refs)
         {
             int[] kept = [.. refs.Items.OfType<PdfRef>().Select(r => part.ByNumber.TryGetValue(r.Number, out Node? n) ? n.Id : 0).Where(n => n > 0)];

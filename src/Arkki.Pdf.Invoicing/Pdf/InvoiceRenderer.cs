@@ -73,9 +73,10 @@ internal sealed class InvoiceRenderer
         Element seller = _options.LogoGraphic is { } graphic ? new ImageBox(graphic, Unit.Mm(62), Unit.Mm(18)) { Alt = _v.Seller.Name }
             : _options.Logo is { } logo ? new ImageBox(logo, Unit.Mm(62), Unit.Mm(18)) { Alt = _v.Seller.Name }
             : new TextBlock(_v.Seller.Name, new TextStyle(_body.Family, 13, Bold: true, Ink: _options.Accent));
-        var buyer = new Column(new TextBlock(_v.Buyer.Name, _bold with { Size = 10 }));
-        foreach (string line in Address(_v.Buyer.Address)) buyer.Add(new TextBlock(line, _body with { Size = 10 }));
-        if (!string.IsNullOrWhiteSpace(_v.Buyer.Contact.Name)) buyer.Add(new TextBlock(_v.Buyer.Contact.Name, _body with { Size = 10 }));
+        // One paragraph, as the name and the address are one thing: read line by line it would stop after each.
+        var lines = new List<string>(Address(_v.Buyer.Address));
+        if (!string.IsNullOrWhiteSpace(_v.Buyer.Contact.Name)) lines.Add(_v.Buyer.Contact.Name);
+        var buyer = new TextBlock([new TextSpan(_v.Buyer.Name, _bold with { Size = 10 }), .. lines.Select(line => new TextSpan("\n" + line, _body with { Size = 10 }))]);
         string delivered = string.Join(", ", new[] { _v.DeliveryName }.Concat(_v.DeliveryAddress is { } to ? Address(to) : []).Where(t => !string.IsNullOrWhiteSpace(t)));
         Table facts = Facts(34,
             (_w.Number, _v.Number, true), (_w.Date, _v.IssueDate is { } day ? _w.Day(day) : null, false), (_w.DueDate, _v.DueDate is { } due ? _w.Day(due) : null, true),
@@ -89,7 +90,8 @@ internal sealed class InvoiceRenderer
 
     private Table Lines()
     {
-        var table = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(18), HAlign.Right), new TableColumn(Len.Mm(13)), new TableColumn(Len.Mm(24), HAlign.Right), new TableColumn(Len.Mm(14), HAlign.Right), new TableColumn(Len.Mm(27), HAlign.Right)])
+        // What was sold heads its row: an amount is then read with its product, and not by itself.
+        var table = new Table([new TableColumn(Len.Star()) { RowHeader = true }, new TableColumn(Len.Mm(18), HAlign.Right), new TableColumn(Len.Mm(13)), new TableColumn(Len.Mm(24), HAlign.Right), new TableColumn(Len.Mm(14), HAlign.Right), new TableColumn(Len.Mm(27), HAlign.Right)])
         { HeaderRule = _options.Accent, RowRule = Line, CellPaddingY = 2.6 };
         table.SetHeader(_head, _w.Description, _w.Quantity, _w.Unit, _w.Price, _w.VatRate, $"{_w.Amount} {_v.Currency}");
         foreach (InvoiceLine l in _v.Lines)
