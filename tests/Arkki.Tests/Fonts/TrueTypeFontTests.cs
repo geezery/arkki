@@ -99,7 +99,8 @@ internal static class TrueTypeFontTests
         TrueTypeFont otf = TrueTypeFont.Load(CffSubsetTests.NameKeyedFile);
         Check("an OTTO font is CFF", otf.IsCff);
         Check("CFF font maps letters", otf.HasGlyph('A') && otf.HasGlyph('ä'));
-        var doc = new PdfDocument();
+        // The whole font, which is embedded as the OpenType file it is; a subset, the default, is a bare CFF table.
+        var doc = new PdfDocument { SubsetCffFonts = false };
         PdfFont font = doc.AddFont(otf);
         doc.AddPage().Canvas.Text(font, 14, 50, 80, "CFF Ääkköset 123");
         byte[] pdf = doc.ToArray();
