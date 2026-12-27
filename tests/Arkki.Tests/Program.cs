@@ -33,6 +33,7 @@ if (args is ["--pdfa"])
     ObjectStreamTests.Run(validate: true);
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
+    InvoicePdfTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
     InvoiceRenderTests.Run(validate: true);
@@ -170,6 +171,9 @@ Action[] suites =
 
     // The Factur-X sample
     () => FacturXTests.Run(),
+    InvoiceXmlTests.Run,
+    InvoiceRulesTests.Run,
+    () => InvoicePdfTests.Run(),
 
     // The report sample
     () => ReportSampleTests.Run(),
