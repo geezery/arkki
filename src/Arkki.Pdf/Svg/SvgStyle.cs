@@ -16,7 +16,9 @@ internal readonly record struct SvgPaint(bool Draws, Color Color, double Alpha, 
             return new(true, color, alpha, null);
         }
         string id = SvgStyle.Reference(node, text)!;
+        // After the reference comes at most what to paint with when it is not there: nothing, or a colour.
         string rest = text[(text.IndexOf(')') + 1)..].Trim();
+        if (rest.StartsWith("url(", StringComparison.OrdinalIgnoreCase)) throw node.Unsupported("a paint with two references");
         return (rest.Length == 0 ? None : Parse(node, rest, current)) with { Id = id };
     }
 }

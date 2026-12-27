@@ -22,7 +22,8 @@ internal static class StreamDecoder
     /// <param name="resolve">Follows references of the file the stream belongs to.</param>
     /// <param name="maxBytes">What the stream may decode to: <see cref="ReaderLimits.DecodedStreamBytes"/>, or less.</param>
     /// <param name="exceeded">Makes the exception for a stream that decodes to more.</param>
-    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve, long maxBytes, Func<Exception> exceeded)
+    /// <param name="first">How many of the filters are followed: all of them unless said.</param>
+    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve, long maxBytes, Func<Exception> exceeded, int first = int.MaxValue)
     {
         PdfValue? filter = resolve(stream.Get("Filter"));
         PdfValue? parms = resolve(stream.Get("DecodeParms"));
@@ -33,7 +34,7 @@ internal static class StreamDecoder
             _ => [filter],
         };
         byte[] data = stream.Data.ToArray();
-        for (int i = 0; i < filters.Count; i++)
+        for (int i = 0; i < filters.Count && i < first; i++)
         {
             string name = resolve(filters[i]) is PdfName n ? n.Decoded : "";
             PdfDict? p = (parms is PdfArray pa ? (i < pa.Items.Count ? resolve(pa.Items[i]) : null) : parms) as PdfDict;

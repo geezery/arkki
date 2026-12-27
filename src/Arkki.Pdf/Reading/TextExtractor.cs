@@ -285,7 +285,10 @@ internal sealed class TextExtractor(PdfReader reader)
         finally { _activeForms.Remove(form); }
     }
 
-    /// <summary>Notes a picture whose coding is not read. The filters tell, and for a JPEG its header; nothing is decoded for this.</summary>
+    /// <summary>
+    /// Notes a picture whose coding is not read. The filters tell, and for a JPEG its header. Nothing is decoded for this
+    /// but what stands before a JPEG, as the hexadecimal digits of old files, to get at that header.
+    /// </summary>
     private void Picture(PdfStream image)
     {
         if (reader.Resolve(image.Get("Subtype")) is not PdfName { Decoded: "Image" } || !_images.Add(image)) return;
@@ -294,10 +297,21 @@ internal sealed class TextExtractor(PdfReader reader)
         foreach (PdfValue f in filters)
         {
             string name = (reader.Resolve(f) as PdfName)?.Decoded ?? "";
-            if (name is "DCTDecode" or "DCT" && filters.Count == 1 && !JpegDecoder.CanDecode(image.Data.Span)) UnreadableImages[image] = "progressive or unusual JPEG";
+            if (name is "DCTDecode" or "DCT" && ReferenceEquals(f, filters[^1]))
+            {
+                if (!JpegDecoder.CanDecode(BeforeLastFilter(image, filters.Count))) UnreadableImages[image] = "progressive or unusual JPEG";
+            }
             else if (!StreamDecoder.Reads(name)) { UnreadableImages[image] = name; return; }
         }
         if (reader.Resolve(image.Get("SMask")) is PdfStream mask) Picture(mask);
+    }
+
+    /// <summary>A picture's data as it is before its last filter; nothing when the filters before that one cannot be followed.</summary>
+    private ReadOnlySpan<byte> BeforeLastFilter(PdfStream image, int filters)
+    {
+        if (filters == 1) return image.Data.Span;
+        try { return reader.Decode(image, filters: filters - 1); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return default; }
     }
 
     private static void SkipInlineImage(PdfParser p, byte[] content)

@@ -94,6 +94,10 @@ internal sealed partial class SvgRenderer
     private void Clipped(SvgNode clip, SvgNode node, SvgStyle style, ref Action paint)
     {
         if (!_active.Add(clip)) throw clip.Damaged("it clips itself");
+        // A clip path can be clipped by another, and that by a third: a chain of them is as deep as elements inside elements.
+        Count(1);
+        if (++_depth > MaxDepth || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidDataException("The SVG file nests what it draws deeper than any drawing does.");
         Action inner = paint;
         Affine units = ContentUnits(clip, "clipPathUnits", node, style);
         int form = Group(() =>
@@ -115,6 +119,7 @@ internal sealed partial class SvgRenderer
             else all();
         });
         int state = SoftMask("/Alpha", form);
+        _depth--;
         _active.Remove(clip);
         paint = () =>
         {

@@ -38,14 +38,17 @@ internal sealed class JpegFile
     public int HMax => Components.Max(c => c.H);
     public int VMax => Components.Max(c => c.V);
 
+    /// <param name="jpeg">The file.</param>
+    /// <param name="mostCoefficients">How large a picture is read into memory, in coefficients: one for each sample, and two bytes each.</param>
+    /// <param name="exceeded">Makes the exception for a larger picture; without it the exception is a <see cref="JpegException"/>.</param>
     /// <exception cref="JpegException">The file is of another coding, or cannot be read exactly.</exception>
-    public static JpegFile Read(byte[] jpeg)
+    public static JpegFile Read(byte[] jpeg, long mostCoefficients = MaxCoefficients, Func<Exception>? exceeded = null)
     {
-        try { return ReadCore(jpeg); }
+        try { return ReadCore(jpeg, mostCoefficients, exceeded); }
         catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException) { throw new JpegException("A JPEG is damaged."); }
     }
 
-    private static JpegFile ReadCore(byte[] jpeg)
+    private static JpegFile ReadCore(byte[] jpeg, long mostCoefficients, Func<Exception>? exceeded)
     {
         if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) throw new JpegException("Not a JPEG file.");
         var kept = new List<byte[]>();   // DQT and Adobe segments, as they are
@@ -59,6 +62,8 @@ internal sealed class JpegFile
         while (true)
         {
             while (p < jpeg.Length && jpeg[p] == 0xFF && p + 1 < jpeg.Length && jpeg[p + 1] == 0xFF) p++; // fill bytes
+            // A file that ends after a whole picture, without the marker for its end, is cut two bytes short and no more.
+            if (p + 1 >= jpeg.Length && frame is not null && scans.Count > 0) break;
             if (p + 1 >= jpeg.Length || jpeg[p] != 0xFF) throw new JpegException("A marker is missing.");
             int marker = jpeg[p + 1];
             p += 2;
@@ -85,7 +90,7 @@ internal sealed class JpegFile
                     if (frame is not null) throw new JpegException("A file has two frames.");
                     frame = segment;
                     (components, precision, x, y) = ReadFrame(body);
-                    Size(components, x, y);
+                    Size(components, x, y, jpeg.Length, mostCoefficients, exceeded);
                     break;
                 case 0xDA:
                 {
@@ -122,7 +127,7 @@ internal sealed class JpegFile
         return (components, precision, x, y);
     }
 
-    private static void Size(Component[] components, int x, int y)
+    private static void Size(Component[] components, int x, int y, long fileLength, long mostCoefficients, Func<Exception>? exceeded)
     {
         int hMax = components.Max(c => c.H), vMax = components.Max(c => c.V);
         int mcusWide = (x + 8 * hMax - 1) / (8 * hMax), mcusHigh = (y + 8 * vMax - 1) / (8 * vMax);
@@ -136,7 +141,9 @@ internal sealed class JpegFile
             c.PaddedHigh = mcusHigh * c.V;
             total += (long)c.PaddedWide * c.PaddedHigh * 64;
         }
-        if (total > MaxCoefficients) throw new JpegException("A JPEG is too large to read.");
+        // A block takes two bits at the least, so a header cannot ask for more memory than its file can fill.
+        if (total / 64 > 4 * fileLength) throw new JpegException("A JPEG says it is larger than its data can be.");
+        if (total > mostCoefficients) throw exceeded?.Invoke() ?? new JpegException("A JPEG is too large to read.");
         foreach (Component c in components) c.Coefficients = new short[c.PaddedWide * c.PaddedHigh * 64];
     }
 

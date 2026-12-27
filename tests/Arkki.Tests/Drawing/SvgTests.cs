@@ -254,6 +254,8 @@ internal static class SvgTests
         Ends("elements nested too deep", "<svg xmlns=\"http://www.w3.org/2000/svg\">" + string.Concat(Enumerable.Repeat("<g>", 5000)) + string.Concat(Enumerable.Repeat("</g>", 5000)) + "</svg>");
         Ends("entities of entities", "<!DOCTYPE svg [<!ENTITY a0 \"aaaaaaaaaa\">" + string.Concat(Enumerable.Range(1, 12).Select(i => $"<!ENTITY a{i} \"{string.Concat(Enumerable.Repeat($"&a{i - 1};", 10))}\">")) + "]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&a12;</text></svg>");
         Ends("an entity of another file", "<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc id=\"&f;\"/></svg>");
+        Ends("clip paths that clip one another, by the thousand", Svg("<rect width=\"9\" height=\"9\" clip-path=\"url(#c0)\"/>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<clipPath id=\"c{i}\" clip-path=\"url(#c{i + 1})\"/>"))));
+        Throws<NotSupportedException>("svg: a paint of references without end", () => PdfGraphic.FromSvg(Svg("", $"fill=\"{string.Concat(Enumerable.Repeat("url(#a)", 100_000))}\"")));
         Ends("more rules than work", Svg("<style>" + string.Concat(Enumerable.Repeat("g g g x{fill:red}", 20_000)) + "</style>" + string.Concat(Enumerable.Repeat("<g/>", 5000))));
         // An entity in the text of an element is passed over by the reader, which never opens the file.
         Equal("svg: an entity of another file in a text is not read", 6.75, PdfGraphic.FromSvg("<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc>&f;</desc></svg>").Width);

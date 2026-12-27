@@ -40,6 +40,7 @@ internal static class GlyphNames
 
     private static string? Component(string name)
     {
+        if (name.Length == 0) return null; // "f__i" and "_" have a part of nothing
         if (Names.Value.TryGetValue(name, out string? text)) return text;
         if (name.StartsWith("uni", StringComparison.Ordinal) && name.Length >= 7 && (name.Length - 3) % 4 == 0)
         {

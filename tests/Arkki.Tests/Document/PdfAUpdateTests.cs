@@ -175,5 +175,9 @@ internal static class PdfAUpdateTests
         Equal("a claim written as attributes", "PDF/A-1b", Of(head + " i:part='1' i:conformance='B'/>" + tail)?.Name);
         Equal("a claim of part 4, which has no level", "PDF/A-4", Of(head + "><i:part>4</i:part></rdf:Description>" + tail)?.Name);
         Check("no claim, a part that does not exist, and metadata that is no XML", Of(head + "/>" + tail) is null && Of(head + " i:part='9'/>" + tail) is null && Of("<x") is null);
+        Equal("a claim as elements comes before one as attributes", "PDF/A-2U", Of(head + " i:part='1'><i:part> 2 </i:part><i:conformance>u</i:conformance></rdf:Description>" + tail)?.Name.ToUpperInvariant());
+        // Read as a tree, elements nested by the hundred thousand ended the process when the part's text was asked for.
+        string deep = head + "><i:part>" + string.Concat(Enumerable.Repeat("<a>", 200_000)) + "1" + string.Concat(Enumerable.Repeat("</a>", 200_000)) + "</i:part></rdf:Description>" + tail;
+        Check("metadata nested without end claims nothing", Of(deep) is null);
     }
 }

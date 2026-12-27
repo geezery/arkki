@@ -113,6 +113,7 @@ internal static class JpegBlanker
             int diff = block[0] - predictors[slot];
             predictors[slot] = block[0];
             int size = Category(diff);
+            if (size > 15) throw new JpegException("A difference is too large to code.");
             symbol(slot, size, true, diff < 0 ? diff + (1 << size) - 1 : diff, size);
             int zeros = 0;
             for (int k = 1; k < 64; k++)

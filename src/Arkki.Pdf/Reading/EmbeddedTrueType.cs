@@ -125,6 +125,7 @@ internal sealed class EmbeddedTrueType
                 int size = t.U16(at + 6), ends = at + 14, starts = ends + size + 2, deltas = starts + size, ranges = deltas + size;
                 for (int i = 0; i + 1 < size; i += 2)
                 {
+                    t.Charge(); // every map of the font can be this one again, and a part that maps nothing costs a turn too
                     int start = t.U16(starts + i), end = t.U16(ends + i), delta = t.U16(deltas + i), range = t.U16(ranges + i);
                     if (end < start) continue;
                     if (!_keep(end - start + 1)) return;
@@ -137,12 +138,14 @@ internal sealed class EmbeddedTrueType
                 break;
             case 6:
                 int first = t.U16(at + 6), entries = t.U16(at + 8);
+                t.Charge(entries);
                 for (int i = 0; i < entries; i++) Map(first + i, t.U16(at + 10 + i * 2));
                 break;
             case 12:
                 uint groups = t.U32(at + 12);
                 for (int i = 0; i < groups; i++)
                 {
+                    t.Charge();
                     uint start = t.U32(at + 16 + i * 12), end = t.U32(at + 20 + i * 12), glyph = t.U32(at + 24 + i * 12);
                     if (end < start || end > 0x10FFFF) continue;
                     if (!_keep((int)(end - start) + 1)) return;
@@ -161,7 +164,8 @@ internal sealed class EmbeddedTrueType
         if (version != 0x00020000) return null;
         int count = Math.Min(t.U16(32), (t.Length - 34) / 2), end = _tables["post"].Offset + t.Length;
         var own = new List<string>();
-        for (int at = _tables["post"].Offset + 34 + count * 2; at < end && at + 1 + _data[at] <= end; at += 1 + _data[at])
+        // No more names than a glyph's number of two bytes can point at, whatever the table goes on with.
+        for (int at = _tables["post"].Offset + 34 + count * 2; at < end && at + 1 + _data[at] <= end && own.Count < 65536; at += 1 + _data[at])
             own.Add(Encoding.Latin1.GetString(_data, at + 1, _data[at]));
         var names = new string?[count];
         for (int g = 0; g < count; g++)

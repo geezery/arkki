@@ -30,19 +30,51 @@ internal sealed class PdfAClaim
     /// <summary>What the update would do that ends the conformance, in words.</summary>
     public IReadOnlyList<string> Reasons => _reasons;
 
+    /// <summary>
+    /// The part and the conformance level that metadata states, each as an element or as an attribute. The packet is read
+    /// as it comes and never built as a tree: it is the file's, and elements nested by the hundred thousand would end the
+    /// process where a tree is walked.
+    /// </summary>
+    private static (string? Part, string? Level) Stated(byte[] packet)
+    {
+        const int MostDepth = 64;
+        using var input = new MemoryStream(packet);
+        using var xml = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        string? partElement = null, levelElement = null, partAttribute = null, levelAttribute = null, open = null;
+        var text = new System.Text.StringBuilder();
+        while (xml.Read())
+        {
+            if (xml.Depth > MostDepth) throw new XmlException("The metadata is nested deeper than any is.");
+            switch (xml.NodeType)
+            {
+                case XmlNodeType.Element:
+                    partAttribute ??= xml.GetAttribute("part", Id.NamespaceName);
+                    levelAttribute ??= xml.GetAttribute("conformance", Id.NamespaceName);
+                    if (open is not null || xml.IsEmptyElement || xml.NamespaceURI != Id.NamespaceName || xml.LocalName is not ("part" or "conformance")) break;
+                    open = xml.LocalName;
+                    text.Clear();
+                    break;
+                case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace when open is not null:
+                    text.Append(xml.Value);
+                    break;
+                case XmlNodeType.EndElement when open is not null && xml.NamespaceURI == Id.NamespaceName && xml.LocalName == open:
+                    if (open == "part") partElement ??= text.ToString(); else levelElement ??= text.ToString();
+                    open = null;
+                    break;
+            }
+        }
+        return (partElement ?? partAttribute, levelElement ?? levelAttribute);
+    }
+
     /// <summary>The claim in the file's metadata; null for a file that makes none.</summary>
     public static PdfAClaim? Read(PdfReader reader)
     {
         if (reader.Resolve(reader.Catalog?.Get("Metadata")) is not PdfStream stream) return null;
         try
         {
-            using var input = new MemoryStream(reader.Decode(stream));
-            using var xml = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-            XDocument packet = XDocument.Load(xml);
-            string? Property(string name) => packet.Descendants(Id + name).FirstOrDefault()?.Value
-                ?? packet.Descendants().Attributes(Id + name).FirstOrDefault()?.Value;
-            return int.TryParse(Property("part"), out int part) && part is >= 1 and <= 4
-                ? new PdfAClaim(part, Property("conformance")?.Trim().ToUpperInvariant() ?? "", IntentColors(reader)) : null;
+            var (stated, level) = Stated(reader.Decode(stream));
+            return int.TryParse(stated, out int part) && part is >= 1 and <= 4
+                ? new PdfAClaim(part, level?.Trim().ToUpperInvariant() ?? "", IntentColors(reader)) : null;
         }
         // Metadata that cannot be read claims nothing.
         catch (Exception e) when (e is XmlException or NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }

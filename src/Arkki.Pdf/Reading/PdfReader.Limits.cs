@@ -63,9 +63,10 @@ public sealed partial class PdfReader
     /// <summary>
     /// A stream's decoded data, within the limits: what one stream may hold, and what all of them may together.
     /// <paramref name="ownLimit"/> is a lower limit of the caller's own; past it the result is plain
-    /// <see cref="InvalidDataException"/>, as for damage.
+    /// <see cref="InvalidDataException"/>, as for damage. <paramref name="filters"/> is how many of the stream's filters are
+    /// followed: all of them unless said.
     /// </summary>
-    internal byte[] Decode(PdfStream stream, int ownLimit = int.MaxValue)
+    internal byte[] Decode(PdfStream stream, int ownLimit = int.MaxValue, int filters = int.MaxValue)
     {
         long left = Options.MaxTotalDecodedBytes - _decodedBytes;
         long most = Math.Min(Math.Min(Options.MaxDecodedStreamBytes, ownLimit), left);
@@ -81,7 +82,7 @@ public sealed partial class PdfReader
         // A stream stored plain takes no more memory decoded than the file does already, so the built-in limit never
         // applied to it; one that was set does.
         if (stream.Data.Length > most && most < ReaderLimits.DecodedStreamBytes && !IsFiltered(stream)) throw Exceeded();
-        byte[] data = StreamDecoder.Decode(stream, Resolve, most, Exceeded);
+        byte[] data = StreamDecoder.Decode(stream, Resolve, most, Exceeded, filters);
         _decodedBytes += data.Length;
         return data;
     }

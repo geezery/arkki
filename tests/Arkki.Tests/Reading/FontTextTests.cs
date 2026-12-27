@@ -51,9 +51,10 @@ internal static class FontTextTests
         Equal("a Type 3 font's glyph names", "AB", Text("/Subtype /Type3 /Encoding << /Differences [1 /A /B] >>", "0102"));
         Equal("a /ToUnicode map comes first, and the encoding fills what it leaves out", "xB", Open(
             "/Subtype /Type1 /ToUnicode 5 0 R /Encoding /WinAnsiEncoding", "4142", HandMadePdf.Stream("", "1 beginbfchar <41> <0078> endbfchar")).ExtractText(0));
-        foreach (string name in (string[])["g23", "uni12", "uniD800", "u110000", "uni20ac", "f_g23", "", new string('a', 1000)])
+        foreach (string name in (string[])["g23", "uni12", "uniD800", "u110000", "uni20ac", "f_g23", "", "_", "a_", "_a", "f__i", "_.alt", new string('a', 1000)])
             Check($"the name '{(name.Length > 20 ? "long" : name)}' tells no character", GlyphNames.ToText(name) is null);
         Equal(".notdef draws no character", "", GlyphNames.ToText(".notdef"));
+        Equal("a name of a part of nothing is no character, and the text is read", "\uFFFDB", Text("/Subtype /Type1 /Encoding << /Differences [1 /_ /B] >>", "0102"));
     }
 
     /// <summary>The lists of standard names, checked against fonts that state both the names and the characters of their glyphs.</summary>
@@ -175,6 +176,26 @@ internal static class FontTextTests
             catch (Exception e) { problem = $"round {i}: {e.GetType().Name}: {e.Message}"; }
         }
         Check("damaged font programs are read past", problem is null, problem);
+
+        // A font of one table: 65 535 character maps that are all the same one, of a million parts that map nothing.
+        // Each part is a turn of a loop, and they are counted, or this would take minutes.
+        const int Maps = 65_535, Parts = 1_000_000;
+        var hostile = new byte[28 + 4 + Maps * 8 + 16 + Parts * 12];
+        void U32(int at, uint v) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(hostile.AsSpan(at), v);
+        U32(0, 0x00010000);
+        (hostile[5], hostile[12], hostile[13], hostile[14], hostile[15]) = (1, (byte)'c', (byte)'m', (byte)'a', (byte)'p');
+        U32(20, 28);
+        U32(24, (uint)hostile.Length - 28);
+        (hostile[30], hostile[31]) = (0xFF, 0xFF);
+        int map = 4 + Maps * 8;
+        for (int i = 0; i < Maps; i++) { hostile[28 + 4 + i * 8 + 1] = 3; hostile[28 + 4 + i * 8 + 3] = 1; U32(28 + 4 + i * 8 + 4, (uint)map); }
+        hostile[28 + map + 1] = 12;
+        U32(28 + map + 12, Parts);
+        for (int i = 0; i < Parts; i++) U32(28 + map + 16 + i * 12, 1);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        EmbeddedTrueType? spun = EmbeddedTrueType.TryRead(hostile, _ => true);
+        spun?.GlyphOfCharacter('A');
+        Check("a font's character maps are read within a budget", clock.Elapsed.TotalSeconds < 10, $"{clock.Elapsed.TotalSeconds:0} s");
 
         static void Read(byte[] data, bool trueType)
         {

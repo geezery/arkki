@@ -122,8 +122,14 @@ internal static class FilterTests
                 Check($"{name}: the samples libjpeg gives", ok.StandardOutput.Trim().Split(' ') is ["True", var max, var mean] && int.Parse(max) <= tolerance && int.Parse(mean) <= 4, ok.StandardOutput);
         }
         Throws<NotSupportedException>("a progressive JPEG", () => Decode("/Filter /DCTDecode", File.ReadAllBytes(Path.Combine(folder, "redact-progressive.jpg"))));
-        byte[] cut = File.ReadAllBytes(Path.Combine(folder, "redact-gray.jpg"))[..^200];
+        byte[] gray = File.ReadAllBytes(Path.Combine(folder, "redact-gray.jpg")), cut = gray[..^200];
         Throws<InvalidDataException>("a JPEG cut short", () => Decode("/Filter /DCTDecode", cut));
+        Check("a JPEG without the marker for its end is read", gray[^2..] is [0xFF, 0xD9] && Decode("/Filter /DCTDecode", gray[..^2]).SequenceEqual(Decode("/Filter /DCTDecode", gray)));
+        // A header of a picture of 8184 by 8184 and nothing after it: no memory is taken for what the file cannot hold.
+        byte[] claim = [0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0x1F, 0xF8, 0x1F, 0xF8, 1, 1, 0x11, 0];
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Throws<InvalidDataException>("a JPEG that says it is larger than its data", () => Decode("/Filter /DCTDecode", claim));
+        Check("a JPEG's size is not believed before its data is there", GC.GetAllocatedBytesForCurrentThread() - before < 10_000_000);
     }
 
     private static void Predictors()
@@ -168,6 +174,15 @@ internal static class FilterTests
         Check("pictures in other codings are in the read report, each once", !report.IsComplete && report.IsTextComplete
             && report.Issues.Select(i => (i.Kind, i.Count, i.Detail)).SequenceEqual([(PdfReadIssueKind.UnreadableImage, 1, "JBIG2Decode"), (PdfReadIssueKind.UnreadableImage, 1, "JPXDecode")]));
         Equal("a picture in words", "page index 0: 1 picture(s) not read: JBIG2Decode", report.Issues[0].ToString());
+
+        // A JPEG behind another filter is looked at too: its header tells whether it can be read.
+        string folder = Path.Combine(TestData.Root, "tests", "Arkki.Tests", "Data", "Images");
+        static string Hex(string path) => HandMadePdf.Stream("/Type /XObject /Subtype /Image /Width 96 /Height 64 /Filter [/ASCIIHexDecode /DCTDecode]", Convert.ToHexString(File.ReadAllBytes(path)) + ">");
+        PdfReader wrapped = PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /A 5 0 R /B 6 0 R >> >> >>",
+            HandMadePdf.Stream("", "/A Do /B Do"), Hex(Path.Combine(folder, "redact-progressive.jpg")), Hex(Path.Combine(folder, "redact-gray.jpg"))));
+        Check("a progressive JPEG behind another filter is reported, and a plain one is not",
+            wrapped.GetReadReport().Issues is [{ Kind: PdfReadIssueKind.UnreadableImage, Count: 1, Detail: "progressive or unusual JPEG" }], string.Join("; ", wrapped.GetReadReport().Issues));
     }
 
     /// <summary>Damaged data ends in a result or in damage, never in another exception.</summary>

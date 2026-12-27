@@ -55,8 +55,10 @@ internal sealed partial class FontProgram
     /// <summary>A Type 1 font begins with a part in plain text, and its encoding is there: "dup 65 /A put" for each code.</summary>
     private static FontProgram? OfType1(byte[] data)
     {
+        // The part in plain text is some thousands of characters; a file that is no font is not made a string of whole.
+        const int MostText = 1 << 20;
         int end = data.AsSpan().IndexOf("eexec"u8);
-        string text = Encoding.Latin1.GetString(data, 0, end < 0 ? data.Length : end);
+        string text = Encoding.Latin1.GetString(data, 0, Math.Min(end < 0 ? data.Length : end, MostText));
         int at = text.IndexOf("/Encoding", StringComparison.Ordinal);
         if (at < 0) return null;
         if (StandardEncoding().IsMatch(text, at)) return new() { _codes = SimpleEncodings.Standard };

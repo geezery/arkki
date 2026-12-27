@@ -33,7 +33,7 @@ internal static class JpegDecoder
     /// <exception cref="JpegException">The file is of another coding, or cannot be read exactly.</exception>
     public static byte[] Decode(byte[] jpeg, int? colorTransform, long maxBytes, Func<Exception> exceeded)
     {
-        JpegFile file = JpegFile.Read(jpeg);
+        JpegFile file = JpegFile.Read(jpeg, maxBytes, exceeded);
         if (file.Precision != 8) throw new JpegException("A JPEG of 12-bit samples is not decoded.");
         int width = file.Width, height = file.Height, count = file.Components.Length;
         if ((long)width * height * count > maxBytes) throw exceeded();
