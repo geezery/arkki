@@ -31,9 +31,13 @@ internal sealed partial class ContentRewriter
     public ContentRewriter(RedactionContext ctx, PdfDict? resources, Affine ctm)
         : this(ctx, resources, new GState(ctm, null, 0, 0, 0, 1, 0, 0, false, false, null)) { }
 
-    private ContentRewriter(RedactionContext ctx, PdfDict? resources, GState state)
+    // True for a form that is painted inside a marked-content sequence of what paints it.
+    private readonly bool _withinMarked;
+
+    private ContentRewriter(RedactionContext ctx, PdfDict? resources, GState state, bool withinMarked = false)
     {
         _ctx = ctx;
+        _withinMarked = withinMarked;
         _res = new ResourceBuilder(ctx.Reader, resources);
         _out = ctx.Checking ? null : new ContentWriter();
         _g = state;
@@ -203,7 +207,14 @@ internal sealed partial class ContentRewriter
                 break;
             case "BDC":
                 // Named properties are marked used when the stream is written, and only if the sequence kept its content.
-                _marked.Add(_out?.Open((PdfName)o[0], o[1], MarkOf(o[1])));
+                ContentWriter.Opening? opening = _out?.Open((PdfName)o[0], o[1], MarkOf(o[1]));
+                // Properties written here in the content are words too: a marked text among them goes as one on the page does.
+                if (o[1] is PdfDict own && _ctx.Texts is { Any: true } marked && MarkedContentTexts.Holds(own, marked))
+                {
+                    Changed = true;
+                    if (opening is not null) opening.Lost = true;
+                }
+                _marked.Add(opening);
                 break;
             case "EMC":
                 if (_marked.Count == 0) { Changed = true; break; }
@@ -244,6 +255,16 @@ internal sealed partial class ContentRewriter
 
     /// <summary>What became of each numbered sequence, for the structure tree.</summary>
     public Dictionary<int, (bool Lost, bool Paints)> Sequences { get; } = [];
+
+    /// <summary>Takes over what became of the sequences of a form whose marked content is numbered with this content's own.</summary>
+    private void Note(Dictionary<int, (bool Lost, bool Paints)> sequences)
+    {
+        foreach (var (mark, state) in sequences)
+        {
+            var before = Sequences.GetValueOrDefault(mark);
+            Sequences[mark] = (before.Lost || state.Lost, before.Paints || state.Paints);
+        }
+    }
 
     private int? MarkOf(PdfValue properties) =>
         (properties as PdfDict ?? (properties is PdfName n ? _res.Lookup("Properties", n.Encoded) as PdfDict : null))?.Get("MCID") is { } id && _ctx.Reader.Resolve(id) is PdfNumber mark ? mark.IntValue : null;

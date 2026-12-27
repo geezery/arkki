@@ -20,6 +20,7 @@ internal static class KeptTagsTests
         Redacted();
         RedactedForms();
         RedactedWithoutAPage();
+        RedactedThroughForms();
         NamesClash();
         FromOthers();
         Hostile();
@@ -223,6 +224,59 @@ internal static class KeptTagsTests
         string all = Everything(r);
         Check("the words of an element whose content was not found do not stay", !r.ExtractText(0).Contains("John") && !all.Contains("John"), all);
         Check("the words of an element that lost nothing stay", r.ExtractText(0).Contains("Public") && all.Contains("Open words"), all);
+    }
+
+    /// <summary>Content that reaches the page through a form, and words that stand only in the properties of marked content.</summary>
+    private static void RedactedThroughForms()
+    {
+        const string Catalog = "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> >>", Pages = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+        const string Font = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
+
+        // A figure that is a form: an area inside what the form fills cuts nothing, and the figure's description could tell what the box covers.
+        byte[] figure = Build([Catalog, Pages,
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /StructParents 0 /Resources << /XObject << /Fm1 6 0 R >> >> >>",
+            Stream("", "/Figure << /MCID 0 >> BDC /Fm1 Do EMC"),
+            "<< /Type /StructTreeRoot /K 7 0 R /ParentTree << /Nums [0 [7 0 R]] >> >>",
+            Stream("/Type /XObject /Subtype /Form /BBox [0 0 300 300] /Resources << >>", "0 0 200 200 re f"),
+            "<< /Type /StructElem /S /Figure /P 5 0 R /Pg 3 0 R /K 0 /Alt (Signature of John Smith) >>"]);
+        PdfReader r = PdfReader.Open(PdfRedactor.Redact(figure, p => p.Area(0, new PdfBox(50, 150, 20, 20))).Pdf);
+        Check("a figure painted through a form loses its description under an area", !Everything(r).Contains("John"), Everything(r));
+
+        // A paragraph whose marked content is inside a form, numbered with the page's own: its section's title names what was removed.
+        byte[] inForm = Build([Catalog, Pages,
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /StructParents 0 /Resources << {Font} /XObject << /Fm1 6 0 R >> >> >>",
+            Stream("", "/Fm1 Do /P << /MCID 1 >> BDC BT /F1 12 Tf 20 250 Td (Other) Tj ET EMC"),
+            "<< /Type /StructTreeRoot /K 7 0 R /ParentTree << /Nums [0 [8 0 R 9 0 R]] >> >>",
+            Stream($"/Type /XObject /Subtype /Form /BBox [0 0 300 300] /Resources << {Font} >>", "/P << /MCID 0 >> BDC BT /F1 12 Tf 20 200 Td (John Smith) Tj ET EMC"),
+            "<< /Type /StructElem /S /Sect /P 5 0 R /T (About John Smith) /K [8 0 R 9 0 R] >>",
+            "<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 0 >>", "<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 1 >>"]);
+        r = PdfReader.Open(PdfRedactor.Redact(inForm, p => p.Area(0, new PdfBox(10, 85, 200, 30))).Pdf);
+        Check("content tagged inside a form: what named it goes with it", !Everything(r).Contains("John") && r.ExtractText(0).Contains("Other"), Everything(r));
+        r = PdfReader.Open(PdfRedactor.Redact(inForm, p => p.Area(0, new PdfBox(10, 35, 200, 30))).Pdf);
+        Check("content tagged inside a form that lost nothing keeps its element", r.Structure is { } kept && kept.Tops.Single().Kids.Count == 1 && r.ExtractText(0).Contains("John Smith"), Everything(r));
+
+        // Words that only a property of marked content has, on a page that no area touches.
+        byte[] inline = Build(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /Resources << {Font} >> >>", Stream("", "BT /F1 12 Tf 20 200 Td (John Smith) Tj ET"),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 6 0 R /Resources << /Properties << /N << /E (John Smith again) >> >> >> >>",
+            Stream("", "/Figure << /Alt (John Smith's signature) >> BDC 0 0 50 50 re f EMC /Span /N BDC 60 0 50 50 re f EMC")]);
+        r = PdfReader.Open(PdfRedactor.Redact(inline, p => p.Text("John Smith")).Pdf);
+        Check("a marked text in the properties of marked content goes, on any page", !Everything(r).Contains("John") && Everything(r).Contains("0 0 50 50 re"), Everything(r));
+
+        // What the redaction writes itself is not a marked text: the language of an element, and the new ids of headers.
+        byte[] language = Build([Catalog, Pages,
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /StructParents 0 /Resources << {Font} >> >>",
+            Stream("", "/TH << /MCID 0 >> BDC BT /F1 12 Tf 20 250 Td (Name) Tj ET EMC /TD << /MCID 1 >> BDC BT /F1 12 Tf 20 200 Td (Maija) Tj ET EMC"),
+            "<< /Type /StructTreeRoot /K 6 0 R /ParentTree << /Nums [0 [8 0 R 9 0 R]] >> >>",
+            "<< /Type /StructElem /S /Table /P 5 0 R /Lang (en-US) /K 7 0 R >>", "<< /Type /StructElem /S /TR /P 6 0 R /K [8 0 R 9 0 R] >>",
+            "<< /Type /StructElem /S /TH /P 7 0 R /Pg 3 0 R /K 0 /ID (head) /Lang (en-US) >>", "<< /Type /StructElem /S /TD /P 7 0 R /Pg 3 0 R /K 1 /A << /O /Table /Headers [(head)] >> >>"]);
+        foreach (string word in (string[])["US", "1"])
+        {
+            string? refused = null;
+            try { PdfRedactor.Redact(language, p => p.Text(word)); }
+            catch (InvalidOperationException e) { refused = e.Message; }
+            Check($"a redaction of '{word}' is not refused for the language or the ids it wrote itself", refused is null, refused);
+        }
     }
 
     private static void RedactedForms()

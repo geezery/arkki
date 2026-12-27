@@ -29,6 +29,9 @@ internal sealed class RedactionContext(PdfReader reader, IReadOnlyList<Redaction
 
     public bool Checking => Output is null;
 
+    /// <summary>The texts that were marked by their words; null when there are none.</summary>
+    public TextMatcher? Texts { get; init; }
+
     /// <summary>The forms being painted now, to refuse one that paints itself.</summary>
     public HashSet<PdfStream> ActiveForms { get; } = new(ReferenceEqualityComparer.Instance);
 

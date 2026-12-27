@@ -40,6 +40,8 @@ internal static class RedactionCheck
             if (reader.SearchText(text, PdfRedactor.Search).Count > 0) throw Failed($"a marked text is still found on a page");
 
         if (!matcher.Any) return;
+        for (int i = 0; i < reader.PageCount; i++)
+            if (MarkedContentTexts.InPage(reader, reader.Pages[i], matcher)) throw Failed($"on page {i + 1}, the properties of marked content still hold a marked text");
         var left = new AnnotationFilter(reader, [.. areas.Select(_ => (IReadOnlyList<RedactionArea>)[])], matcher, keepAttachments: true);
         left.Decide();
         if (left.AnnotationsWithText + left.FieldsWithText > 0) throw Failed("an annotation or form field still holds a marked text");
@@ -63,10 +65,12 @@ internal static class RedactionCheck
         {
             PdfString s => matcher.Holds(Internal.PdfSerializer.DecodeText(s.Bytes)),
             PdfArray a => a.Items.Any(i => Holds(i, depth + 1)),
-            PdfDict d => d.Entries.Any(e => Holds(e.Value, depth + 1)),
+            // The headers of a cell are ids, which a redaction numbers anew: they are no words of the file.
+            PdfDict d => d.Entries.Any(e => e.Key != "Headers" && Holds(e.Value, depth + 1)),
             _ => false,
         };
-        return element.Dict.Entries.Any(e => e.Key is not ("P" or "K" or "Pg" or "ID" or "Ref" or "NS") && Holds(e.Value, 0))
+        // Nor is the language: "en-US" holds no "US" that anyone wrote.
+        return element.Dict.Entries.Any(e => e.Key is not ("P" or "K" or "Pg" or "ID" or "Ref" or "NS" or "Lang") && Holds(e.Value, 0))
             || element.Kids.Any(k => k.Element is { } child && TagHolds(reader, child, matcher));
     }
 

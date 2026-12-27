@@ -93,9 +93,10 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
 
         if (reader.Structure is not null) entries.Add(new("StructParents", new PdfNumber(index.ToString(System.Globalization.CultureInfo.InvariantCulture))));
 
-        if (areas[index].Count > 0)
+        // A page without an area is rewritten too when its content has a marked text in properties of marked content.
+        if (areas[index].Count > 0 || texts.Any && MarkedContentTexts.InPage(reader, page, texts))
         {
-            var context = new RedactionContext(reader, areas[index], output) { PageIndex = index };
+            var context = new RedactionContext(reader, areas[index], output) { PageIndex = index, Texts = texts };
             var rewriter = new ContentRewriter(context, reader.Resolve(page.Resources) as PdfDict, Affine.Identity);
             rewriter.Run(PageContent(context, page));
             byte[] body = rewriter.ToArray();
@@ -105,7 +106,7 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
             // What the page saved and never restored is restored before the boxes, so its matrix cannot move them.
             for (int i = 0; i <= rewriter.OpenStates; i++) all.Write("Q\n"u8);
             string boxes = Boxes(areas[index]);
-            all.Write(Encoding.ASCII.GetBytes(reader.Structure is null ? boxes : "/Artifact BMC\n" + boxes + "EMC\n"));
+            if (boxes.Length > 0) all.Write(Encoding.ASCII.GetBytes(reader.Structure is null ? boxes : "/Artifact BMC\n" + boxes + "EMC\n"));
             output.Tags?.Rewritten(index, rewriter.Sequences);
             entries.Add(new("Resources", rewriter.Resources.Build(output.Filter.Names)));
             entries.Add(new("Contents", new PdfOutputRef(output.WriteStream(new PdfDict([]), all.ToArray(), "FlateDecode"))));

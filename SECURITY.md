@@ -113,7 +113,9 @@ throw-away certificates.
 - **The tags of a tagged file stay for what stays.** An element whose content was all removed is left out. One that lost
   some, or lies under an area, loses its alternative text, replacement text, expansion, title and table summary, and so
   does every element around it. Entries Arkki does not know, ids and the file's own type and class names are not copied,
-  and a text that holds a marked one is left out anywhere. A description of a picture that no area touches is kept as
+  and a text that holds a marked one is left out anywhere: in the tags, and in the properties that marked content has
+  in the content of any page or form, such as the description of a figure written there. Content that reaches a page
+  through a form counts as the page's own. A description of a picture that no area touches is kept as
   it is: when it tells what was removed elsewhere, mark that text.
 - **Nothing removed comes along through something else.** A page or form keeps only the resources its own content names,
   so a picture taken from one page does not stay in the file because another page shares its list of resources. A font
@@ -124,7 +126,7 @@ throw-away certificates.
 
 Before the call returns, the new file is opened and checked: each redacted page is interpreted again and its text
 extracted again, and nothing may lie in an area; every text given to `plan.Text` is searched for again on every page
-and in the annotations, fields, bookmarks and information the file still has. A content stream that cannot be read
+and in the properties of marked content, the tags, the annotations, fields, bookmarks and information the file still has. A content stream that cannot be read
 to its end or followed exactly, or a limit that is reached, ends the call with an exception and no file.
 
 It does **not** claim that the same words are gone elsewhere (the caller marks them, and `plan.Text` finds text, not

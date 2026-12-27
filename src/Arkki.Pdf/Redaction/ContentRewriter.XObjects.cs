@@ -95,9 +95,12 @@ internal sealed partial class ContentRewriter
                 Rect boxOnPage = Rect.Around([inner.Apply(box[0], box[1]), inner.Apply(box[2], box[1]), inner.Apply(box[2], box[3]), inner.Apply(box[0], box[3])]);
                 clip = clip is { } c ? c.Intersect(boxOnPage) : boxOnPage;
             }
-            var child = new ContentRewriter(_ctx, resources, _g with { Ctm = inner, Clip = clip });
+            var child = new ContentRewriter(_ctx, resources, _g with { Ctm = inner, Clip = clip }, _marked.Count > 0 || _withinMarked);
             child.Run(content);
             if (child.Paints) Keeps();
+            // A form without a place of its own in the tags numbers its marked content with that of what paints it:
+            // this content answers for those sequences, whether the form changed or not.
+            if (_ctx.Output?.Tags is { } tags && !tags.OwnsMarks(number)) Note(child.Sequences);
             // An old form without resources takes the page's, which keep only what the page itself uses: it gets its own.
             bool owned = _ctx.Reader.Resolve(form.Get("Resources")) is PdfDict;
             if (_ctx.Checking || !child.Changed && owned) return null;

@@ -100,7 +100,7 @@ internal sealed partial class ContentRewriter
             if ((fill || stroke) && _path.Count > 0)
             {
                 // An area inside a filled shape cuts nothing of it, but what the tags say of the shape could tell what the box covers.
-                if (!_ctx.Checking && _ctx.Reader.Structure is not null && _marked.Count > 0 && _ctx.Areas.Any(a => PathGeometry.Bounds(_path).Meets(a.Rect.Shrunk(Geom.Margin)))) Remove();
+                if (!_ctx.Checking && _ctx.Reader.Structure is not null && (_marked.Count > 0 || _withinMarked) && _ctx.Areas.Any(a => PathGeometry.Bounds(_path).Meets(a.Rect.Shrunk(Geom.Margin)))) Remove();
                 Keeps();
             }
         }

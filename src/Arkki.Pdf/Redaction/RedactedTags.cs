@@ -35,6 +35,9 @@ internal sealed class RedactedTags(PdfReader reader, PageImporter importer, Text
         return place.Key;
     }
 
+    /// <summary>True for a form that has a place of its own in the tags: its marked content is numbered by itself, not with the page's.</summary>
+    public bool OwnsMarks(int form) => form != 0 && importer.StructureKeys!.TryGetValue((reader, form), out var place) && place.Content;
+
     /// <summary>Tells that a form was copied for a page, and what became of its sequences there.</summary>
     public void Copied(int page, int form, int id, Dictionary<int, (bool Lost, bool Paints)> sequences)
     {
