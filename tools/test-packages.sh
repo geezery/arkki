@@ -59,6 +59,13 @@ var signatures = PdfSignatureVerifier.Verify(pdf);
 if (PdfReader.Open(pdf).PageCount != 1 || signatures.Count != 1 || !signatures[0].IsIntact)
     throw new InvalidOperationException("The installed packages did not produce a readable PDF with an intact signature.");
 
+// The field's text is in Helvetica, which the file only names: the letters for it have to be in the package.
+var form = new PdfDocument();
+form.AddPage().AddTextField("name", x: 50, y: 50, width: 200, height: 20, value: "Smoke");
+var picture = PdfReader.Open(form.ToArray()).RenderPage(0);
+if (!picture.IsComplete || picture.Issues.Count != 1 || picture.ToPng().Length < 1000)
+    throw new InvalidOperationException("The installed packages did not draw a page.");
+
 var invoice = new Invoice
 {
     Number = "1", IssueDate = new(2026, 11, 27), DueDate = new(2026, 12, 27),

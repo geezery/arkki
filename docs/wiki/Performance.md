@@ -7,12 +7,13 @@ habits that keep your documents fast and small.
 ## What to expect
 
 Measured in Release builds; the first two on a two-core cloud virtual machine,
-the third on a desktop:
+the others on a desktop:
 
 | Work | Time | Size |
 |---|---|---|
 | The three-page sample invoice (logo, two subset fonts, bank barcode, QR code) | about 5 ms | about 100 kB |
 | A table of 50 000 rows | about 1.2 s for 1 021 pages | 1.5 MB |
+| A page of the sample invoice as a picture, at 96 pixels to the inch | about 45 ms | |
 | 100 000 page breaks in one column, measured without drawing | about 0.1 s | |
 
 Layout cost grows linearly with the content: twice the rows take twice the
