@@ -976,7 +976,7 @@ new TextField("email") { Label = new TextBlock("Email", body) }
 
 A field has one place in a document, so it cannot stand in what repeats on every page: a header, a footer or the header row of a table. Drawing it a second time throws `ArgumentException`, as any name used twice.
 
-[All types](#types) · Members: [`Background`](#background-3), [`Description`](#description), [`Label`](#label), [`LabelGap`](#labelgap), [`Name`](#name), [`ReadOnly`](#readonly), [`Layout`](#layout-8)
+[All types](#types) · Members: [`Background`](#background-3), [`Description`](#description), [`Label`](#label), [`LabelGap`](#labelgap), [`Name`](#name), [`ReadOnly`](#readonly), [`Required`](#required), [`Layout`](#layout-8)
 
 ### Properties
 
@@ -1029,6 +1029,14 @@ bool ReadOnly { get; init; }
 ```
 
 True keeps the reader from changing the field.
+
+#### `Required`
+
+```csharp
+bool Required { get; init; }
+```
+
+True for a field that must be filled: a screen reader then says "required" with its name. Nothing is drawn for it, so the label should say it too. One button of a radio group that has it makes the whole group required.
 
 ### Methods
 

@@ -1844,7 +1844,7 @@ public sealed class PdfFormField
 
 A form field (AcroForm) by its fully qualified name, such as "customer.name".
 
-[All types](#types) · Members: [`Description`](#description-1), [`IsChecked`](#ischecked), [`IsComboBox`](#iscombobox), [`IsEditable`](#iseditable), [`IsMultiSelect`](#ismultiselect), [`Kind`](#kind), [`Name`](#name-1), [`Options`](#options), [`ReadOnly`](#readonly), [`Value`](#value), [`Values`](#values), [`ToString`](#tostring-1)
+[All types](#types) · Members: [`Description`](#description-1), [`IsChecked`](#ischecked), [`IsComboBox`](#iscombobox), [`IsEditable`](#iseditable), [`IsMultiSelect`](#ismultiselect), [`Kind`](#kind), [`Name`](#name-1), [`Options`](#options), [`ReadOnly`](#readonly), [`Required`](#required), [`Value`](#value), [`Values`](#values), [`ToString`](#tostring-1)
 
 ### Properties
 
@@ -1921,6 +1921,16 @@ bool ReadOnly { get; }
 ```
 
 True when the form does not let a user change the field.
+
+#### `Required`
+
+```csharp
+bool Required { get; set; }
+```
+
+True for a field that must be filled before the form is sent. A screen reader says so with the field's name, which an asterisk in a label does not do; false by default. Nothing is drawn for it, so say it in the label too. A field of an opened file tells what the file says, which cannot be changed.
+
+**Throws** `InvalidOperationException`: The field came with an opened file.
 
 #### `Value`
 

@@ -97,7 +97,15 @@ must hear, such as the title and the addresses of a letter, belongs in the
 content. `LastPageOverlay` is read, when it is tagged.
 
 The order of reading is the order of the element tree. In a `Row` the first
-cell is read to its end, then the second.
+cell is read, then the second. When both go over a page break, what the first
+page has of each is read before what the next page has: a paragraph cut by the
+break is whole where it began, but two long columns side by side are read page
+by page.
+
+A field that must be filled is marked with `Required` (see [[Forms]]): a reader
+says so with its name. A check box or radio button that was flattened is no
+field any more, only a tick or nothing: its element has the character for a
+ticked or an empty box as its text, so that what was chosen is still read.
 
 ## What PDF/UA-1 refuses
 
@@ -250,6 +258,11 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
   file
 - a tag for a signature field that is first made when signing a file that is
   signed already (make it with `AddSignatureField`)
-- a language for a span within a paragraph, and header cells named by id, for
-  irregular tables
+- a language, a replacement text or an expansion for a span within a paragraph,
+  and header cells named by id, for irregular tables and for the groups of a
+  table
+- a caption or a summary for a table, bookmarks made of the headings, and the
+  types Note, Reference, BlockQuote, Code and TOC
+- a name of its own for each button of a radio group: they share the group's
+  description
 - PDF/UA-2

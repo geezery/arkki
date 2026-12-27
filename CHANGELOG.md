@@ -39,6 +39,8 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   and mixed directions by the Unicode Bidirectional Algorithm, everywhere text is drawn or measured.
   `FlowDocument.Direction`, `TextBlock.Direction` and `element.Direction(...)` turn paragraphs, tables, rows, lists, tab
   stops and fields around; templates have `"direction"` and the element `directed`.
+- `PdfFormField.Required`, `Required` on the form fields of the layout and `"required"` in templates: a field that
+  must be filled, which a screen reader says with the field's name.
 - `PdfReader.RenderPage`: a page of any ordinary PDF as a picture, as PNG, JPEG or pixels, the same on every machine.
   `PdfRenderOptions` sets the resolution or width, the background, a part of the page, whether annotations are drawn, a
   limit for the size, and `FindFont`, which gives fonts the file only names. `PdfPageImage.Issues` lists what could not

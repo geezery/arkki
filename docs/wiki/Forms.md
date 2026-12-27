@@ -330,6 +330,21 @@ the file gives one, but there it cannot be changed: setting it throws
 page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
 ```
 
+### Fields that must be filled
+
+`Required` marks a field that must be filled before the form is sent. A screen
+reader then says "required" with the field's name, which an asterisk in a label
+does not do. Nothing is drawn for it, so say it in the label as well: a sign
+that only sight or only hearing gets is half a sign. Layout fields have the
+same property, a template the key `required`, and one button of a radio group
+that has it makes the whole group required. A field of an opened file tells
+what the file says.
+
+```csharp
+page.AddTextField("email", 50, 100, 200, 18).Required = true;
+var name = new TextField("name") { Label = new TextBlock("Name (required)", body), Required = true };
+```
+
 ### Field text in any language: a TrueType font
 
 By default the appearance of a field is drawn in Helvetica with the WinAnsi

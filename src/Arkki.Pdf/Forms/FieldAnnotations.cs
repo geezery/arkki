@@ -12,7 +12,7 @@ internal sealed class TextFieldAnnotation(PdfPage page, string name, double x, d
     public override int Write(SaveContext ctx, int pageId)
     {
         int ap = FieldAppearance.Text(ctx, Width, Height, Value, fontSize, multiline, FieldFrame.Created);
-        int flags = (readOnly ? 1 : 0) | (multiline ? 1 << 12 : 0);
+        int flags = (readOnly ? 1 : 0) | (Required ? 2 : 0) | (multiline ? 1 << 12 : 0);
         var b = new ByteBuf(256);
         var (parent, partial) = ctx.FieldPlace(Name);
         b.Ascii("<< /Type /Annot /Subtype /Widget /FT /Tx /T ");
@@ -46,7 +46,7 @@ internal sealed class CheckBoxAnnotation(PdfPage page, string name, double x, do
         var (parent, partial) = ctx.FieldPlace(Name);
         b.Ascii("<< /Type /Annot /Subtype /Widget /FT /Btn /T ");
         WriteName(b, partial, parent, Description);
-        b.Ascii(" /V /").Ascii(state).Ascii(" /AS /").Ascii(state).Ascii(" /F 4 /Ff ").Int(readOnly ? 1 : 0)
+        b.Ascii(" /V /").Ascii(state).Ascii(" /AS /").Ascii(state).Ascii(" /F 4 /Ff ").Int((readOnly ? 1 : 0) | (Required ? 2 : 0))
             .Ascii(ctx.EmbedsAll ? " /MK << /BC [" : " /DA (/ZaDb 0 Tf 0 g) /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] /CA (4) >> /P ").Int(pageId).Ascii(" 0 R ");
         Rect(b, ctx).Ascii(" /AP << /N << /Yes ").Int(on).Ascii(" 0 R /Off ").Int(off).Ascii(" 0 R >> >> >>");
         int id = ctx.Writer.Reserve();
@@ -69,7 +69,7 @@ internal sealed class SignatureFieldAnnotation(PdfPage page, string name, double
         var b = new ByteBuf(256);
         b.Ascii("<< /Type /Annot /Subtype /Widget /FT /Sig /T ");
         WriteName(b, partial, parent, Description);
-        b.Ascii(" /F 4 /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] >> /P ").Int(pageId).Ascii(" 0 R ");
+        b.Ascii(Required ? " /F 4 /Ff 2 /MK << /BC [" : " /F 4 /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] >> /P ").Int(pageId).Ascii(" 0 R ");
         Rect(b, ctx).Ascii(" /AP << /N ").Int(ap).Ascii(" 0 R >> >>");
         int id = ctx.Writer.Reserve();
         ctx.Writer.WriteObject(id, b);
@@ -91,6 +91,7 @@ internal sealed class RadioGroup(string name)
     /// <summary>The export value of the chosen button, or "Off".</summary>
     public string Value { get; set; } = "Off";
     public bool ReadOnly { get; set; }
+    public bool Required { get; set; }
     public string? Description { get; set; }
     /// <summary>Set when the form flattens the group: its buttons are then drawn into their pages.</summary>
     public bool Flattened { get; set; }
@@ -124,7 +125,7 @@ internal sealed class RadioButtonAnnotation(PdfPage page, RadioGroup group, stri
     public static void WriteGroup(SaveContext ctx, RadioGroup group, int id, List<(int Id, string Value)> kids)
     {
         // Radio (bit 16) and NoToggleToOff (bit 15): one button of the group stays chosen.
-        int flags = (1 << 15) | (1 << 14) | (group.ReadOnly ? 1 : 0);
+        int flags = (1 << 15) | (1 << 14) | (group.ReadOnly ? 1 : 0) | (group.Required ? 2 : 0);
         string value = kids.Any(k => k.Value == group.Value) ? group.Value : "Off";
         var (parent, partial) = ctx.FieldPlace(group.Name);
         var b = new ByteBuf(256);
@@ -160,7 +161,7 @@ internal sealed class ChoiceFieldAnnotation(PdfPage page, string name, double x,
         List<int> indices = Indices();
         int ap = Appearance(ctx, indices);
         // Combo is bit 18, Edit bit 19, MultiSelect bit 22.
-        int flags = (readOnly ? 1 : 0) | (combo ? 1 << 17 : 0) | (combo && editable ? 1 << 18 : 0) | (multiSelect ? 1 << 21 : 0);
+        int flags = (readOnly ? 1 : 0) | (Required ? 2 : 0) | (combo ? 1 << 17 : 0) | (combo && editable ? 1 << 18 : 0) | (multiSelect ? 1 << 21 : 0);
         var b = new ByteBuf(256 + options.Count * 24);
         var (parent, partial) = ctx.FieldPlace(Name);
         b.Ascii("<< /Type /Annot /Subtype /Widget /FT /Ch /T ");

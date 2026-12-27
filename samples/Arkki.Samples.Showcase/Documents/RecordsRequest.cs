@@ -40,7 +40,7 @@ internal static class RecordsRequest
                     "years as it is read today, and by a screen reader.", body) { SpaceBefore = 4 },
                 new Spacer(12),
                 Part("Who asks",
-                    kit.Text("Name", "name", description: "Your name"),
+                    kit.Text("Name (required)", "name", description: "Your name", required: true),
                     FormKit.Beside(kit.Text("Email", "email", description: "Your email address"), kit.Text("Phone", "phone", maxLength: 20, description: "Your phone number"))),
                 Part("What is asked for",
                     kit.Choice("Kind of record", "kind", ["Building permit and drawings", "School report", "Minutes of the city council", "Parish register", "Photograph"], description: "The kind of record you ask for"),

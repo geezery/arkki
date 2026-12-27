@@ -559,6 +559,7 @@ Every field takes these keys beside its own:
 | `labelGap` | The space between the two: 3 points above, 5 beside |
 | `description` | What a screen reader calls the field, when not by its label. In a radio group give every button the same: the question it answers |
 | `background`, `readOnly` | A fill under the field; a field that cannot be changed |
+| `required` | A field that must be filled: a screen reader says so with its name. Nothing is drawn for it, so the label should say it too |
 
 - Each field needs a name of its own. In a repeat, make it from the item's data:
   `"name": "job.{{id}}"`. The dots separate parts, so `job` and `job.oil` cannot

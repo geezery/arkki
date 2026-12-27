@@ -52,7 +52,8 @@ internal static class VisitorPass
             c.Text(type.Sans.Regular, 8.5, x + 15, y + 9, text);
         });
 
-        Field(Left, 30, "NAME", "Name of the visitor", (x, y) => page.AddTextField("visitor", x, y, right - Left, 22, fontSize: 12));
+        // The pass is worth nothing without a name: a screen reader says that the field must be filled.
+        Field(Left, 30, "NAME (REQUIRED)", "Name of the visitor", (x, y) => { PdfFormField visitor = page.AddTextField("visitor", x, y, right - Left, 22, fontSize: 12); visitor.Required = true; return visitor; });
         Field(Left, 68, "COMPANY", "Company of the visitor", (x, y) => page.AddTextField("company", x, y, middle - Left - 6, 18));
         Field(middle + 6, 68, "HOST", "Whom the visitor comes to see", (x, y) => page.AddComboBox("host", x, y, right - middle - 6, 18, ["Reception", "Workshop", "Design office"], "Reception", editable: true));
         Field(Left, 104, "MAY ENTER", "Areas the visitor may enter; you can choose several", (x, y) => page.AddListBox("areas", x, y, middle - Left - 6, 54, ["Office", "Workshop", "Store", "Yard"], multiSelect: true));

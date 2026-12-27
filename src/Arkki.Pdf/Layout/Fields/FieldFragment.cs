@@ -31,6 +31,7 @@ internal sealed class FieldFragment : Fragment
         }
         PdfFormField made = _field.Make(canvas.Page, left, top, _box.Width);
         if ((_field.Description ?? _field.DefaultDescription) is { } description) made.Description = description;
+        if (_field.Required) made.Required = true;
         if (_field.HasLabelBeside) _label?.Draw(canvas, x + labelX, y + _text.Y);
         canvas.Leave(paragraph);
     }

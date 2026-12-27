@@ -17,6 +17,41 @@ internal static class ReadAloudTests
     {
         FlattenedBoxes();
         Invoice();
+        RequiredFields();
+    }
+
+    /// <summary>A field that must be filled says so in its flags, which is where a screen reader looks; nothing else changes.</summary>
+    private static void RequiredFields()
+    {
+        byte[] Form(bool required)
+        {
+            PdfDocument doc = TaggedPdfTests.New(out TextStyle body);
+            PdfPage page = doc.AddPage();
+            page.Canvas.Tag(PdfTag.P, () =>
+            {
+                page.AddTextField("name", 40, 40, 200, 18).Required = required;
+                page.AddTextField("notes", 40, 70, 200, 50, multiline: true).Required = required;
+                page.AddCheckBox("agree", 40, 130, 12).Required = required;
+                page.AddRadioButton("way", "post", 40, 150, 12, selected: true).Required = required;
+                page.AddRadioButton("way", "courier", 60, 150, 12);
+                page.AddComboBox("land", 40, 170, 120, 18, ["Suomi", "Norge"]).Required = required;
+                page.AddSignatureField("sign", 40, 200, 200, 40).Required = required;
+            });
+            foreach (PdfFormField f in doc.Form.Fields) f.Description = f.Name;
+            new FlowDocument { Content = new Column(new TextField("layout") { Label = new TextBlock("Layout", body), Required = required }, new CheckBoxField("box") { Label = new TextBlock("Box", body) }) }.RenderTo(doc);
+            return doc.ToArray();
+        }
+        byte[] plain = Form(false), marked = Form(true);
+        PdfReader read = PdfReader.Open(marked);
+        Equal("required: every field that was marked says so, and no other", "agree,land,layout,name,notes,sign,way", string.Join(',', read.GetFormFields().Where(f => f.Required).Select(f => f.Name).Order(StringComparer.Ordinal)));
+        Check("required: none by default", PdfReader.Open(plain).GetFormFields().All(f => !f.Required));
+        // The flags of a text field: 2, and 4098 with the multiline bit; of a radio group 49154.
+        string text = System.Text.Encoding.Latin1.GetString(marked);
+        Check("required: the flags are written", text.Contains("/Ff 2 ") && text.Contains("/Ff 4098") && text.Contains("/Ff 49154"), "");
+        Throws<InvalidOperationException>("required: a field of an opened file keeps what it has", () => PdfDocument.Open(marked).Form["name"].Required = false);
+        DocumentTemplate template = DocumentTemplate.Parse("""{ "version": 1, "styles": { "s": { "font": "sans", "size": 9 } }, "content": { "type": "textField", "name": "who", "label": "Name", "labelStyle": "s", "required": true } }""");
+        Check("required: a template says it and writes it back", ((TextField)template.Bind(new TemplateResources().AddFont("sans", new FontFamily(new PdfDocument().AddFont(TestData.Regular), new PdfDocument().AddFont(TestData.Bold))), new TemplateData()).Content).Required
+            && template.ToJson().Contains("\"required\": true", StringComparison.Ordinal));
     }
 
     private static IEnumerable<PdfDict> Of(StructureDump d, string type) => d.Elements.Where(e => e.Get("S") is PdfName { Encoded: var s } && s == type);
