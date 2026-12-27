@@ -16,7 +16,8 @@ internal static class AppearanceBuilder
     private const double Leading = 1.2;
 
     /// <summary>Writes the appearance into the update and returns its object number.</summary>
-    public static int Build(IncrementalUpdate update, PdfSignatureAppearance look, double width, double height, string defaultText)
+    public static int Build(IncrementalUpdate update, PdfSignatureAppearance look, double width, double height, string defaultText,
+        bool archival, PdfAClaim? claim)
     {
         string text = look.Text ?? defaultText;
         bool hasText = text.Length > 0;
@@ -38,7 +39,8 @@ internal static class AppearanceBuilder
         var resources = new StringBuilder();
         if (image is not null || look.Font is not null || look.Draw is not null)
         {
-            var doc = new PdfDocument();
+            // Drawn by the rules of PDF/A when the file has to stay such a file.
+            var doc = new PdfDocument { PdfA = claim is null ? PdfAProfile.None : PdfAProfile.A3b };
             PdfCanvas canvas = doc.AddPage(width, height).Canvas;
             if (image is not null && imageBox.W > 0 && imageBox.H > 0) canvas.Image(image, imageBox.X, imageBox.Y, imageBox.W, imageBox.H);
             if (hasText && look.Font is not null)
@@ -53,16 +55,30 @@ internal static class AppearanceBuilder
                 }
             }
             look.Draw?.Invoke(doc, canvas);
-            int form = ImportPage(update, doc.ToArray(), width, height);
-            content.Ascii("q /Bg Do Q\n");
-            resources.Append(CultureInfo.InvariantCulture, $"/XObject << /Bg {form} 0 R >> ");
+            byte[]? drawn = null;
+            try { drawn = doc.ToArray(); }
+            catch (InvalidOperationException e) when (claim is not null) { claim.Add("the signature's appearance is not allowed: " + e.Message); }
+            claim?.Colors("the signature's appearance", 3);
+            if (claim is { Part: 1 })
+            {
+                foreach (PdfFont font in doc.AddedFonts) claim.Font("the signature's appearance", font);
+                if (doc.AddedImages.Any(i => i.HasSoftMask) || doc.Opacities.Any(o => o < 1)) claim.Add("the signature's appearance is partly transparent, which part 1 does not allow");
+            }
+            if (drawn is not null)
+            {
+                int form = ImportPage(update, drawn, width, height);
+                content.Ascii("q /Bg Do Q\n");
+                resources.Append(CultureInfo.InvariantCulture, $"/XObject << /Bg {form} 0 R >> ");
+            }
         }
 
+        if (look.Border) claim?.Colors("the signature's border", 1);
         if (look.Border)
-            content.Ascii("q 0.6 0.6 0.6 RG 1 w 0.5 0.5 ").Num(Math.Max(0, width - 1)).Sp().Num(Math.Max(0, height - 1)).Ascii(" re S Q\n");
+            content.Ascii(archival ? "q 0.6 G" : "q 0.6 0.6 0.6 RG").Ascii(" 1 w 0.5 0.5 ").Num(Math.Max(0, width - 1)).Sp().Num(Math.Max(0, height - 1)).Ascii(" re S Q\n");
 
         if (hasText && look.Font is null)
         {
+            claim?.Add("the signature's text would be in Helvetica, which is not embedded (set PdfSignatureAppearance.Font)");
             var (lines, size) = Fit(text, textW, innerH, look.FontSize, Helvetica.Width);
             double baseline = FirstBaseline(lines.Count, size, innerH);
             content.Ascii("BT /Helv ").Num(size).Ascii(" Tf 0 g ").Num(size * Leading).Ascii(" TL ").Num(textX).Sp().Num(height - baseline).Ascii(" Td ");

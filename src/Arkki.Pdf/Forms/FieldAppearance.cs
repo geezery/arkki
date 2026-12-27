@@ -72,8 +72,8 @@ internal interface IAppearanceTarget
     /// </summary>
     AppearanceFont? FieldFont { get; }
 
-    /// <summary>True in a tagged document, where a check box's tick is drawn as a path: ZapfDingbats is not embedded.</summary>
-    bool Tagged { get; }
+    /// <summary>True in a tagged or an archival document, where a check box's tick is drawn as a path: ZapfDingbats is not embedded.</summary>
+    bool EmbedsAll { get; }
 
     /// <summary>Writes an uncompressed stream with these dictionary entries and returns its object number.</summary>
     int AddStream(string dictEntries, ReadOnlySpan<byte> data);
@@ -178,7 +178,7 @@ internal static class FieldAppearance
     {
         var c = new ByteBuf(96);
         frame?.Write(c, width, height);
-        if (on && ctx.Tagged)
+        if (on && ctx.EmbedsAll)
         {
             double side = Math.Min(width, height), x = (width - side) / 2, y = (height - side) / 2;
             c.Ascii(" q 0 G ").Num(side * 0.12).Ascii(" w 1 J 1 j ").Num(x + side * 0.24).Sp().Num(y + side * 0.5).Ascii(" m ")

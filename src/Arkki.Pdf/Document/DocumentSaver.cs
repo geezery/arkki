@@ -73,8 +73,7 @@ internal sealed class DocumentSaver
         }
 
         Refuse(_doc.Encryption is not null, " does not allow encryption.");
-        Refuse(_pages.Any(p => p.IsImported || p.Annotations.Any(a => a is not LinkAnnotation)),
-            " mode supports only new pages without form fields.");
+        Refuse(_pages.Any(p => p.IsImported), " mode supports only new pages, not those of an opened file.");
         Refuse(_doc.Graphics.Count != 0, " mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
         Refuse(_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400), " page dimensions must be between 3 and 14400 points.");
         Refuse(_doc.AddedImages.Any(i => i.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
@@ -82,6 +81,7 @@ internal sealed class DocumentSaver
         foreach (PdfFont f in _doc.AddedFonts)
             Refuse(f.IsUsed && f.Face.IsCff && f.CffProgram(subset: true) is null,
                 $" needs a subset of a font with CFF outlines, and {f.Face.PostScriptName} cannot be subset.");
+        ValidateFieldFont(name);
         // Levels U and A: every glyph maps to a character. The three below are the ones the standard says map to nothing.
         if (PdfAWriter.Conformance(_doc.PdfA) != "B")
             Refuse(_doc.AddedFonts.Any(f => f.DrawnCharacters.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0),
@@ -92,6 +92,31 @@ internal sealed class DocumentSaver
             " mode supports only attachments added to this document, not ones that came with an opened file.");
         Refuse(_doc.Attachments.Any(a => a.MimeType is not ("application/xml" or "text/xml")),
             " mode supports XML attachments with MIME type application/xml or text/xml.");
+    }
+
+    /// <summary>The text of form fields is drawn when they are written, so the characters are looked at here.</summary>
+    private void ValidateFieldFont(string name)
+    {
+        foreach (FieldAnnotation field in _pages.SelectMany(p => p.Annotations).OfType<FieldAnnotation>())
+        {
+            if (field.ShownText is not { } shown) continue;
+            if (_doc.Form.FieldFont is not { } font)
+                throw new InvalidOperationException($"{name} needs every font embedded, and the text of the field '{field.Name}' would be in Helvetica: set PdfForm.FieldFont.");
+            string text = string.Concat(shown);
+            if (font.MissingCharacters(text) is { Count: > 0 } missing)
+                throw new InvalidOperationException($"{name} needs a glyph for every drawn character, and PdfForm.FieldFont has none for U+{missing[0].Value:X4} in the field '{field.Name}'.");
+            if (PdfAWriter.Conformance(_doc.PdfA) != "B" && text.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0)
+                throw new InvalidOperationException($"{name} needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE in the field '{field.Name}' do not count as one.");
+            if (font.IsCff && CffSubset(font, text) is null)
+                throw new InvalidOperationException($"{name} needs a subset of a font with CFF outlines, and {font.PostScriptName}, the font of the form's fields, cannot be subset.");
+        }
+
+        static byte[]? CffSubset(Fonts.TrueTypeFont font, string text)
+        {
+            var trial = new PdfFont(font, AppearanceFont.ResourceName, null);
+            trial.Encode(text, new ByteBuf(text.Length * 4));
+            return trial.CffProgram(subset: true);
+        }
     }
 
     /// <summary>The encryption dictionary, the document's fixed objects and every page get their numbers first.</summary>
@@ -289,11 +314,11 @@ internal sealed class DocumentSaver
         _b.Ascii(" /AcroForm << /Fields [");
         foreach (int id in _ctx.NewFields) _b.Int(id).Ascii(" 0 R ");
         foreach (string f in imported) _b.Ascii(f).Sp();
-        // A tagged form names only the fonts it draws with, so that one whose text has a font of its own has every font embedded.
-        bool helvetica = !_ctx.Tagged || _ctx.UsedHelvetica;
+        // A tagged or archival form names only the fonts it draws with, so that one whose text has a font of its own has every font embedded.
+        bool helvetica = !_ctx.EmbedsAll || _ctx.UsedHelvetica;
         _b.Ascii("] /DR << /Font <<");
         if (helvetica) _b.Ascii(" /Helv ").Int(_ctx.Helvetica).Ascii(" 0 R");
-        if (!_ctx.Tagged) _b.Ascii(" /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
+        if (!_ctx.EmbedsAll) _b.Ascii(" /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
         if (_ctx.UsedFieldFont) _b.Sp().Ascii(_ctx.FieldFont!.Entry);
         _b.Bytes(sourceFonts.Span)
             .Ascii(" >> >>").Ascii(helvetica ? " /DA (/Helv 0 Tf 0 g)" : _ctx.UsedFieldFont ? $" /DA (/{AppearanceFont.ResourceName} 0 Tf 0 g)" : "").Ascii(_ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");

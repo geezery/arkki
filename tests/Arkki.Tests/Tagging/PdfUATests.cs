@@ -177,7 +177,9 @@ internal static class PdfUATests
         allowed.Encryption = new PdfEncryption("user", "owner", PdfPermissions.ExtractForAccessibility);
         var dump = new StructureDump(allowed.ToArray(), "user");
         Check("an encrypted document that can be read aloud is allowed, and levels may go up at once", dump.Problems.Count == 0 && dump.Text == "H1'One' H2'Two' H1'One again'", dump.Text);
-        Throws<InvalidOperationException>("PDF/A of level A still refuses form fields", () => { PdfDocument d = New(out _, PdfAProfile.A3a); d.AddPage().AddCheckBox("x", 1, 1, 9).Description = "x"; d.ToArray(); });
+        PdfDocument both = New(out _, PdfAProfile.A3a);
+        both.AddPage().AddCheckBox("x", 1, 1, 9).Description = "x";
+        Check("PDF/A of level A allows form fields", both.ToArray().Length > 0);
     }
 
     private static void Descriptions()

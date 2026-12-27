@@ -14,9 +14,14 @@ project uses [semantic versioning](https://semver.org/).
   read: page content, attachments, fonts, cross-references. TIFF predictors of every sample size.
 - Redaction blanks a CCITT fax image, one stored with LZW or RunLength, and a JPEG inside another filter in the area
   only. They were removed whole. A page whose content is in one of these filters can be redacted; it was refused.
+- Form fields in PDF/A documents, when `PdfForm.FieldFont` is set.
+- A PDF/A file stays PDF/A when it is filled with `PdfForm.Fill` or signed with `PdfSigner`.
+- A new visible signature in a tagged file that has no signature yet is added to the tags.
 
 ### Changed
 
+- Filling or signing a PDF/A file in a way that would end its conformance is refused with `InvalidOperationException`,
+  whose message lists the reasons. `PdfForm.AllowBreakingPdfA` and `PdfSignatureOptions.AllowBreakingPdfA` allow it.
 - Text extraction reads fonts without a ToUnicode map, or with one that leaves characters out: from the encoding and its
   differences (Standard, WinAnsi, MacRoman, Symbol, ZapfDingbats), from glyph names by the Adobe Glyph List, from the
   character map, names or encoding of the embedded font program (TrueType, CFF, Type 1), and from the predefined

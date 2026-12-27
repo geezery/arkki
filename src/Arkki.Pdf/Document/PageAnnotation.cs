@@ -20,8 +20,11 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>Gives annotations their place in the structure of a tagged document; null in any other.</summary>
     public StructureWriter? Structure { get; set; }
 
-    /// <inheritdoc/>
+    /// <summary>True in a tagged document.</summary>
     public bool Tagged => Structure is not null;
+
+    /// <inheritdoc/>
+    public bool EmbedsAll => Tagged || Archival;
 
     /// <summary>True when CFF fonts are subset.</summary>
     public bool SubsetCff { get; init; }

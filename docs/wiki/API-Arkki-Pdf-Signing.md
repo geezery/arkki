@@ -638,9 +638,17 @@ public sealed class PdfSignatureOptions
 
 What [`PdfSigner`](#pdfsigner-static-class) writes into a signature. Every property has a working default.
 
-[All types](#types) · Members: [`Appearance`](#appearance), [`Certification`](#certification-1), [`ContactInfo`](#contactinfo), [`ExtraCertificates`](#extracertificates), [`FieldLock`](#fieldlock), [`FieldName`](#fieldname-1), [`HashAlgorithm`](#hashalgorithm), [`Location`](#location-1), [`PageIndex`](#pageindex), [`ReaderOptions`](#readeroptions), [`Reason`](#reason-1), [`ReservedSize`](#reservedsize), [`SignerName`](#signername-1), [`SigningTime`](#signingtime), [`Timestamp`](#timestamp)
+[All types](#types) · Members: [`AllowBreakingPdfA`](#allowbreakingpdfa), [`Appearance`](#appearance), [`Certification`](#certification-1), [`ContactInfo`](#contactinfo), [`ExtraCertificates`](#extracertificates), [`FieldLock`](#fieldlock), [`FieldName`](#fieldname-1), [`HashAlgorithm`](#hashalgorithm), [`Location`](#location-1), [`PageIndex`](#pageindex), [`ReaderOptions`](#readeroptions), [`Reason`](#reason-1), [`ReservedSize`](#reservedsize), [`SignerName`](#signername-1), [`SigningTime`](#signingtime), [`Timestamp`](#timestamp)
 
 ### Properties
+
+#### `AllowBreakingPdfA`
+
+```csharp
+bool AllowBreakingPdfA { get; init; }
+```
+
+Lets a PDF/A file be signed in a way that ends its conformance. False by default: such a signature is refused, and the message says what the standard does not allow, most often a visible signature's text in Helvetica, which is not embedded; [`PdfSignatureAppearance.Font`](#font) mends that. When it is allowed the file still says it is PDF/A, and is not. It means nothing for a file that is not PDF/A.
 
 #### `Appearance`
 
@@ -890,7 +898,7 @@ Signs without a timestamp. For a timestamped signature use [`PdfSigner.SignAsync
 
 **Throws** `ArgumentException`: The certificate has no private key, the page does not exist or the field name is taken.
 
-**Throws** `InvalidOperationException`: An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field. Or [`PdfSignatureOptions.Timestamp`](#timestamp) is set.
+**Throws** `InvalidOperationException`: An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field. Or the file is PDF/A and would no longer be ([`PdfSignatureOptions.AllowBreakingPdfA`](#allowbreakingpdfa)). Or [`PdfSignatureOptions.Timestamp`](#timestamp) is set.
 
 **Throws** `NotSupportedException`: The PDF is encrypted.
 

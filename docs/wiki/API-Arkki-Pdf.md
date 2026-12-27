@@ -1696,9 +1696,17 @@ The form of a document: the fields of the pages it imported (see [`PdfDocument.O
 
 [`PdfForm.Flatten()`](#flatten) turns filled fields into ordinary page content. [`PdfForm.Fill`](#fill-1) fills a file that is signed without breaking its signatures.
 
-[All types](#types) · Members: [`FieldFont`](#fieldfont), [`Fields`](#fields-3), [`this[]`](#this), [`Fill`](#fill-1), [`Find`](#find), [`Flatten`](#flatten), [`SetChecked`](#setchecked), [`SetValue`](#setvalue), [`SetValues`](#setvalues)
+[All types](#types) · Members: [`AllowBreakingPdfA`](#allowbreakingpdfa), [`FieldFont`](#fieldfont), [`Fields`](#fields-3), [`this[]`](#this), [`Fill`](#fill-1), [`Find`](#find), [`Flatten`](#flatten), [`SetChecked`](#setchecked), [`SetValue`](#setvalue), [`SetValues`](#setvalues)
 
 ### Properties
+
+#### `AllowBreakingPdfA`
+
+```csharp
+bool AllowBreakingPdfA { get; set; }
+```
+
+Lets [`PdfForm.Fill`](#fill-1) fill a PDF/A file in a way that ends its conformance. False by default: such a fill is refused, and the message says what the standard does not allow, most often text in Helvetica, which is not embedded; [`PdfForm.FieldFont`](#fieldfont) mends that. When it is allowed the file still says it is PDF/A, and is not. Set it inside the fill action. It means nothing for a file that is not PDF/A, or for a form being created.
 
 #### `FieldFont`
 
@@ -1742,6 +1750,8 @@ Fills the form of an existing file by appending to it (an incremental update): e
 
 `fill` gets the file's form and sets values with [`PdfForm.SetValue`](#setvalue), [`PdfForm.SetChecked`](#setchecked) and [`PdfForm.SetValues`](#setvalues). A field the file's signatures do not let change refuses with `InvalidOperationException`: every field when a certification allows no changes, and the fields a signature has locked. A signature that is no certification and locks nothing allows filling; it then no longer covers the whole file, as after any later signature.
 
+A PDF/A file stays PDF/A. A fill that would end that, such as text without [`PdfForm.FieldFont`](#fieldfont), is refused unless [`PdfForm.AllowBreakingPdfA`](#allowbreakingpdfa) is set.
+
 - `pdf`: The file's bytes; they are not changed.
 - `fill`: Sets the values.
 
@@ -1751,7 +1761,7 @@ Fills the form of an existing file by appending to it (an incremental update): e
 
 **Throws** `NotSupportedException`: The file is encrypted, or its form is an XFA form.
 
-**Throws** `InvalidOperationException`: A field is locked, or `fill` flattened fields, which an update cannot do.
+**Throws** `InvalidOperationException`: A field is locked, or `fill` flattened fields, which an update cannot do; or the file is PDF/A and would no longer be.
 
 #### `Find`
 

@@ -422,9 +422,12 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
 validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
-embedded as a subset) and RGB or grayscale images; links are allowed. These modes reject imported pages, page graphics
-(`PdfGraphic`), encryption and form fields. Signing
-and converting an existing PDF to PDF/A are outside their scope.
+embedded as a subset) and RGB or grayscale images; links are allowed. Form fields are allowed when `doc.Form.FieldFont` is set.
+These modes reject imported pages, page graphics (`PdfGraphic`) and encryption, and an existing PDF is not converted
+to PDF/A.
+
+A PDF/A file stays PDF/A when `PdfForm.Fill` fills it or `PdfSigner` signs it. What would end that, most often text in
+a font that is not embedded, is refused with the reasons; `AllowBreakingPdfA` lets it through.
 
 Two hooks cover the standards that build on this, such as
 hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of

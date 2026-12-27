@@ -28,6 +28,7 @@ if (args is ["--pdfa"])
 {
     PdfA3bTests.Run(validate: true);
     PdfAProfileTests.Run(validate: true);
+    PdfAUpdateTests.Run(validate: true);
     PdfUATests.Run(validate: true);
     ObjectStreamTests.Run(validate: true);
     XmpTests.Run(validate: true);
@@ -127,6 +128,7 @@ Action[] suites =
     () => CorpusTests.Run(),
     () => PdfA3bTests.Run(),
     () => PdfAProfileTests.Run(),
+    () => PdfAUpdateTests.Run(),
     () => XmpTests.Run(),
     () => TaggedPdfTests.Run(),
     () => CanvasTagTests.Run(),

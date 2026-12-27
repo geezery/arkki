@@ -47,7 +47,7 @@ internal sealed class CheckBoxAnnotation(PdfPage page, string name, double x, do
         b.Ascii("<< /Type /Annot /Subtype /Widget /FT /Btn /T ");
         WriteName(b, partial, parent, Description);
         b.Ascii(" /V /").Ascii(state).Ascii(" /AS /").Ascii(state).Ascii(" /F 4 /Ff ").Int(readOnly ? 1 : 0)
-            .Ascii(ctx.Tagged ? " /MK << /BC [" : " /DA (/ZaDb 0 Tf 0 g) /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] /CA (4) >> /P ").Int(pageId).Ascii(" 0 R ");
+            .Ascii(ctx.EmbedsAll ? " /MK << /BC [" : " /DA (/ZaDb 0 Tf 0 g) /MK << /BC [").Ascii(FieldAppearance.BorderColor).Ascii("] /CA (4) >> /P ").Int(pageId).Ascii(" 0 R ");
         Rect(b, ctx).Ascii(" /AP << /N << /Yes ").Int(on).Ascii(" 0 R /Off ").Int(off).Ascii(" 0 R >> >> >>");
         int id = ctx.Writer.Reserve();
         ctx.Writer.WriteObject(id, b);
@@ -130,7 +130,7 @@ internal sealed class RadioButtonAnnotation(PdfPage page, RadioGroup group, stri
         var b = new ByteBuf(256);
         b.Ascii("<< /FT /Btn /T ");
         WriteName(b, partial, parent, group.Description);
-        b.Ascii(" /Ff ").Int(flags).Ascii(" /V /").Ascii(value).Ascii(ctx.Tagged ? " /Kids [" : " /DA (/ZaDb 0 Tf 0 g) /Kids [");
+        b.Ascii(" /Ff ").Int(flags).Ascii(" /V /").Ascii(value).Ascii(ctx.EmbedsAll ? " /Kids [" : " /DA (/ZaDb 0 Tf 0 g) /Kids [");
         foreach (var (kid, _) in kids) b.Int(kid).Ascii(" 0 R ");
         b.Ascii("] >>");
         ctx.Writer.WriteObject(id, b);

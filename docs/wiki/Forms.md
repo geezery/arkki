@@ -12,6 +12,7 @@ signed file can be filled without breaking its signatures.
 [Flatten a form](#flatten-a-form) ·
 [Fill a signed file](#fill-a-signed-file) ·
 [Create fields](#create-fields) ·
+[Forms in PDF/A](#forms-in-pdfa) ·
 [Limits](#limits)
 
 ## Read the fields of any file
@@ -170,6 +171,7 @@ the value, with `InvalidOperationException`:
 - The update holds only the changed fields and their new appearances; an
   unsigned file can be filled this way too, when the rest of it must stay byte
   for byte as it was.
+- A PDF/A file stays PDF/A: see [below](#forms-in-pdfa).
 - Flattening rewrites pages, which an update cannot do: `Flatten` inside the
   action throws `InvalidOperationException`.
 - Some validators classify what was appended after a signature. A change to a
@@ -365,6 +367,36 @@ font as the file had it, so the update holds nothing but values and their
 appearances: what a certification that allows form filling permits. Check
 boxes and radio buttons are not affected. A form without a `FieldFont` is
 written exactly as before.
+
+## Forms in PDF/A
+
+A new PDF/A document can have form fields of every kind, and an existing PDF/A
+file can be filled and stay PDF/A. PDF/A wants every font embedded, so both need
+a `FieldFont` when a field shows text:
+
+<!-- snippet: forms-pdfa -->
+```csharp
+var archive = new PdfDocument { PdfA = PdfAProfile.A2b, Form = { FieldFont = regular } };
+archive.AddPage().AddTextField("signer", 72, 100, 240, 20);
+byte[] archived = archive.ToArray();
+
+byte[] stillPdfA = PdfForm.Fill(archived, form =>
+{
+    form.FieldFont = regular;   // without it: InvalidOperationException, which says why
+    form.SetValue("signer", "Šárka Dvořáková");
+});
+```
+
+A fill that would end the conformance is refused with
+`InvalidOperationException`, and the message lists every reason: text in
+Helvetica, a character the font does not have, colours the file's output intent
+gives no meaning, or a font subset in PDF/A-1, where Arkki cannot write one.
+Check boxes and radio buttons use the file's own appearances and need nothing.
+Set `form.AllowBreakingPdfA = true` inside the action to fill all the same: the
+file then still says it is PDF/A, and is not.
+
+`PdfDocument.Open` and a save write a new file that makes no PDF/A claim. Use
+`PdfForm.Fill` to keep it.
 
 ## Limits
 

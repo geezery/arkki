@@ -100,6 +100,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
   as stored. Page labels are kept with the pages they belong to and written again as ranges; named
   destinations keep their names byte for byte, because the copied links use them.
+- **PDF/A after the fact.** An update of a PDF/A file (`PdfForm.Fill`, `PdfSigner`) collects in `PdfAClaim` what it
+  would do against the standard and refuses before it writes. Only what the update adds is looked at.
 - **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
   attachment and four properties in the XMP. The core has the general hooks (an attachment's
   relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the
@@ -296,9 +298,8 @@ Open points, to be checked against a printed original:
 
 Library:
 
-1. Extend PDF/A beyond new, unsigned documents without form fields.
-2. Hyphenation.
-3. A lambda-style builder on top of the element tree.
-4. Keeping the structure of opened tagged files.
+1. Hyphenation.
+2. A lambda-style builder on top of the element tree.
+3. Keeping the structure of opened tagged files.
 
 Finvoice sample: Swedish and English texts.

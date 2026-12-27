@@ -15,13 +15,15 @@ public sealed partial class PdfForm
     /// with <see cref="InvalidOperationException"/>: every field when a certification allows no changes, and the
     /// fields a signature has locked. A signature that is no certification and locks nothing allows filling; it then
     /// no longer covers the whole file, as after any later signature.</para>
+    /// <para>A PDF/A file stays PDF/A. A fill that would end that, such as text without <see cref="FieldFont"/>, is
+    /// refused unless <see cref="AllowBreakingPdfA"/> is set.</para>
     /// </summary>
     /// <param name="pdf">The file's bytes; they are not changed.</param>
     /// <param name="fill">Sets the values.</param>
     /// <returns>The file with the update appended, or <paramref name="pdf"/> itself when no value was set.</returns>
     /// <exception cref="InvalidDataException">The data is not a PDF file, or is too damaged to be appended to.</exception>
     /// <exception cref="NotSupportedException">The file is encrypted, or its form is an XFA form.</exception>
-    /// <exception cref="InvalidOperationException">A field is locked, or <paramref name="fill"/> flattened fields, which an update cannot do.</exception>
+    /// <exception cref="InvalidOperationException">A field is locked, or <paramref name="fill"/> flattened fields, which an update cannot do; or the file is PDF/A and would no longer be.</exception>
     public static byte[] Fill(byte[] pdf, Action<PdfForm> fill)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -45,9 +47,10 @@ public sealed partial class PdfForm
         if (reader.AcroForm?.Get("XFA") is not (null or PdfNull))
             throw new NotSupportedException("The form is an XFA form, which Arkki does not fill: the values would differ from the form's XML.");
 
+        PdfAClaim? claim = PdfAClaim.Read(reader);
         var update = new IncrementalUpdate(reader, pdf);
         // Replaced fields and widgets keep their numbers; the update's own order is by number, not by this dictionary's.
-        var appearances = new UpdateAppearances(update) { FieldFace = form.FieldFont };
+        var appearances = new UpdateAppearances(update) { FieldFace = form.FieldFont, SubsetCff = claim is not null };
         foreach (var ((_, number), value) in form.BuildOverrides(appearances))
         {
             // Replacing an object in place is only safe when it is what the form says it is.
@@ -55,8 +58,32 @@ public sealed partial class PdfForm
                 throw new InvalidDataException($"The form names object {number} as a field, but it is not a dictionary.");
             update.Put(number, reader.GenerationOf(number), value);
         }
+        if (claim is not null && !form.AllowBreakingPdfA)
+        {
+            Check(claim, reader, form, appearances);
+            claim.RefuseBreaking(nameof(PdfForm) + "." + nameof(AllowBreakingPdfA));
+        }
         appearances.WriteFieldFont();
         return update.Write(out _);
+    }
+
+    /// <summary>Notes what the appearances of the filled fields do that PDF/A does not allow. Those of buttons are the file's own.</summary>
+    private static void Check(PdfAClaim claim, PdfReader reader, PdfForm form, UpdateAppearances appearances)
+    {
+        foreach (PdfFormField f in form.EditedImports)
+        {
+            if (f.Kind is PdfFieldKind.CheckBox or PdfFieldKind.RadioButton || f.Widgets.Count == 0) continue;
+            string what = $"the text of the field '{f.Name}'";
+            if (form.FieldFont is null) claim.Add($"{what} would be in Helvetica, which is not embedded (set {nameof(PdfForm)}.{nameof(FieldFont)})");
+            else if (form.FieldFont.MissingCharacters(f.Kind == PdfFieldKind.Choice && !f.IsComboBox ? string.Concat(f.Options) : Shown(f)) is { Count: > 0 } missing)
+                claim.Add($"{form.FieldFont.PostScriptName} has no glyph for U+{missing[0].Value:X4} in {what}");
+            claim.Colors(what, f.Kind == PdfFieldKind.Choice && !f.IsComboBox && ChosenRows(f).Count > 0 ? 3 : 1);
+            foreach (int w in f.Widgets)
+                if (reader.GetObject(w) is PdfDict widget && Frame(reader, widget) is { } frame)
+                    foreach (string? color in (string?[])[frame.Border, frame.Background])
+                        if (color is not null) claim.Colors($"the frame of the field '{f.Name}'", color.Count(c => c == ' ') + 1);
+        }
+        if (appearances.FieldFace is not null && appearances.FieldFont is { } font) claim.Font("the filled fields", font.Font);
     }
 
     /// <summary>Writes field appearances, and the fonts they use, as new objects of an incremental update.</summary>
@@ -67,13 +94,15 @@ public sealed partial class PdfForm
 
         public Fonts.TrueTypeFont? FieldFace { get; init; }
 
-        public bool Tagged => false;
+        public bool SubsetCff { get; init; }
+
+        public bool EmbedsAll => false;
 
         public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, update.Reserve());
 
         public void WriteFieldFont()
         {
-            if (_fieldFont is { } f) f.Font.Write(new UpdateSink(update), f.Id, subsetCff: false);
+            if (_fieldFont is { } f) f.Font.Write(new UpdateSink(update), f.Id, SubsetCff);
         }
 
         public int Helvetica => _helvetica != 0 ? _helvetica : _helvetica = Font("Helvetica", " /Encoding /WinAnsiEncoding");

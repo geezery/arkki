@@ -89,7 +89,7 @@ internal static class PdfAProfileTests
 
         foreach (PdfAProfile profile in All)
         {
-            Refuses("form fields", "form fields", profile, d => d.AddPage().AddTextField("name", 10, 10, 100, 20));
+            Refuses("a form field in Helvetica", "FieldFont", profile, d => d.AddPage().AddTextField("name", 10, 10, 100, 20));
             Refuses("encryption", "encryption", profile, d => { d.AddPage(); d.Encryption = new PdfEncryption("x"); });
             Refuses("a missing glyph", "every drawn glyph", profile, d => d.AddPage().Canvas.Text(d.AddFont(TestData.Regular), 12, 20, 30, "請"));
             Refuses("a CFF font that cannot be subset", "cannot be subset", profile, d => d.AddPage().Canvas.Text(d.AddFont(TrueTypeFont.Load(Unreadable())), 12, 20, 30, "A"));

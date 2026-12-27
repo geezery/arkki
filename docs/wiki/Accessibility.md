@@ -180,8 +180,8 @@ when it is signed. Give the signature's text an embedded font
 (`PdfSignatureAppearance.Font`): its default is Helvetica, which is not
 embedded, and the signed file would no longer be PDF/UA-1.
 
-PDF/A does not take form fields, so a document with fields can be PDF/UA-1 but
-not PDF/A.
+A document with fields can be PDF/UA-1 and PDF/A at once: set `Form.FieldFont`,
+which both ask for.
 
 ## In templates
 
