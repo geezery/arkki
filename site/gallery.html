@@ -126,14 +126,14 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>46</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>42</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>49</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>45</span></button>
     <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>32</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>16</span></button>
     <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>15</span></button>
-    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>14</span></button>
-    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>13</span></button>
+    <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>15</span></button>
+    <button type="button" aria-pressed="false" data-tag="Images">Images <span>13</span></button>
     <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
-    <button type="button" aria-pressed="false" data-tag="Images">Images <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>10</span></button>
     <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>8</span></button>
@@ -144,8 +144,9 @@ footer .right{margin-left:auto}
     <button type="button" aria-pressed="false" data-tag="OpenType fonts">OpenType fonts <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="Lists">Lists <span>5</span></button>
     <button type="button" aria-pressed="false" data-tag="Typography">Typography <span>5</span></button>
-    <button type="button" aria-pressed="false" data-tag="Form filling">Form filling <span>3</span></button>
-    <button type="button" aria-pressed="false" data-tag="Signatures">Signatures <span>3</span></button>
+    <button type="button" aria-pressed="false" data-tag="Form filling">Form filling <span>4</span></button>
+    <button type="button" aria-pressed="false" data-tag="Signatures">Signatures <span>4</span></button>
+    <button type="button" aria-pressed="false" data-tag="Tags kept">Tags kept <span>3</span></button>
     <button type="button" aria-pressed="false" data-tag="PDF graphics">PDF graphics <span>2</span></button>
     <button type="button" aria-pressed="false" data-tag="Right to left">Right to left <span>2</span></button>
     <button type="button" aria-pressed="false" data-tag="SVG">SVG <span>2</span></button>
@@ -153,6 +154,7 @@ footer .right{margin-left:auto}
     <button type="button" aria-pressed="false" data-tag="Encryption">Encryption <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Flattening">Flattening <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Own elements">Own elements <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="Pages as pictures">Pages as pictures <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Redaction">Redaction <span>1</span></button>
     <!-- /filter -->
   </div>
@@ -180,6 +182,13 @@ footer .right{margin-left:auto}
       <p>A logo, icons and a chart from SVG files: vector, with text that is text, in a document that is accessible and archival at once.</p>
       <ul class="tags" aria-label="Features"><li>SVG</li><li>Charts</li><li>Images</li><li>Accessible</li><li>PDF/A</li></ul>
       <div class="go"><a href="showcase/energy-report.pdf" aria-label="Open the PDF: Energy report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/EnergyReport.cs" aria-label="See the code: Energy report">See the code</a></div>
+    </li>
+    <li id="proof-sheet" data-tags="Pages as pictures|Images|Accessible">
+      <a class="sheet" href="showcase/proof-sheet.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/proof-sheet.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/proof-sheet.pdf">Proof sheet</a></h2>
+      <p>Pages as pictures: the first pages of six documents of this showcase drawn by Arkki itself, and a part of a drawing at 300 dots to the inch.</p>
+      <ul class="tags" aria-label="Features"><li>Pages as pictures</li><li>Images</li><li>Accessible</li></ul>
+      <div class="go"><a href="showcase/proof-sheet.pdf" aria-label="Open the PDF: Proof sheet">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ProofSheet.cs" aria-label="See the code: Proof sheet">See the code</a></div>
     </li>
     <li id="invoice-finland" data-tags="E-invoice|Tables|Barcodes|Images|Attachments|Accessible|PDF/A">
       <a class="sheet" href="showcase/invoice-finland.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-finland.jpg" alt="" loading="lazy"></a>
@@ -307,11 +316,11 @@ footer .right{margin-left:auto}
       <ul class="tags" aria-label="Features"><li>Encryption</li><li>Tables</li><li>Charts</li><li>Barcodes</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/lab-report-encrypted.pdf" aria-label="Open the PDF: Laboratory report, encrypted">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/LabReport.cs" aria-label="See the code: Laboratory report, encrypted">See the code</a></div>
     </li>
-    <li id="lab-report-redacted" data-tags="Redaction|Tables|Charts">
+    <li id="lab-report-redacted" data-tags="Redaction|Tags kept|Tables|Charts">
       <a class="sheet" href="showcase/lab-report-redacted.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/lab-report-redacted.jpg" alt="" loading="lazy"></a>
       <h2><a href="showcase/lab-report-redacted.pdf">Laboratory report, redacted</a></h2>
-      <p>The person is removed from the file itself, not covered: found by text and by place.</p>
-      <ul class="tags" aria-label="Features"><li>Redaction</li><li>Tables</li><li>Charts</li></ul>
+      <p>The person is removed from the file itself, not covered: found by text and by place. The tags stay, without the elements that went.</p>
+      <ul class="tags" aria-label="Features"><li>Redaction</li><li>Tags kept</li><li>Tables</li><li>Charts</li></ul>
       <div class="go"><a href="showcase/lab-report-redacted.pdf" aria-label="Open the PDF: Laboratory report, redacted">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/LabReport.cs" aria-label="See the code: Laboratory report, redacted">See the code</a></div>
     </li>
     <li id="agreement" data-tags="Typography|Forms|Lists|Bookmarks|Tables|Accessible">
@@ -342,6 +351,20 @@ footer .right{margin-left:auto}
       <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/application-form-filled.pdf" aria-label="Open the PDF: Application form, filled">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ApplicationForm.cs" aria-label="See the code: Application form, filled">See the code</a></div>
     </li>
+    <li id="records-request" data-tags="Forms|Accessible|PDF/A">
+      <a class="sheet" href="showcase/records-request.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/records-request.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/records-request.pdf">Request for records, archival</a></h2>
+      <p>A form an archive keeps: PDF/A-2a and PDF/UA-1 at once, its fields in an embedded font and described for a screen reader.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/records-request.pdf" aria-label="Open the PDF: Request for records, archival">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/RecordsRequest.cs" aria-label="See the code: Request for records, archival">See the code</a></div>
+    </li>
+    <li id="records-request-signed" data-tags="Signatures|Forms|Form filling|Images|Accessible|PDF/A">
+      <a class="sheet" href="showcase/records-request-signed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/records-request-signed.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/records-request-signed.pdf">Request for records, filled and signed</a></h2>
+      <p>Filled and signed after it was made, and still PDF/A-2a and PDF/UA-1: a fill or a signature that would end that is refused.</p>
+      <ul class="tags" aria-label="Features"><li>Signatures</li><li>Forms</li><li>Form filling</li><li>Images</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/records-request-signed.pdf" aria-label="Open the PDF: Request for records, filled and signed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/RecordsRequest.cs" aria-label="See the code: Request for records, filled and signed">See the code</a></div>
+    </li>
     <li id="visitor-pass" data-tags="Forms|Drawing|Accessible">
       <a class="sheet" href="showcase/visitor-pass.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/visitor-pass.jpg" alt="" loading="lazy"></a>
       <h2><a href="showcase/visitor-pass.pdf">Visitor pass</a></h2>
@@ -363,11 +386,11 @@ footer .right{margin-left:auto}
       <ul class="tags" aria-label="Features"><li>Forms</li><li>Tables</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/expense-claim.pdf" aria-label="Open the PDF: Expense claim">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ExpenseClaim.cs" aria-label="See the code: Expense claim">See the code</a></div>
     </li>
-    <li id="expense-claim-closed" data-tags="Forms|Form filling|Flattening|Tables">
+    <li id="expense-claim-closed" data-tags="Forms|Form filling|Flattening|Tags kept|Tables">
       <a class="sheet" href="showcase/expense-claim-closed.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/expense-claim-closed.jpg" alt="" loading="lazy"></a>
       <h2><a href="showcase/expense-claim-closed.pdf">Expense claim, closed</a></h2>
-      <p>Filled by a program and flattened: only the signature fields stay fields.</p>
-      <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Flattening</li><li>Tables</li></ul>
+      <p>Filled by a program and flattened: only the signature fields stay fields, and a screen reader still finds its way.</p>
+      <ul class="tags" aria-label="Features"><li>Forms</li><li>Form filling</li><li>Flattening</li><li>Tags kept</li><li>Tables</li></ul>
       <div class="go"><a href="showcase/expense-claim-closed.pdf" aria-label="Open the PDF: Expense claim, closed">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ExpenseClaim.cs" aria-label="See the code: Expense claim, closed">See the code</a></div>
     </li>
     <li id="inspection" data-tags="Forms|Tables|Accessible">
@@ -475,11 +498,11 @@ footer .right{margin-left:auto}
       <ul class="tags" aria-label="Features"><li>Own elements</li><li>Tables</li><li>Lists</li><li>Accessible</li></ul>
       <div class="go"><a href="showcase/project-plan.pdf" aria-label="Open the PDF: Project plan">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Examples/LayoutExample.cs" aria-label="See the code: Project plan">See the code</a></div>
     </li>
-    <li id="board-pack" data-tags="Editing and merging|PDF graphics|Forms|Bookmarks|Attachments|Links">
+    <li id="board-pack" data-tags="Editing and merging|Tags kept|PDF graphics|Forms|Bookmarks|Attachments|Links">
       <a class="sheet" href="showcase/board-pack.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/board-pack.jpg" alt="" loading="lazy"></a>
       <h2><a href="showcase/board-pack.pdf">Board pack</a></h2>
-      <p>Pages of four finished PDFs in one file, stamped, with thumbnails, links, bookmarks and the sources attached.</p>
-      <ul class="tags" aria-label="Features"><li>Editing and merging</li><li>PDF graphics</li><li>Forms</li><li>Bookmarks</li><li>Attachments</li><li>Links</li></ul>
+      <p>Pages of four finished PDFs in one file, stamped, with thumbnails, links, bookmarks and the sources attached. Each page brings its tags along.</p>
+      <ul class="tags" aria-label="Features"><li>Editing and merging</li><li>Tags kept</li><li>PDF graphics</li><li>Forms</li><li>Bookmarks</li><li>Attachments</li><li>Links</li></ul>
       <div class="go"><a href="showcase/board-pack.pdf" aria-label="Open the PDF: Board pack">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/BoardPack.cs" aria-label="See the code: Board pack">See the code</a></div>
     </li>
     <!-- /cards -->

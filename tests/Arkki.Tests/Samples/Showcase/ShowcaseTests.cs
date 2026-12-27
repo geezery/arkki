@@ -58,6 +58,9 @@ internal static class ShowcaseTests
             if (outside is not null) Check($"{name}: page {i + 1} holds all of its text", false, outside.ToString());
         }
         Equal($"{name}: the tags are what the file has", Told(item.Tags), Told(Found(item, reader, pdf)));
+        // A file made of other files claims no standard, and has the tags its pages came with.
+        if (item.Tags.Contains("Tags kept"))
+            Check($"{name}: has the tags its pages came with", reader.Resolve(reader.Catalog?.Get("StructTreeRoot")) is PdfDict tree && reader.Resolve(tree.Get("K")) is not null);
         if (item.Tags.Contains("Signatures"))
         {
             IReadOnlyList<PdfSignatureInfo> signatures = PdfSignatureVerifier.Verify(pdf);
