@@ -11,10 +11,17 @@ namespace Arkki.Pdf.Reading;
 internal sealed partial class FontProgram
 {
     private string?[]? _codes;
+    private bool[]? _named; // the codes that the program gives a glyph by a name, whatever the name tells
     private Func<int, string?> _glyph = _ => null;
 
     /// <summary>The text of a one-byte code by the font's own encoding; null when it does not say.</summary>
     public string? TextOfCode(int code) => _codes is not null && (uint)code < 256 ? _codes[code] : null;
+
+    /// <summary>
+    /// True when the program gives the code a glyph whose name tells no character, such as "g23". Then no table knows
+    /// better: the letter that a standard encoding has at that code would be a guess.
+    /// </summary>
+    public bool HidesCode(int code) => _named is not null && (uint)code < 256 && _named[code] && _codes![code] is null;
 
     /// <summary>The text of a glyph by its number; null when the program does not say.</summary>
     public string? TextOfGlyph(int glyph) => _glyph(glyph);
@@ -48,6 +55,7 @@ internal sealed partial class FontProgram
         return new()
         {
             _codes = names.Encoding is { } own ? [.. own.Select(n => n is null ? null : GlyphNames.ToText(n))] : SimpleEncodings.Standard,
+            _named = names.Encoding is { } given ? [.. given.Select(n => n is not null and not ".notdef")] : null,
             _glyph = g => (uint)g < (uint)names.Glyphs.Length ? GlyphNames.ToText(names.Glyphs[g]) : null,
         };
     }
@@ -63,9 +71,10 @@ internal sealed partial class FontProgram
         if (at < 0) return null;
         if (StandardEncoding().IsMatch(text, at)) return new() { _codes = SimpleEncodings.Standard };
         var codes = new string?[256];
+        var named = new bool[256];
         foreach (Match m in EncodingEntry().Matches(text, at))
-            if (int.TryParse(m.Groups[1].ValueSpan, out int code) && code < 256) codes[code] = GlyphNames.ToText(m.Groups[2].Value);
-        return new() { _codes = codes };
+            if (int.TryParse(m.Groups[1].ValueSpan, out int code) && code < 256) (codes[code], named[code]) = (GlyphNames.ToText(m.Groups[2].Value), m.Groups[2].Value != ".notdef");
+        return new() { _codes = codes, _named = named };
     }
 
     [GeneratedRegex(@"\G/Encoding\s+StandardEncoding\b")]

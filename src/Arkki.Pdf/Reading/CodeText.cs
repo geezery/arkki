@@ -72,10 +72,12 @@ internal sealed class CodeText
         _programFirst = true;
         string baseFont = NameOf(reader, font);
         bool symbolic = reader.Resolve(_descriptor?.Get("Flags")) is PdfNumber flags && (flags.IntValue & 4) != 0;
-        bool embedded = new[] { "FontFile", "FontFile2", "FontFile3" }.Any(k => reader.Resolve(_descriptor?.Get(k)) is PdfStream);
-        _base = baseFont is "Symbol" or "SymbolMT" ? SimpleEncodings.Symbol
-            : baseFont is "ZapfDingbats" ? SimpleEncodings.ZapfDingbats
-            : named is not null || (symbolic && embedded) ? null
+        // The name with a style after it, as in Symbol,Bold, is the same font.
+        string family = baseFont.Split(',', '-')[0];
+        _base = family is "Symbol" or "SymbolMT" ? SimpleEncodings.Symbol
+            : family is "ZapfDingbats" ? SimpleEncodings.ZapfDingbats
+            // A font of signs that is not one of those two: its codes are not letters, whether it is in the file or not.
+            : named is not null || symbolic ? null
             : subtype == "TrueType" ? SimpleEncodings.WinAnsi : SimpleEncodings.Standard;
     }
 
@@ -98,7 +100,12 @@ internal sealed class CodeText
             return glyph == 0 ? null : Program?.TextOfGlyph(glyph);
         }
         if (_differences.TryGetValue(code, out string? named)) return named;
-        return (_programFirst ? Program?.TextOfCode(code) : null) ?? ((uint)code < 256 ? _base?[code] : null);
+        if (_programFirst && Program is { } program)
+        {
+            if (program.TextOfCode(code) is { } own) return own;
+            if (program.HidesCode(code)) return null;
+        }
+        return (uint)code < 256 ? _base?[code] : null;
     }
 
     /// <summary>The font program, read when a code first needs it: most fonts have a /ToUnicode map that explains them all.</summary>

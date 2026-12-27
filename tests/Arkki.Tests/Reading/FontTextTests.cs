@@ -72,6 +72,11 @@ internal static class FontTextTests
         foreach (string name in (string[])["g23", "uni12", "uniD800", "u110000", "uni20ac", "f_g23", "", "_", "a_", "_a", "f__i", "_.alt", new string('a', 1000)])
             Check($"the name '{(name.Length > 20 ? "long" : name)}' tells no character", GlyphNames.ToText(name) is null);
         Equal(".notdef draws no character", "", GlyphNames.ToText(".notdef"));
+        // No guesses: a font of signs is not read as letters, and a code that the font's own program gives a nameless glyph is no letter either.
+        Equal("a font of signs that is not in the file tells no letters", "\uFFFD", Text("/Subtype /TrueType /BaseFont /Wingdings /FontDescriptor 5 0 R", "41", "<< /Type /FontDescriptor /FontName /Wingdings /Flags 4 >>"));
+        Equal("Symbol with a style in its name is Symbol", "\u03B1", Text("/Subtype /Type1 /BaseFont /Symbol,Bold", "61"));
+        Equal("a code the program gives a glyph of no telling name is unknown, not the standard's letter", "\uFFFDB", Text("/Subtype /Type1 /BaseFont /Own /FontDescriptor 5 0 R", "4142",
+            "<< /Type /FontDescriptor /FontName /Own /Flags 32 /FontFile 6 0 R >>", HandMadePdf.Stream("", "%!PS-AdobeFont-1.0: Own\n/Encoding 256 array\ndup 65 /g23 put\ndup 66 /B put\nreadonly def\ncurrentfile eexec\n")));
         Equal("a name of a part of nothing is no character, and the text is read", "\uFFFDB", Text("/Subtype /Type1 /Encoding << /Differences [1 /_ /B] >>", "0102"));
     }
 
