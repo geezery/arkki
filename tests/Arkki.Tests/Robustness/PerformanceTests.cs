@@ -26,12 +26,12 @@ internal static class PerformanceTests
         int binds = full ? 1_000 : 100;
         Case[] cases =
         [
-            new("table rows, fixed and share columns", 50_000, "pages", 1021, 9.5, 30, PlainRows),
-            new("table rows, three automatic columns, one decimal", 50_000, "pages", 1021, 12.5, 30, AutomaticRows),
-            new("striped groups of ten rows", 5_000, "pages", 1250, 48, 30, StripedGroups),
+            new("table rows, fixed and share columns", 50_000, "pages", 1021, 3.7, 30, PlainRows),
+            new("table rows, three automatic columns, one decimal", 50_000, "pages", 1021, 6.6, 30, AutomaticRows),
+            new("striped groups of ten rows", 5_000, "pages", 1250, 29, 30, StripedGroups),
             new("binds of a template with 200 uses of a 20-element part", binds, "parts", 200 * binds, 5_400, 120, PartBinds),
             new("characters in one paragraph", 1_000_000, "pages", 98, 0.145, 30, LongParagraph),
-            new("table rows diagnosed", 50_000, "pages", 1021, 12, 30, DiagnosedRows),
+            new("table rows diagnosed", 50_000, "pages", 1021, 5.7, 30, DiagnosedRows),
         ];
         foreach (Case c in cases)
         {

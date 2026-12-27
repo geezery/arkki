@@ -50,7 +50,7 @@ public sealed partial class PdfForm
         PdfAClaim? claim = PdfAClaim.Read(reader);
         var update = new IncrementalUpdate(reader, pdf);
         // Replaced fields and widgets keep their numbers; the update's own order is by number, not by this dictionary's.
-        var appearances = new UpdateAppearances(update) { FieldFace = form.FieldFont, SubsetCff = claim is not null };
+        var appearances = new UpdateAppearances(update) { FieldFace = form.FieldFont, SubsetCff = claim is not null, Shares = reader.PacksObjects };
         foreach (var ((_, number), value) in form.BuildOverrides(appearances))
         {
             // Replacing an object in place is only safe when it is what the form says it is.
@@ -113,10 +113,23 @@ public sealed partial class PdfForm
 
         public int AddStream(string dictEntries, ReadOnlySpan<byte> data)
         {
-            int id = update.Reserve();
+            int id;
+            if (!Shares)
+            {
+                update.PutStream(id = update.Reserve(), dictEntries, data);
+                return id;
+            }
+            string same = dictEntries + "\n" + System.Text.Encoding.Latin1.GetString(data);
+            if (_appearances.TryGetValue(same, out id)) return id;
+            _appearances.Add(same, id = update.Reserve());
             update.PutStream(id, dictEntries, data);
             return id;
         }
+
+        /// <summary>True for a file that was written to be small, with its objects packed: appearances that are the same are then written once, as in a new document of that kind.</summary>
+        public bool Shares { get; init; }
+
+        private readonly Dictionary<string, int> _appearances = new(StringComparer.Ordinal);
 
         private int Font(string baseFont, string extra)
         {

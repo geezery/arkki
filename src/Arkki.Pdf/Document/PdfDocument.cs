@@ -41,7 +41,8 @@ public sealed partial class PdfDocument
     /// document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5).
     /// It makes a tagged document (<see cref="Tagged"/>) much smaller, and one of many pages or links somewhat smaller.
     /// False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it
-    /// can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing
+    /// can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. Form fields
+    /// that look alike then share one appearance, which makes a form of many boxes a fraction of its size. It does nothing
     /// when <see cref="Compression"/> is <see cref="CompressionLevel.NoCompression"/>.
     /// </summary>
     public bool CompressObjects { get; set; }

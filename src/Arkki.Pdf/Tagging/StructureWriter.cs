@@ -131,9 +131,14 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         int id = writer.Reserve();
         // A sequence on the element's own page is written as its number alone.
         int own = -1;
-        var kids = new ByteBuf(64);
-        foreach (StructureElement.Kid kid in view!.KidsOf(element))
+        // A table has an element for every cell, so the buffers are used again: one for each depth of the tree, for an
+        // element's kids are gathered while the elements under it are written.
+        if (_depth == _kids.Count) _kids.Add(new ByteBuf(64));
+        ByteBuf kids = _kids[_depth++];
+        kids.Reset();
+        foreach (StructureElement.Kid kid in element.Kids)
         {
+            if (!view!.Keeps(kid)) continue;
             if (kid.Element is { } child) kids.Int(Write(child, id)).Ascii(" 0 R ");
             else if (kid.Annotation is { } annotation)
             {
@@ -151,7 +156,9 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
             }
         }
 
-        var b = new ByteBuf(128);
+        _depth--;
+        ByteBuf b = _body;
+        b.Reset();
         b.Ascii("<< /Type /StructElem /S /").Ascii(element.Type).Ascii(" /P ").Int(parentId).Ascii(" 0 R");
         if (own >= 0) b.Ascii(" /Pg ").Int(pageIds[own]).Ascii(" 0 R");
         if (element.Alt is { } alt) Text(b.Ascii(" /Alt "), alt);
@@ -166,6 +173,10 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         writer.WriteObject(id, b);
         return id;
     }
+
+    private readonly List<ByteBuf> _kids = [];
+    private readonly ByteBuf _body = new(256);
+    private int _depth;
 
     private static void Text(ByteBuf b, string text) => PdfSerializer.WriteString(b, PdfSerializer.TextBytes(text), hex: true);
 }

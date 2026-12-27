@@ -26,7 +26,8 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
     public byte[] Write()
     {
         using var ms = new MemoryStream();
-        var writer = new PdfWriter(ms) { Compression = CompressionLevel.Optimal };
+        // A file whose objects were packed stays packed: without that its tags alone would make it half as large again.
+        var writer = new PdfWriter(ms) { Compression = CompressionLevel.Optimal, PackObjects = reader.PacksObjects };
         var importer = new PageImporter(writer, CompressionLevel.Optimal);
         var output = new RedactionOutput(writer, importer, reader, new CopyFilter(reader, plan, areas, texts));
 
@@ -69,7 +70,7 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         writer.WriteObject(treeId, Encoding.ASCII.GetBytes($"<< /Type /Pages /Kids [{string.Join(" ", pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Length} >>"));
 
         int rootId = writer.Reserve();
-        writer.WriteObject(rootId, Encoding.Latin1.GetBytes(Catalog(output, treeId, pageIds, acroForm, filter, tags?.Write(reader.Language) ?? 0)));
+        writer.WriteObject(rootId, Encoding.Latin1.GetBytes(Catalog(output, treeId, pageIds, acroForm, filter, tags?.Write(reader.Language) ?? 0)), pack: false);
         int infoId = writer.Reserve();
         writer.WriteObject(infoId, Encoding.Latin1.GetBytes(Info(output)));
         // The file's identifier is made of what is left, so the same redaction writes the same bytes. Made of the source,

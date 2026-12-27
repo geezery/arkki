@@ -1097,7 +1097,7 @@ Prints an invoice on as many A4 pages as it needs. The document is new and yours
 - `invoice`: The invoice.
 - `options`: The fonts, the language and the looks.
 
-**Returns:** The document, not yet saved.
+**Returns:** The document, not yet saved. Its objects are packed ([`PdfDocument.CompressObjects`](API-Arkki-Pdf#compressobjects)), which makes a tagged invoice a third smaller; set it to false for a receiver that reads PDF 1.4 only.
 
 **Throws** `ArgumentNullException`: An argument is null.
 

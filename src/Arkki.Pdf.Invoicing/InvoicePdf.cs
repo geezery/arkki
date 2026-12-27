@@ -12,7 +12,7 @@ public static class InvoicePdf
     /// </summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="options">The fonts, the language and the looks.</param>
-    /// <returns>The document, not yet saved.</returns>
+    /// <returns>The document, not yet saved. Its objects are packed (<see cref="PdfDocument.CompressObjects"/>), which makes a tagged invoice a third smaller; set it to false for a receiver that reads PDF 1.4 only.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="InvalidOperationException">The sums of the invoice cannot be calculated.</exception>
     public static PdfDocument Render(Invoice invoice, InvoicePdfOptions options)

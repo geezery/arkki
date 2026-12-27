@@ -63,6 +63,13 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
 - A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
   `SearchText`, where it was a Latin-1 guess or missing.
+- Faster, with less memory, and the same bytes: a table lays out in about two thirds of the time and allocates a third of
+  what it did (50 000 rows: 143 MB where it was 419), for text that fits its cell on one line is no longer gone through
+  word by word. Reading a file allocates about half: a buffer made for every compressed stream is now borrowed. A page
+  picture is written as PNG in half the time, and saving a tagged document allocates half.
+- A document with `CompressObjects` writes the appearance of form fields that look alike once, as does a fill of a file
+  whose objects are packed; a redaction of such a file is packed again, and is no longer half as large again as its
+  source. Files without packed objects are written as before.
 
 ## [1.3.1] - 2026-12-23
 

@@ -20,7 +20,8 @@ internal sealed class InvoiceRenderer
     public InvoiceRenderer(Invoice invoice, InvoicePdfOptions options)
     {
         (_v, _options, _w, _sums) = (invoice, options, InvoiceWords.Of(options.Language), invoice.Sums);
-        _document = new PdfDocument { Language = _w.Tag, PdfUA1 = options.Accessible, PdfA = options.PdfA };
+        // The objects are packed: an invoice with tags is a third smaller for it, and it is sent and kept in thousands.
+        _document = new PdfDocument { Language = _w.Tag, PdfUA1 = options.Accessible, PdfA = options.PdfA, CompressObjects = true };
         _document.Info.Title = $"{Title} {invoice.Number}".Trim();
         _document.Info.Author = invoice.Seller.Name;
         _document.Info.CreationDate = invoice.IssueDate is { Year: > 1 } day ? new DateTimeOffset(day.ToDateTime(default), TimeSpan.Zero) : new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);

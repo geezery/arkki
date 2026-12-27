@@ -30,12 +30,12 @@ building the content included and without writing a file:
 
 | Case | Time | Allocated |
 |---|---|---|
-| 50 000 rows, fixed and share columns | 0.5 s for 1 021 pages | 370 MB |
-| 50 000 rows, three automatic columns, one aligned on the decimal separator | 0.6 s for 1 021 pages | 481 MB |
-| 5 000 striped groups of ten rows, each with a header and a subtotal | 0.35 s for 1 250 pages | 186 MB |
+| 50 000 rows, fixed and share columns | 0.4 s for 1 021 pages | 143 MB |
+| 50 000 rows, three automatic columns, one aligned on the decimal separator | 0.5 s for 1 021 pages | 257 MB |
+| 5 000 striped groups of ten rows, each with a header and a subtotal | 0.25 s for 1 250 pages | 112 MB |
 | A template with 200 uses of a 20-element part, bound 1 000 times | 3.7 s, under 4 ms for each document | 4.2 MB for each document |
 | One paragraph of 1 000 000 characters | 0.04 s for 98 pages | 111 MB |
-| `Diagnose` on the first table | 0.5 s for 1 021 pages | 460 MB |
+| `Diagnose` on the first table | 0.4 s for 1 021 pages | 221 MB |
 
 The memory is what passed through, not what was held at once. Each page break
 notes why it fell, for `Diagnose`, also when nobody asks: a break of the first
@@ -89,6 +89,14 @@ streams (PDF 1.5). Measured on a three-column table:
 
 It works with PDF/A, PDF/UA, encryption, forms and signatures. Leave it off for
 a program that reads PDF 1.4 only.
+
+A file with packed objects is taken as one that was asked to be small, in three
+more ways. The boxes of its form that look alike share one picture: a form of
+fifty radio buttons and check boxes has four pictures and not a hundred, which
+made the inspection form of the gallery 32 kB where it was 84. A fill of such a
+file does the same, and a redaction of it writes a packed file again. The
+documents of `Arkki.Pdf.Invoicing` are packed unless you set
+`CompressObjects = false` on what `InvoicePdf.Render` returns.
 
 **Merge what shares resources.** `PdfDocument.Merge` stores objects with
 identical bytes once: a batch of invoices with the same logo stores it once in

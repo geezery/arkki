@@ -1163,7 +1163,7 @@ Files embedded in the document.
 bool CompressObjects { get; set; }
 ```
 
-Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
+Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. Form fields that look alike then share one appearance, which makes a form of many boxes a fraction of its size. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
 
 #### `Compression`
 

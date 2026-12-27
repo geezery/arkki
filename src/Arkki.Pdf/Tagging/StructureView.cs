@@ -28,8 +28,14 @@ internal sealed class StructureView
     public int IndexOf(PdfPage page) => _pages.GetValueOrDefault(page, -1);
 
     /// <summary>What an element holds in the file.</summary>
-    public IEnumerable<StructureElement.Kid> KidsOf(StructureElement element) => element.Kids.Where(k =>
-        k.Element is { } child ? FirstPage(child) >= 0 || IsEmptyCell(child) : PageOf(k) >= 0);
+    public IEnumerable<StructureElement.Kid> KidsOf(StructureElement element)
+    {
+        foreach (StructureElement.Kid kid in element.Kids)
+            if (Keeps(kid)) yield return kid;
+    }
+
+    /// <summary>True for a kid the file will have.</summary>
+    public bool Keeps(StructureElement.Kid kid) => kid.Element is { } child ? FirstPage(child) >= 0 || IsEmptyCell(child) : PageOf(kid) >= 0;
 
     /// <summary>Every element under the top, each before what it holds.</summary>
     public IEnumerable<StructureElement> All()
@@ -38,8 +44,9 @@ internal sealed class StructureView
         while (open.TryPop(out StructureElement? element))
         {
             yield return element;
-            foreach (StructureElement.Kid kid in KidsOf(element).Reverse())
-                if (kid.Element is { } child) open.Push(child);
+            // A large table has an element for every cell: no list is made of each one's kids to turn it around.
+            for (int i = element.Kids.Count - 1; i >= 0; i--)
+                if (element.Kids[i] is { Element: { } child } kid && Keeps(kid)) open.Push(child);
         }
     }
 

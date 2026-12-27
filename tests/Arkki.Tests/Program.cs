@@ -102,6 +102,7 @@ Action[] suites =
     () => FieldElementTests.Run(),
     () => TextFeatureTests.Run(),
     () => FallbackFontTests.Run(),
+    OneLineWrapTests.Run,
     () => LastResortTests.Run(),
     () => TableFlowTests.Run(),
     () => TableColumnTests.Run(),

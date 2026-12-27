@@ -68,10 +68,12 @@ internal static class StreamDecoder
         using var input = new MemoryStream(data);
         using var output = new MemoryStream(Math.Min(data.Length * 4 + 64, 1 << 20));
         bool over = false;
+        // Borrowed: a page has a handful of streams and a file thousands, and a buffer of this size for each was most of
+        // what reading a file allocated.
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
         try
         {
             using var z = new ZLibStream(input, CompressionMode.Decompress);
-            var buffer = new byte[81920];
             int read;
             while ((read = z.Read(buffer)) > 0)
             {
@@ -84,6 +86,7 @@ internal static class StreamDecoder
             // Truncated or slightly corrupt data: keep what was decoded (readers commonly do).
             if (output.Length == 0) throw new InvalidDataException("A compressed stream is damaged.", e);
         }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
         return output.ToArray();
     }
 
