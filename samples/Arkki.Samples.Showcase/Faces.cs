@@ -11,7 +11,9 @@ internal static class Faces
         SerifItalic = Load("Spectral-Italic.ttf"), SerifBoldItalic = Load("Spectral-SemiBoldItalic.ttf"),
         Display = Load("DMSerifDisplay-Regular.ttf"), Mono = Load("IBMPlexMono-Regular.ttf"),
         // OpenType fonts with CFF outlines; the documents that use them set SubsetCffFonts.
-        Condensed = Load("IBMPlexSansCondensed-Regular.otf"), CondensedBold = Load("IBMPlexSansCondensed-SemiBold.otf");
+        Condensed = Load("IBMPlexSansCondensed-Regular.otf"), CondensedBold = Load("IBMPlexSansCondensed-SemiBold.otf"),
+        Arabic = Load("IBMPlexSansArabic-Regular.ttf"), ArabicBold = Load("IBMPlexSansArabic-SemiBold.ttf"), Naskh = Load("Amiri-Regular.ttf"),
+        Hebrew = Load("IBMPlexSansHebrew-Regular.ttf"), HebrewBold = Load("IBMPlexSansHebrew-SemiBold.ttf");
 
     public static byte[] Bytes(string file)
     {

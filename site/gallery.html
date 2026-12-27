@@ -126,27 +126,28 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>44</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>40</span></button>
-    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>31</span></button>
-    <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>14</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>46</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>42</span></button>
+    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>32</span></button>
+    <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>15</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>14</span></button>
     <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>13</span></button>
-    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>12</span></button>
     <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Images">Images <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>10</span></button>
     <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>8</span></button>
     <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>7</span></button>
+    <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>7</span></button>
     <button type="button" aria-pressed="false" data-tag="Bookmarks">Bookmarks <span>6</span></button>
+    <button type="button" aria-pressed="false" data-tag="Links">Links <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="OpenType fonts">OpenType fonts <span>6</span></button>
-    <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>5</span></button>
-    <button type="button" aria-pressed="false" data-tag="Links">Links <span>5</span></button>
+    <button type="button" aria-pressed="false" data-tag="Lists">Lists <span>5</span></button>
     <button type="button" aria-pressed="false" data-tag="Typography">Typography <span>5</span></button>
-    <button type="button" aria-pressed="false" data-tag="Lists">Lists <span>4</span></button>
     <button type="button" aria-pressed="false" data-tag="Form filling">Form filling <span>3</span></button>
     <button type="button" aria-pressed="false" data-tag="Signatures">Signatures <span>3</span></button>
     <button type="button" aria-pressed="false" data-tag="PDF graphics">PDF graphics <span>2</span></button>
+    <button type="button" aria-pressed="false" data-tag="Right to left">Right to left <span>2</span></button>
     <button type="button" aria-pressed="false" data-tag="SVG">SVG <span>2</span></button>
     <button type="button" aria-pressed="false" data-tag="Editing and merging">Editing and merging <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Encryption">Encryption <span>1</span></button>
@@ -242,6 +243,20 @@ footer .right{margin-left:auto}
       <p>Full-bleed pictures made of PDF graphics and images, cropping, links between pages, cells over several rows, EAN-13 codes, Cyrillic from a fallback font.</p>
       <ul class="tags" aria-label="Features"><li>Images</li><li>PDF graphics</li><li>Tables</li><li>Barcodes</li><li>Links</li><li>Bookmarks</li><li>Drawing</li></ul>
       <div class="go"><a href="showcase/catalogue.pdf" aria-label="Open the PDF: Product catalogue">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/Catalogue.cs" aria-label="See the code: Product catalogue">See the code</a></div>
+    </li>
+    <li id="quotation-arabic" data-tags="Right to left|Languages|Tables|Lists|Barcodes|Accessible|PDF/A">
+      <a class="sheet" href="showcase/quotation-arabic.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/quotation-arabic.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/quotation-arabic.pdf">Quotation, Arabic</a></h2>
+      <p>Set from right to left: joined letters and vowel signs, a table, rows and a list turned to match, amounts lined up on the point, English names in their own direction. Accessible and archival.</p>
+      <ul class="tags" aria-label="Features"><li>Right to left</li><li>Languages</li><li>Tables</li><li>Lists</li><li>Barcodes</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/quotation-arabic.pdf" aria-label="Open the PDF: Quotation, Arabic">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/RightToLeft.cs" aria-label="See the code: Quotation, Arabic">See the code</a></div>
+    </li>
+    <li id="letter-hebrew" data-tags="Right to left|Languages|Links|Accessible|PDF/A">
+      <a class="sheet" href="showcase/letter-hebrew.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/letter-hebrew.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/letter-hebrew.pdf">Letter, Hebrew</a></h2>
+      <p>Hebrew with vowel signs, a programme on tab stops, a link, and a paragraph in English that is set from left to right.</p>
+      <ul class="tags" aria-label="Features"><li>Right to left</li><li>Languages</li><li>Links</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/letter-hebrew.pdf" aria-label="Open the PDF: Letter, Hebrew">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/RightToLeft.cs" aria-label="See the code: Letter, Hebrew">See the code</a></div>
     </li>
     <li id="menu" data-tags="Typography|Drawing|Tables|Accessible">
       <a class="sheet" href="showcase/menu.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/menu.jpg" alt="" loading="lazy"></a>
