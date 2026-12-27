@@ -15,7 +15,12 @@ internal sealed class XmlIn
     private readonly XElement _element;
     private readonly HashSet<XElement> _used;
 
-    private XmlIn(XElement element, HashSet<XElement> used) => (_element, _used) = (element, used);
+    private XmlIn(XElement element, HashSet<XElement> used, bool commas = false) => (_element, _used, _commas) = (element, used, commas);
+
+    private readonly bool _commas;
+
+    /// <summary>The same message with a comma taken for the decimal point, as Finvoice writes its numbers. In the others a comma is no part of a number.</summary>
+    public XmlIn WithDecimalCommas() => new(_element, _used, true);
 
     public string Name => _element.Name.LocalName;
     public string Namespace => _element.Name.NamespaceName;
@@ -23,6 +28,8 @@ internal sealed class XmlIn
     /// <summary>Parses a message. Entities, outside files and nesting without end are refused.</summary>
     public static XmlIn Parse(ReadOnlySpan<byte> xml)
     {
+        // Three bytes at the most make a character of the limit below: more bytes than that are not made a string of first.
+        if (xml.Length > 3 * MaxCharacters) throw new InvalidDataException("The invoice is larger than any message is.");
         string text = XmlText.Decode(xml);
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = MaxCharacters, IgnoreComments = true, IgnoreProcessingInstructions = true };
         try
@@ -43,11 +50,11 @@ internal sealed class XmlIn
         {
             XElement? at = _element;
             foreach (string name in path.Split('/')) at = at?.Elements().FirstOrDefault(e => e.Name.LocalName == name);
-            return at is null ? null : new XmlIn(at, _used);
+            return at is null ? null : new XmlIn(at, _used, _commas);
         }
     }
 
-    public IEnumerable<XmlIn> All(string name) => _element.Elements().Where(e => e.Name.LocalName == name).Select(e => new XmlIn(e, _used));
+    public IEnumerable<XmlIn> All(string name) => _element.Elements().Where(e => e.Name.LocalName == name).Select(e => new XmlIn(e, _used, _commas));
 
     /// <summary>The text of this element, or null when it is empty.</summary>
     public string? Value
@@ -67,7 +74,7 @@ internal sealed class XmlIn
     public decimal? Number(string path) => this[path]?.Decimal;
 
     public decimal? Decimal => Value is not { } text ? null
-        : decimal.TryParse(text.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal number) ? number
+        : decimal.TryParse(_commas ? text.Replace(',', '.') : text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal number) ? number
         : throw new InvalidDataException($"{Name} of the invoice is '{Short(text)}', which is not a number.");
 
     /// <summary>A date as 2026-12-27, with or without a time zone, or as 20261227.</summary>

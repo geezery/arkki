@@ -63,7 +63,7 @@ internal sealed class CiiWriter
     {
         Invoice v = _invoice;
         InvoiceTotals sums = v.Sums;
-        return N("ApplicableHeaderTradeSettlement", T("PaymentReference", v.PaymentReference), T("InvoiceCurrencyCode", v.Currency),
+        return N("ApplicableHeaderTradeSettlement", T("PaymentReference", Reading.Reference(v.PaymentReference)), T("InvoiceCurrencyCode", v.Currency),
             v.MeansCode is not { } means ? null : v.Accounts.DefaultIfEmpty<InvoiceAccount?>(null).Select(a => N("SpecifiedTradeSettlementPaymentMeans", T("TypeCode", means), Account(a), N("PayeeSpecifiedCreditorFinancialInstitution", T("BICID", a?.Bic)))),
             sums.VatBreakdown.Select((t, i) => Tax(t, first: i == 0)), Period(v.Period), v.Allowances.Select(a => Allowance(a, withTax: true)),
             N("SpecifiedTradePaymentTerms", T("Description", v.PaymentTerms), Date("DueDateDateTime", v.DueDate)),

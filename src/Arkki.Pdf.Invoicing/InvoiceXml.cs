@@ -55,7 +55,7 @@ public static class InvoiceXml
         {
             (Invoice invoice, string? specification, InvoiceFormat? format) = root.Name switch
             {
-                "Finvoice" => (FinvoiceReader.Read(root), InvoiceFormat.Finvoice),
+                "Finvoice" => (FinvoiceReader.Read(root.WithDecimalCommas()), InvoiceFormat.Finvoice),
                 "Invoice" when root.Namespace == UblWriter.InvoiceNamespace => Ubl(root),
                 "CreditNote" when root.Namespace == UblWriter.CreditNoteNamespace => Ubl(root),
                 "CrossIndustryInvoice" when root.Namespace == CiiWriter.RootNamespace => Cii(root),

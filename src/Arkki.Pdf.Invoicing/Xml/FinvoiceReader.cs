@@ -13,7 +13,13 @@ internal sealed class FinvoiceReader
         _root = root;
         XmlIn details = root["InvoiceDetails"] ?? throw new InvalidDataException("The Finvoice has no InvoiceDetails.");
         _invoice.Type = Type(details);
-        if (_invoice.Type == InvoiceType.CreditNote && details.Number("InvoiceTotalVatIncludedAmount") is < 0) _sign = -1;
+        if (_invoice.Type == InvoiceType.CreditNote)
+        {
+            // A credit note has its amounts below zero. One whose total is zero shows it in its rows.
+            decimal total = details.Number("InvoiceTotalVatIncludedAmount") ?? 0;
+            if (total == 0) total = root.All("InvoiceRow").Select(r => r.Number("RowVatExcludedAmount") ?? r.Number("RowAmount") ?? 0).FirstOrDefault(a => a != 0);
+            if (total < 0) _sign = -1;
+        }
         _invoice.Currency = details["InvoiceTotalVatIncludedAmount"]?.Attribute("AmountCurrencyIdentifier") ?? "";
         Parties();
         Lines();
@@ -96,11 +102,14 @@ internal sealed class FinvoiceReader
         (v.Prepaid, v.Rounding) = (Money(d, "InvoicePaidAmount") ?? 0, Money(d, "InvoiceTotalRoundoffAmount") ?? 0);
 
         var vat = new List<VatSubtotal>();
+        // The lines of each category and rate summed once, for the rows that do not tell their base.
+        Dictionary<(VatCategory, decimal), decimal>? ofLines = null;
         foreach (XmlIn s in d.All("VatSpecificationDetails"))
         {
             (VatCategory category, decimal rate) = Tax(s, "VatCode", "VatRatePercent");
             decimal? stated = Money(s, "VatBaseAmount");
-            vat.Add(new(category, rate, stated ?? v.Lines.Where(l => (l.VatCategory, l.VatRate) == (category, rate)).Sum(l => l.NetAmount ?? 0), Money(s, "VatRateAmount") ?? 0));
+            if (stated is null) ofLines ??= v.Lines.GroupBy(l => (l.VatCategory, l.VatRate)).ToDictionary(g => g.Key, g => g.Sum(l => l.NetAmount ?? 0));
+            vat.Add(new(category, rate, stated ?? ofLines!.GetValueOrDefault((category, rate)), Money(s, "VatRateAmount") ?? 0));
             string reason = string.Join(' ', s.All("VatFreeText").Select(t => t.Value).OfType<string>());
             Reading.Exemption(v, category, reason.Length == 0 ? null : reason, s.Text("VatExemptionReasonCode"));
         }
@@ -134,6 +143,13 @@ internal sealed class FinvoiceReader
         if (epi.Text("EpiPartyDetails/EpiBeneficiaryPartyDetails/EpiAccountID") is { } paid)
         {
             var account = v.Accounts.Find(a => a.Number == Iban.Compact(paid)) ?? new(Iban.Compact(paid), epi.Text("EpiPartyDetails/EpiBfiPartyDetails/EpiBfiIdentifier"));
+            // Who is paid, when it is another than the seller: a company that has bought the invoice.
+            if (account.Name is null && epi.Text("EpiPartyDetails/EpiBeneficiaryPartyDetails/EpiNameAddressDetails") is { } payee && !v.Seller.Name.Trim().StartsWith(payee, StringComparison.Ordinal))
+            {
+                int at = v.Accounts.IndexOf(account);
+                account = account with { Name = payee };
+                if (at >= 0) v.Accounts[at] = account;
+            }
             v.Accounts.Remove(account);
             v.Accounts.Insert(0, account);
         }
@@ -148,15 +164,17 @@ internal sealed class FinvoiceReader
     {
         foreach (XmlIn r in _root.All("InvoiceRow"))
         {
-            decimal? price = r.Number("UnitPriceAmount") ?? r.Number("UnitPriceNetAmount"), net = Money(r, "RowVatExcludedAmount");
+            // The price after a discount in the price itself is the one an invoice counts with; the one before it is told beside it.
+            decimal? price = r.Number("UnitPriceNetAmount") ?? r.Number("UnitPriceAmount"), net = Money(r, "RowVatExcludedAmount");
             XmlIn? quantity = r["InvoicedQuantity"] ?? r["DeliveredQuantity"] ?? r["OrderedQuantity"];
             decimal? gross = Money(r, "RowAmount"), tax = Money(r, "RowVatAmount");
             string note = string.Join('\n', r.All("RowFreeText").Select(t => t.Value).OfType<string>());
             if (price is null && net is null && gross is null && quantity is null) { TextRow(r, note); continue; }
-            net ??= gross - (tax ?? 0);
             decimal count = (quantity?.Decimal ?? _sign) * _sign, each = price ?? 0;
             if (each < 0) (each, count) = (-each, -count); // a credit may be told in the price as well as in the quantity
             (VatCategory category, decimal rate) = Tax(r, "RowVatCode", "RowVatRatePercent");
+            // A row that tells only its amount with tax: the tax is taken off, by its amount or by its rate.
+            if (net is null && gross is { } withTax) net = tax is { } t ? withTax - t : Invoice.Round(withTax / (1 + rate / 100));
             var line = new InvoiceLine
             {
                 Id = r.Text("RowPositionIdentifier"), OrderLine = r.Text("RowOrderPositionIdentifier"), Name = r.Text("ArticleName") ?? "", Description = r.Text("ArticleDescription"), Note = note.Length == 0 ? null : note,
@@ -165,6 +183,12 @@ internal sealed class FinvoiceReader
             };
             line.Unit = quantity?.Attribute("QuantityUnitCodeUN") ?? (line.UnitText is null ? "C62" : Codes.Unit(line.UnitText));
             if (r["RowDiscountAmount"] is not null) line.Allowances.Add(Discount(r));
+            else if (r.Number("RowDiscountPercent") is { } percent and not 0)
+            {
+                // A discount told only as a percentage: its amount is that part of the row's price.
+                decimal before = Invoice.Round(count * each / (line.PriceQuantity == 0 ? 1 : line.PriceQuantity));
+                line.Allowances.Add(new() { Percent = percent, BaseAmount = before, Amount = Invoice.Round(before * percent / 100), Reason = r.Text("RowDiscountTypeText"), ReasonCode = r.Text("RowDiscountTypeCode") });
+            }
             line.Allowances.AddRange(r.All("RowProgressiveDiscountDetails").Select(Discount));
             line.Allowances.AddRange(r.All("RowChargeDetails").Select(c => Allowance(c, "ReasonText", true, default)));
             _invoice.Lines.Add(line);

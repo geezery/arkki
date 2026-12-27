@@ -20,6 +20,7 @@ internal static class InvoiceXmlTests
         CreditNotes();
         Structure();
         Finvoice();
+        OtherSenders();
         NotRead();
         Encodings();
         Hostile();
@@ -59,7 +60,8 @@ internal static class InvoiceXmlTests
             foreach (InvoiceLine line in sent.Lines) line.NetAmount = line.CalculateNet();
             sent.Totals = sent.CalculateTotals();
             foreach (InvoiceAccount account in sent.Accounts.ToArray()) sent.Accounts[sent.Accounts.IndexOf(account)] = account with { Number = account.Number.Replace(" ", "") };
-            if (format == InvoiceFormat.Finvoice) sent.PaymentReference = sent.PaymentReference!.Replace(" ", "");
+            // A reference for the bank is written without the spaces it has on paper.
+            sent.PaymentReference = sent.PaymentReference!.Replace(" ", "");
             foreach (InvoiceLine line in sent.Lines) if (format == InvoiceFormat.Finvoice) line.UnitText ??= "kpl"; else line.UnitText = null;
             // Finvoice has one name for a link, and the other formats have no operators.
             if (format == InvoiceFormat.Finvoice) sent.Attachments[0] = new("Käyttöohjeet") { Link = sent.Attachments[0].Link };
@@ -167,6 +169,61 @@ internal static class InvoiceXmlTests
         Equal("Finvoice: a row of text belongs to the one before", (1, "Toimitettu varastolle", VatCategory.Standard), (older.Lines.Count, older.Lines[0].Note, older.Lines[0].VatCategory));
         Throws<NotSupportedException>("Finvoice: a reminder is not an invoice", () => InvoiceXml.Read(Encoding.UTF8.GetBytes(old.Replace("INV01", "INV08"))));
         Throws<NotSupportedException>("Finvoice: a cancellation is not one either", () => InvoiceXml.Read(Encoding.UTF8.GetBytes(old.Replace(">Original<", ">Cancel<"))));
+    }
+
+    /// <summary>Messages as other senders write them: amounts with tax only, discounts as percentages or in the price, a payee that is not the seller.</summary>
+    private static void OtherSenders()
+    {
+        static Invoice Changed(Invoice invoice, InvoiceFormat format, Action<XElement> change)
+        {
+            XElement root = Xml(invoice, format);
+            change(root);
+            return InvoiceXml.Read(Encoding.UTF8.GetBytes(root.ToString(SaveOptions.DisableFormatting))).Invoice;
+        }
+        static XElement In(XElement root, string name) => root.Descendants().First(e => e.Name.LocalName == name);
+
+        Invoice gross = Changed(Simple(InvoiceType.Invoice), InvoiceFormat.Finvoice, r => { In(r, "RowVatExcludedAmount").Remove(); In(r, "RowVatAmount").Remove(); });
+        Equal("Finvoice: a row that tells only its amount with tax has the tax taken off", 100.00m, gross.Lines[0].NetAmount);
+
+        Invoice percent = Changed(Simple(InvoiceType.Invoice), InvoiceFormat.Finvoice, r =>
+        {
+            XElement row = In(r, "InvoiceRow");
+            (In(row, "InvoicedQuantity").Value, In(row, "UnitPriceAmount").Value, In(row, "RowVatExcludedAmount").Value) = ("10", "20,00", "180,00");
+            row.Add(new XElement("RowDiscountPercent", "10"));
+        });
+        Equal("Finvoice: a discount told only as a percentage is an allowance", (20m, 10m, 20m, 200m), (percent.Lines[0].UnitPrice, percent.Lines[0].Allowances.Single().Percent, percent.Lines[0].Allowances[0].Amount, percent.Lines[0].Allowances[0].BaseAmount));
+        Invoice inPrice = Changed(Simple(InvoiceType.Invoice), InvoiceFormat.Finvoice, r => In(r, "UnitPriceAmount").AddAfterSelf(new XElement("UnitPriceDiscountAmount", "10,00"), new XElement("UnitPriceNetAmount", "90,00")));
+        Equal("Finvoice: the price after a discount in the price is the price", 90m, inPrice.Lines[0].UnitPrice);
+
+        Invoice factored = Simple(InvoiceType.Invoice);
+        factored.Accounts[0] = new(factored.Accounts[0].Number, null, "Rahoitus Oy");
+        Equal("Finvoice: who is paid, when it is not the seller, comes back", "Rahoitus Oy", InvoiceXml.Read(InvoiceXml.Write(factored, InvoiceFormat.Finvoice)).Invoice.Accounts[0].Name);
+        factored.Accounts[0] = new(factored.Accounts[0].Number, "NDEAFIHH");
+        Equal("Finvoice: the seller is no payee of its own", null, InvoiceXml.Read(InvoiceXml.Write(factored, InvoiceFormat.Finvoice)).Invoice.Accounts[0].Name);
+
+        Invoice credit = Simple(InvoiceType.CreditNote);
+        credit.Allowances.Add(new() { Amount = 100, Reason = "Hyvitys", VatRate = 25.5m });
+        Invoice back = InvoiceXml.Read(InvoiceXml.Write(credit, InvoiceFormat.Finvoice)).Invoice;
+        Equal("Finvoice: a credit note of nothing to pay keeps its signs", (1m, 100m, 100m), (back.Lines[0].Quantity, back.Lines[0].NetAmount, back.Allowances.Single().Amount));
+
+        InvoiceMessage meter = InvoiceXml.Read(Encoding.UTF8.GetBytes(Xml(Simple(InvoiceType.Invoice), InvoiceFormat.PeppolBis).ToString(SaveOptions.DisableFormatting)
+            .Replace("<cac:AccountingSupplierParty>", "<cac:AdditionalDocumentReference><cbc:ID schemeID=\"AUN\">METER-77</cbc:ID><cbc:DocumentTypeCode>130</cbc:DocumentTypeCode></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>")));
+        Check("UBL: the object that was invoiced is no attachment, and is told as not read", !meter.Invoice.Attachments.Any(a => a.Id == "METER-77") && meter.NotRead.Contains("Invoice/AdditionalDocumentReference/ID"), string.Join(", ", meter.NotRead));
+
+        string ubl = Encoding.UTF8.GetString(InvoiceXml.Write(Simple(InvoiceType.Invoice), InvoiceFormat.PeppolBis));
+        Check("UBL: the amount to pay is there to be changed", ubl.Contains(">125.50</cbc:PayableAmount>", StringComparison.Ordinal));
+        Throws<InvalidDataException>("UBL: a comma is no part of a number", () => InvoiceXml.Read(Encoding.UTF8.GetBytes(ubl.Replace(">125.50</cbc:PayableAmount>", ">125,50</cbc:PayableAmount>"))));
+        Equal("UBL: the scheme of the tax in small letters is the same scheme", Simple(InvoiceType.Invoice).Seller.VatNumber, InvoiceXml.Read(Encoding.UTF8.GetBytes(ubl.Replace("<cbc:ID>VAT</cbc:ID>", "<cbc:ID>vat</cbc:ID>"))).Invoice.Seller.VatNumber);
+
+        Invoice spaced = Simple(InvoiceType.Invoice);
+        spaced.PaymentReference = "RF18 5390 0754 7034";
+        Equal("a reference for the bank goes without its spaces", ("RF18539007547034", "RF18539007547034"), (One(Xml(spaced, InvoiceFormat.PeppolBis), "PaymentID"), One(Xml(spaced, InvoiceFormat.FacturX), "PaymentReference")));
+
+        Invoice left = Simple(InvoiceType.Invoice);
+        left.Accounts.Add(new("FI2112345600000785"));
+        left.Attachments.Add(new("Toimituslista 55", "Lähetyslista"));
+        string[] told = [.. InvoiceXml.Check(left, InvoiceFormat.Finvoice).Where(i => !i.IsError).Select(i => i.Rule)];
+        Check("Finvoice: what is left out is told", told.Contains("ARKKI-FINVOICE-ACCOUNT-BIC") && told.Contains("ARKKI-FINVOICE-ATTACHMENT"), string.Join(' ', told));
     }
 
     private static void NotRead()

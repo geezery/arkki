@@ -21,7 +21,8 @@ internal sealed class FinvoiceWriter
     {
         Invoice v = _invoice;
         if (v.Accounts.Count == 0) Issue("ARKKI-FINVOICE-ACCOUNT", "Finvoice needs an account to pay to, also in a credit note.");
-        if (v.Attachments.Any(a => a.Content is not null)) Issue("ARKKI-FINVOICE-ATTACHMENT", "Finvoice has its attachments in a message of their own, so they are left out of this one.", false);
+        if (v.Attachments.Any(a => a.Content is not null || a.Link is null)) Issue("ARKKI-FINVOICE-ATTACHMENT", "Finvoice has its attachments in a message of their own, so those without a link are left out of this one.", false);
+        if (v.Accounts.Skip(1).Any(a => a.Bic is null)) Issue("ARKKI-FINVOICE-ACCOUNT-BIC", "Finvoice lists the seller's accounts with their BIC, so an account after the first that has none is left out.", false);
         var issued = v.IssueDate ?? default;
         return Node("Finvoice", new XAttribute("Version", "3.0"),
             Transmission(issued),

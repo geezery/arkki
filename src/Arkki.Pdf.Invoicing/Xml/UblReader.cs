@@ -41,7 +41,10 @@ internal static class UblReader
 
     private static void Attachment(Invoice v, XmlIn document)
     {
-        if (document["DocumentTypeCode"] is { Value: UblWriter.ProjectCode } && v.Type == InvoiceType.CreditNote) { v.ProjectReference ??= document.Text("ID"); return; }
+        string? kind = document.Text("DocumentTypeCode");
+        if (kind == UblWriter.ProjectCode && v.Type == InvoiceType.CreditNote) { v.ProjectReference ??= document.Text("ID"); return; }
+        // A reference with a type is no attachment: 130 is the object that was invoiced, a meter or a subscription. It is left unread, and told so.
+        if (kind is not null) return;
         XmlIn? embedded = document["Attachment/EmbeddedDocumentBinaryObject"];
         v.Attachments.Add(new(document.Text("ID") ?? "", document.Text("DocumentDescription"))
         {
@@ -56,7 +59,7 @@ internal static class UblReader
         p.TradingName = party.Text("PartyName/Name");
         if (party["PostalAddress"] is { } address) Address(p.Address, address);
         foreach (XmlIn tax in party.All("PartyTaxScheme"))
-            if (tax["TaxScheme/ID"] is not { Value: { } scheme } || scheme == "VAT") p.VatNumber ??= tax.Text("CompanyID");
+            if (tax["TaxScheme/ID"] is not { Value: { } scheme } || scheme.Equals("VAT", StringComparison.OrdinalIgnoreCase)) p.VatNumber ??= tax.Text("CompanyID");
             else if (isSeller) p.TaxRegistration ??= tax.Text("CompanyID");
         p.Name = party.Text("PartyLegalEntity/RegistrationName") ?? p.TradingName ?? "";
         p.CompanyId = Reading.Identifier(party["PartyLegalEntity/CompanyID"]);

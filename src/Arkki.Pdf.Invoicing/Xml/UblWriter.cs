@@ -85,7 +85,7 @@ internal sealed class UblWriter
         if (code is null) yield break;
         foreach (InvoiceAccount? account in _invoice.Accounts.DefaultIfEmpty<InvoiceAccount?>(null))
         {
-            yield return A("PaymentMeans", B("PaymentMeansCode", code), due, B("PaymentID", _invoice.PaymentReference),
+            yield return A("PaymentMeans", B("PaymentMeansCode", code), due, B("PaymentID", Reading.Reference(_invoice.PaymentReference)),
                 account is null ? null : A("PayeeFinancialAccount", B("ID", Iban.Compact(account.Number)), B("Name", account.Name), A("FinancialInstitutionBranch", B("ID", account.Bic))));
             due = null; // told once, however many accounts there are
         }

@@ -64,10 +64,11 @@ internal sealed partial class InvoiceRules
         Same(sums.Payable, sums.Gross - _v.Prepaid + _v.Rounding, "BR-CO-16", "The amount to pay");
         Must(sums.VatBreakdown.Count > 0 || _v.Lines.Count == 0, "BR-CO-18", "The tax is not broken down by category and rate.");
         Must(sums.VatBreakdown.All(t => Decimals(t.Base) && Decimals(t.Tax)), "BR-DEC-19", "The breakdown of the tax has more than two decimals.");
+        ILookup<(VatCategory, decimal), VatSubtotal> rows = sums.VatBreakdown.ToLookup(s => (s.Category, s.Rate));
         foreach (VatSubtotal t in right.VatBreakdown)
         {
             string what = $"the VAT category {Codes.Of(t.Category)} at {N(t.Rate)} %";
-            List<VatSubtotal> stated = [.. sums.VatBreakdown.Where(s => (s.Category, s.Rate) == (t.Category, t.Rate))];
+            List<VatSubtotal> stated = [.. rows[(t.Category, t.Rate)]];
             if (stated.Count != 1) Must(false, Family(t.Category) + "-01", $"The breakdown of the tax has {stated.Count} rows for {what}, not one.");
             else Must(Taxed(t.Category) ? Math.Abs(stated[0].Base - t.Base) < 1 : stated[0].Base == t.Base, Family(t.Category) + "-08", $"The base of {what} is {N(stated[0].Base)}, and the lines make {N(t.Base)}.");
         }
