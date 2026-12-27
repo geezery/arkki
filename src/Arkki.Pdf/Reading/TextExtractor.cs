@@ -166,7 +166,8 @@ internal sealed class TextExtractor(PdfReader reader)
                         {
                             // A large negative adjustment is how many producers write a word space.
                             _tm = _tm.Advance(-kern.Value / 1000 * _size * _scale);
-                            if (kern.Value < -250 && output.Length > 0 && output[^1] != ' ' && output[^1] != '\n') output.Append(' ');
+                            // Not inside a sequence that tells its own text: there the glyphs of one cluster are put in their places.
+                            if (kern.Value < -250 && _actual is null && output.Length > 0 && output[^1] != ' ' && output[^1] != '\n') output.Append(' ');
                         }
                         else Show(item, output);
                     }
@@ -177,7 +178,17 @@ internal sealed class TextExtractor(PdfReader reader)
                 else if (o.Count > 1 && ActualText(o[1]) is { } stands) (_actual, _actualDepth) = (stands, 1);
                 break;
             case "BMC": if (_actual is not null) _actualDepth++; break;
-            case "EMC": if (_actual is not null && --_actualDepth == 0) _actual = null; break;
+            case "EMC":
+                if (_actual is null || --_actualDepth > 0) break;
+                // No glyph of the sequence had a width to stand at: its text is here, where the sequence ends.
+                if (_actual.Length > 0)
+                {
+                    TextFonts.FontInfo font = _font ?? TextFonts.FontInfo.Fallback;
+                    output.Append(_actual);
+                    _runs?.Glyph(_actual, _tm.Then(_ctm), 0, 0, _rise, _size, font.Ascent, font.Descent);
+                }
+                _actual = null;
+                break;
             case "Do": if (o.Count > 0 && o[0] is PdfName form) Form(form.Encoded, output); break;
         }
     }
@@ -206,7 +217,13 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         if (value is not PdfString s) return;
         TextFonts.FontInfo font = _font ?? TextFonts.FontInfo.Fallback;
-        if (_anyText)
+        int step = font.CodeBytes;
+        // In a sequence that tells its own text the glyphs are the parts of one cluster. Its text stands where its first
+        // glyph with a width does; a vowel sign, drawn off the line and often first, neither takes the text nor counts
+        // as the place where text goes on.
+        bool placed = _actual is null;
+        for (int i = 0; !placed && _actual!.Length > 0 && i + step <= s.Bytes.Length; i += step) placed = font.Width(Code(s.Bytes, i, step)) != 0;
+        if (_anyText && placed)
         {
             // How far this text starts from where the last ended, along the direction of writing and across it.
             double length = Math.Sqrt(_tm.A * _tm.A + _tm.B * _tm.B);
@@ -223,13 +240,15 @@ internal sealed class TextExtractor(PdfReader reader)
             }
         }
 
-        int step = font.CodeBytes;
         for (int i = 0; i + step <= s.Bytes.Length; i += step)
         {
-            int code = 0;
-            for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
+            int code = Code(s.Bytes, i, step);
             string text = font.ToText(code);
-            if (_actual is not null) (text, _actual) = (_actual, ""); // the first glyph says it all
+            if (_actual is not null)
+            {
+                text = _actual.Length > 0 && font.Width(code) != 0 ? _actual : "";
+                if (text.Length > 0) _actual = "";
+            }
             if (text == TextFonts.FontInfo.Unknown) Unknown[font.Name] = Unknown.GetValueOrDefault(font.Name) + 1;
             if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
                 throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage
@@ -242,8 +261,16 @@ internal sealed class TextExtractor(PdfReader reader)
             _runs?.Glyph(text, _tm.Then(_ctm), width, advance, _rise, _size, font.Ascent, font.Descent);
             _tm = _tm.Advance(advance);
         }
+        if (!placed) return;
         _anyText = true;
         (_lastEndX, _lastEndY) = (_tm.E, _tm.F);
+    }
+
+    private static int Code(byte[] bytes, int at, int length)
+    {
+        int code = 0;
+        for (int k = 0; k < length; k++) code = code << 8 | bytes[at + k];
+        return code;
     }
 
     /// <summary>

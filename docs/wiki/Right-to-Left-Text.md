@@ -110,6 +110,8 @@ the other order.
 ## Limits
 
 - A change of style inside an Arabic word ends the joining there.
+- Each word is shaped by itself, so that it is as wide alone as in a line. What a
+  few fonts do across a space, such as pulling two words closer, is not done.
 - The value of a form field starts at the left of the field.
 - Text in SVG files from right to left is refused.
 - Lines are justified by the spaces between words, not by stretching letters.

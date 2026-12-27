@@ -19,10 +19,10 @@ internal sealed class GlyphSubstitution(ShapingTable table, ShapingBuffer buffer
         }
         for (int i = 0; i < buffer.Glyphs.Count && buffer.Budget > 0;)
         {
-            int next = i + 1;
+            int at = i, next = i + 1;
             if (!buffer.Skips(lookup, i) && (applies is null || applies(buffer.Glyphs[i]))) At(lookup, i, 0, ref next);
-            i = Math.Max(next, i);
-            if (next <= i && next == i && i < buffer.Glyphs.Count && next != i + 1) buffer.Budget--; // a glyph was deleted: look at what took its place
+            i = Math.Max(next, at);
+            if (i == at) buffer.Budget--; // a glyph was deleted: what took its place is looked at, and that must come to an end
         }
     }
 

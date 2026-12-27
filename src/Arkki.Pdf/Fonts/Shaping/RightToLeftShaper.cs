@@ -28,11 +28,43 @@ internal static class RightToLeftShaper
 
     public static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text)
     {
+        // The text is shaped in stretches, each by itself:
+        // - a word, and the spaces between two. Some fonts move letters by what stands on the other side of a space; a
+        //   word must measure the same alone and in a line, for lines are broken by the widths of their words;
+        // - Hebrew and Arabic apart. A font has lookups for each script, and Arabic letters join only by their own.
+        var stretches = new List<(int Start, int End, bool Arabic)>();
+        bool? hebrew = null;
+        for (int i = 0, start = 0; i <= text.Length; i++)
+        {
+            bool? here = i == text.Length ? null : IsHebrew(text[i]) ? true : IsArabic(text[i]) ? false : null;
+            bool ends = i == text.Length || i > start && ((text[i] == ' ') != (text[i - 1] == ' ') || here is not null && hebrew is not null && here != hebrew);
+            if (ends && i > start)
+            {
+                stretches.Add((start, i, hebrew != true));
+                (start, hebrew) = (i, null);
+            }
+            hebrew = here ?? hebrew;
+        }
+        if (stretches.Count <= 1) return Shape(face, text, arabic: hebrew != true && (stretches.Count == 0 || stretches[0].Arabic));
+        // In the order of drawing, from left to right, what is read later comes first.
+        var all = new List<PlacedGlyph>(text.Length);
+        for (int k = stretches.Count - 1; k >= 0; k--)
+        {
+            var (from, to, arabic) = stretches[k];
+            foreach (PlacedGlyph g in Shape(face, text[from..to], arabic)) all.Add(g with { Start = g.Start + from });
+        }
+        return all;
+    }
+
+    private static bool IsHebrew(char c) => c is >= '\u0590' and <= '\u05FF' or >= '\uFB1D' and <= '\uFB4F';
+    private static bool IsArabic(char c) => c is >= '\u0600' and <= '\u08FF' or >= '\uFB50' and <= '\uFEFC';
+
+    private static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, bool arabic)
+    {
         ShapingTables tables = face.Shaping;
         var buffer = new ShapingBuffer(tables.Classes);
         Fill(buffer, face, text);
         List<ShapingGlyph> glyphs = buffer.Glyphs;
-        bool arabic = !HasHebrew(text);
         uint script = arabic ? Arabic : Hebrew;
         buffer.Budget = (int)Math.Min(20_000_000, 20_000 + glyphs.Count * 4_000L);
 
@@ -71,16 +103,6 @@ internal static class RightToLeftShaper
     /// <summary>True for a character that has no shape of its own: joiners, direction marks and other format characters.</summary>
     public static bool IsUnseen(int codePoint) =>
         codePoint is >= 0x200B and <= 0x200F or >= 0x202A and <= 0x202E or >= 0x2060 and <= 0x206F or 0x061C or 0x034F or 0xFEFF or >= 0xFE00 and <= 0xFE0F;
-
-    private static bool HasHebrew(ReadOnlySpan<char> text)
-    {
-        foreach (char c in text)
-        {
-            if (c is >= '\u0590' and <= '\u05FF' or >= '\uFB1D' and <= '\uFB4F') return true;
-            if (c is >= '\u0600' and <= '\u08FF' or >= '\uFB50' and <= '\uFEFC') return false;
-        }
-        return false;
-    }
 
     private static void Fill(ShapingBuffer buffer, TrueTypeFont face, ReadOnlySpan<char> text)
     {

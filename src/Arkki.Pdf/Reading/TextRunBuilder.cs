@@ -38,6 +38,8 @@ internal sealed class TextRunBuilder(double originX, double top)
     /// </summary>
     public void Glyph(string text, Affine m, double width, double advance, double rise, double size, double ascent, double descent)
     {
+        // A glyph that says nothing and takes no room, such as a vowel sign whose letter tells the text of both, is no part of a run.
+        if (text.Length == 0 && width == 0) return;
         // Into canvas coordinates: from the left edge of the visible page, and down from its top.
         double sx = m.C * rise + m.E - originX, sy = top - (m.D * rise + m.F);
         double upX = m.C * size, upY = -m.D * size;

@@ -21,7 +21,9 @@ internal static class UnicodeRanges
     public static char JoiningOf(int codePoint) =>
         Find(Joins, codePoint) is var type && type != 'U' ? (char)type
         : System.Globalization.CharUnicodeInfo.GetUnicodeCategory(codePoint) is System.Globalization.UnicodeCategory.NonSpacingMark
-            or System.Globalization.UnicodeCategory.EnclosingMark or System.Globalization.UnicodeCategory.Format && codePoint is not (0x200C or 0x2066 or 0x2067 or 0x2068 or 0x2069 or 0x202F) ? 'T' : 'U';
+            or System.Globalization.UnicodeCategory.EnclosingMark or System.Globalization.UnicodeCategory.Format && codePoint is not (0x200C or 0x2066 or 0x2067 or 0x2068 or 0x2069 or 0x202F
+                // Signs that stand in the line among Arabic letters, such as the end of an ayah: the letters do not join across them.
+                or >= 0x600 and <= 0x605 or 0x6DD or 0x8E2 or 0x890 or 0x891) ? 'T' : 'U';
 
     /// <summary>The character that looks as this one does in a mirror, such as ')' for '('; the character itself when it has none.</summary>
     public static int MirrorOf(int codePoint) => Mirrors.GetValueOrDefault(codePoint, codePoint);

@@ -56,7 +56,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   kerns: forms are measured with `PdfFont.Width`.
 - **Right to left.** `BidiText` is the Unicode Bidirectional Algorithm, `RightToLeftShaper` the forms of Arabic
   letters, ligatures (GSUB) and the places of marks (GPOS). `BidiText.Needed` is the gate: text without such letters
-  never enters either, which keeps other documents as they were. `PdfFont.Show` writes whole operators, with
+  never enters either, which keeps other documents as they were. Text is shaped a word at a time, and Hebrew apart from
+  Arabic: a word then measures the same alone and in a line, which line breaking counts on, and each script gets its own lookups. `PdfFont.Show` writes whole operators, with
   `/ActualText` where a glyph does not tell its letters. In the layout, `TextFragment` draws a line in stretches of one
   direction (`LineLevels`), and `LayoutWalk` and the canvas carry the direction that `Directed` sets, by which each
   container mirrors its own places when it draws; what is measured does not depend on it. The reader does the

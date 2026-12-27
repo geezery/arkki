@@ -18,9 +18,42 @@ internal static class RightToLeftShapingTests
         Marks(amiri, plex, hebrew);
         Reference(amiri, plex, hebrew);
         OnThePage();
+        Audited(amiri, plex);
         Damaged("Amiri-Regular", "بِسْمِ ٱللَّهِ لا كَلِمَاتٌ");
         Damaged("IBMPlexSansArabic-Regular", "بِسْمِ ٱللَّهِ لا كَلِمَاتٌ");
         Damaged("IBMPlexSansHebrew-Regular", "בְּרֵאשִׁית בָּרָא");
+    }
+
+    /// <summary>Cases that a review of the shaping found.</summary>
+    private static void Audited(TrueTypeFont amiri, TrueTypeFont plex)
+    {
+        // Hebrew before Arabic in one run: each stretch is shaped as its own script, so the Arabic is joined as it is alone.
+        List<PlacedGlyph> alone = RightToLeftShaper.Shape(plex, "مرحبا"), mixed = RightToLeftShaper.Shape(plex, "\u05E9 مرحبا");
+        Check("Arabic after Hebrew is shaped as Arabic", mixed.Count == alone.Count + 2 && mixed.Take(alone.Count).Select(g => g.Glyph).SequenceEqual(alone.Select(g => g.Glyph))
+            && mixed.Take(alone.Count).Select(g => g.Start - 2).SequenceEqual(alone.Select(g => g.Start)), $"{string.Join(' ', mixed.Select(g => g.Glyph))} | {string.Join(' ', alone.Select(g => g.Glyph))}");
+        Equal("every character of both stretches belongs to a glyph", 7, mixed.Sum(g => g.Length));
+
+        // A sign that stands in the line and joins nothing: the letters on its two sides do not reach for each other.
+        Check("the end of an ayah parts the letters around it", Glyphs(amiri, "ب\u06DDب") is [var last, _, var first] && last == Glyphs(amiri, "ب")[0] && first == last, string.Join(' ', Glyphs(amiri, "ب\u06DDب")));
+
+        // A word with its vowel signs, whose letters make a ligature with a sign inside: read back as it was written.
+        foreach (var (name, face) in new[] { ("Amiri", amiri), ("Plex", plex) })
+        {
+            var doc = new PdfDocument();
+            doc.AddPage(300, 100).Canvas.Text(doc.AddFont(face), 24, 20, 60, "سَلَام عَلَيْكُم");
+            PdfReader reader = PdfReader.Open(doc.ToArray());
+            Equal($"{name}: a word with vowel signs is read back whole", "سَلَام عَلَيْكُم", reader.ExtractText(0));
+            Equal($"{name}: and found", 1, reader.SearchText("سَلَام").Count);
+        }
+
+        // A line is as wide as its words and the spaces between them: lines are broken by that sum.
+        foreach (var (name, face) in new[] { ("Amiri", amiri), ("Plex", plex) })
+        {
+            var doc = new PdfDocument();
+            PdfFont font = doc.AddFont(face);
+            string[] words = ["این", "کتاب", "که", "گفت", "لا"];
+            Close($"{name}: words measure the same alone and in a line", words.Sum(w => font.Width(w, 20)) + (words.Length - 1) * font.Width(" ", 20), font.Width(string.Join(' ', words), 20), 0.001);
+        }
     }
 
     private static int[] Glyphs(TrueTypeFont face, string text) => [.. RightToLeftShaper.Shape(face, text).Select(g => g.Glyph)];
