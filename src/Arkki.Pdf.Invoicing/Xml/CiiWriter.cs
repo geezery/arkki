@@ -65,7 +65,7 @@ internal sealed class CiiWriter
         InvoiceTotals sums = v.Sums;
         return N("ApplicableHeaderTradeSettlement", T("PaymentReference", v.PaymentReference), T("InvoiceCurrencyCode", v.Currency),
             v.MeansCode is not { } means ? null : v.Accounts.DefaultIfEmpty<InvoiceAccount?>(null).Select(a => N("SpecifiedTradeSettlementPaymentMeans", T("TypeCode", means), Account(a), N("PayeeSpecifiedCreditorFinancialInstitution", T("BICID", a?.Bic)))),
-            sums.VatBreakdown.Select(Tax), Period(v.Period), v.Allowances.Select(a => Allowance(a, withTax: true)),
+            sums.VatBreakdown.Select((t, i) => Tax(t, first: i == 0)), Period(v.Period), v.Allowances.Select(a => Allowance(a, withTax: true)),
             N("SpecifiedTradePaymentTerms", T("Description", v.PaymentTerms), Date("DueDateDateTime", v.DueDate)),
             N("SpecifiedTradeSettlementHeaderMonetarySummation", Money("LineTotalAmount", sums.Lines), Unless(sums.Charges, "ChargeTotalAmount"), Unless(sums.Allowances, "AllowanceTotalAmount"),
                 Money("TaxBasisTotalAmount", sums.Net), T("TaxTotalAmount", Amount(sums.Vat), Attribute("currencyID", v.Currency)), Unless(v.Rounding, "RoundingAmount"),
@@ -81,11 +81,12 @@ internal sealed class CiiWriter
     private static XElement? Money(string name, decimal amount) => T(name, Amount(amount));
     private static XElement? Unless(decimal amount, string name) => amount == 0 ? null : Money(name, amount);
 
-    private XElement? Tax(VatSubtotal vat)
+    /// <summary>The tax of one rate. The date the tax falls due is one for the whole invoice, and only the first tells it.</summary>
+    private XElement? Tax(VatSubtotal vat, bool first)
     {
         VatExemption? exemption = Codes.Exemption(_invoice, vat.Category);
         return N("ApplicableTradeTax", Money("CalculatedAmount", vat.Tax), T("TypeCode", "VAT"), T("ExemptionReason", exemption?.Reason), Money("BasisAmount", vat.Base), T("CategoryCode", Codes.Of(vat.Category)),
-            T("ExemptionReasonCode", exemption?.Code), _invoice.TaxPointDate is { } day ? N("TaxPointDate", Node(Udt + "DateString", new XAttribute("format", "102"), Compact(day))) : null, Rate(vat.Category, vat.Rate));
+            T("ExemptionReasonCode", exemption?.Code), first && _invoice.TaxPointDate is { } day ? N("TaxPointDate", Node(Udt + "DateString", new XAttribute("format", "102"), Compact(day))) : null, Rate(vat.Category, vat.Rate));
     }
 
     private static XElement? Rate(VatCategory category, decimal rate) => category == VatCategory.OutsideScope ? null : T("RateApplicablePercent", Number(rate));

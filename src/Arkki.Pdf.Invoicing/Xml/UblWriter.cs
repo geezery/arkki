@@ -84,8 +84,11 @@ internal sealed class UblWriter
         string? code = _invoice.MeansCode ?? (due is null && string.IsNullOrWhiteSpace(_invoice.PaymentReference) ? null : "1");
         if (code is null) yield break;
         foreach (InvoiceAccount? account in _invoice.Accounts.DefaultIfEmpty<InvoiceAccount?>(null))
-            yield return A("PaymentMeans", B("PaymentMeansCode", code), due is null ? null : new XElement(due), B("PaymentID", _invoice.PaymentReference),
+        {
+            yield return A("PaymentMeans", B("PaymentMeansCode", code), due, B("PaymentID", _invoice.PaymentReference),
                 account is null ? null : A("PayeeFinancialAccount", B("ID", Iban.Compact(account.Number)), B("Name", account.Name), A("FinancialInstitutionBranch", B("ID", account.Bic))));
+            due = null; // told once, however many accounts there are
+        }
     }
 
     private XElement? Allowance(InvoiceAllowance a, bool withTax) => A("AllowanceCharge",

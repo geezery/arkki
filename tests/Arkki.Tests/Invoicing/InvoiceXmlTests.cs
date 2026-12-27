@@ -122,6 +122,10 @@ internal static class InvoiceXmlTests
         XElement sums = ubl.Elements().Single(e => e.Name.LocalName == "LegalMonetaryTotal");
         Equal("UBL: the sums", "LineExtensionAmount=327.43 TaxExclusiveAmount=332.93 TaxInclusiveAmount=415.43 AllowanceTotalAmount=10.00 ChargeTotalAmount=15.50 PrepaidAmount=100.00 PayableRoundingAmount=0.02 PayableAmount=315.45",
             string.Join(' ', sums.Elements().Select(e => e.Name.LocalName + "=" + e.Value)));
+        int Times(XElement xml, string name) => xml.Descendants().Count(e => e.Name.LocalName == name);
+        Equal("the date tax falls due and a credit note's due date are told once, with two rates and two accounts", (1, 1, 1),
+            (Times(Xml(Invoices.Full(), InvoiceFormat.FacturX), "TaxPointDate"), Times(Xml(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.XRechnungCii), "TaxPointDate"),
+             Times(Xml(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.PeppolBis), "PaymentDueDate")));
         Check("UBL: no element is empty", ubl.Descendants().All(e => e.HasElements || e.Value.Length > 0));
         XElement cii = Xml(Invoices.Full(), InvoiceFormat.FacturX);
         Equal("CII: the specification", "urn:cen.eu:en16931:2017", cii.Descendants().Single(e => e.Name.LocalName == "GuidelineSpecifiedDocumentContextParameter").Value);
