@@ -20,7 +20,9 @@ internal static class GlyphNames
     private static readonly Lazy<Dictionary<string, string>> Names = new(Load);
 
     /// <summary>The text of a glyph with this name: empty for one that draws no character (".notdef"), null when the name does not tell.</summary>
-    public static string? ToText(string name)
+    /// <param name="name">The name.</param>
+    /// <param name="dingbats">True in the font ZapfDingbats, whose signs have names of their own (a1 to a206).</param>
+    public static string? ToText(string name, bool dingbats = false)
     {
         if (name.Length is 0 or > MaxLength) return null;
         if (name is "nonmarkingreturn" or "NULL" or "CR") return "";
@@ -28,19 +30,20 @@ internal static class GlyphNames
         int period = name.IndexOf('.', StringComparison.Ordinal);
         if (period >= 0) name = name[..period];
         if (name.Length == 0) return "";
-        if (!name.Contains('_', StringComparison.Ordinal)) return Component(name);
+        if (!name.Contains('_', StringComparison.Ordinal)) return Component(name, dingbats);
         var text = new StringBuilder();
         foreach (string part in name.Split('_')) // a ligature: "f_f_i"
         {
-            if (Component(part) is not { } letters) return null;
+            if (Component(part, dingbats) is not { } letters) return null;
             text.Append(letters);
         }
         return text.ToString();
     }
 
-    private static string? Component(string name)
+    private static string? Component(string name, bool dingbats)
     {
         if (name.Length == 0) return null; // "f__i" and "_" have a part of nothing
+        if (dingbats && DingbatNames.Of(name) is { } sign) return sign;
         if (Names.Value.TryGetValue(name, out string? text)) return text;
         if (name.StartsWith("uni", StringComparison.Ordinal) && name.Length >= 7 && (name.Length - 3) % 4 == 0)
         {

@@ -74,6 +74,9 @@ internal static class FontTextTests
         Equal(".notdef draws no character", "", GlyphNames.ToText(".notdef"));
         // No guesses: a font of signs is not read as letters, and a code that the font's own program gives a nameless glyph is no letter either.
         Equal("a font of signs that is not in the file tells no letters", "\uFFFD", Text("/Subtype /TrueType /BaseFont /Wingdings /FontDescriptor 5 0 R", "41", "<< /Type /FontDescriptor /FontName /Wingdings /Flags 4 >>"));
+        // The signs of ZapfDingbats have names of their own, which tell nothing in any other font.
+        Equal("ZapfDingbats: a sign named in the differences", "\u25A0\u2714", Text("/Subtype /Type1 /BaseFont /ZapfDingbats /Encoding << /Differences [110 /a73 65 /a20] >>", "6E41"));
+        Equal("the same names in another font tell nothing", "\uFFFD", Text("/Subtype /Type1 /BaseFont /Own /Encoding << /Differences [110 /a73] >>", "6E"));
         Equal("Symbol with a style in its name is Symbol", "\u03B1", Text("/Subtype /Type1 /BaseFont /Symbol,Bold", "61"));
         Equal("a code the program gives a glyph of no telling name is unknown, not the standard's letter", "\uFFFDB", Text("/Subtype /Type1 /BaseFont /Own /FontDescriptor 5 0 R", "4142",
             "<< /Type /FontDescriptor /FontName /Own /Flags 32 /FontFile 6 0 R >>", HandMadePdf.Stream("", "%!PS-AdobeFont-1.0: Own\n/Encoding 256 array\ndup 65 /g23 put\ndup 66 /B put\nreadonly def\ncurrentfile eexec\n")));

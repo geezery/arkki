@@ -1,7 +1,7 @@
 # Third-party notices
 
 Arkki is under the [Mozilla Public License 2.0](https://github.com/geezery/arkki/blob/main/LICENSE). `Arkki.Pdf`
-holds five pieces of data that others made. It has no other third-party code and no dependencies.
+holds six pieces of data that others made. It has no other third-party code and no dependencies.
 
 ## PDF417 codeword patterns: ZXing and Barcode4J
 
@@ -75,6 +75,10 @@ Arabic joining types of the [Unicode Character Database 16.0](https://www.unicod
 `src/Arkki.Pdf/Reading/glyph-names.bin` holds the names and characters of the
 [Adobe Glyph List 2.0](https://github.com/adobe-type-tools/agl-aglfn/blob/4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6/glyphlist.txt).
 **Changed:** the list is stored compressed, without its comments.
+
+`src/Arkki.Pdf/Reading/DingbatNames.cs` holds the names and characters of the
+[ZapfDingbats list](https://github.com/adobe-type-tools/agl-aglfn/blob/4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6/zapfdingbats.txt)
+of the same project, under the same license. **Changed:** each name is stored as its number, in a C# table.
 
 > Copyright 2002-2019 Adobe (http://www.adobe.com/).
 >

@@ -16,7 +16,7 @@ internal sealed class CodeText
     // A simple font: the names its encoding changes, and the encoding they change.
     private readonly Dictionary<int, string?> _differences = [];
     private readonly string?[]? _base;
-    private readonly bool _programFirst;
+    private readonly bool _programFirst, _dingbats;
 
     // A composite font: how a code becomes a character or a glyph.
     private readonly bool _unicode, _identity;
@@ -58,6 +58,9 @@ internal sealed class CodeText
 
         CodeBytes = 1;
         _descriptor = reader.Resolve(font.Get("FontDescriptor")) as PdfDict;
+        // The name with a style after it, as in Symbol,Bold, is the same font.
+        string family = NameOf(reader, font).Split(',', '-')[0];
+        _dingbats = family == "ZapfDingbats";
         string? named = (encoding as PdfName)?.Decoded;
         if (encoding is PdfDict custom)
         {
@@ -70,12 +73,9 @@ internal sealed class CodeText
         // No encoding: the font's own. When the font is not in the file either, or is and does not say, the standard
         // tells what a font of ordinary letters has; a font of other signs is known only by its name.
         _programFirst = true;
-        string baseFont = NameOf(reader, font);
         bool symbolic = reader.Resolve(_descriptor?.Get("Flags")) is PdfNumber flags && (flags.IntValue & 4) != 0;
-        // The name with a style after it, as in Symbol,Bold, is the same font.
-        string family = baseFont.Split(',', '-')[0];
         _base = family is "Symbol" or "SymbolMT" ? SimpleEncodings.Symbol
-            : family is "ZapfDingbats" ? SimpleEncodings.ZapfDingbats
+            : _dingbats ? SimpleEncodings.ZapfDingbats
             // A font of signs that is not one of those two: its codes are not letters, whether it is in the file or not.
             : named is not null || symbolic ? null
             : subtype == "TrueType" ? SimpleEncodings.WinAnsi : SimpleEncodings.Standard;
@@ -117,7 +117,7 @@ internal sealed class CodeText
             _programRead = true;
             PdfStream? stream = new[] { "FontFile", "FontFile2", "FontFile3" }.Select(k => _reader.Resolve(_descriptor?.Get(k))).OfType<PdfStream>().FirstOrDefault();
             if (stream is null) return null;
-            if (!_programs.TryGetValue(stream, out _program)) _programs[stream] = _program = FontProgram.Read(_reader, _descriptor, _keep);
+            if (!_programs.TryGetValue(stream, out _program)) _programs[stream] = _program = FontProgram.Read(_reader, _descriptor, _keep, _dingbats);
             return _program;
         }
     }
@@ -133,7 +133,7 @@ internal sealed class CodeText
                 case PdfNumber n: code = n.IntValue; break;
                 case PdfName name:
                     if (!keep(1)) return;
-                    if (code is >= 0 and < 256) _differences[code] = GlyphNames.ToText(name.Decoded);
+                    if (code is >= 0 and < 256) _differences[code] = GlyphNames.ToText(name.Decoded, _dingbats);
                     if (code < 256) code++;
                     break;
             }

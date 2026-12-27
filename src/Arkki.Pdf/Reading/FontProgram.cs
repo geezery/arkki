@@ -27,7 +27,11 @@ internal sealed partial class FontProgram
     public string? TextOfGlyph(int glyph) => _glyph(glyph);
 
     /// <summary>Reads the program of a font's descriptor; null when the font is not embedded or cannot be read.</summary>
-    public static FontProgram? Read(PdfReader reader, PdfDict? descriptor, Func<int, bool> keep)
+    /// <param name="reader">The file.</param>
+    /// <param name="descriptor">The font's descriptor.</param>
+    /// <param name="keep">Counts characters.</param>
+    /// <param name="dingbats">True for the font ZapfDingbats, whose glyph names are read by their own list.</param>
+    public static FontProgram? Read(PdfReader reader, PdfDict? descriptor, Func<int, bool> keep, bool dingbats = false)
     {
         foreach (string key in (string[])["FontFile", "FontFile2", "FontFile3"])
         {
@@ -35,7 +39,7 @@ internal sealed partial class FontProgram
             try
             {
                 byte[] data = reader.Decode(stream);
-                return key == "FontFile" ? OfType1(data) : EmbeddedTrueType.TryRead(data, keep) is { } font ? OfTrueType(font) : OfCff(data);
+                return key == "FontFile" ? OfType1(data, dingbats) : EmbeddedTrueType.TryRead(data, keep) is { } font ? OfTrueType(font) : OfCff(data, dingbats);
             }
             catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
         }
@@ -49,19 +53,19 @@ internal sealed partial class FontProgram
         return new() { _codes = codes, _glyph = font.TextOfGlyph };
     }
 
-    private static FontProgram? OfCff(byte[] data)
+    private static FontProgram? OfCff(byte[] data, bool dingbats)
     {
         if (CffNames.TryRead(data) is not { } names) return null;
         return new()
         {
-            _codes = names.Encoding is { } own ? [.. own.Select(n => n is null ? null : GlyphNames.ToText(n))] : SimpleEncodings.Standard,
+            _codes = names.Encoding is { } own ? [.. own.Select(n => n is null ? null : GlyphNames.ToText(n, dingbats))] : SimpleEncodings.Standard,
             _named = names.Encoding is { } given ? [.. given.Select(n => n is not null and not ".notdef")] : null,
-            _glyph = g => (uint)g < (uint)names.Glyphs.Length ? GlyphNames.ToText(names.Glyphs[g]) : null,
+            _glyph = g => (uint)g < (uint)names.Glyphs.Length ? GlyphNames.ToText(names.Glyphs[g], dingbats) : null,
         };
     }
 
     /// <summary>A Type 1 font begins with a part in plain text, and its encoding is there: "dup 65 /A put" for each code.</summary>
-    private static FontProgram? OfType1(byte[] data)
+    private static FontProgram? OfType1(byte[] data, bool dingbats)
     {
         // The part in plain text is some thousands of characters; a file that is no font is not made a string of whole.
         const int MostText = 1 << 20;
@@ -73,7 +77,7 @@ internal sealed partial class FontProgram
         var codes = new string?[256];
         var named = new bool[256];
         foreach (Match m in EncodingEntry().Matches(text, at))
-            if (int.TryParse(m.Groups[1].ValueSpan, out int code) && code < 256) (codes[code], named[code]) = (GlyphNames.ToText(m.Groups[2].Value), m.Groups[2].Value != ".notdef");
+            if (int.TryParse(m.Groups[1].ValueSpan, out int code) && code < 256) (codes[code], named[code]) = (GlyphNames.ToText(m.Groups[2].Value, dingbats), m.Groups[2].Value != ".notdef");
         return new() { _codes = codes, _named = named };
     }
 
