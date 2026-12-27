@@ -29,6 +29,9 @@ internal abstract class GlyphProgram
     /// <summary>How far a glyph moves the text on, in parts of the font size; null when the program does not tell.</summary>
     public virtual double? Advance(int glyph) => null;
 
+    /// <summary>How many bytes the program was read from.</summary>
+    public long Size { get; private set; }
+
     protected abstract Outline? Read(int glyph);
 
     /// <summary>The outline of a glyph, empty for a space; null when the font has no such glyph or it is damaged.</summary>
@@ -41,16 +44,19 @@ internal abstract class GlyphProgram
         return _outlines[glyph] = outline;
     }
 
-    /// <summary>Reads the program a font descriptor has in the file; null when there is none that can be drawn from.</summary>
-    public static GlyphProgram? Read(PdfReader reader, PdfDict? descriptor)
+    /// <summary>The stream of the program a font descriptor has in the file; null when it has none.</summary>
+    public static PdfStream? FileOf(PdfReader reader, PdfDict? descriptor)
     {
         foreach (string key in (string[])["FontFile", "FontFile2", "FontFile3"])
-        {
-            if (reader.Resolve(descriptor?.Get(key)) is not PdfStream stream) continue;
-            try { return TryRead(reader.Decode(stream)); }
-            catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
-        }
+            if (reader.Resolve(descriptor?.Get(key)) is PdfStream stream) return stream;
         return null;
+    }
+
+    /// <summary>Reads a program from its stream in the file; null when it cannot be drawn from.</summary>
+    public static GlyphProgram? Read(PdfReader reader, PdfStream file)
+    {
+        try { return TryRead(reader.Decode(file)); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
     }
 
     /// <summary>Reads a font file by what it holds, for files are not always what their key says; null when it cannot be drawn from.</summary>
@@ -58,12 +64,19 @@ internal abstract class GlyphProgram
     {
         try
         {
-            int left = ReaderLimits.FontEntries;
-            if (data.Length > 4 && (data[0] == '%' || data[0] == 0x80)) return Type1Outlines.TryRead(data);
-            if (EmbeddedTrueType.TryRead(data, n => (left -= n) >= 0) is { } font)
-                return font.Bytes("CFF ") is { Length: > 0 } cff ? CffOutlines.TryRead(cff, font) : TrueTypeOutlines.TryRead(font);
-            return CffOutlines.TryRead(data, null) ?? (GlyphProgram?)Type1Outlines.TryRead(data);
+            GlyphProgram? program = OfKind(data);
+            if (program is not null) program.Size = data.Length;
+            return program;
         }
         catch (Exception e) when (e is InvalidDataException or IndexOutOfRangeException or ArgumentOutOfRangeException or OverflowException) { return null; }
+    }
+
+    private static GlyphProgram? OfKind(byte[] data)
+    {
+        int left = ReaderLimits.FontEntries;
+        if (data.Length > 4 && (data[0] == '%' || data[0] == 0x80)) return Type1Outlines.TryRead(data);
+        if (EmbeddedTrueType.TryRead(data, n => (left -= n) >= 0) is { } font)
+            return font.Bytes("CFF ") is { Length: > 0 } cff ? CffOutlines.TryRead(cff, font) : TrueTypeOutlines.TryRead(font);
+        return CffOutlines.TryRead(data, null) ?? (GlyphProgram?)Type1Outlines.TryRead(data);
     }
 }

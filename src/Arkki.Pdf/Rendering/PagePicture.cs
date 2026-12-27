@@ -3,9 +3,10 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Rendering;
 
 /// <summary>Sets up the picture of a page: its size, how the page lies on it, and the finished pixels.</summary>
+
 internal static class PagePicture
 {
-    public static PdfPageImage Draw(PdfReader reader, int pageIndex, PdfRenderOptions options)
+    public static PdfPageImage Draw(PdfReader reader, int pageIndex, PdfRenderOptions options, CancellationToken cancellation)
     {
         ReaderPage page = reader.Pages[pageIndex];
         double left = Math.Min(page.Box[0], page.Box[2]), top = Math.Max(page.Box[1], page.Box[3]);
@@ -38,7 +39,7 @@ internal static class PagePicture
         var surface = new Surface(new PixelBox(0, 0, (int)wide, (int)high));
         if (options.Background is { } paper) Fill(surface.Data, paper);
         var report = new RenderReport();
-        new PageRenderer(reader, surface, report, options.FindFont).DrawPage(page, m, options.Annotations);
+        new PageRenderer(reader, surface, report, options.FindFont, cancellation).DrawPage(page, m, options.Annotations);
         Straighten(surface.Data);
         return new PdfPageImage(surface.Data, (int)wide, (int)high, scale * 72, report.Finish());
     }

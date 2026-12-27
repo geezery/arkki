@@ -5,10 +5,11 @@ namespace Arkki.Pdf.Rendering;
 /// <summary>Which layers of a document show when it is opened (optional content, ISO 32000-1, 8.11).</summary>
 internal sealed class OptionalContent
 {
-    private const int MostGroups = 100_000;
+    private const int MostGroups = 100_000, MostMembers = 1000;
 
     private readonly PdfReader _reader;
     private readonly HashSet<int> _off = [], _on = [];
+    private readonly Dictionary<PdfDict, bool> _combined = new(ReferenceEqualityComparer.Instance);
     private readonly bool _allOff;
 
     public OptionalContent(PdfReader reader)
@@ -31,8 +32,15 @@ internal sealed class OptionalContent
     {
         if (_reader.Resolve(layer) is not PdfDict dict) return true;
         if (_reader.Resolve(dict.Get("Type")) is not PdfName { Decoded: "OCMD" }) return IsOn(layer);
+        // Worked out once: a page can ask at every piece of its content.
+        if (!_combined.TryGetValue(dict, out bool shows)) _combined[dict] = shows = Combined(dict);
+        return shows;
+    }
+
+    private bool Combined(PdfDict dict)
+    {
         PdfValue? groups = dict.Get("OCGs");
-        PdfValue[] all = _reader.Resolve(groups) switch { PdfArray a => [.. a.Items.Where(g => _reader.Resolve(g) is PdfDict)], PdfDict => [groups!], _ => [] };
+        PdfValue[] all = _reader.Resolve(groups) switch { PdfArray a => [.. a.Items.Take(MostMembers).Where(g => _reader.Resolve(g) is PdfDict)], PdfDict => [groups!], _ => [] };
         if (all.Length == 0) return true;
         return (_reader.Resolve(dict.Get("P")) as PdfName)?.Decoded switch
         {

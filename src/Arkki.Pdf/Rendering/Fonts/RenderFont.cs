@@ -21,6 +21,7 @@ internal sealed class RenderFont
     private readonly GlyphProgram? _given;
     private readonly StandardFonts.Look _look;
     private readonly bool _composite, _symbolic, _fromCff;
+    private readonly bool _codesUnknown; // a composite font whose codes are cut by a map that is not in the file and not known here
     private readonly CodeMap? _codes;
     private readonly byte[]? _cidToGlyph;
     private readonly Dictionary<int, string> _names = [];
@@ -45,8 +46,9 @@ internal sealed class RenderFont
     /// <param name="reader">The file.</param>
     /// <param name="dict">The font.</param>
     /// <param name="info">What the font's codes stand for and how wide they are.</param>
+    /// <param name="program">Reads the program a font descriptor has in the file.</param>
     /// <param name="given">A font of the caller's for one that is not in the file, by its name.</param>
-    public RenderFont(PdfReader reader, PdfDict dict, TextFonts.FontInfo info, Func<string, GlyphProgram?> given)
+    public RenderFont(PdfReader reader, PdfDict dict, TextFonts.FontInfo info, Func<PdfDict?, GlyphProgram?> program, Func<string, GlyphProgram?> given)
     {
         (_reader, _dict, _info) = (reader, dict, info);
         string subtype = (reader.Resolve(dict.Get("Subtype")) as PdfName)?.Decoded ?? "";
@@ -58,6 +60,8 @@ internal sealed class RenderFont
             owner = reader.Resolve((reader.Resolve(dict.Get("DescendantFonts")) as PdfArray)?.Items.FirstOrDefault()) as PdfDict ?? dict;
             if (encoding is PdfStream map) _codes = Decoded(map) is { } text ? CodeMap.Read(text) : null;
             IsVertical = _codes?.IsVertical ?? (encoding as PdfName)?.Decoded.EndsWith("-V", StringComparison.Ordinal) == true;
+            // Of the maps that the standard names, only the two that change nothing and those of Unicode can be followed.
+            _codesUnknown = _codes is null && encoding is PdfName { Decoded: not ("Identity-H" or "Identity-V") and var map2 } && !map2.StartsWith("Uni", StringComparison.Ordinal);
             if (reader.Resolve(owner.Get("CIDToGIDMap")) is PdfStream glyphs) _cidToGlyph = Decoded(glyphs);
             if (IsVertical) _downDefault = ReadDown(owner);
         }
@@ -85,7 +89,7 @@ internal sealed class RenderFont
         int flags = reader.Resolve(descriptor?.Get("Flags")) is PdfNumber f ? f.IntValue : 0;
         _symbolic = (flags & 4) != 0 && (flags & 32) == 0;
         _look = StandardFonts.Look.Of(info.Name, flags);
-        _program = GlyphProgram.Read(reader, descriptor);
+        _program = program(descriptor);
         _fromCff = _program is not TrueTypeOutlines;
         if (_program is null) _given = given(info.Name);
     }
@@ -122,10 +126,15 @@ internal sealed class RenderFont
 
         if (_program is not null)
         {
+            // Drawing by a map that is not known would put other letters on the page: none are drawn, and the report says so.
+            if (_codesUnknown) return new(null, Affine.Identity, on, origin, Missing: true);
             int glyph = _composite ? OfComposite(code, cid) : OfSimple(code);
+            bool blank = _info.ToText(code) is "" or " ";
             // A glyph that is not there is drawn as the box a font has for that, except where the text says there is none.
-            Outline? shape = glyph == 0 && _info.ToText(code) is "" or " " ? new Outline() : _program.Glyph(glyph);
-            return new(shape, _program.Matrix(glyph), on, origin, Missing: shape is null);
+            Outline? shape = glyph == 0 && blank ? new Outline() : _program.Glyph(glyph);
+            // That box stands for a letter the font was asked for and does not have, unless the page asked for the box itself.
+            bool boxForLetter = glyph == 0 && !blank && (!_composite || cid != 0);
+            return new(shape, _program.Matrix(glyph), on, origin, Missing: shape is null || boxForLetter);
         }
 
         string text = _info.ToText(code);

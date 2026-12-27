@@ -19,6 +19,7 @@ internal sealed partial class PageRenderer
         {
             case "Image": DrawImage(x); break;
             case "Form": DrawForm(x); break;
+            default: LeftOut("A drawing that is neither a picture nor a form, such as one in PostScript, is not drawn."); break;
         }
     }
 
@@ -31,7 +32,7 @@ internal sealed partial class PageRenderer
         _budget.Spend(image.Data.Length * 4L);
         try
         {
-            RenderImage picture = RenderImage.Read(_reader, image, _resources);
+            RenderImage picture = RenderImage.Read(_spaces, image, _resources);
             _budget.Spend(picture.Size);
             if ((_picturesSize += picture.Size) > MostKeptPictures) { _pictures.Clear(); _picturesSize = picture.Size; }
             return _pictures[image] = picture;
@@ -124,7 +125,11 @@ internal sealed partial class PageRenderer
 
     private void DrawForm(PdfStream form)
     {
-        if (_hidden > 0 || _depth >= ReaderLimits.FormDepth || ++_paintings > ReaderLimits.FormPaintings || _active.Contains(form)) return;
+        if (_hidden > 0) return;
+        // What a viewer would draw without end, or what no real page asks for, is left out and told of.
+        if (_active.Contains(form)) { LeftOut("A form that draws itself is not drawn inside itself."); return; }
+        if (_depth >= ReaderLimits.FormDepth) { LeftOut("Forms inside forms are drawn twelve deep; those deeper are left out."); return; }
+        if (++_paintings > ReaderLimits.FormPaintings) { LeftOut("The page draws forms more than 100 000 times; the rest are left out."); return; }
         if (Decode(form) is not { } content) return;
         _budget.Spend(content.Length / 4);
         _active.Add(form);
@@ -176,24 +181,32 @@ internal sealed partial class PageRenderer
     private Surface Apart(PixelBox box, Surface? backdrop, Action draw)
     {
         _budget.Spend(box.Area * 2);
+        long bytes = box.Area * 4;
+        _budget.Keep(_s.Kept + (_surfaces += bytes));
         Surface outer = _surface, own = new(box, backdrop);
         _surface = own;
         draw();
         _surface = outer;
+        _surfaces -= bytes;
         return own;
     }
 
     /// <summary>The mask of a graphics state (ISO 32000-1, 11.6.5.3): a group whose opacity, or lightness, says how much shows.</summary>
     private SoftMask? MakeMask(PdfDict mask)
     {
-        if (_reader.Resolve(mask.Get("G")) is not PdfStream form || _depth >= ReaderLimits.FormDepth || _active.Contains(form) || Decode(form) is not { } content) return null;
         PixelBox box = _s.Clip.Box;
         if (box.IsEmpty) return null;
+        if (_reader.Resolve(mask.Get("G")) is not PdfStream form || _depth >= ReaderLimits.FormDepth || _active.Contains(form) || Decode(form) is not { } content)
+        {
+            if (_hidden == 0) _report.Add(PdfRenderIssueKind.Simplified, "A soft mask cannot be read; what it would hide in part is drawn whole.");
+            return null;
+        }
         bool light = _reader.Resolve(mask.Get("S")) is PdfName { Decoded: "Luminosity" };
-        PdfFunction? transfer = _reader.Resolve(mask.Get("TR")) is PdfDict function ? PdfFunction.Read(_reader, function) : null;
+        PdfFunction? transfer = _reader.Resolve(mask.Get("TR")) is PdfDict function ? PdfFunction.Read(_reader, function, _budget.Spend) : null;
+        _budget.Spend(256 * (transfer?.Cost ?? 0));
         var (r, g, b) = ((byte)0, (byte)0, (byte)0);
         if (light && PdfFunction.Numbers(_reader, mask.Get("BC")) is { } color
-            && ColorSpace.Read(_reader, (_reader.Resolve(form.Get("Group")) as PdfDict)?.Get("CS"), _resources) is { Under: null } space && space.Components == color.Length) (r, g, b) = space.ToRgb(color);
+            && _spaces.Read((_reader.Resolve(form.Get("Group")) as PdfDict)?.Get("CS"), _resources) is { Under: null } space && space.Components == color.Length) (r, g, b) = space.ToRgb(color);
 
         _active.Add(form);
         _depth++;

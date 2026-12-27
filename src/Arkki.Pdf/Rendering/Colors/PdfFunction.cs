@@ -13,6 +13,9 @@ internal abstract class PdfFunction
     public int Inputs => Domain.Length / 2;
     public abstract int Outputs { get; }
 
+    /// <summary>About how many steps one evaluation takes: who evaluates for every pixel counts them as work.</summary>
+    public abstract long Cost { get; }
+
     protected abstract void Run(ReadOnlySpan<double> input, Span<double> output);
 
     public void Evaluate(ReadOnlySpan<double> input, Span<double> output)
@@ -28,14 +31,18 @@ internal abstract class PdfFunction
     protected static double Limit(double v, double low, double high) => !(v > low) ? low : v > high ? high : v;
 
     /// <summary>Reads a function, or a list of functions of one result each; null when it cannot be read.</summary>
-    public static PdfFunction? Read(PdfReader reader, PdfValue? value, int depth = 0)
+    /// <param name="reader">The file.</param>
+    /// <param name="value">The function.</param>
+    /// <param name="charge">Counts the work of reading it.</param>
+    /// <param name="depth">How many functions this one is inside.</param>
+    public static PdfFunction? Read(PdfReader reader, PdfValue? value, Action<long> charge, int depth = 0)
     {
         value = reader.Resolve(value);
         if (depth > MostDepth) return null;
         if (value is PdfArray list)
         {
             if (list.Items.Count is 0 or > MostNumbers) return null;
-            var each = list.Items.Select(f => Read(reader, f, depth + 1)).ToArray();
+            var each = list.Items.Select(f => Read(reader, f, charge, depth + 1)).ToArray();
             return each.Any(f => f is null) ? null : new Several(each!) { Domain = each[0]!.Domain };
         }
         if (value is not PdfDict dict || Numbers(reader, dict.Get("Domain")) is not { Length: >= 2 and <= 2 * MostNumbers } domain || domain.Length % 2 != 0) return null;
@@ -44,19 +51,22 @@ internal abstract class PdfFunction
         {
             switch (reader.Resolve(dict.Get("FunctionType")) is PdfNumber n ? n.IntValue : -1)
             {
-                case 0 when value is PdfStream s && range is { Length: >= 2 and <= 2 * MostNumbers }: return Sampled.Read(reader, s, domain, range);
+                case 0 when value is PdfStream s && range is { Length: >= 2 and <= 2 * MostNumbers }: return Sampled.Read(reader, s, domain, range, charge);
                 case 2 when domain.Length == 2:
                     double[] from = Numbers(reader, dict.Get("C0")) ?? [0], to = Numbers(reader, dict.Get("C1")) ?? [1];
                     return from.Length != to.Length || from.Length is 0 or > MostNumbers ? null
                         : new Power(from, to, reader.Resolve(dict.Get("N")) is PdfNumber e ? e.Value : 1) { Domain = domain, Range = range };
                 case 3 when domain.Length == 2:
                     if (reader.Resolve(dict.Get("Functions")) is not PdfArray { Items.Count: > 0 and <= 1024 } parts) return null;
-                    var functions = parts.Items.Select(f => Read(reader, f, depth + 1)).ToArray();
+                    charge(parts.Items.Count);
+                    var functions = parts.Items.Select(f => Read(reader, f, charge, depth + 1)).ToArray();
                     double[] bounds = Numbers(reader, dict.Get("Bounds")) ?? [], encode = Numbers(reader, dict.Get("Encode")) ?? [];
                     return functions.Any(f => f is null) || bounds.Length != functions.Length - 1 || encode.Length < 2 * functions.Length ? null
                         : new Stitched(functions!, [domain[0], .. bounds, domain[1]], encode) { Domain = domain, Range = range };
                 case 4 when value is PdfStream s && range is { Length: >= 2 and <= 2 * MostNumbers }:
-                    return PostScriptFunction.Parse(reader.Decode(s)) is { } program ? new Calculated(program, range.Length / 2) { Domain = domain, Range = range } : null;
+                    byte[] text = reader.Decode(s);
+                    charge(text.Length);
+                    return PostScriptFunction.Parse(text) is { } program ? new Calculated(program, range.Length / 2) { Domain = domain, Range = range } : null;
                 default: return null;
             }
         }
@@ -79,6 +89,7 @@ internal abstract class PdfFunction
     private sealed class Several(PdfFunction[] each) : PdfFunction
     {
         public override int Outputs => each.Length;
+        public override long Cost { get; } = 1 + each.Sum(f => f.Cost);
 
         protected override void Run(ReadOnlySpan<double> input, Span<double> output)
         {
@@ -89,6 +100,7 @@ internal abstract class PdfFunction
     private sealed class Power(double[] from, double[] to, double exponent) : PdfFunction
     {
         public override int Outputs => from.Length;
+        public override long Cost => 2 + from.Length;
 
         protected override void Run(ReadOnlySpan<double> input, Span<double> output)
         {
@@ -102,6 +114,7 @@ internal abstract class PdfFunction
     private sealed class Stitched(PdfFunction[] parts, double[] bounds, double[] encode) : PdfFunction
     {
         public override int Outputs => parts[0].Outputs;
+        public override long Cost { get; } = parts.Length + parts.Max(f => f.Cost);
 
         protected override void Run(ReadOnlySpan<double> input, Span<double> output)
         {
@@ -116,6 +129,7 @@ internal abstract class PdfFunction
     private sealed class Calculated(PostScriptFunction program, int outputs) : PdfFunction
     {
         public override int Outputs => outputs;
+        public override long Cost => program.Steps + outputs;
         protected override void Run(ReadOnlySpan<double> input, Span<double> output) => program.Run(input, output, outputs);
     }
 
@@ -128,8 +142,9 @@ internal abstract class PdfFunction
         private int _outputs;
 
         public override int Outputs => _outputs;
+        public override long Cost => (1L << _size.Length) * (_size.Length + _outputs);
 
-        public static Sampled? Read(PdfReader reader, PdfStream stream, double[] domain, double[] range)
+        public static Sampled? Read(PdfReader reader, PdfStream stream, double[] domain, double[] range, Action<long> charge)
         {
             int inputs = domain.Length / 2, outputs = range.Length / 2;
             if (inputs > 8 || Numbers(reader, stream.Get("Size")) is not { } sizes || sizes.Length != inputs) return null;
@@ -140,6 +155,7 @@ internal abstract class PdfFunction
                 if (s is < 1 or > 1 << 20 || (count *= (long)s) > 1 << 24) return null;
             byte[] data = reader.Decode(stream);
             if (count * bits > data.Length * 8L) return null;
+            charge(count);
             var values = new float[count];
             double most = Math.Pow(2, bits) - 1;
             for (long i = 0, bit = 0; i < count; i++)

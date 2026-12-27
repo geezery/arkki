@@ -11,7 +11,7 @@ internal sealed record StrokeStyle(double Width, int Cap, int Join, double Miter
 /// </summary>
 internal sealed class Stroker
 {
-    private const int MostDashes = 200_000;
+    private const int MostDashes = 200_000, MostPoints = 8_000_000;
 
     private readonly FlatPath _area = new();
     private readonly double _half;
@@ -99,7 +99,6 @@ internal sealed class Stroker
                 at = (at + 1) % dash.Length;
                 left = dash[at];
                 if (at % 2 == 0) piece.Add(here);
-                if (left <= 0 && dash.All(d => d <= 0)) return;
             }
             left -= segment - done;
             if (at % 2 == 0 && (piece.Count == 0 || Apart(piece[^1], to))) piece.Add(to);
@@ -197,6 +196,8 @@ internal sealed class Stroker
             var (a, b) = (points[i], points[(i + 1) % points.Length]);
             area += a.X * b.Y - b.X * a.Y;
         }
+        // Round corners and caps make a hundred points of one: a long line of them must not fill the memory.
+        if (_area.Points.Count > MostPoints) throw ReaderLimit.Refused("A line of the page has more corners and dashes than any real page has; it is refused.");
         _area.Parts.Add((_area.Points.Count, true));
         if (area >= 0) foreach (var p in points) _area.Points.Add(p);
         else for (int i = points.Length - 1; i >= 0; i--) _area.Points.Add(points[i]);

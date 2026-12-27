@@ -39,7 +39,21 @@ internal sealed class GraphicsState
     public double FontSize, CharSpace, WordSpace, Scale = 1, Leading, Rise;
     public int TextMode;
 
-    public GraphicsState Copy() => (GraphicsState)MemberwiseClone();
+    // What the state this one was copied from keeps: it is still there, saved by q or waiting behind a form.
+    private Clip? _clipBelow;
+    private SoftMask? _maskBelow;
+    private long _keptBelow;
+
+    /// <summary>The bytes of the clips and masks that this state keeps in memory, and the states under it that it was copied from.</summary>
+    public long Kept => _keptBelow + (ReferenceEquals(Clip, _clipBelow) ? 0 : Clip.Bytes) + (Mask is null || ReferenceEquals(Mask, _maskBelow) ? 0 : Mask.Values.Length);
+
+    /// <summary>A state on top of this one: this one stays as it is, to come back to.</summary>
+    public GraphicsState Copy()
+    {
+        var copy = (GraphicsState)MemberwiseClone();
+        (copy._clipBelow, copy._maskBelow, copy._keptBelow) = (Clip, Mask, Kept);
+        return copy;
+    }
 
     /// <summary>The state a group starts with: it is put together as if on its own, and laid on the page as one.</summary>
     public void StartGroup(PixelBox box)

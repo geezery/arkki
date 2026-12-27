@@ -7,31 +7,44 @@ internal delegate void CoverageRow(int x, int y, ReadOnlySpan<byte> coverage);
 /// Finds how much of each pixel a path covers. Every line adds the exact area it leaves on its right in each pixel it
 /// passes, and a running sum along the row gives the cover: no samples, so edges are smooth at every angle.
 /// </summary>
-internal sealed class Rasterizer
+/// <param name="charge">Counts the work: a row for each row a line passes, and a pixel for each it crosses in them.</param>
+internal sealed class Rasterizer(Action<long> charge)
 {
     private readonly record struct Edge(double X0, double Y0, double X1, double Y1, int Sign);
 
+    // Kept from one path to the next: a page of text fills thousands of small ones.
+    private readonly List<Edge> _edges = [], _active = [];
+    private Edge[] _sorted = [];
+    private int[] _starts = [], _next = [];
     private double[] _sums = [];
     private byte[] _row = [];
     private int _low, _high;
 
+    /// <summary>Gives the cover of a path row by row. Only the rows and pixels the path can touch within <paramref name="clip"/> are looked at.</summary>
     public void Fill(FlatPath path, bool evenOdd, PixelBox clip, CoverageRow paint)
     {
-        if (clip.IsEmpty || !path.IsSound) return;
+        if (!path.IsSound) return;
+        clip = clip.Intersect(PixelBox.Around(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(path.Points)));
+        if (clip.IsEmpty) return;
         int width = clip.Width, height = clip.Height;
-        List<Edge> edges = Edges(path, clip);
+        List<Edge> edges = _edges;
+        charge(Edges(path, clip, edges));
         if (edges.Count == 0) return;
         if (_sums.Length < width + 2) { _sums = new double[width + 2]; _row = new byte[width + 2]; }
+        if (_starts.Length < height + 1) { _starts = new int[height + 1]; _next = new int[height + 1]; }
+        if (_sorted.Length < edges.Count) _sorted = new Edge[Math.Max(edges.Count, 2 * _sorted.Length)];
 
         // The edges in the order of the row they start in.
-        var starts = new int[height + 1];
+        int[] starts = _starts, next = _next;
+        Edge[] sorted = _sorted;
+        Array.Clear(starts, 0, height + 1);
         foreach (Edge e in edges) starts[(int)e.Y0 + 1 <= height ? (int)e.Y0 + 1 : height]++;
         for (int i = 1; i <= height; i++) starts[i] += starts[i - 1];
-        var next = (int[])starts.Clone();
-        var sorted = new Edge[edges.Count];
+        Array.Copy(starts, next, height + 1);
         foreach (Edge e in edges) sorted[next[Math.Min((int)e.Y0, height - 1)]++] = e;
 
-        var active = new List<Edge>();
+        List<Edge> active = _active;
+        active.Clear();
         for (int y = 0; y < height; y++)
         {
             for (int i = starts[y], end = y + 1 <= height ? starts[y + 1] : edges.Count; i < end; i++) active.Add(sorted[i]);
@@ -128,10 +141,12 @@ internal sealed class Rasterizer
         if (c + 1 > _high) _high = c + 1;
     }
 
-    private static List<Edge> Edges(FlatPath path, PixelBox clip)
+    /// <summary>The lines of a path that pass the rows of the clip, cut to them; and the work they will take.</summary>
+    private static long Edges(FlatPath path, PixelBox clip, List<Edge> edges)
     {
-        var edges = new List<Edge>(path.Points.Count);
-        double height = clip.Height;
+        edges.Clear();
+        double height = clip.Height, width = clip.Width;
+        long work = path.Points.Count;
         for (int part = 0; part < path.Parts.Count; part++)
         {
             int start = path.Parts[part].Start, end = path.EndOf(part);
@@ -149,12 +164,16 @@ internal sealed class Rasterizer
                         double slope = (x1 - x0) / (y1 - y0);
                         if (y0 < 0) { x0 -= y0 * slope; y0 = 0; }
                         if (y1 > height) { x1 = x0 + (height - y0) * slope; y1 = height; }
-                        if (y1 > y0) edges.Add(new(x0, y0, x1, y1, sign));
+                        if (y1 > y0)
+                        {
+                            edges.Add(new(x0, y0, x1, y1, sign));
+                            work += (long)(Math.Ceiling(y1) - Math.Floor(y0)) + (long)Math.Min(Math.Abs(x1 - x0), width);
+                        }
                     }
                 }
                 (px, py) = (x, y);
             }
         }
-        return edges;
+        return work;
     }
 }

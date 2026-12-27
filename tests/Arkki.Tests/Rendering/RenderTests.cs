@@ -158,6 +158,18 @@ internal static class RenderTests
         Check("render: a font that cannot be read is not used", PdfReader.Open(named).RenderPage(0, new PdfRenderOptions { FindFont = _ => [1, 2, 3] }).Pixels.Span.SequenceEqual(own.Pixels.Span));
         Check("render: letters that stand in are told", own.IsComplete && own.Issues is [{ Kind: PdfRenderIssueKind.FontReplaced, Count: 4, FontName: "Unheard-Bold", Detail: null }], string.Join("; ", own.Issues));
 
+        // A font in the file that does not have the letter, or whose codes go by a map that is not known: told, not drawn as another.
+        string plex = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(TestData.Root, "samples", "fonts", "IBMPlexSans-Regular.ttf")));
+        byte[] Composite(string encoding, string map) => RenderSamples.Page("BT /F 40 Tf 5 40 Td <00240005> Tj ET", "/Font << /F 6 0 R >>", "",
+            $"<< /Type /Font /Subtype /Type0 /BaseFont /Plex /Encoding /{encoding} /DescendantFonts [7 0 R] >>",
+            $"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Plex /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 8 0 R /DW 600 {map} >>",
+            "<< /Type /FontDescriptor /FontName /Plex /Flags 4 /FontFile2 9 0 R >>", HandMadePdf.Stream("", plex), HandMadePdf.Stream("", new string('\0', 73) + "\u0024")); // glyph 36 for code 36, none for the others
+        PdfPageImage whole = PdfReader.Open(Composite("Identity-H", "")).RenderPage(0), lacking = PdfReader.Open(Composite("Identity-H", "/CIDToGIDMap 10 0 R")).RenderPage(0);
+        PdfPageImage unknown = PdfReader.Open(Composite("90ms-RKSJ-H", "")).RenderPage(0);
+        Check("render: the glyphs of a font by their numbers", whole.Issues.Count == 0 && Dark(whole) > 100, string.Join("; ", whole.Issues));
+        Check("render: a letter that the font has no glyph for is told", lacking.Issues is [{ Kind: PdfRenderIssueKind.CharacterNotDrawn, Count: 1, FontName: "Plex" }] && !lacking.IsComplete, string.Join("; ", lacking.Issues));
+        Check("render: letters by a map of codes that is not known are told and not drawn", unknown.Issues is [{ Kind: PdfRenderIssueKind.CharacterNotDrawn, FontName: "Plex" }] && Dark(unknown) == 0, $"{Dark(unknown)} {string.Join("; ", unknown.Issues)}");
+
         // Letters of the standard's fonts take the places they have in every viewer.
         PdfPageImage helvetica = PdfReader.Open(RenderSamples.Page("BT /F 50 Tf 0 40 Td (iiiiI) Tj ET", "/Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>")).RenderPage(0, new PdfRenderOptions { Dpi = 72 });
         Equal("render: Helvetica's letters are as wide as they are", ("000000", "FFFFFF"), (At(helvetica, 51, 45), At(helvetica, 58, 45)));
@@ -178,6 +190,18 @@ internal static class RenderTests
         Check("render: what can be drawn is", At(page, 30, 60) == "0000FF");
         Check("render: findings in words", found.Contains("2 picture(s) not drawn: ", StringComparison.Ordinal) && found.Contains("2 character(s) not drawn in font Odd", StringComparison.Ordinal)
             && found.Contains("part(s) of the page not drawn: An annotation of kind Highlight", StringComparison.Ordinal), found);
+        // What is left out to keep a broken page from drawing without end is told of too.
+        const string Form = "/Type /XObject /Subtype /Form /BBox [0 0 100 100]";
+        string Told(byte[] pdf) => string.Join("\n", PdfReader.Open(pdf).RenderPage(0).Issues.Select(i => $"{i.Kind}: {i.Detail ?? i.FontName}"));
+        Check("render: a form that draws itself is told", Told(RenderSamples.Page("/F Do", "/XObject << /F 6 0 R >>", "", HandMadePdf.Stream($"{Form} /Resources << /XObject << /F 6 0 R >> >>", "0 0 9 9 re f /F Do")))
+            .StartsWith("ContentNotDrawn: A form that draws itself", StringComparison.Ordinal));
+        Check("render: a drawing the resources lack is told", Told(RenderSamples.Page("/Gone Do /Gone sh")) is var lacking && lacking.Contains("picture or form", StringComparison.Ordinal) && lacking.Contains("shading", StringComparison.Ordinal), lacking);
+        Equal("render: a layer that does not show tells of nothing", "", Told(HandMadePdf.Build("<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [6 0 R] /D << /OFF [6 0 R] >> >> >>", HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources 5 0 R >>", HandMadePdf.Stream("", "/OC /L BDC /Gone Do EMC"), "<< /Properties << /L 6 0 R >> >>", "<< /Type /OCG /Name (Off) >>")));
+        Check("render: a mask that cannot be read is told", Told(RenderSamples.Page("/M gs 0 0 9 9 re f", "/ExtGState << /M << /SMask << /S /Alpha /G 99 0 R >> >> >>")).StartsWith("Simplified: A soft mask", StringComparison.Ordinal));
+        Check("render: a pattern painted with itself is told", Told(RenderSamples.Page("/Pattern cs /P scn 0 0 100 100 re f", "/Pattern << /P 6 0 R >>", "",
+            HandMadePdf.Stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 5 5] /XStep 5 /YStep 5 /Resources << /Pattern << /P 6 0 R >> >>", "/Pattern cs /P scn 0 0 5 5 re f")))
+            .Contains("ContentNotDrawn: A pattern", StringComparison.Ordinal));
         Check("render: a knockout group is told", PdfReader.Open(RenderSamples.Page("/G Do", "/XObject << /G 6 0 R >>", "",
             HandMadePdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /K true >>", "0 0 9 9 re f"))).RenderPage(0).Issues is [{ Kind: PdfRenderIssueKind.Simplified, Count: 1 }]);
     }

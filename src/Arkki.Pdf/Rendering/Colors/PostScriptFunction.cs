@@ -13,14 +13,17 @@ internal sealed class PostScriptFunction
 
     private readonly Step[] _program;
 
-    private PostScriptFunction(Step[] program) => _program = program;
+    private PostScriptFunction(Step[] program, int steps) => (_program, Steps) = (program, steps);
+
+    /// <summary>How many numbers and operators the program has: no run takes more steps, for it has no loops.</summary>
+    public int Steps { get; }
 
     /// <summary>Reads the program; null when it is not one.</summary>
     public static PostScriptFunction? Parse(byte[] text)
     {
         int at = 0, count = 0;
         Step? main = Next(0);
-        return main?.Part is { } program ? new(program) : null;
+        return main?.Part is { } program ? new(program, count) : null;
 
         Step? Next(int depth)
         {

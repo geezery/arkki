@@ -9,6 +9,7 @@ internal sealed partial class PageRenderer
     private readonly Func<string, byte[]?>? _findFont;
     private readonly Dictionary<PdfDict, RenderFont> _fonts = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, GlyphProgram?> _given = new(StringComparer.Ordinal);
+    private readonly Dictionary<PdfStream, GlyphProgram?> _programs = new(ReferenceEqualityComparer.Instance);
     private Affine _tm = Affine.Identity, _lm = Affine.Identity;
     private Outline? _textClip; // the glyphs, in pixels, that become a clip where the text ends
     private int _characters;
@@ -56,16 +57,29 @@ internal sealed partial class PageRenderer
     {
         _s.FontSize = size;
         if (dict is null) { _s.Font = null; return; }
-        if (!_fonts.TryGetValue(dict, out RenderFont? font)) _fonts[dict] = font = new RenderFont(_reader, dict, _textFonts.Get(dict), GivenFont);
+        if (!_fonts.TryGetValue(dict, out RenderFont? font)) _fonts[dict] = font = new RenderFont(_reader, dict, _textFonts.Get(dict), Program, GivenFont);
         _s.Font = font;
+    }
+
+    /// <summary>The program of a font in the file, read once however many fonts of the page share it.</summary>
+    private GlyphProgram? Program(PdfDict? descriptor)
+    {
+        if (GlyphProgram.FileOf(_reader, descriptor) is not { } file) return null;
+        if (_programs.TryGetValue(file, out GlyphProgram? known)) return known;
+        _budget.Spend(file.Data.Length);
+        GlyphProgram? program = GlyphProgram.Read(_reader, file);
+        _budget.Spend(program?.Size ?? 0);
+        return _programs[file] = program;
     }
 
     /// <summary>The caller's font for one that is only named in the file.</summary>
     private GlyphProgram? GivenFont(string name)
     {
         if (_findFont is null || name.Length == 0) return null;
-        if (!_given.TryGetValue(name, out GlyphProgram? font)) _given[name] = font = _findFont(name) is { } data ? GlyphProgram.TryRead(data) : null;
-        return font;
+        if (_given.TryGetValue(name, out GlyphProgram? font)) return font;
+        byte[]? data = _findFont(name);
+        _budget.Spend(data?.Length ?? 0);
+        return _given[name] = data is null ? null : GlyphProgram.TryRead(data);
     }
 
     /// <summary>Moves the text on: across, or down in vertical writing.</summary>

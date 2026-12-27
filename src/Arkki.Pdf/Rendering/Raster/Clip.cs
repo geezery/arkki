@@ -8,6 +8,9 @@ internal sealed class Clip
     /// <summary>The share of each pixel of the box, row by row; null when all of the box shows.</summary>
     public byte[]? Mask { get; }
 
+    /// <summary>What the clip takes in memory.</summary>
+    public long Bytes => Mask?.Length ?? 0;
+
     public Clip(PixelBox box, byte[]? mask = null)
     {
         Box = box;

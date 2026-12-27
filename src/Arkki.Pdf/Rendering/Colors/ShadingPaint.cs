@@ -15,14 +15,17 @@ internal sealed class ShadingPaint : Paint
     private readonly (byte R, byte G, byte B)[] _colors = [];
     private readonly (byte R, byte G, byte B)? _background;
     private readonly Func<double, double, (byte R, byte G, byte B)>? _function;
+    private readonly Action<long> _charge;
+    private readonly long _forPixel; // what the function of a pixel's place takes
 
-    private ShadingPaint(PdfReader reader, PdfDict dict, int type, ColorSpace space, PdfFunction function, double[] at, Affine toShading, (byte, byte, byte)? background)
+    private ShadingPaint(PdfReader reader, PdfDict dict, int type, ColorSpace space, PdfFunction function, double[] at, Affine toShading, (byte, byte, byte)? background, Action<long> charge)
     {
-        (_type, _toShading, _background, _at) = (type, toShading, background, at);
+        (_type, _toShading, _background, _at, _charge) = (type, toShading, background, at, charge);
         double[]? domain = PdfFunction.Numbers(reader, dict.Get("Domain"));
         if (type == 1)
         {
             _domain = domain is { Length: 4 } ? domain : [0, 1, 0, 1];
+            _forPixel = function.Cost + space.Cost;
             _function = (x, y) =>
             {
                 Span<double> c = stackalloc double[Math.Max(space.Components, 1)];
@@ -34,12 +37,13 @@ internal sealed class ShadingPaint : Paint
         if (domain is { Length: 2 }) _domain = domain;
         if (reader.Resolve(dict.Get("Extend")) is PdfArray { Items.Count: 2 } extend)
             (_before, _after) = (reader.Resolve(extend.Items[0]) is PdfBool { Value: true }, reader.Resolve(extend.Items[1]) is PdfBool { Value: true });
-        _colors = Table(space, function, _domain);
+        _colors = Table(space, function, _domain, charge);
     }
 
     /// <summary>The colours of a function's values from one end of its domain to the other.</summary>
-    public static (byte R, byte G, byte B)[] Table(ColorSpace space, PdfFunction function, double[] domain)
+    public static (byte R, byte G, byte B)[] Table(ColorSpace space, PdfFunction function, double[] domain, Action<long> charge)
     {
+        charge((Steps + 1) * (function.Cost + space.Cost));
         var colors = new (byte, byte, byte)[Steps + 1];
         Span<double> c = stackalloc double[Math.Max(space.Components, 1)];
         for (int i = 0; i <= Steps; i++)
@@ -57,17 +61,19 @@ internal sealed class ShadingPaint : Paint
     /// <param name="space">Its colour space.</param>
     /// <param name="toPixels">Takes the shading's space to pixels.</param>
     /// <param name="background">The colour where the shading has none.</param>
-    public static ShadingPaint? Read(PdfReader reader, PdfDict dict, int type, ColorSpace space, Affine toPixels, (byte, byte, byte)? background)
+    /// <param name="charge">Counts the work of the shading's function.</param>
+    public static ShadingPaint? Read(PdfReader reader, PdfDict dict, int type, ColorSpace space, Affine toPixels, (byte, byte, byte)? background, Action<long> charge)
     {
-        if (PdfFunction.Read(reader, dict.Get("Function")) is not { } function || function.Inputs != (type == 1 ? 2 : 1)) return null;
+        if (PdfFunction.Read(reader, dict.Get("Function"), charge) is not { } function || function.Inputs != (type == 1 ? 2 : 1)) return null;
         if (type == 1 && PdfFunction.Numbers(reader, dict.Get("Matrix")) is { Length: 6 } m) toPixels = new Affine(m[0], m[1], m[2], m[3], m[4], m[5]).Then(toPixels);
         double[] at = PdfFunction.Numbers(reader, dict.Get("Coords")) ?? [];
         if (type == 2 && at.Length != 4 || type == 3 && (at.Length != 6 || at[2] < 0 || at[5] < 0)) return null;
-        return Geom.TryInvert(toPixels, out Affine back) ? new(reader, dict, type, space, function, at, back, background) : null;
+        return Geom.TryInvert(toPixels, out Affine back) ? new(reader, dict, type, space, function, at, back, background, charge) : null;
     }
 
     public override void Row(int x, int y, Span<byte> pixels)
     {
+        if (_forPixel > 0) _charge(pixels.Length / 4 * _forPixel);
         for (int i = 0; i < pixels.Length / 4; i++)
         {
             Pt p = _toShading.Apply(x + i + 0.5, y + 0.5);

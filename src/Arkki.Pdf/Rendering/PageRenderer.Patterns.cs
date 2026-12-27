@@ -15,7 +15,11 @@ internal sealed partial class PageRenderer
     {
         if (brush.Space is ColorSpace.TintSpace { IsNone: true }) return null;
         if (brush.Pattern is not { } pattern) return (brush.Space.Under is null ? brush.Solid : Brush.Black.Solid, _s.Clip);
-        if (_depth >= ReaderLimits.FormDepth || !_active.Add(pattern)) return null;
+        if (_depth >= ReaderLimits.FormDepth || !_active.Add(pattern))
+        {
+            LeftOut("A pattern that is painted with itself, or patterns inside patterns twelve deep, are not painted.");
+            return null;
+        }
         _depth++;
         GraphicsState state = _s;
         _s = _s.Copy();
@@ -51,14 +55,14 @@ internal sealed partial class PageRenderer
     private Paint? ShadingFor(PdfDict shading, Affine m, PixelBox box, bool withBackground)
     {
         int type = _reader.Resolve(shading.Get("ShadingType")) is PdfNumber n ? n.IntValue : 0;
-        ColorSpace? space = ColorSpace.Read(_reader, shading.Get("ColorSpace"), _resources);
+        ColorSpace? space = _spaces.Read(shading.Get("ColorSpace"), _resources);
         Paint? paint = null;
         if (space is { Under: null })
         {
             (byte, byte, byte)? background = withBackground && PdfFunction.Numbers(_reader, shading.Get("Background")) is { } color && color.Length == space.Components ? space.ToRgb(color) : null;
             if (_reader.ReadRect(shading.Get("BBox")) is { } bounds) ClipTo(bounds);
             _budget.Spend(box.Area * 4);
-            if (type is >= 1 and <= 3) paint = ShadingPaint.Read(_reader, shading, type, space, m, background);
+            if (type is >= 1 and <= 3) paint = ShadingPaint.Read(_reader, shading, type, space, m, background, _budget.Spend);
             else if (type is >= 4 and <= 7 && shading is PdfStream stream && MeshShading.Draw(_reader, stream, type, space, m, box, _budget.Spend) is { } mesh)
             {
                 if (background is var (r, g, b))

@@ -60,6 +60,11 @@ internal sealed class Compositor
         coverage = coverage.Slice(from - x, count);
         ReadOnlySpan<byte> mask = clip.Mask is null ? default : clip.Row(from, y, count);
         Span<byte> under = surface.Row(from, y, count);
+        if (paint is SolidPaint solid && effects.Mode == BlendMode.Normal)
+        {
+            Solid(under, solid, coverage, mask, effects, from, y);
+            return;
+        }
         if (_paint.Length < count * 4) _paint = new byte[count * 4];
         Span<byte> over = _paint.AsSpan(0, count * 4);
         paint.Row(from, y, over);
@@ -83,6 +88,41 @@ internal sealed class Compositor
                 under[p + 2] = (byte)Math.Min(255, b + Pixels.Times(under[p + 2], rest));
                 under[p + 3] = (byte)(a + Pixels.Times(under[p + 3], rest));
             }
+        }
+    }
+
+    /// <summary>The same for one colour laid on plainly, which is most of any page: its letters and lines.</summary>
+    private static void Solid(Span<byte> under, SolidPaint paint, ReadOnlySpan<byte> coverage, ReadOnlySpan<byte> mask, Effects effects, int x, int y)
+    {
+        for (int i = 0, p = 0; i < coverage.Length; i++, p += 4)
+        {
+            int a = coverage[i];
+            if (a == 0) continue;
+            if (!mask.IsEmpty) a = Pixels.Times(a, mask[i]);
+            if (effects.Alpha != 255) a = Pixels.Times(a, effects.Alpha);
+            if (effects.Mask is { } soft) a = Pixels.Times(a, soft.At(x + i, y));
+            if (a == 255) (under[p], under[p + 1], under[p + 2], under[p + 3]) = (paint.R, paint.G, paint.B, 255);
+            else if (a != 0)
+            {
+                int rest = 255 - a;
+                under[p] = (byte)Math.Min(255, Pixels.Times(paint.R, a) + Pixels.Times(under[p], rest));
+                under[p + 1] = (byte)Math.Min(255, Pixels.Times(paint.G, a) + Pixels.Times(under[p + 1], rest));
+                under[p + 2] = (byte)Math.Min(255, Pixels.Times(paint.B, a) + Pixels.Times(under[p + 2], rest));
+                under[p + 3] = (byte)(a + Pixels.Times(under[p + 3], rest));
+            }
+        }
+    }
+
+    /// <summary>Fills whole pixels with one colour that hides what is under it.</summary>
+    public static void Fill(Surface surface, PixelBox box, SolidPaint paint)
+    {
+        box = box.Intersect(surface.Box);
+        for (int y = box.Y0; y < box.Y1; y++)
+        {
+            Span<byte> row = surface.Row(box.X0, y, box.Width);
+            (row[0], row[1], row[2], row[3]) = (paint.R, paint.G, paint.B, 255);
+            // What is filled is copied on, twice as much each time.
+            for (int done = 4; done < row.Length; done *= 2) row[..Math.Min(done, row.Length - done)].CopyTo(row[done..]);
         }
     }
 

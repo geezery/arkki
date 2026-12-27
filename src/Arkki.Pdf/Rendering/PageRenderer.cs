@@ -14,7 +14,8 @@ internal sealed partial class PageRenderer
     private readonly RenderReport _report;
     private readonly RenderBudget _budget;
     private readonly OptionalContent _layers;
-    private readonly Rasterizer _rasterizer = new();
+    private readonly ColorSpaces _spaces;
+    private readonly Rasterizer _rasterizer;
     private readonly Compositor _compositor = new();
     private readonly HashSet<PdfDict> _active = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PdfStream, byte[]?> _decoded = new(ReferenceEqualityComparer.Instance);
@@ -25,12 +26,15 @@ internal sealed partial class PageRenderer
     private PdfDict? _resources;
     private Affine _base = Affine.Identity; // the space of the content's patterns
     private int _depth, _paintings, _hidden;
+    private long _surfaces;                 // the bytes of the surfaces that groups, masks and patterns are being drawn on
     private bool _colorsLocked;             // in a pattern or glyph that takes the colour it is painted with
 
-    public PageRenderer(PdfReader reader, Surface surface, RenderReport report, Func<string, byte[]?>? findFont)
+    public PageRenderer(PdfReader reader, Surface surface, RenderReport report, Func<string, byte[]?>? findFont, CancellationToken cancellation)
     {
         (_reader, _surface, _report, _findFont) = (reader, surface, report, findFont);
-        _budget = new RenderBudget(surface.Box.Area);
+        _budget = new RenderBudget(surface.Box.Area, cancellation);
+        _rasterizer = new Rasterizer(_budget.Spend);
+        _spaces = new ColorSpaces(reader, _budget.Spend);
         _layers = new OptionalContent(reader);
         _textFonts = new TextFonts(reader);
         _s = new GraphicsState { Clip = new Clip(surface.Box) };
@@ -87,7 +91,8 @@ internal sealed partial class PageRenderer
                 {
                     case "q":
                         // Deeper than any real page nests: the state is not kept, and the matching Q restores nothing.
-                        if (saved.Count >= ReaderLimits.SavedStates) unsaved++; else saved.Add(_s.Copy());
+                        if (saved.Count >= ReaderLimits.SavedStates) unsaved++;
+                        else { saved.Add(_s); _s = _s.Copy(); }
                         break;
                     case "Q":
                         if (unsaved > 0) unsaved--;
@@ -117,12 +122,18 @@ internal sealed partial class PageRenderer
         (_tm, _lm, _path, _pendingClip) = (outerTm, outerLm, outerPath, outerClip);
     }
 
+    /// <summary>Tells in the report of something that is not in the picture, unless it is in a layer that does not show.</summary>
+    private void LeftOut(string what)
+    {
+        if (_hidden == 0) _report.Add(PdfRenderIssueKind.ContentNotDrawn, what);
+    }
+
     private static double Num(List<PdfValue> o, int i) => i < o.Count && o[i] is PdfNumber n && double.IsFinite(n.Value) ? n.Value : 0;
 
     /// <summary>What a name stands for in the resources, not resolved, for a layer is known by its number.</summary>
     private PdfValue? Resource(string kind, PdfName name) => (_reader.Resolve(_resources?.Get(kind)) as PdfDict)?.Get(name.Encoded);
 
-    private int ComponentsOf(PdfValue? space) => ColorSpace.Read(_reader, space, _resources)?.Components ?? 0;
+    private int ComponentsOf(PdfValue? space) => _spaces.Read(space, _resources)?.Components ?? 0;
 
     private void StateOperator(string op, List<PdfValue> o)
     {
@@ -140,13 +151,19 @@ internal sealed partial class PageRenderer
             case "k" or "K": SetDevice(op == "k", ColorSpace.Cmyk, o); break;
             case "cs" or "CS":
                 if (_colorsLocked || o.Count == 0) break;
-                var space = ColorSpace.Read(_reader, o[0], _resources);
+                var space = _spaces.Read(o[0], _resources);
                 if (space is null) _report.Add(PdfRenderIssueKind.Simplified, "A colour space is not known; its colours are drawn as black.");
                 SetBrush(op == "cs", space is null ? Brush.Black : new Brush(space, space.Initial));
                 break;
             case "sc" or "scn" or "SC" or "SCN": SetColor(op[0] == 's', o); break;
-            case "sh": if (o is [PdfName shading, ..] && _reader.Resolve(Resource("Shading", shading)) is PdfDict dict) PaintShading(dict); break;
-            case "Do": if (o is [PdfName thing, ..] && _reader.Resolve(Resource("XObject", thing)) is PdfStream x) DrawObject(x); break;
+            case "sh":
+                if (o is [PdfName shading, ..] && _reader.Resolve(Resource("Shading", shading)) is PdfDict dict) PaintShading(dict);
+                else LeftOut("A shading that the page's resources do not have is not painted.");
+                break;
+            case "Do":
+                if (o is [PdfName thing, ..] && _reader.Resolve(Resource("XObject", thing)) is PdfStream x) DrawObject(x);
+                else LeftOut("A picture or form that the page's resources do not have is not drawn.");
+                break;
             case "d1": _colorsLocked = true; break; // a glyph that is painted in the colour of the text
         }
     }
@@ -161,6 +178,7 @@ internal sealed partial class PageRenderer
 
     private void SetState(PdfDict gs)
     {
+        _budget.Spend(gs.Entries.Count);
         foreach (var (key, value) in gs.Entries)
         {
             PdfValue? v = _reader.Resolve(value);
@@ -178,7 +196,10 @@ internal sealed partial class PageRenderer
                     // Of a list, the first that is known.
                     _s.Blend = (v is PdfArray modes ? modes.Items.Select(_reader.Resolve) : [v]).OfType<PdfName>().Select(m => Blending.Named(m.Decoded)).FirstOrDefault(m => m is not null) ?? BlendMode.Normal;
                     break;
-                case "SMask": _s.Mask = v is PdfDict mask ? MakeMask(mask) : null; break;
+                case "SMask":
+                    _s.Mask = v is PdfDict mask ? MakeMask(mask) : null;
+                    _budget.Keep(_s.Kept + _surfaces);
+                    break;
                 case "Font": if (v is PdfArray { Items: [var font, var size] }) SetFont(_reader.Resolve(font) as PdfDict, _reader.Resolve(size) is PdfNumber points ? points.Value : 0); break;
             }
         }
@@ -186,6 +207,7 @@ internal sealed partial class PageRenderer
 
     private void SetBrush(bool fill, Brush brush)
     {
+        _budget.Spend(brush.Space.Cost);
         if (fill) _s.Fill = brush; else _s.Stroke = brush;
     }
 

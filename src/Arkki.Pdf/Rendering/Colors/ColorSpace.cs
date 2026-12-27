@@ -11,6 +11,9 @@ internal abstract class ColorSpace
 {
     private const int MostDepth = 6;
 
+    /// <summary>About how many steps finding one colour takes: who does it for every pixel counts them as work.</summary>
+    public virtual long Cost => 1;
+
     public static readonly ColorSpace Gray = new GraySpace(), Rgb = new RgbSpace(), Cmyk = new CmykSpace();
 
     public abstract int Components { get; }
@@ -26,12 +29,13 @@ internal abstract class ColorSpace
     public virtual ColorSpace? Under => null;
 
     /// <summary>Reads a space by its name or array; null when it is not one that is known.</summary>
-    /// <param name="reader">The file.</param>
+    /// <param name="spaces">The spaces of the page read so far, with its file.</param>
     /// <param name="value">The space.</param>
     /// <param name="resources">The resources of the content, where names are looked up.</param>
     /// <param name="depth">How many spaces this one is inside.</param>
-    public static ColorSpace? Read(PdfReader reader, PdfValue? value, PdfDict? resources, int depth = 0)
+    public static ColorSpace? Read(ColorSpaces spaces, PdfValue? value, PdfDict? resources, int depth = 0)
     {
+        PdfReader reader = spaces.Reader;
         value = reader.Resolve(value);
         if (depth > MostDepth) return null;
         if (value is PdfName name)
@@ -43,16 +47,29 @@ internal abstract class ColorSpace
                 case "DeviceCMYK" or "CMYK": return Cmyk;
                 case "Pattern": return new PatternSpace(null);
             }
-            return (reader.Resolve(resources?.Get("ColorSpace")) as PdfDict)?.Get(name.Encoded) is { } named ? Read(reader, named, null, depth + 1) : null;
+            spaces.Named++;
+            return (reader.Resolve(resources?.Get("ColorSpace")) as PdfDict)?.Get(name.Encoded) is { } named ? Read(spaces, named, null, depth + 1) : null;
         }
         if (value is not PdfArray { Items.Count: > 0 } a || reader.Resolve(a.Items[0]) is not PdfName kind) return null;
+        if (spaces.Known.TryGetValue(a, out ColorSpace? known)) return known;
+        int namesBefore = spaces.Named;
+        ColorSpace? space = Read(spaces, a, kind.Decoded, resources, depth);
+        // Not kept: a space that was too deep inside others here, which can be read where it stands alone, and one with a
+        // name inside it, which another form's resources can give another meaning.
+        if ((space is not null || depth == 0) && namesBefore == spaces.Named) spaces.Known[a] = space;
+        return space;
+    }
+
+    private static ColorSpace? Read(ColorSpaces spaces, PdfArray a, string kind, PdfDict? resources, int depth)
+    {
+        PdfReader reader = spaces.Reader;
         PdfValue? Item(int i) => i < a.Items.Count ? reader.Resolve(a.Items[i]) : null;
-        switch (kind.Decoded)
+        switch (kind)
         {
             case "ICCBased":
                 if (Item(1) is not PdfDict icc) return null;
                 return reader.Resolve(icc.Get("N")) is PdfNumber n && n.IntValue is 1 or 3 or 4
-                    ? reader.Resolve(icc.Get("Alternate")) is PdfArray lab && Read(reader, lab, resources, depth + 1) is LabSpace space ? space
+                    ? reader.Resolve(icc.Get("Alternate")) is PdfArray lab && Read(spaces, lab, resources, depth + 1) is LabSpace space ? space
                         : ((PdfNumber)reader.Resolve(icc.Get("N"))!).IntValue switch { 1 => Gray, 3 => Rgb, _ => Cmyk }
                     : null;
             case "Lab":
@@ -60,16 +77,18 @@ internal abstract class ColorSpace
                 return new LabSpace(PdfFunction.Numbers(reader, dict?.Get("WhitePoint")) is { Length: 3 } white ? white : [0.9642, 1, 0.8249],
                     PdfFunction.Numbers(reader, dict?.Get("Range")) is { Length: 4 } range ? range : [-100, 100, -100, 100]);
             case "Indexed" or "I":
-                if (Read(reader, Item(1), resources, depth + 1) is not { Under: null } @base || Item(2) is not PdfNumber most) return null;
+                if (Read(spaces, Item(1), resources, depth + 1) is not { Under: null } @base || Item(2) is not PdfNumber most) return null;
                 byte[]? table = Item(3) switch { PdfString s => s.Bytes, PdfStream s => Table(reader, s), _ => null };
-                return table is null || most.IntValue is < 0 or > 255 ? null : new IndexedSpace(@base, table, most.IntValue);
+                if (table is null || most.IntValue is < 0 or > 255) return null;
+                spaces.Charge((most.IntValue + 1) * @base.Cost);
+                return new IndexedSpace(@base, table, most.IntValue);
             case "Separation" or "DeviceN":
-                int count = kind.Decoded == "Separation" ? 1 : (Item(1) as PdfArray)?.Items.Count ?? 0;
-                if (count is < 1 or > 32 || Read(reader, Item(2), resources, depth + 1) is not { Under: null } alternate || PdfFunction.Read(reader, Item(3)) is not { } tint) return null;
-                bool none = kind.Decoded == "Separation" && Item(1) is PdfName { Decoded: "None" };
+                int count = kind == "Separation" ? 1 : (Item(1) as PdfArray)?.Items.Count ?? 0;
+                if (count is < 1 or > 32 || Read(spaces, Item(2), resources, depth + 1) is not { Under: null } alternate || PdfFunction.Read(reader, Item(3), spaces.Charge) is not { } tint) return null;
+                bool none = kind == "Separation" && Item(1) is PdfName { Decoded: "None" };
                 return new TintSpace(count, alternate, tint) { IsNone = none };
-            case "Pattern": return new PatternSpace(a.Items.Count > 1 ? Read(reader, Item(1), resources, depth + 1) : null);
-            default: return a.Items.Count is 1 or 2 ? Read(reader, kind, resources, depth + 1) : null; // [/DeviceRGB], [/CalRGB <<...>>]
+            case "Pattern": return new PatternSpace(a.Items.Count > 1 ? Read(spaces, Item(1), resources, depth + 1) : null);
+            default: return a.Items.Count is 1 or 2 ? Read(spaces, a.Items[0], resources, depth + 1) : null; // [/DeviceRGB], [/CalRGB <<...>>]
         }
     }
 
@@ -162,6 +181,7 @@ internal abstract class ColorSpace
         public bool IsNone { get; init; }
 
         public override int Components => count;
+        public override long Cost => tint.Cost + alternate.Cost;
         public override double[] Initial => [.. Enumerable.Repeat(1.0, count)];
 
         public override (byte R, byte G, byte B) ToRgb(ReadOnlySpan<double> c)
@@ -175,7 +195,28 @@ internal abstract class ColorSpace
     private sealed class PatternSpace(ColorSpace? under) : ColorSpace
     {
         public override int Components => under?.Components ?? 0;
+        public override long Cost => under?.Cost ?? 1;
         public override ColorSpace? Under => under ?? Gray;
         public override (byte R, byte G, byte B) ToRgb(ReadOnlySpan<double> c) => under?.ToRgb(c) ?? default;
     }
+}
+
+/// <summary>
+/// The colour spaces of one page: each is read once, however often the page names it, and the work of reading is counted.
+/// </summary>
+/// <param name="reader">The file.</param>
+/// <param name="charge">Counts work.</param>
+internal sealed class ColorSpaces(PdfReader reader, Action<long> charge)
+{
+    public PdfReader Reader => reader;
+    public Action<long> Charge => charge;
+
+    /// <summary>The spaces read, by the array that describes them; null for one that is not known.</summary>
+    public Dictionary<PdfArray, ColorSpace?> Known { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>How many times a name was looked up in resources.</summary>
+    public int Named { get; set; }
+
+    /// <summary>Reads a space by its name or array; null when it is not one that is known.</summary>
+    public ColorSpace? Read(PdfValue? value, PdfDict? resources) => ColorSpace.Read(this, value, resources);
 }

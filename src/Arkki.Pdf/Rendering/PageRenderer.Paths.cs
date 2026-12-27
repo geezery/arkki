@@ -5,7 +5,8 @@ namespace Arkki.Pdf.Rendering;
 // Paths: lines and shapes, filled, stroked or kept as a clip.
 internal sealed partial class PageRenderer
 {
-    private const int MostPathPoints = 20_000_000;
+    // Two million points, as numbers: a path is in memory several times over while it is drawn.
+    private const int MostPathPoints = 4_000_000;
 
     private Outline _path = new();
     private bool? _pendingClip; // whether the clip after W or W* counts even and odd
@@ -57,6 +58,7 @@ internal sealed partial class PageRenderer
     {
         _budget.Spend(shape.Points.Count + (shape.AsRectangle() is null ? _s.Clip.Box.Area : 0));
         _s.Clip = _s.Clip.Within(shape, evenOdd, _rasterizer);
+        _budget.Keep(_s.Kept + _surfaces);
     }
 
     /// <summary>Fills a path of pixels with a colour or a pattern.</summary>
@@ -112,6 +114,11 @@ internal sealed partial class PageRenderer
         box = box.Intersect(clip.Box);
         if (_hidden > 0 || box.IsEmpty) return;
         _budget.Spend(box.Area);
+        if (paint is SolidPaint solid && alpha == 255 && _s.Blend == BlendMode.Normal && _s.Mask is null && clip.Mask is null)
+        {
+            Compositor.Fill(_surface, box, solid);
+            return;
+        }
         var full = new byte[box.Width];
         Array.Fill(full, (byte)255);
         var effects = new Effects(alpha, _s.Blend, _s.Mask);

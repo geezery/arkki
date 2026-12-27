@@ -19,6 +19,8 @@ internal sealed class RenderImage : PixelSource
     private readonly Dictionary<uint, (byte R, byte G, byte B)> _seen = [];
     private readonly int[]? _hidden;
     private readonly byte[] _samples;
+    private readonly Action<long> _charge;
+    private long _owed; // the work of colours found since it was last counted
     private RenderImage? _own; // a mask of the same size
     private (byte R, byte G, byte B)? _matte;
 
@@ -36,9 +38,9 @@ internal sealed class RenderImage : PixelSource
 
     private bool IsMask { get; init; }
 
-    private RenderImage(byte[] data, int width, int height, int bits, ColorSpace space, double[] decode, bool stencil, int[]? hidden)
+    private RenderImage(byte[] data, int width, int height, int bits, ColorSpace space, double[] decode, bool stencil, int[]? hidden, Action<long> charge)
     {
-        (_data, _width, _height, _bits, _space, _decode, IsStencil, _hidden) = (data, width, height, bits, space, decode, stencil, hidden);
+        (_data, _width, _height, _bits, _space, _decode, IsStencil, _hidden, _charge) = (data, width, height, bits, space, decode, stencil, hidden, charge);
         _components = space.Components;
         _stride = checked((int)(((long)width * bits * _components + 7) / 8));
         _samples = new byte[width * _components];
@@ -46,22 +48,24 @@ internal sealed class RenderImage : PixelSource
         if (_components != 1) return;
         int most = (1 << Math.Min(bits, 8)) - 1;
         _table = new (byte, byte, byte)[most + 1];
+        charge((most + 1) * space.Cost);
         for (int i = 0; i <= most; i++) _table[i] = space.ToRgb([decode[0] + (decode[1] - decode[0]) * i / most]);
     }
 
     /// <summary>Reads a picture. Throws <see cref="NotSupportedException"/> or <see cref="InvalidDataException"/> with the reason when it cannot be drawn.</summary>
-    /// <param name="reader">The file.</param>
+    /// <param name="spaces">The colour spaces of the page, with its file.</param>
     /// <param name="image">The picture; an inline one with its keys written out.</param>
     /// <param name="resources">Where the names of colour spaces are looked up.</param>
-    public static RenderImage Read(PdfReader reader, PdfStream image, PdfDict? resources) => Read(reader, image, resources, false);
+    public static RenderImage Read(ColorSpaces spaces, PdfStream image, PdfDict? resources) => Read(spaces, image, resources, false);
 
-    private static RenderImage Read(PdfReader reader, PdfStream image, PdfDict? resources, bool isMask)
+    private static RenderImage Read(ColorSpaces spaces, PdfStream image, PdfDict? resources, bool isMask)
     {
+        PdfReader reader = spaces.Reader;
         int Int(string key) => reader.Resolve(image.Get(key)) is PdfNumber n ? n.IntValue : 0;
         int width = Int("Width"), height = Int("Height"), bits = Int("BitsPerComponent");
         if (width is < 1 or > MostSide || height is < 1 or > MostSide) throw new InvalidDataException("A picture does not give its size.");
         bool stencil = reader.Resolve(image.Get("ImageMask")) is PdfBool { Value: true };
-        ColorSpace? space = stencil ? ColorSpace.Gray : ColorSpace.Read(reader, image.Get("ColorSpace"), resources);
+        ColorSpace? space = stencil ? ColorSpace.Gray : spaces.Read(image.Get("ColorSpace"), resources);
         byte[] data = reader.Decode(image);
         if (stencil) bits = 1;
         else if (bits == 0 || IsJpeg(reader, image)) bits = 8;
@@ -74,20 +78,21 @@ internal sealed class RenderImage : PixelSource
         double[] usual = space.Decode(bits);
         double[] decode = PdfFunction.Numbers(reader, image.Get("Decode")) is { } own && own.Length == usual.Length ? own : usual;
         int[]? hidden = !stencil && PdfFunction.Numbers(reader, image.Get("Mask")) is { } range && range.Length == 2 * space.Components ? [.. range.Select(v => (int)v)] : null;
-        var result = new RenderImage(data, width, height, bits, space, decode, stencil, hidden) { IsMask = isMask };
-        if (!stencil && !isMask) result.ReadMask(reader, image);
+        var result = new RenderImage(data, width, height, bits, space, decode, stencil, hidden, spaces.Charge) { IsMask = isMask };
+        if (!stencil && !isMask) result.ReadMask(spaces, image);
         return result;
     }
 
-    private void ReadMask(PdfReader reader, PdfStream image)
+    private void ReadMask(ColorSpaces spaces, PdfStream image)
     {
+        PdfReader reader = spaces.Reader;
         RenderImage? mask = null;
         if (reader.Resolve(image.Get("SMask")) is PdfStream soft)
         {
-            mask = Read(reader, soft, null, true);
+            mask = Read(spaces, soft, null, true);
             if (PdfFunction.Numbers(reader, soft.Get("Matte")) is { } matte && matte.Length == _components) _matte = _space.ToRgb(matte);
         }
-        else if (reader.Resolve(image.Get("Mask")) is PdfStream stencil) mask = Read(reader, stencil, null, true);
+        else if (reader.Resolve(image.Get("Mask")) is PdfStream stencil) mask = Read(spaces, stencil, null, true);
         if (mask is null) return;
         if (mask._width == _width && mask._height == _height) _own = mask;
         else Mask = mask;
@@ -149,6 +154,9 @@ internal sealed class RenderImage : PixelSource
                 if (all) pixels.Slice(4 * x, 4).Clear();
             }
         if (_own is not null) Hide(y, pixels);
+        if (_owed == 0) return;
+        _charge(_owed);
+        _owed = 0;
     }
 
     /// <summary>Multiplies a row by its mask.</summary>
@@ -182,6 +190,7 @@ internal sealed class RenderImage : PixelSource
         Span<double> c = stackalloc double[_components];
         double most = (1 << Math.Min(_bits, 8)) - 1;
         for (int k = 0; k < _components; k++) c[k] = _decode[2 * k] + (_decode[2 * k + 1] - _decode[2 * k]) * _samples[at + k] / most;
+        _owed += _space.Cost;
         var color = _space.ToRgb(c);
         if (_components <= 4 && _seen.Count < 1 << 18) _seen[key] = color;
         return color;

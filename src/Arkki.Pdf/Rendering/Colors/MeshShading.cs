@@ -19,11 +19,13 @@ internal sealed class MeshShading
     private readonly Func<double[], (byte R, byte G, byte B)> _color;
     private readonly Surface _surface;
     private readonly Action<long> _charge;
+    private readonly long _forPixel;
     private long _bit;
     private int _corners;
 
-    private MeshShading(byte[] data, double[] decode, int coordinateBits, int componentBits, int flagBits, Affine toPixels, Func<double[], (byte, byte, byte)> color, PixelBox box, Action<long> charge)
+    private MeshShading(byte[] data, double[] decode, int coordinateBits, int componentBits, int flagBits, Affine toPixels, Func<double[], (byte, byte, byte)> color, long forPixel, PixelBox box, Action<long> charge)
     {
+        _forPixel = forPixel;
         (_data, _decode, _coordinateBits, _componentBits, _flagBits, _components) = (data, decode, coordinateBits, componentBits, flagBits, decode.Length / 2 - 2);
         (_toPixels, _color, _surface, _charge) = (toPixels, color, new Surface(box), charge);
     }
@@ -41,20 +43,20 @@ internal sealed class MeshShading
         int Int(string key) => reader.Resolve(stream.Get(key)) is PdfNumber n ? n.IntValue : 0;
         int coordinates = Int("BitsPerCoordinate"), components = Int("BitsPerComponent"), flags = type == 5 ? 0 : Int("BitsPerFlag");
         if (coordinates is not (1 or 2 or 4 or 8 or 12 or 16 or 24 or 32) || components is not (1 or 2 or 4 or 8 or 12 or 16) || type != 5 && flags is not (2 or 4 or 8)) return null;
-        PdfFunction? function = stream.Get("Function") is null ? null : PdfFunction.Read(reader, stream.Get("Function"));
+        PdfFunction? function = stream.Get("Function") is null ? null : PdfFunction.Read(reader, stream.Get("Function"), charge);
         if (function is null && stream.Get("Function") is not null || function is { Inputs: not 1 }) return null;
         if (PdfFunction.Numbers(reader, stream.Get("Decode")) is not { } decode || decode.Length != 4 + 2 * (function is null ? space.Components : 1)) return null;
         Func<double[], (byte, byte, byte)> color = c => space.ToRgb(c);
         if (function is not null)
         {
             double low = decode[4], high = decode[5];
-            var table = ShadingPaint.Table(space, function, [low, high]);
+            var table = ShadingPaint.Table(space, function, [low, high], charge);
             color = c => table[(int)(Math.Clamp(high > low ? (c[0] - low) / (high - low) : 0, 0, 1) * (table.Length - 1) + 0.5)];
         }
         byte[] data;
         try { data = reader.Decode(stream); }
         catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
-        var mesh = new MeshShading(data, decode, coordinates, components, flags, toPixels, color, box, charge);
+        var mesh = new MeshShading(data, decode, coordinates, components, flags, toPixels, color, function is null ? space.Cost : 1, box, charge);
         if (type == 4) mesh.Free();
         else if (type == 5) mesh.Rows(Int("VerticesPerRow"));
         else mesh.Patches(type == 7);
@@ -221,7 +223,7 @@ internal sealed class MeshShading
     private void Triangle(Corner a, Corner b, Corner c)
     {
         PixelBox box = PixelBox.Around([(a.X, a.Y), (b.X, b.Y), (c.X, c.Y)]).Intersect(_surface.Box);
-        _charge(box.Area + 16);
+        _charge(box.Area * _forPixel + 16);
         double area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
         if (box.IsEmpty || !(Math.Abs(area) > 1e-9) || !double.IsFinite(area)) return;
         var color = new double[_components];
