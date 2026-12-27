@@ -1,7 +1,7 @@
 # Arkki
 
 A PDF library for .NET 10 in pure managed C# (MPL-2.0): a paginating layout engine, a reader, editing
-and merging, forms, AES-256 encryption, and PAdES signatures in a second package. No native code, and no
+and merging, forms, AES-256 encryption, and PAdES signatures and e-invoices in packages of their own. No native code, and no
 dependencies in the core package.
 
 Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md` (how the parts fit),
@@ -14,6 +14,7 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 | `Arkki.slnx`, `Directory.Build.props` | Solution; shared build settings, the version and NuGet package metadata. |
 | `src/Arkki.Pdf/` | The core package, by feature: `Document/`, `Drawing/`, `Fonts/`, `Images/`, `Barcodes/`, `Layout/`, `Forms/`, `Reading/`, `Merging/`, `Security/`, `Internal/` (writer, serializer). |
 | `src/Arkki.Pdf.Signing/` | PAdES signing and verification; depends on `System.Security.Cryptography.Pkcs` only. |
+| `src/Arkki.Pdf.Invoicing/` | E-invoices: `Model/` (one `Invoice`), `Xml/` (a writer and a reader for UBL, CII and Finvoice), `Rules/` (EN 16931 and the formats' own), `Pdf/` (the printed invoice); depends on `Arkki.Pdf` only. |
 | `tests/Arkki.Tests/` | A console test program (no test framework): `Program.cs` calls each suite's `Run()`; `Assert.cs` has `Check`, `Equal`, `Throws`; `External.cs` asks qpdf, poppler, pypdf, pyHanko and zxing-cpp (which reads the barcodes back) when they are installed. Suites mirror the source folders. |
 | `tests/Arkki.Tests/Data/Pdf/` | Files from other producers, described in that folder's README. |
 | `samples/` | A Finnish Finvoice invoice with a credit transfer form, bank barcode and payment QR code, and the same invoice as a Factur-X hybrid (`Arkki.Samples.FacturX`); `Arkki.Samples.Showcase`, some forty documents that between them use every public member (a test compares). Examples, not part of the library. |
@@ -29,7 +30,7 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 | `dotnet build Arkki.slnx -c Release -warnaserror` | Build everything; warnings fail, including missing XML documentation on public members. |
 | `dotnet run -c Release --project tests/Arkki.Tests` | Run every test; exits non-zero when one fails and prints `N passed, 0 failed, M external checks skipped`. |
 | `Arkki.Tests.exe --part 1/6` … `--part 6/6` | Run the tests in parts, side by side, from `tests/Arkki.Tests/bin/Release/net10.0` after a build. `ARKKI_TEST_TIMES=1` prints the suites that take over a second. |
-| `dotnet pack src/Arkki.Pdf -c Release -o artifacts` | Pack a package (also `src/Arkki.Pdf.Signing`). |
+| `dotnet pack src/Arkki.Pdf -c Release -o artifacts` | Pack a package (also `src/Arkki.Pdf.Signing` and `src/Arkki.Pdf.Invoicing`). |
 | `ARKKI_FUZZ_ITERATIONS`, `ARKKI_FUZZ_SEED` | Environment variables that widen the fuzz run. |
 
 On Windows the external validators are usually missing, so their checks are skipped and only CI's Linux

@@ -363,7 +363,12 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>
         <h3>Archive as PDF/A</h3>
-        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, for standards that build on it. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h4"/></svg>
+        <h3>E-invoices</h3>
+        <p>The <code>Arkki.Pdf.Invoicing</code> package writes one invoice as Finvoice 3.0, Peppol BIS, XRechnung and Factur-X / ZUGFeRD, reads them back, and checks the sums and the mandatory fields by the rules of EN 16931. It prints the invoice as a PDF in four languages, with payment codes, and puts the XML inside. Sending is left to your operator.</p>
       </li>
     </ul>
   </section>
@@ -550,6 +555,11 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
           <td>PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking</td>
           <td><code>System.Security.Cryptography.Pkcs</code></td>
         </tr>
+        <tr>
+          <td><a href="https://www.nuget.org/packages/Arkki.Pdf.Invoicing">Arkki.Pdf.Invoicing</a></td>
+          <td>E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF</td>
+          <td><code>Arkki.Pdf</code></td>
+        </tr>
       </table>
     </div>
     <p class="note">Fonts and images are immutable and safe to share across threads. A <code>PdfDocument</code> or a <code>PdfReader</code> is used by one thread at a time; build documents in parallel freely. Arkki never looks for system fonts: you pass in the bytes.</p>
@@ -568,6 +578,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
       <li>Signature policies (PAdES-EPES) and checks of certificate policies</li>
       <li>RSA-PSS signatures from an external signer</li>
       <li>Signing encrypted PDFs</li>
+      <li>Sending e-invoices: give the message to your operator or Peppol access point</li>
       <li>Hyphenation dictionaries (plug in your own with <code>IHyphenator</code>)</li>
     </ul>
   </section>

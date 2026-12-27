@@ -3,10 +3,12 @@
 ```
 dotnet add package Arkki.Pdf --version VERSION
 dotnet add package Arkki.Pdf.Signing --version VERSION
+dotnet add package Arkki.Pdf.Invoicing --version VERSION
 ```
 
 Arkki needs .NET 10 and runs on Windows, Linux and macOS. `Arkki.Pdf` has no dependencies;
-`Arkki.Pdf.Signing` adds Microsoft's `System.Security.Cryptography.Pkcs`.
+`Arkki.Pdf.Signing` adds Microsoft's `System.Security.Cryptography.Pkcs`, and
+`Arkki.Pdf.Invoicing` (e-invoices) needs only `Arkki.Pdf`.
 
 The packages are attached below and published on [nuget.org](https://www.nuget.org/packages/Arkki.Pdf/VERSION).
 Each has a SHA-256 checksum and a build-provenance attestation:

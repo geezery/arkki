@@ -20,6 +20,7 @@
 - [[Reading]]
 - [[Editing and Merging]]
 - [[Encryption and Signing]]
+- [[E-Invoices]]
 - [[Cookbook Existing Files]]
 
 **Security**
@@ -38,6 +39,7 @@
 - [[Arkki.Pdf.Layout|API-Arkki-Pdf-Layout]]
 - [[Arkki.Pdf.Reading|API-Arkki-Pdf-Reading]]
 - [[Arkki.Pdf.Signing|API-Arkki-Pdf-Signing]]
+- [[Arkki.Pdf.Invoicing|API-Arkki-Pdf-Invoicing]]
 - [[Arkki.Pdf.Fonts|API-Arkki-Pdf-Fonts]]
 - [[Arkki.Pdf.Barcodes|API-Arkki-Pdf-Barcodes]]
 

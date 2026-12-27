@@ -70,6 +70,8 @@ PdfAttachment? invoice = reader.GetAttachments()
 byte[]? xml = invoice?.Data;        // null: an ordinary PDF, without data for a program
 ```
 
+To get the invoice as an object and not as bytes, give the PDF to `InvoiceXml.Read`: see [[E-Invoices]].
+
 The XML is a stranger's data as well: read it with a parser that does not follow external
 entities, which is .NET's default.
 

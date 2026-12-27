@@ -16,7 +16,7 @@ files from the internet, and what a signature proves are on the wiki's
   asks the OCSP responders and revocation list addresses named in the certificates being checked. Both use the
   `HttpClient` *you* give them, so timeouts, proxies and which hosts may be reached stay yours to decide.
 - **No dependencies in the core.** `Arkki.Pdf` references nothing but .NET. `Arkki.Pdf.Signing` adds
-  Microsoft's `System.Security.Cryptography.Pkcs` and nothing else.
+  Microsoft's `System.Security.Cryptography.Pkcs` and nothing else, and `Arkki.Pdf.Invoicing` only `Arkki.Pdf`.
 - **No telemetry.** Nothing is collected, logged or sent.
 
 ## Reading untrusted files
@@ -34,6 +34,10 @@ can only be tightened, and a file over one is refused with `InvalidDataException
 `PdfGraphic.FromSvg` treats an SVG file the same way. It never opens another file or address, whatever the file
 links to; entities, nesting, style rules and everything drawn have limits, so a few lines that ask for endless copies
 are refused; and scripts are refused, not run.
+
+`InvoiceXml.Read` (`Arkki.Pdf.Invoicing`) refuses a message with a document type definition, so entities cannot expand
+or reach a file or an address, and limits its depth and size. A link in an invoice is never opened. That an invoice
+reads and passes `Check` says nothing about who sent it: compare the account number with one you already know.
 
 The test suite mutates every sample file thousands of times on each run and adds hand-made traps
 (`tests/Arkki.Tests/Robustness`). If you serve many users, still run PDF parsing with the memory and

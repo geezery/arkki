@@ -71,7 +71,7 @@ System.Drawing, no native binaries, no browser engine.
 ### What does it depend on?
 
 The core package, `Arkki.Pdf`, has no dependencies. `Arkki.Pdf.Signing` adds
-only Microsoft's `System.Security.Cryptography.Pkcs`.
+only Microsoft's `System.Security.Cryptography.Pkcs`, and `Arkki.Pdf.Invoicing` nothing.
 
 ### Why doesn't it use the fonts installed on the machine?
 
@@ -146,17 +146,18 @@ before drawing. See the
 
 ### Can it make a Factur-X or ZUGFeRD invoice?
 
-The library has the hooks and a sample puts them together: a PDF/A-3b document,
-the XML attached with the relationship `Alternative`, and the standard's
-properties in the XMP metadata with their schema description. See the
-[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX).
-Arkki does not write or validate the invoice XML itself; that comes from your
-invoicing system.
+Yes, with the package `Arkki.Pdf.Invoicing`: `InvoicePdf.Embed` writes the XML and
+puts it inside a PDF/A-3 file, one `InvoicePdf.Render` made or your own. The same
+invoice can be written as Finvoice, Peppol BIS and XRechnung. See [[E-Invoices]].
+If your system already has the XML, attach it yourself: the
+[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
+shows how.
 
 ### Can it read the XML out of an invoice I received?
 
-Yes. `PdfReader.GetAttachments()` lists the embedded files, and each one's
-`Data` gives its bytes. See [[Editing and Merging]].
+Yes. `InvoiceXml.Read` (`Arkki.Pdf.Invoicing`) takes the PDF and gives the invoice as
+an object, see [[E-Invoices]]. For the bytes alone, `PdfReader.GetAttachments()` lists
+the embedded files, and each one's `Data` has them. See [[Editing and Merging]].
 
 ### Can a signature be visible, long-term, or made with a key on a device?
 

@@ -14,6 +14,7 @@
 ## Layers
 
 ```
+Arkki.Pdf.Invoicing  Invoice <-> UBL, CII and Finvoice XML; rules; Invoice -> PDF (layout) and hybrid PDF
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
 (sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
 Arkki.Pdf        Template: JSON + data -> Element tree, and back       (DocumentTemplate)
@@ -34,6 +35,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   stream. The catalog and the encryption dictionary stand by themselves: the first so that a damaged file can be
   repaired, the second because the standard says so. Strings in an object stream are not encrypted one by one, since
   the stream is encrypted whole.
+- **E-invoices** (`Arkki.Pdf.Invoicing`). One `Invoice` stands between everything: each syntax has a writer and a reader
+  to and from it, and the rules look at the invoice and never at XML, so a rule is written once for every format. A
+  writer reports what its format has no place for as an issue, and cuts nothing. A reader goes through `XmlIn`, which
+  remembers the elements that were asked for: the rest is `NotRead`, so nothing is left out without a word. The
+  invoice always has a credit note's amounts positive; only the Finvoice pair turns the signs.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -236,6 +242,11 @@ src/Arkki.Pdf/
   Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
   Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
+src/Arkki.Pdf.Invoicing/                                             (Arkki.Pdf.Invoicing)
+  Model/         Invoice and its parts, totals, issues, the codes and check digits
+  Xml/           a writer and a reader for UBL, CII and Finvoice
+  Rules/         EN 16931, its sums, and the rules of the formats
+  Pdf/           the printed invoice: layout, words in four languages, payment codes
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
   Formatting/    FiFormat, JSON text loader

@@ -27,6 +27,10 @@ project uses [semantic versioning](https://semver.org/).
   PDF/UA-1 documents. It draws shapes, paths, transformations, gradients, patterns, clipping, masks, opacity, markers,
   style sheets, PNG and JPEG pictures inside the file, and text in the fonts of `SvgOptions`. A file that uses anything
   else, such as a filter, is refused with the element and line named.
+- A new package, `Arkki.Pdf.Invoicing`: e-invoices from one `Invoice`. `InvoiceXml` writes, reads and checks Finvoice 3.0,
+  Peppol BIS Billing 3.0, XRechnung 3.0 (UBL and CII) and Factur-X / ZUGFeRD 2, by the rules of EN 16931 and of each
+  format. `InvoicePdf.Render` prints the invoice in Finnish, Swedish, English or German with its payment codes, and
+  `InvoicePdf.Embed` puts the message inside a PDF/A-3 file. It depends on `Arkki.Pdf` only, and sends nothing.
 
 ### Changed
 

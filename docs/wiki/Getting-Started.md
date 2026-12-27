@@ -14,6 +14,12 @@ For digital signatures, add the second package too:
 dotnet add package Arkki.Pdf.Signing
 ```
 
+For [[E-Invoices]] there is a third:
+
+```
+dotnet add package Arkki.Pdf.Invoicing
+```
+
 The same packages are attached to every [GitHub release](https://github.com/geezery/arkki/releases).
 
 ## Bring your own fonts
@@ -85,6 +91,7 @@ using Arkki.Pdf.Fonts;      // TrueTypeFont
 using Arkki.Pdf.Barcodes;   // Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417
 using Arkki.Pdf.Reading;    // PdfReader
 using Arkki.Pdf.Signing;    // PdfSigner, PdfSignatureVerifier (the Arkki.Pdf.Signing package)
+using Arkki.Pdf.Invoicing;  // Invoice, InvoiceXml, InvoicePdf (the Arkki.Pdf.Invoicing package)
 ```
 
 ## Where to next

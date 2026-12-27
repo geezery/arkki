@@ -153,7 +153,7 @@ The properties are text. In a PDF/A document Arkki also writes the schema
 description PDF/A requires for properties it does not know; the descriptions
 you give go there. The
 [Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
-puts the two together with an XML attachment.
+puts the two together with an XML attachment, and `InvoicePdf.Embed` does it for you: see [[E-Invoices]].
 
 ## Redact: remove what lies in an area
 

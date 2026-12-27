@@ -10,19 +10,21 @@
 PDF for .NET, written in C#: create documents with a paginating layout engine, open and edit existing
 files, fill and create forms, encrypt, and sign. Pure managed code that runs the same on Windows, Linux and
 macOS: no System.Drawing, no native binaries, no browser engine. The core package has no dependencies;
-signing adds only Microsoft's `System.Security.Cryptography.Pkcs`. Licensed under the Mozilla Public
+signing adds only Microsoft's `System.Security.Cryptography.Pkcs`, and e-invoices nothing. Licensed under the Mozilla Public
 License 2.0.
 
 | Package | Contents |
 |---|---|
 | `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
+| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
 
 Requires .NET 10.
 
 ```sh
 dotnet add package Arkki.Pdf
 dotnet add package Arkki.Pdf.Signing   # only for digital signatures
+dotnet add package Arkki.Pdf.Invoicing   # only for e-invoices
 ```
 
 The same packages are attached to every [GitHub release](https://github.com/geezery/arkki/releases),
@@ -425,8 +427,8 @@ doc.Attach("finvoice.xml", File.ReadAllBytes("finvoice.xml"), "application/xml")
 File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 ```
 
-XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
-validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
+XML attachments (`application/xml` or `text/xml`) are associated as document data; `Arkki.Pdf` does not
+check what the XML says. Use fonts that cover the drawn text (one with CFF outlines is
 embedded as a subset) and RGB or grayscale images; links are allowed. Form fields are allowed when `doc.Form.FieldFont` is set.
 These modes reject imported pages, page graphics (`PdfGraphic`) made of another PDF and encryption, and an existing PDF is not converted
 to PDF/A.
@@ -446,8 +448,8 @@ doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx",
     .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
 ```
 
-Both hooks work outside PDF/A too. The library itself knows nothing about invoices:
-`samples/Arkki.Samples.FacturX` is the complete hybrid invoice, written by
+Both hooks work outside PDF/A too. For an invoice you do not need them: `Arkki.Pdf.Invoicing` writes the XML and
+uses them for you, see [E-invoices](#e-invoices-arkkipdfinvoicing). `samples/Arkki.Samples.FacturX` does the same by hand, written by
 `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --facturx`.
 
 Run `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --pdfa` for the complete sample.
@@ -591,6 +593,45 @@ or EU trusted lists); a certificate you issued yourself gives a valid but untrus
 included: RSA-PSS signatures, signature policies, judging how fresh revocation information is,
 and signing encrypted files.
 
+## E-invoices (`Arkki.Pdf.Invoicing`)
+
+One `Invoice` becomes the message the customer's system reads and the PDF a person reads:
+
+```csharp
+using Arkki.Pdf.Invoicing;
+
+var invoice = new Invoice
+{
+    Number = "2026-318", IssueDate = new(2026, 11, 27), DueDate = new(2026, 12, 27),
+    BuyerReference = "PO 4471",
+    Seller = seller, Buyer = buyer,          // InvoiceParty: name, VAT number, address
+};
+invoice.Accounts.Add(new("FI21 1234 5600 0007 85"));
+invoice.Lines.Add(new()
+{
+    Name = "Machining", Quantity = 3.5m, Unit = "HUR", UnitPrice = 86, VatRate = 25.5m,
+});
+
+foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis))
+    Console.WriteLine(issue);                // the rule, and what is wrong
+byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
+byte[] finvoice = InvoiceXml.Write(invoice, InvoiceFormat.Finvoice);
+
+PdfDocument pdf = InvoicePdf.Render(invoice, new InvoicePdfOptions { Font = regular, BoldFont = bold });
+InvoicePdf.Embed(pdf, invoice);              // Factur-X: the XML inside, and PDF/A-3
+
+InvoiceMessage message = InvoiceXml.Read(peppol);    // any of the formats, or a hybrid PDF
+```
+
+- **Formats:** Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 in UBL and in CII, and Factur-X / ZUGFeRD 2.
+- **Checks:** the sums and the mandatory fields by the rules of EN 16931, with the rules of the format. It is not the
+  receiver's validator: codes are checked by their form, and of the national rules in Peppol only Germany's are known.
+- **PDF:** Finnish, Swedish, English or German, with a SEPA payment QR code and the Finnish bank barcode, accessible
+  when you ask. `Embed` works with a layout of your own too.
+- **It sends nothing:** give the message to your operator or Peppol access point.
+
+[The wiki's page](https://github.com/geezery/arkki/wiki/E-Invoices) tells more, with the limits.
+
 ## Platforms and threads
 
 - Windows, Linux and macOS: everything is managed code on .NET's own APIs. Fonts are loaded
@@ -617,7 +658,7 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 ## Documentation
 
 - [The wiki](https://github.com/geezery/arkki/wiki): guides for layout, tables, templates, forms, reading,
-  editing, signing, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
+  editing, signing, e-invoices, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
   a glossary, and a guide for moving from PDFsharp and MigraDoc. The cookbook's recipes and many of the other
   examples are compiled and run by the test suite.
 - [The API reference](https://github.com/geezery/arkki/wiki/API-Reference): every public type and member, generated

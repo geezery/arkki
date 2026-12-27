@@ -20,7 +20,7 @@ the parts fit and why.
 ## House rules
 
 1. **No dependencies in `Arkki.Pdf`.** .NET's own libraries only. `Arkki.Pdf.Signing` may use
-   Microsoft's `System.Security.Cryptography.Pkcs` and nothing else.
+   Microsoft's `System.Security.Cryptography.Pkcs` and nothing else, and `Arkki.Pdf.Invoicing` only `Arkki.Pdf`.
 2. **Managed code only.** No native binaries, no P/Invoke, no `unsafe`, no `System.Drawing`.
 3. **The same on Windows, Linux and macOS.** No system fonts, no culture-dependent formatting, no
    file-system or network access from the library: it works on the bytes it is given.

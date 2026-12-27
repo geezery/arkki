@@ -40,6 +40,7 @@ internal static partial class Recipes
         RunReadingRecipes();
         RunSigningRecipes();
         RunRedactionRecipes();
+        RunInvoicingRecipes();
     }
 
     // The reader's, the signatures' and redaction's recipes live in Recipes.Reading.cs, Recipes.Signing.cs and Recipes.Redaction.cs.

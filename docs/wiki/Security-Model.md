@@ -37,6 +37,9 @@ path.
 - **No network.** Only two classes call out, both in `Arkki.Pdf.Signing`, both only when
   you make one and hand it your own `HttpClient`: `HttpTimestampClient` and
   `HttpRevocationClient`. Verifying with `Verify` fetches nothing.
+- **E-invoices** are read without document type definitions, so an entity cannot expand or
+  open anything, and links in them are not followed. Reading and checking an invoice does not
+  tell who sent it: compare the account number with one you know. See [[E-Invoices]].
 - **No scripts.** JavaScript, launch actions and form calculations in a file are never
   run. `GetActiveContent` reports them.
 - **No native code**, no `unsafe` code and no calls into the system's libraries by the

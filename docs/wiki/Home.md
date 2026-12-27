@@ -56,6 +56,7 @@ CFF fonts, and space around any element. See
 | [[Reading]] | Text, search, annotations, page labels, destinations, boxes, attachments, bookmarks, active content |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach, redact |
 | [[Encryption and Signing]] | AES-256, and PAdES signatures from B-B to B-LTA: visible, locking fields, verified with later changes judged |
+| [[E-Invoices]] | Finvoice, Peppol, XRechnung and Factur-X: write, read, check and print one invoice |
 | [[Cookbook Existing Files]] | Recipes for received invoices, contracts to fill and sign, files to check |
 
 ## Help and reference
@@ -73,14 +74,15 @@ CFF fonts, and space around any element. See
 The recipes in both cookbooks, and many of the examples elsewhere, are the text
 of tests that run on every change, so they work with the version they describe.
 
-## The two packages
+## The packages
 
 | Package | Contents |
 |---|---|
 | `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking |
+| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
 
-Both require .NET 10.
+All require .NET 10.
 
 ## Elsewhere
 
