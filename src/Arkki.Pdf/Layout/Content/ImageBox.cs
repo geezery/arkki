@@ -177,13 +177,13 @@ public sealed class ImageBox : Element
             _box = box; _w = w; Width = width; Height = h; _scale = scale;
         }
 
-        private double Dx => _box._align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+        private double Dx(TextDirection direction) => _box._align.Before(Width, _w, direction);
 
-        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx, y, _w, Height);
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx(walk.Direction), y, _w, Height);
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            double dx = Dx;
+            double dx = Dx(canvas.Direction);
             // A frame with a shape of its own in a column with no width left has no area to draw in.
             if (_box._aspectRatio is not null && _w <= 0) return;
             canvas.OpenFigure(nameof(ImageBox), _box._alt, _box._decorative, x + dx, y, _w, Height);

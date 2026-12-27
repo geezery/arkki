@@ -116,7 +116,7 @@ internal sealed class DocumentSaver
         static byte[]? CffSubset(Fonts.TrueTypeFont font, string text)
         {
             var trial = new PdfFont(font, AppearanceFont.ResourceName, null);
-            trial.Encode(text, new ByteBuf(text.Length * 4));
+            trial.Show(text, 1, kerning: false, ligatures: false, new ByteBuf(text.Length * 4));
             return trial.CffProgram(subset: true);
         }
     }

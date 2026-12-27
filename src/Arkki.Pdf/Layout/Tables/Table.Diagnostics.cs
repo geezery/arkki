@@ -42,11 +42,12 @@ public sealed partial class Table
             foreach (RowLayout row in _rows)
                 if (row.Cells is [.., var last]) reach = Math.Max(reach, last.X + last.Width);
             walk.Overflow(this, x, y, Width, reach);
+            bool mirrored = walk.Direction == TextDirection.RightToLeft;
             walk.Enter();
             foreach (RowLayout row in _rows)
                 foreach (PlacedCell cell in row.Cells)
                     if (cell.Fragment is { } content)
-                        walk.Visit(content, x + cell.X + _t.CellPaddingX, y + row.Y + cell.Dy, cell.Width - 2 * _t.CellPaddingX);
+                        walk.Visit(content, x + (mirrored ? Width - cell.X - cell.Width : cell.X) + _t.CellPaddingX, y + row.Y + cell.Dy, cell.Width - 2 * _t.CellPaddingX);
             walk.Leave();
         }
     }

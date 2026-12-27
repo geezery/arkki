@@ -1,0 +1,154 @@
+using System.Text;
+using Arkki.Pdf;
+using Arkki.Pdf.Fonts;
+using Arkki.Pdf.Reading;
+using static Arkki.Tests.Assert;
+
+namespace Arkki.Tests;
+
+/// <summary>Arabic and Hebrew letters: the forms they take, ligatures, marks on their letters, and fonts whose tables are damaged.</summary>
+internal static class RightToLeftShapingTests
+{
+    private static byte[] Bytes(string name) => File.ReadAllBytes(Path.Combine(TestData.Root, "samples", "fonts", name + ".ttf"));
+
+    public static void Run()
+    {
+        TrueTypeFont amiri = TrueTypeFont.Load(Bytes("Amiri-Regular")), plex = TrueTypeFont.Load(Bytes("IBMPlexSansArabic-Regular")), hebrew = TrueTypeFont.Load(Bytes("IBMPlexSansHebrew-Regular"));
+        Forms(plex);
+        Marks(amiri, plex, hebrew);
+        Reference(amiri, plex, hebrew);
+        OnThePage();
+        Damaged("Amiri-Regular", "بِسْمِ ٱللَّهِ لا كَلِمَاتٌ");
+        Damaged("IBMPlexSansArabic-Regular", "بِسْمِ ٱللَّهِ لا كَلِمَاتٌ");
+        Damaged("IBMPlexSansHebrew-Regular", "בְּרֵאשִׁית בָּרָא");
+    }
+
+    private static int[] Glyphs(TrueTypeFont face, string text) => [.. RightToLeftShaper.Shape(face, text).Select(g => g.Glyph)];
+
+    private static void Forms(TrueTypeFont plex)
+    {
+        int alone = Glyphs(plex, "ب")[0];
+        int[] three = Glyphs(plex, "ببب"), broken = Glyphs(plex, "ب\u200Cب"), reaching = Glyphs(plex, "ب\u200D");
+        Check("a letter has four forms", new[] { alone, three[0], three[1], three[2] }.Distinct().Count() == 4);
+        Check("a non-joiner keeps letters apart, and is not drawn", broken.Length == 2 && broken[0] == alone && broken[1] == alone);
+        Check("a joiner makes a letter reach out", reaching.Length == 1 && reaching[0] == three[2]);
+        Check("a letter that joins only backwards starts anew after it", Glyphs(plex, "دب") is var after && after[0] == alone);
+        Check("a vowel sign does not part letters", Glyphs(plex, "بَب").Contains(three[2]));
+        Equal("lam and alef are one glyph", 1, Glyphs(plex, "لا").Length);
+        PlacedGlyph ligature = RightToLeftShaper.Shape(plex, "لا")[0];
+        Equal("a ligature stands for both letters", (0, 2), (ligature.Start, ligature.Length));
+        Check("a bracket is drawn as its mirror image", Glyphs(plex, "(")[0] == plex.GlyphIndex(')'));
+        Check("alef and madda are the letter with madda", Glyphs(plex, "\u0627\u0653").SequenceEqual(Glyphs(plex, "\u0622")));
+        // A font without Arabic tables still shows the letters, unjoined.
+        TrueTypeFont bare = TrueTypeFont.Load(new FontBuilder(Bytes("IBMPlexSansArabic-Regular")).Without("GSUB", "GPOS", "GDEF").Build());
+        Check("without tables the letters are drawn as they are", Glyphs(bare, "ببب").All(g => g == bare.GlyphIndex('ب')));
+    }
+
+    private static void Marks(TrueTypeFont amiri, TrueTypeFont plex, TrueTypeFont hebrew)
+    {
+        foreach (var (name, face, text) in new[] { ("Amiri", amiri, "بَ"), ("Plex Arabic", plex, "بَ"), ("Plex Hebrew", hebrew, "בָ") })
+        {
+            List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(face, text);
+            PlacedGlyph mark = glyphs[0], letter = glyphs[^1];
+            Check($"{name}: a mark is drawn before its letter, takes no room and stands over it", glyphs.Count >= 2 && mark.Advance == 0 && mark.OffsetX > 0 && mark.OffsetX < letter.Advance, $"{mark} {letter}");
+            Equal($"{name}: a mark changes no width", RightToLeftShaper.Shape(face, text.AsSpan(0, 1)).Sum(g => g.Advance), glyphs.Sum(g => g.Advance));
+        }
+        // The upper of two marks is moved by the lower one, whichever was typed first.
+        string shaddaFirst = "ب\u0651\u064E", fathaFirst = "ب\u064E\u0651";
+        Check("a shadda stands nearest its letter", Glyphs(plex, shaddaFirst).SequenceEqual(Glyphs(plex, fathaFirst)));
+    }
+
+    /// <summary>
+    /// Whole phrases, as they were when the pages were compared, picture on picture, with those of a browser that shapes
+    /// with HarfBuzz: how many glyphs, how wide, and a sum over every glyph and place.
+    /// </summary>
+    private static void Reference(TrueTypeFont amiri, TrueTypeFont plex, TrueTypeFont hebrew)
+    {
+        var said = new StringBuilder();
+        foreach (var (face, text) in new[]
+        {
+            (amiri, "السلام عليكم ورحمة الله وبركاته"), (amiri, "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"), (amiri, "نَحْنُ نَقُصُّ عَلَيْكَ أَحْسَنَ ٱلْقَصَصِ"), (amiri, "پیشنهاد گفتگو چهار ژرف"),
+            (plex, "السلام عليكم ورحمة الله وبركاته"), (plex, "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"), (plex, "شُكْرًا جَزِيلًا، إِنَّ ٱلَّذِينَ آمَنُوا"), (hebrew, "בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם"),
+        })
+        {
+            List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(face, text);
+            uint sum = 2166136261;
+            foreach (PlacedGlyph g in glyphs) foreach (int v in (ReadOnlySpan<int>)[g.Glyph, g.Advance, g.OffsetX, g.OffsetY]) sum = (sum ^ (uint)v) * 16777619;
+            said.Append(CultureInvariant($"{glyphs.Count} {glyphs.Sum(g => g.Advance)} {sum:X8}\n"));
+        }
+        Equal("phrases are shaped as when they were compared with a browser's", Expected.ReplaceLineEndings("\n"), said.ToString().TrimEnd());
+    }
+
+    private static string CultureInvariant(FormattableString s) => FormattableString.Invariant(s);
+
+    private const string Expected = """
+        31 9812 4BF46813
+        38 7207 1A77FA92
+        42 10572 5F3417A2
+        22 8805 BF881197
+        30 11539 91CB6399
+        36 8830 EFDDE563
+        38 9383 E18B9DA8
+        42 12842 C2B5802D
+        """;
+
+    private static void OnThePage()
+    {
+        string[] lines = ["مرحبا بالعالم", "لَا إِلَٰهَ", "رقم 1234 (نسخة)", "שלום עולם!", "abc שלום def"];
+        foreach (string name in new[] { "Amiri-Regular", "IBMPlexSansArabic-Regular" })
+        {
+            var doc = new PdfDocument();
+            PdfFont font = doc.AddFont(Bytes(name));
+            PdfCanvas canvas = doc.AddPage(400, 300).Canvas;
+            for (int i = 0; i < 3; i++) canvas.Text(font, 18, 30, 40 + i * 40, lines[i]);
+            PdfReader reader = PdfReader.Open(doc.ToArray());
+            Equal($"{name}: the text is read back in the order it was written", string.Join('\n', lines[..3]), reader.ExtractText(0));
+            Check($"{name}: and found", reader.SearchText("بالعالم").Count == 1 && reader.SearchText("إِلَٰهَ").Count == 1 && reader.SearchText("(نسخة)").Count == 1);
+            PdfTextRun first = reader.ExtractTextRuns(0)[0];
+            Close($"{name}: the text is as wide as it was measured", font.Width(lines[0], 18), first.Width, 0.05);
+            IReadOnlyList<PdfTextMatch> word = reader.SearchText("مرحبا");
+            Check($"{name}: the first word stands at the right", word.Count == 1 && Math.Abs(word[0].Boxes[0].Right - 30 - font.Width(lines[0], 18)) < 0.5, word[0].Boxes[0].ToString());
+        }
+        var mixed = new PdfDocument();
+        PdfFont liberation = mixed.AddFont(TestData.Regular);
+        PdfCanvas page = mixed.AddPage(400, 300).Canvas;
+        page.Text(liberation, 18, 30, 40, lines[3]);
+        page.TextRotated(liberation, 18, 30, 200, 30, lines[4]);
+        PdfReader read = PdfReader.Open(mixed.ToArray());
+        Equal("Hebrew, and Latin with Hebrew along a slope", (lines[3], 1, 1), (read.GetTextLines(0).Select(l => l.Text).FirstOrDefault(t => t.Contains("עולם")), read.SearchText("שלום def").Count, read.SearchText("abc שלום").Count));
+        Check("joiners and direction marks are not missing characters", TestData.Regular.MissingCharacters("ש\u200F\u200D\u2067").Count == 0);
+
+        // The value of a form field is drawn by the same letters.
+        var form = new PdfDocument();
+        form.Form.FieldFont = TrueTypeFont.Load(Bytes("IBMPlexSansArabic-Regular"));
+        form.AddPage(300, 200).AddTextField("name", 20, 20, 200, 24, "ليلى حداد");
+        Check("a form field shows Arabic", PdfReader.Open(form.ToArray()).GetFormFields()[0].Value == "ليلى حداد");
+    }
+
+    /// <summary>Bytes changed in the tables: the text is drawn somehow, or the font is refused as damaged, but nothing else happens and it ends.</summary>
+    private static void Damaged(string name, string text)
+    {
+        byte[] file = Bytes(name);
+        var random = new Random(20261227);
+        string? wrong = null;
+        int refused = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int round = 0; round < 150 && wrong is null; round++)
+        {
+            var builder = new FontBuilder(file);
+            foreach (string tag in new[] { "GSUB", "GPOS", "GDEF" })
+            {
+                byte[] table = [.. builder.Table(tag)];
+                for (int k = random.Next(12); k > 0; k--) table[random.Next(round % 3 == 0 ? Math.Min(200, table.Length) : table.Length)] = (byte)(random.Next(4) == 0 ? 255 : random.Next(256));
+                if (round % 10 == 9) table = table[..random.Next(12, table.Length)];
+                builder.With(tag, table);
+            }
+            try { RightToLeftShaper.Shape(TrueTypeFont.Load(builder.Build()), text); }
+            catch (InvalidDataException) { refused++; }
+            catch (Exception e) { wrong = $"round {round}: {e}"; }
+        }
+        Check($"{name}: damaged tables end well", wrong is null, wrong ?? "");
+        Check($"{name}: and soon", clock.Elapsed.TotalSeconds < 30, clock.Elapsed.ToString());
+        Check($"{name}: some are refused", refused > 0);
+    }
+}

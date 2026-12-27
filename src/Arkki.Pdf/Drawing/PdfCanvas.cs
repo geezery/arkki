@@ -121,8 +121,8 @@ public sealed partial class PdfCanvas
         Mark(font, size, x, y, text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
-        font.Encode(text, _b);
-        _b.Ascii(" Tj ET\n");
+        font.Show(text, size, kerning: false, ligatures: false, _b);
+        _b.Ascii(" ET\n");
     }
 
     /// <summary>Draws text aligned so that it ends at <paramref name="xRight"/>, with its baseline at <paramref name="y"/>.</summary>
@@ -168,8 +168,8 @@ public sealed partial class PdfCanvas
         Mark(font, size, x, y, text, cos, sin);
         BeginText(font, size);
         _b.Num(cos).Sp().Num(-sin).Sp().Num(-sin).Sp().Num(-cos).Sp().Num(x).Sp().Num(y).Ascii(" Tm ");
-        font.Encode(text, _b);
-        _b.Ascii(" Tj ET\n");
+        font.Show(text, size, kerning: false, ligatures: false, _b);
+        _b.Ascii(" ET\n");
     }
 
     private void BeginText(PdfFont font, double size)

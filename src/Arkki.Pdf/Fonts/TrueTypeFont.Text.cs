@@ -6,6 +6,7 @@ public sealed partial class TrueTypeFont
     private Lazy<KerningData?> _kerning = null!;
     private Lazy<LigatureData?> _ligatures = null!;
     private Lazy<CffTable?> _cff = null!;
+    private Lazy<ShapingTables> _shaping = null!;
 
     /// <summary>Top edge of an underline in design units, measured up from the baseline (negative: below it).</summary>
     public short UnderlinePosition { get; private set; }
@@ -29,6 +30,9 @@ public sealed partial class TrueTypeFont
     /// <summary>The CFF outlines, read on first use; null for a font without them, and when they cannot be read.</summary>
     internal CffTable? Cff => _cff.Value;
 
+    /// <summary>What shaping right-to-left text needs, read on first use. Fails like <see cref="Kerning"/>.</summary>
+    internal ShapingTables Shaping => _shaping.Value;
+
     private TableReader? Reader(string tag) =>
         _tables.TryGetValue(tag, out var t) ? new TableReader(_d, t.Offset, t.Length, tag) : null;
 
@@ -36,6 +40,7 @@ public sealed partial class TrueTypeFont
     {
         _kerning = new(() => KerningData.Load(Reader("GPOS"), Reader("kern")));
         _ligatures = new(() => LigatureData.Load(Reader("GSUB")));
+        _shaping = new(() => new(new GlyphClasses(Reader("GDEF")), Reader("GSUB") is { } gsub ? new ShapingTable(gsub, 7) : null, Reader("GPOS") is { } gpos ? new ShapingTable(gpos, 9) : null));
         _cff = new(() => IsCff ? CffTable.TryRead(_d.AsMemory(_tables["CFF "].Offset, _tables["CFF "].Length)) : null);
 
         // Fonts leave these zero or absurd often enough: a twentieth of the em is the usual line, set just

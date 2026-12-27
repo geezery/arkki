@@ -35,6 +35,12 @@ public static class ElementExtensions
     /// </summary>
     public static Spaced Space(this Element e, double before, double after = 0) => new(e, before, after);
 
+    /// <summary>
+    /// Sets the element and everything in it from right to left, as Arabic and Hebrew documents are, or from left to right
+    /// inside such a one (see <see cref="Directed"/>).
+    /// </summary>
+    public static Directed Direction(this Element e, TextDirection direction) => new(e, direction);
+
     /// <summary>Keeps the element on one page: moved to the next page whole rather than split.</summary>
     public static KeepTogether KeepTogether(this Element e) => new(e);
 

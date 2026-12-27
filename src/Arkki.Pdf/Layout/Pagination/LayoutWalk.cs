@@ -17,6 +17,9 @@ internal sealed class LayoutWalk
     /// <summary>The part of the page being walked.</summary>
     public PageArea Area { get; set; }
 
+    /// <summary>The direction of what is being walked, as <see cref="PdfCanvas.Direction"/> has it when it is drawn.</summary>
+    public TextDirection Direction { get; set; }
+
     /// <summary>Goes through a fragment and what it holds; <paramref name="room"/> is the width its container gave it.</summary>
     public void Visit(Fragment fragment, double x, double y, double room)
     {

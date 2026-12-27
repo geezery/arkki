@@ -114,13 +114,14 @@ internal static partial class TemplateCodec
         }
 
         TemplateNode? header = root.Child("header"), footer = root.Child("footer");
+        TextDirection direction = root.Choice("direction", TextDirection.Auto, AllDirections);
         root.Done();
         return new FlowDocument
         {
             PageWidth = width, PageHeight = height, Margins = margins,
             Header = PageElement(header, "the header", scope, resources, data, styles),
             Footer = PageElement(footer, "the footer", scope, resources, data, styles),
-            Content = content,
+            Content = content, Direction = direction,
             HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
             PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
         };
@@ -243,6 +244,7 @@ internal static partial class TemplateCodec
         w.Json.WriteStartObject();
         w.Json.WriteNumber("version", Version);
 
+        w.Choice("direction", document.Direction, TextDirection.Auto, AllDirections);
         w.Json.WriteStartObject("page");
         w.Number("width", document.PageWidth);
         w.Number("height", document.PageHeight);

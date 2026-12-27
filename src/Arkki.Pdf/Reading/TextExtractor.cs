@@ -33,6 +33,8 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         var output = new StringBuilder();
         Interpret(page, output);
+        // Where Hebrew or Arabic is drawn, the order of drawing is not the order of reading, and places are needed to tell.
+        if (Fonts.BidiText.Needed(output.ToString())) return ReadingOrder.Text(new TextExtractor(reader).ExtractRuns(page));
         return output.ToString().TrimEnd('\n', ' ');
     }
 
@@ -170,9 +172,29 @@ internal sealed class TextExtractor(PdfReader reader)
                     }
                 }
                 break;
+            case "BDC":
+                if (_actual is not null) _actualDepth++;
+                else if (o.Count > 1 && ActualText(o[1]) is { } stands) (_actual, _actualDepth) = (stands, 1);
+                break;
+            case "BMC": if (_actual is not null) _actualDepth++; break;
+            case "EMC": if (_actual is not null && --_actualDepth == 0) _actual = null; break;
             case "Do": if (o.Count > 0 && o[0] is PdfName form) Form(form.Encoded, output); break;
         }
     }
+
+    /// <summary>
+    /// What the content of a sequence stands for, when it is Hebrew or Arabic: a letter and its marks may be drawn with parts
+    /// that say nothing by themselves. Other text is read from its glyphs, as what a page shows.
+    /// </summary>
+    private string? ActualText(PdfValue properties)
+    {
+        if (properties is PdfName name) properties = (reader.Resolve(_resources?.Get("Properties")) as PdfDict)?.Get(name.Encoded) ?? properties;
+        return (reader.Resolve(properties) as PdfDict)?.Get("ActualText") is { } value && reader.Resolve(value) is PdfString s
+            && Internal.PdfSerializer.DecodeText(s.Bytes) is var text && Fonts.BidiText.Needed(text) ? text : null;
+    }
+
+    private string? _actual;
+    private int _actualDepth;
 
     private void MoveLine(double tx, double ty)
     {
@@ -207,6 +229,7 @@ internal sealed class TextExtractor(PdfReader reader)
             int code = 0;
             for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
             string text = font.ToText(code);
+            if (_actual is not null) (text, _actual) = (_actual, ""); // the first glyph says it all
             if (text == TextFonts.FontInfo.Unknown) Unknown[font.Name] = Unknown.GetValueOrDefault(font.Name) + 1;
             if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
                 throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage

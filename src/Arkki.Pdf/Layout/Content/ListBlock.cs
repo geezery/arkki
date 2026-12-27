@@ -152,11 +152,13 @@ public sealed class ListBlock : Element
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
+            bool mirrored = canvas.Direction == TextDirection.RightToLeft;
+            double bodyX = mirrored ? x : x + _indent;
             StructureElement? list = canvas.TakesTags ? canvas.OpenElement : null;
             if (IsNested && list?.LastBody is { } above)
             {
                 canvas.Enter(above);
-                _body.Draw(canvas, x + _indent, y);
+                _body.Draw(canvas, bodyX, y);
                 canvas.EndTag();
                 return;
             }
@@ -169,18 +171,19 @@ public sealed class ListBlock : Element
                 // Right-aligned in the indent, a third of a line short of the text.
                 double gap = _style.Size / 3;
                 // Through the family's fallbacks: a bullet or a dash is just what a text font may lack.
-                double markerX = x + Math.Max(0, _indent - gap - TextRuns.Width(_style, _marker));
-                TextRuns.Draw(canvas, _style, markerX, y + baseline, _marker);
+                double width = TextRuns.Width(_style, _marker), markerX = Math.Max(0, _indent - gap - width);
+                if (mirrored) TextRuns.DrawRightToLeft(canvas, _style, x + Width - markerX - width, y + baseline, _marker);
+                else TextRuns.Draw(canvas, _style, x + markerX, y + baseline, _marker);
             }
             canvas.Leave(label);
             StructureElement? body = canvas.Enter("LBody", Identity is null ? null : (Identity, "body"), groups: true);
             if (list is not null) list.LastBody = body;
-            _body.Draw(canvas, x + _indent, y);
+            _body.Draw(canvas, bodyX, y);
             canvas.Leave(body);
             canvas.Leave(item);
         }
 
         // The item is no element of its own to a reader of the report: what it holds is.
-        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Visit(_body, x + _indent, y, Width - _indent);
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Visit(_body, walk.Direction == TextDirection.RightToLeft ? x : x + _indent, y, Width - _indent);
     }
 }

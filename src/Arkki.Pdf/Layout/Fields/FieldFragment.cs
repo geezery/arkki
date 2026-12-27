@@ -16,10 +16,12 @@ internal sealed class FieldFragment : Fragment
 
     public override void Draw(PdfCanvas canvas, double x, double y)
     {
+        bool mirrored = canvas.Direction == TextDirection.RightToLeft;
+        double labelX = LabelX(mirrored);
         // One paragraph to a reader: in the order seen, so a tick comes before its text and a label before its box.
         StructureElement? paragraph = canvas.Enter("P");
-        if (!_field.HasLabelBeside) _label?.Draw(canvas, x + _text.X, y + _text.Y);
-        double left = x + _box.X, top = y + _box.Y;
+        if (!_field.HasLabelBeside) _label?.Draw(canvas, x + labelX, y + _text.Y);
+        double left = x + (mirrored ? Width - _box.X - _box.Width : _box.X), top = y + _box.Y;
         if (_field.Background is { } color)
         {
             canvas.BeginArtifact();
@@ -29,9 +31,12 @@ internal sealed class FieldFragment : Fragment
         }
         PdfFormField made = _field.Make(canvas.Page, left, top, _box.Width);
         if ((_field.Description ?? _field.DefaultDescription) is { } description) made.Description = description;
-        if (_field.HasLabelBeside) _label?.Draw(canvas, x + _text.X, y + _text.Y);
+        if (_field.HasLabelBeside) _label?.Draw(canvas, x + labelX, y + _text.Y);
         canvas.Leave(paragraph);
     }
+
+    // From right to left, the label and the box change sides.
+    private double LabelX(bool mirrored) => mirrored && _label is not null ? Width - _text.X - _label.Width : _text.X;
 
     internal override void Walk(LayoutWalk walk, double x, double y)
     {
@@ -39,7 +44,7 @@ internal sealed class FieldFragment : Fragment
         walk.Overflow(this, x, y, Width, _box.X + _box.Width);
         if (_label is null) return;
         walk.Enter();
-        walk.Visit(_label, x + _text.X, y + _text.Y, _label.Width);
+        walk.Visit(_label, x + LabelX(walk.Direction == TextDirection.RightToLeft), y + _text.Y, _label.Width);
         walk.Leave();
     }
 }

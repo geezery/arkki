@@ -36,9 +36,13 @@ public sealed partial class PdfFont
     /// <summary>Height of capital letters at size 1.</summary>
     public double CapHeight => Face.CapHeight * _scale;
 
-    /// <summary>Width of <paramref name="text"/> in points at the given font size.</summary>
+    /// <summary>
+    /// Width of <paramref name="text"/> in points at the given font size, as <see cref="PdfCanvas.Text(PdfFont, double, double, double, ReadOnlySpan{char})"/>
+    /// draws it: Hebrew and Arabic with their letters shaped.
+    /// </summary>
     public double Width(ReadOnlySpan<char> text, double size)
     {
+        if (BidiText.Needed(text)) return WidthOfMixed(text, size, kerning: false, ligatures: false);
         long units = 0;
         foreach (Rune r in text.EnumerateRunes()) units += Face.Advance(Face.GlyphIndex(r.Value));
         return units * _scale * size;

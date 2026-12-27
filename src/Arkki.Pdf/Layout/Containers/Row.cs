@@ -113,7 +113,7 @@ public sealed class Row : Element
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            foreach (var (fragment, dx, _) in _items) fragment.Draw(canvas, x + dx, y + _align.Offset(Height - fragment.Height));
+            foreach (var (fragment, dx, width) in _items) fragment.Draw(canvas, x + (canvas.Direction == TextDirection.RightToLeft ? Width - dx - width : dx), y + _align.Offset(Height - fragment.Height));
         }
 
         internal override void Walk(LayoutWalk walk, double x, double y)
@@ -122,7 +122,7 @@ public sealed class Row : Element
             // Fixed and smallest widths that add up to more than the row's reach past its right edge.
             if (_items.Count > 0) walk.Overflow(this, x, y, Width, _items[^1].X + _items[^1].Width);
             walk.Enter();
-            foreach (var (fragment, dx, width) in _items) walk.Visit(fragment, x + dx, y + _align.Offset(Height - fragment.Height), width);
+            foreach (var (fragment, dx, width) in _items) walk.Visit(fragment, x + (walk.Direction == TextDirection.RightToLeft ? Width - dx - width : dx), y + _align.Offset(Height - fragment.Height), width);
             walk.Leave();
         }
     }

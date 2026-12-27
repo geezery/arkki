@@ -13,8 +13,8 @@ public sealed record FontFamily(PdfFont Regular, PdfFont Bold, PdfFont? Italic =
     /// <summary>
     /// Families to try, in order, for a character this family's face has no glyph for: a Cyrillic name in a Latin
     /// font, a check mark, an arrow. The fallback face has the same weight and slant. Only these families are
-    /// tried, not their own fallbacks. The choice is made character by character and nothing is reshaped, so this
-    /// does not make right-to-left or complex scripts work.
+    /// tried, not their own fallbacks. The choice is made character by character; a Hebrew or
+    /// Arabic vowel sign stays with its letter, and Arabic letters join within one face.
     /// </summary>
     public IReadOnlyList<FontFamily> Fallbacks
     {
@@ -42,9 +42,10 @@ public sealed record FontFamily(PdfFont Regular, PdfFont Bold, PdfFont? Italic =
         var missing = new List<System.Text.Rune>();
         var seen = new HashSet<int>();
         PdfFont own = Select(bold, italic);
+        bool steered = Fonts.BidiText.Needed(text);
         foreach (System.Text.Rune r in text.EnumerateRunes())
         {
-            if (System.Text.Rune.IsControl(r) || own.Face.HasGlyph(r.Value) || !seen.Add(r.Value)) continue;
+            if (System.Text.Rune.IsControl(r) || (steered && Fonts.RightToLeftShaper.IsUnseen(r.Value)) || own.Face.HasGlyph(r.Value) || !seen.Add(r.Value)) continue;
             PdfFont face = Select(bold, italic, r.Value);
             if (face.Face.HasGlyph(r.Value)) fromFallbacks.Add((r, face));
             else missing.Add(r);

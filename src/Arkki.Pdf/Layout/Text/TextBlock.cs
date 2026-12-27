@@ -6,7 +6,7 @@ namespace Arkki.Pdf.Layout;
 /// </summary>
 public sealed class TextBlock : Element
 {
-    private List<WrappedLine>? _lines;
+    private WrappedLines? _lines;
     private double _wrappedWidth = -1;
     private int _start;
     private readonly double _spaceBefore, _spaceAfter;
@@ -14,6 +14,7 @@ public sealed class TextBlock : Element
     private readonly int _minLines = 1;
     private readonly int? _heading;
     private readonly string? _language;
+    private readonly TextDirection _direction;
     // What the parts of a paragraph split over pages have in common, for the document's structure; null for one that is whole.
     private object? _identity;
 
@@ -34,7 +35,7 @@ public sealed class TextBlock : Element
         Spans = source.Spans; Align = align;
         Hyphenator = source.Hyphenator; KeepSpaces = source.KeepSpaces;
         (_spaceBefore, _spaceAfter, _tabStops, _minLines) = (before, after, source._tabStops, source._minLines);
-        (_heading, _language) = (source._heading, source._language);
+        (_heading, _language, _direction) = (source._heading, source._language, source._direction);
     }
 
     /// <summary>The runs of text and their styles.</summary>
@@ -117,6 +118,19 @@ public sealed class TextBlock : Element
     /// paragraph by it. Used in a tagged document (<see cref="PdfDocument.Tagged"/>).
     /// </summary>
     public string? Language { get => _language; init => _language = LanguageTag.Checked(value, nameof(Language)); }
+
+    /// <summary>
+    /// Which way the paragraph runs. <see cref="TextDirection.Auto"/>, the default, is the direction of the document or the
+    /// element it stands in, and where none is given, that of the paragraph's first letter. It decides the order of words
+    /// where Hebrew or Arabic stands beside Latin letters and numbers, and where the punctuation at the end goes. It does
+    /// not move the paragraph to the other side: that is done by <see cref="Align"/>, or by the direction of what the
+    /// paragraph stands in (<see cref="FlowDocument.Direction"/>, <see cref="Directed"/>).
+    /// </summary>
+    public TextDirection Direction
+    {
+        get => _direction;
+        init => _direction = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(Direction), value, "Not a text direction.");
+    }
 
     private double _natural = -1;
 

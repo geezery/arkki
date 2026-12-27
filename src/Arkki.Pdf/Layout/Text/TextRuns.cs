@@ -1,4 +1,5 @@
 using System.Text;
+using Arkki.Pdf.Fonts;
 
 namespace Arkki.Pdf.Layout;
 
@@ -15,9 +16,12 @@ internal static class TextRuns
         if (family.Fallbacks.Count == 0) { runs.Add((text, style.Font)); return; }
         PdfFont? current = null;
         int start = 0, at = 0;
+        // A vowel sign goes with its letter, and what only steers the text with what is around it, whichever font has it:
+        // in a font of its own it would lose its place.
+        bool marks = BidiText.Needed(text);
         foreach (Rune r in text.EnumerateRunes())
         {
-            PdfFont font = family.Select(style.Bold, style.Italic, r.Value);
+            PdfFont font = marks && current is not null && GoesWithText(r, current) ? current : family.Select(style.Bold, style.Italic, r.Value);
             if (!ReferenceEquals(font, current))
             {
                 if (at > start) runs.Add((text[start..at], current!));
@@ -29,6 +33,9 @@ internal static class TextRuns
         if (at > start) runs.Add((text[start..at], current!));
     }
 
+    private static bool GoesWithText(Rune r, PdfFont font) => RightToLeftShaper.IsUnseen(r.Value)
+        || (r.Value >= 0x590 && Rune.GetUnicodeCategory(r) == System.Globalization.UnicodeCategory.NonSpacingMark && font.Face.HasGlyph(r.Value));
+
     /// <summary>The font for one character of the style.</summary>
     public static PdfFont FontFor(TextStyle style, int codePoint) => style.Family.Select(style.Bold, style.Italic, codePoint);
 
@@ -36,11 +43,15 @@ internal static class TextRuns
     public static double Width(PdfFont font, TextStyle style, ReadOnlySpan<char> text) =>
         style.Shaped ? font.Width(text, style.InkSize, style.Kerning, style.Ligatures) : font.Width(text, style.InkSize);
 
+    /// <summary>As above, for a stretch whose direction is known.</summary>
+    public static double Width(PdfFont font, TextStyle style, ReadOnlySpan<char> text, bool rightToLeft) =>
+        font.Width(text, style.InkSize, style.Kerning, style.Ligatures, rightToLeft);
+
     /// <summary>Draws text with <paramref name="font"/> in the style, its baseline starting at (x, y), raised or lowered as the style says.</summary>
-    public static void Draw(PdfCanvas canvas, PdfFont font, TextStyle style, double x, double y, ReadOnlySpan<char> text)
+    public static void Draw(PdfCanvas canvas, PdfFont font, TextStyle style, double x, double y, ReadOnlySpan<char> text, bool? rightToLeft = null)
     {
         if (style.Position != TextPosition.Normal) y -= style.Rise;
-        if (style.Shaped) canvas.ShapedText(font, style.InkSize, x, y, text, style.Kerning, style.Ligatures);
+        if (style.Shaped || rightToLeft is not null) canvas.ShapedText(font, style.InkSize, x, y, text, style.Kerning, style.Ligatures, rightToLeft);
         else canvas.Text(font, style.InkSize, x, y, text);
     }
 
@@ -66,6 +77,31 @@ internal static class TextRuns
         {
             Draw(canvas, font, style, x, y, part);
             x += Width(font, style, part);
+        }
+    }
+
+    /// <summary>Draws a short text, such as a list's marker, as a line of its own that runs from right to left.</summary>
+    public static void DrawRightToLeft(PdfCanvas canvas, TextStyle style, double x, double y, string text)
+    {
+        canvas.SetFillColor(style.InkColor);
+        byte[] levels = BidiText.Levels(text, 1);
+        var runs = new List<(string Text, PdfFont Font)>();
+        Split(style, text, runs);
+        var parts = new List<(string Text, PdfFont Font, byte Level)>();
+        int at = 0;
+        foreach (var (part, font) in runs)
+            for (int end = at + part.Length; at < end;)
+            {
+                int from = at++;
+                while (at < end && levels[at] == levels[from]) at++;
+                parts.Add((text[from..at], font, levels[from]));
+            }
+        foreach (int i in BidiText.VisualOrder([.. parts.Select(p => p.Level)]))
+        {
+            var (part, font, level) = parts[i];
+            bool right = (level & 1) == 1;
+            Draw(canvas, font, style, x, y, part, right);
+            x += Width(font, style, part, right);
         }
     }
 }

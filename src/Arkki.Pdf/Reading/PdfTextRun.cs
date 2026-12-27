@@ -12,8 +12,12 @@ public sealed class PdfTextRun
     private readonly double[] _points;
     private readonly double _ascentX, _ascentY, _descentX, _descentY;
 
-    internal PdfTextRun(string text, double[] points, double ascentX, double ascentY, double descentX, double descentY, double fontSize)
+    // The direction it stands in, when its letters are not in the order of their places: text that runs from right to left.
+    private readonly (double X, double Y)? _along;
+
+    internal PdfTextRun(string text, double[] points, double ascentX, double ascentY, double descentX, double descentY, double fontSize, (double X, double Y)? along = null)
     {
+        _along = along;
         Text = text; _points = points; FontSize = fontSize;
         (_ascentX, _ascentY, _descentX, _descentY) = (ascentX, ascentY, descentX, descentY);
         double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
@@ -44,7 +48,23 @@ public sealed class PdfTextRun
 
     /// <summary>A part of the run, with the box of just those characters.</summary>
     internal PdfTextRun Slice(int start, int length) =>
-        new(Text.Substring(start, length), _points[(start * 4)..((start + length) * 4)], _ascentX, _ascentY, _descentX, _descentY, FontSize);
+        new(Text.Substring(start, length), _points[(start * 4)..((start + length) * 4)], _ascentX, _ascentY, _descentX, _descentY, FontSize, _along);
+
+    /// <summary>
+    /// Text that was seen from left to right, as it is read from right to left. <paramref name="starts"/> says where each of
+    /// its glyphs starts, and then where the last one ends; the letters of one glyph are in order already.
+    /// </summary>
+    internal PdfTextRun Reversed(int[] starts)
+    {
+        var text = new System.Text.StringBuilder();
+        var points = new List<double>();
+        for (int g = starts.Length - 2; g >= 0; g--)
+        {
+            text.Append(ReadingOrder.Unmirrored(Text[starts[g]..starts[g + 1]]));
+            for (int c = starts[g + 1] - 1; c >= starts[g]; c--) points.AddRange(_points.AsSpan(c * 4, 4));
+        }
+        return new(text.ToString(), [.. points], _ascentX, _ascentY, _descentX, _descentY, FontSize, Direction);
+    }
 
     internal PdfBox Box => new(X, Y, Width, Height);
 
@@ -56,6 +76,7 @@ public sealed class PdfTextRun
     {
         get
         {
+            if (_along is { } known) return known;
             double dx = _points[^2] - _points[0], dy = _points[^1] - _points[1], length = Math.Sqrt(dx * dx + dy * dy);
             if (length > 1e-6) return (dx / length, dy / length);
             double up = Math.Sqrt(_ascentX * _ascentX + _ascentY * _ascentY);
@@ -64,7 +85,21 @@ public sealed class PdfTextRun
     }
 
     /// <summary>Where the baseline starts and ends.</summary>
-    internal (double X0, double Y0, double X1, double Y1) Baseline => (_points[0], _points[1], _points[^2], _points[^1]);
+    internal (double X0, double Y0, double X1, double Y1) Baseline
+    {
+        get
+        {
+            if (_along is not { } along) return (_points[0], _points[1], _points[^2], _points[^1]);
+            int first = 0, last = 0;
+            double Place(int i) => _points[i] * along.X + _points[i + 1] * along.Y;
+            for (int i = 2; i < _points.Length; i += 2)
+            {
+                if (Place(i) < Place(first)) first = i;
+                if (Place(i) > Place(last)) last = i;
+            }
+            return (_points[first], _points[first + 1], _points[last], _points[last + 1]);
+        }
+    }
 
     /// <summary>
     /// The four corners of one character's box as the text stands, which in slanted text is a smaller place than the

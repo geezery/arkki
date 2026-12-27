@@ -44,7 +44,7 @@ public sealed partial class Table : Element
         Columns = columns;
         _rows = [];
         _covered = new int[columns.Count];
-        _tails = new double[columns.Count];
+        _tails = new double[columns.Count * 2]; // the widest fraction of each column, then the widest rest
     }
 
     /// <summary>The rest of <paramref name="source"/> from row <paramref name="start"/> on, for the next page.</summary>

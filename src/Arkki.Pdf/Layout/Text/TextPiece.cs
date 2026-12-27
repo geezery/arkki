@@ -21,6 +21,9 @@ internal sealed record TextPiece(string Text, TextStyle Style, PdfFont Font, Tex
     /// <summary>Width of <paramref name="text"/> set as this piece is.</summary>
     public double Measure(ReadOnlySpan<char> text) => TextRuns.Width(Font, Style, text);
 
+    /// <summary>True when the width of a letter depends on its neighbours: with kerning or ligatures, and in Arabic always.</summary>
+    public bool IsShaped => Style.Shaped || Fonts.BidiText.Needed(Text);
+
     /// <summary>True when text set this way can be drawn as part of this piece.</summary>
     public bool Continues(TextStyle style, PdfFont font, TextLink? link) =>
         !IsTab && Style == style && ReferenceEquals(Font, font) && Equals(Link, link);

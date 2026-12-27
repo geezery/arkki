@@ -42,6 +42,20 @@ public sealed partial class FlowDocument
     private readonly double? _footerGap;
 
     /// <summary>
+    /// The direction of the document. With <see cref="TextDirection.RightToLeft"/> the header, the content and the footer are
+    /// set as Arabic and Hebrew documents are, from right to left with every table, row and list turned to match (see
+    /// <see cref="Directed"/>). The margins, and what the callbacks draw, stay where they are. The default,
+    /// <see cref="TextDirection.Auto"/>, sets everything from left to right but lets each paragraph run the way of its
+    /// first letter.
+    /// </summary>
+    public TextDirection Direction
+    {
+        get => _direction;
+        init => _direction = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(Direction), value, "Not a text direction.");
+    }
+    private readonly TextDirection _direction;
+
+    /// <summary>
     /// Extra space kept free at the bottom of the last page (below the footer), for a form such
     /// as a payment slip that <see cref="LastPageOverlay"/> draws at a fixed position.
     /// </summary>
@@ -112,6 +126,7 @@ public sealed partial class FlowDocument
             // What repeats on every page is no part of the text, so a tagged document marks it as decoration.
             canvas.BeginArtifact();
             Run(PageBackground, canvas, context);
+            canvas.Direction = Direction;
             LayRunning(Header, context, contentWidth)?.Draw(canvas, Margins.Left, Margins.Top);
             canvas.EndArtifact();
 
@@ -122,6 +137,7 @@ public sealed partial class FlowDocument
                 footer.Draw(canvas, Margins.Left, FooterBottom(last) - footer.Height);
 
             canvas.EndArtifact();
+            canvas.Direction = TextDirection.Auto;
             if (last) Run(LastPageOverlay, canvas, context);
             canvas.BeginArtifact();
             Run(PageOverlay, canvas, context);

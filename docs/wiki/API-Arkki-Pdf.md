@@ -1625,7 +1625,7 @@ The parsed font file this font embeds.
 double Width(ReadOnlySpan<char> text, double size)
 ```
 
-Width of `text` in points at the given font size.
+Width of `text` in points at the given font size, as [`PdfCanvas.Text(PdfFont, double, double, double, ReadOnlySpan<char>)`](#text) draws it: Hebrew and Arabic with their letters shaped.
 
 ## PdfFontUsage class
 

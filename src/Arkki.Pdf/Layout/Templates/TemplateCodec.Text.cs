@@ -50,6 +50,7 @@ internal static partial class TemplateCodec
             MinLinesAtBreak = n.Int("minLinesAtBreak", 1, 1, 1000),
             HeadingLevel = n.Int("heading", 1, 6),
             Language = Language(n, s),
+            Direction = n.Choice("direction", TextDirection.Auto, AllDirections),
         };
     }
 
@@ -80,6 +81,7 @@ internal static partial class TemplateCodec
         w.Number("spaceBefore", e.SpaceBefore, 0);
         w.Number("spaceAfter", e.SpaceAfter, 0);
         w.Bool("keepSpaces", e.KeepSpaces, false);
+        w.Choice("direction", e.Direction, TextDirection.Auto, AllDirections);
         if (e.TabStops.Count > 0)
         {
             w.Json.WriteStartArray("tabStops");

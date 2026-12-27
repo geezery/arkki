@@ -30,11 +30,22 @@ internal sealed class DecimalCell : Element
         string text = block.Text;
         int at = text.LastIndexOf(separator);
         double tail = at < 0 ? 0 : TextRuns.Width(block.Style, text[at..]);
-        if (register) tails[column] = Math.Max(tails[column], tail);
+        if (register)
+        {
+            tails[column] = Math.Max(tails[column], tail);
+            int whole = tails.Length / 2 + column;
+            tails[whole] = Math.Max(tails[whole], TextRuns.Width(block.Style, at < 0 ? text : text[..at]));
+        }
         return new DecimalCell(block, block.WithAlign(HAlign.Right), tails, column, tail);
     }
 
     private double Inset => Math.Max(0, _tails[_column] - _tail);
+
+    /// <summary>
+    /// How much wider than the column's numbers together the cell is, when the text has <paramref name="width"/>: how far they
+    /// move to stand at the other side of the column.
+    /// </summary>
+    internal double Slack(double width) => Math.Max(0, width + Inset - _tails[_column] - _tails[_tails.Length / 2 + _column]);
 
     internal override double NaturalWidth => _right.NaturalWidth + Inset;
 
