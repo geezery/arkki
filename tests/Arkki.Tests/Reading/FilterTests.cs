@@ -40,6 +40,7 @@ internal static class FilterTests
         LzwCodes();
         Faxes();
         FaxRowsAtWholeBytes();
+        FaxDamage();
         Jpegs();
         Predictors();
         Limits();
@@ -120,6 +121,22 @@ internal static class FilterTests
             byte[] marked = Decode($"/Filter /CCITTFaxDecode /DecodeParms << /K {k} /Columns 16 /Rows 3 /EncodedByteAlign true >>", [0x00, 0x1A, 0x80, 0x00, 0x1A, 0x80, 0x00, 0x1A, 0x80]);
             Check($"fax: rows at whole bytes that begin with the word for the end of a line (K {k})", marked.Length == 6 && marked.All(b => b == 0xFF), $"{marked.Length} bytes");
         }
+    }
+
+    private static void FaxDamage()
+    {
+        // Three rows, each after a word for the end of a line; the second has a run longer than the row. The word before
+        // the third tells where to go on, as a fax machine does: only the damaged row is lost.
+        foreach (string align in (string[])["", " /EncodedByteAlign true"])
+        {
+            byte[] rows = Decode($"/Filter /CCITTFaxDecode /DecodeParms << /K 0 /Columns 16 /Rows 3 /BlackIs1 true{align} >>", [0x00, 0x19, 0x8A, 0x00, 0x11, 0xB0, 0x00, 0x19, 0x8A]);
+            Equal($"fax: the rows after a damaged one are read{align}", "00FF-0000-00FF", string.Join('-', rows.Chunk(2).Select(Convert.ToHexString)));
+        }
+        // Group 4 has no such words, and what follows a damaged row cannot be told from it.
+        byte[] good = Convert.FromBase64String(Group4);
+        int at = good.Length * 2 / 3;
+        byte[] broken = [.. good.AsSpan(0, at), 0x00, 0x00, 0x00, .. good.AsSpan(at + 3)];
+        Check("fax: Group 4 ends at the damage", Decode($"/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {Width} >>", broken).Length < Decode($"/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {Width} >>", good).Length);
     }
 
     private static void Jpegs()

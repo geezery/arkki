@@ -123,6 +123,7 @@ internal static class FontTextTests
 
     private static void CompositeFonts()
     {
+        CidsThatAreNotGlyphNumbers();
         Equal("a predefined Unicode CMap", "Aあ😀", Text("/Subtype /Type0 /Encoding /UniJIS-UTF16-H", "00413042D83DDE00"));
         Equal("a UTF-32 CMap", "A😀", Text("/Subtype /Type0 /Encoding /UniJIS-UTF32-H", "000000410001F600"));
 
@@ -140,6 +141,19 @@ internal static class FontTextTests
         TrueTypeFont source = TrueTypeFont.Load(otf);
         Equal("glyph names of a bare CFF font", "Äß", Text("/Subtype /Type0 /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType0 /FontDescriptor << /FontFile3 5 0 R >> >>]",
             Hex(source.GlyphIndex('Ä'), source.GlyphIndex('ß')), Program(Cff(otf), "/Subtype /CIDFontType0C")));
+    }
+
+    /// <summary>A whole OpenType font whose CIDs are not its glyph numbers: the font's own table leads from one to the other.</summary>
+    private static void CidsThatAreNotGlyphNumbers()
+    {
+        byte[] otf = CffSubsetTests.CidKeyedFile;
+        TrueTypeFont face = TrueTypeFont.Load(otf);
+        var cids = face.Cff!.GlyphsOfCids!.ToDictionary(p => p.Value, p => p.Key);
+        const string text = "日本語 請求書";
+        string codes = Hex(text.Select(c => cids[face.GlyphIndex(c)]).ToArray());
+        Check("the test's CIDs are not glyph numbers", text.Any(c => cids[face.GlyphIndex(c)] != face.GlyphIndex(c)));
+        Equal("CIDs of an OpenType font that numbers its glyphs otherwise", text, Text("/Subtype /Type0 /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType0 /FontDescriptor << /FontFile3 5 0 R >> >>]",
+            codes, Program(otf, "/Subtype /OpenType")));
     }
 
     /// <summary>The 'CFF ' table of an OpenType font, which is what a PDF embeds by itself.</summary>

@@ -96,7 +96,8 @@ internal sealed class CodeText
             if (_unicode) return code is >= 0 and <= 0xFFFF ? ((char)code).ToString() : code is > 0xFFFF and <= 0x10FFFF ? char.ConvertFromUtf32(code) : null;
             if (!_identity) return null;
             if (code == 0) return ""; // .notdef
-            int glyph = _glyphs is null ? code : 2 * code + 1 < _glyphs.Length ? _glyphs[2 * code] << 8 | _glyphs[2 * code + 1] : 0;
+            if (_glyphs is null) return Program?.TextOfCid(code);
+            int glyph = 2 * code + 1 < _glyphs.Length ? _glyphs[2 * code] << 8 | _glyphs[2 * code + 1] : 0;
             return glyph == 0 ? null : Program?.TextOfGlyph(glyph);
         }
         if (_differences.TryGetValue(code, out string? named)) return named;

@@ -13,6 +13,7 @@ internal sealed partial class FontProgram
     private string?[]? _codes;
     private bool[]? _named; // the codes that the program gives a glyph by a name, whatever the name tells
     private Func<int, string?> _glyph = _ => null;
+    private IReadOnlyDictionary<int, int>? _cids;
 
     /// <summary>The text of a one-byte code by the font's own encoding; null when it does not say.</summary>
     public string? TextOfCode(int code) => _codes is not null && (uint)code < 256 ? _codes[code] : null;
@@ -25,6 +26,9 @@ internal sealed partial class FontProgram
 
     /// <summary>The text of a glyph by its number; null when the program does not say.</summary>
     public string? TextOfGlyph(int glyph) => _glyph(glyph);
+
+    /// <summary>What the glyph of a CID stands for: the CID is the glyph's number unless the font says otherwise.</summary>
+    public string? TextOfCid(int cid) => _cids is null ? _glyph(cid) : _cids.TryGetValue(cid, out int glyph) ? _glyph(glyph) : null;
 
     /// <summary>Reads the program of a font's descriptor; null when the font is not embedded or cannot be read.</summary>
     /// <param name="reader">The file.</param>
@@ -50,7 +54,9 @@ internal sealed partial class FontProgram
     {
         var codes = new string?[256];
         for (int c = 0; c < 256; c++) codes[c] = font.GlyphOfCode(c) is > 0 and int glyph ? font.TextOfGlyph(glyph) : null;
-        return new() { _codes = codes, _glyph = font.TextOfGlyph };
+        // With CFF outlines the font can number its glyphs otherwise than the file's CIDs do, and says how.
+        var cids = font.Bytes("CFF ") is { Length: > 0 } cff ? CffTable.TryRead(cff)?.GlyphsOfCids : null;
+        return new() { _codes = codes, _glyph = font.TextOfGlyph, _cids = cids };
     }
 
     private static FontProgram? OfCff(byte[] data, bool dingbats)

@@ -11,7 +11,7 @@ internal sealed class CffOutlines : GlyphProgram
     private readonly CffNames? _names;
     private readonly EmbeddedTrueType? _around;
     private readonly Affine[] _matrices;
-    private readonly Dictionary<int, int>? _cids;
+    private readonly IReadOnlyDictionary<int, int>? _cids;
     private readonly NamedGlyphs _named;
 
     private CffOutlines(CffTable font, ReadOnlyMemory<byte> table, EmbeddedTrueType? around)
@@ -23,7 +23,7 @@ internal sealed class CffOutlines : GlyphProgram
         if (top is { } own) Scale = own;
         // In a CID-keyed font each part can have a matrix, on top of the font's when both are given.
         _matrices = [.. font.Fonts.Select(f => f.Dict is not null && MatrixOf(f.Dict) is { } part ? top is { } whole ? part.Then(whole) : part : Scale)];
-        if (font.IsCidKeyed && !font.HasIdentityCharset) _cids = ReadCids(table.Span, font.Top.Integers(CffDict.Charset) is [int at] ? at : 0, font.CharStrings.Count);
+        _cids = font.GlyphsOfCids;
     }
 
     public static CffOutlines? TryRead(ReadOnlyMemory<byte> table, EmbeddedTrueType? around) =>
@@ -75,20 +75,6 @@ internal sealed class CffOutlines : GlyphProgram
             else return [];
         }
         return [.. numbers];
-    }
-
-    private static Dictionary<int, int> ReadCids(ReadOnlySpan<byte> t, int at, int glyphs)
-    {
-        var cids = new Dictionary<int, int>();
-        int format = t[at++];
-        for (int glyph = 1; glyph < glyphs;)
-        {
-            int first = CffTable.Number(t, at, 2), more = 0;
-            at += 2;
-            if (format > 0) { more = CffTable.Number(t, at, format); at += format; }
-            for (int k = 0; k <= more && glyph < glyphs; k++) cids.TryAdd(first + k, glyph++);
-        }
-        return cids;
     }
 
     protected override Outline? Read(int glyph)

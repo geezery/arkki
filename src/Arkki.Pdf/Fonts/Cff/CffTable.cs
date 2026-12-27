@@ -18,6 +18,9 @@ internal sealed class CffTable
     /// <summary>True when a CID is the glyph's number, which is what the text Arkki writes takes for granted.</summary>
     public bool HasIdentityCharset { get; }
 
+    /// <summary>The glyph of each CID, in a font whose CIDs are not its glyph numbers; null in every other.</summary>
+    public IReadOnlyDictionary<int, int>? GlyphsOfCids { get; }
+
     public CffDict Top { get; }
     public CffIndex CharStrings { get; }
     public CffIndex GlobalSubrs { get; }
@@ -57,6 +60,7 @@ internal sealed class CffTable
             _fdSelect = ReadFdSelect(t, Offset(Top, CffDict.FdSelect), CharStrings.Count);
             if (_fdSelect.Any(f => f >= fonts.Length)) throw Damaged();
             HasIdentityCharset = IsIdentity(t, Top.Integers(CffDict.Charset) is [int at] ? at : 0, CharStrings.Count);
+            if (!HasIdentityCharset) GlyphsOfCids = ReadCids(t, Top.Integers(CffDict.Charset) is [int from] ? from : 0, CharStrings.Count);
         }
         else
         {
@@ -117,6 +121,20 @@ internal sealed class CffTable
     }
 
     /// <summary>A big-endian unsigned number of 1 to 4 bytes.</summary>
+    private static Dictionary<int, int> ReadCids(ReadOnlySpan<byte> t, int at, int glyphs)
+    {
+        var cids = new Dictionary<int, int>();
+        int format = t[at++];
+        for (int glyph = 1; glyph < glyphs;)
+        {
+            int first = Number(t, at, 2), more = 0;
+            at += 2;
+            if (format > 0) { more = Number(t, at, format); at += format; }
+            for (int k = 0; k <= more && glyph < glyphs; k++) cids.TryAdd(first + k, glyph++);
+        }
+        return cids;
+    }
+
     public static int Number(ReadOnlySpan<byte> data, int at, int size)
     {
         long value = 0;

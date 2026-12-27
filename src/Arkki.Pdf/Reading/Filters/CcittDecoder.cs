@@ -13,6 +13,7 @@ internal sealed class CcittDecoder
     // Where the colour changes in the row above and in this one, from white at the left edge, ended by the row's width.
     private int[] _above, _row;
     private int _count;
+    private bool _damaged; // the last row was not read to its end
 
     private readonly bool _marked; // a word for the end of a line stands before each row
 
@@ -47,8 +48,10 @@ internal sealed class CcittDecoder
         var line = new byte[stride];
         for (int row = 0; rows <= 0 || row < rows; row++)
         {
-            // Damage ends the image: the rows before it are right, and whoever needs all of them counts.
-            if (!decoder.Next(k, byteAlign)) break;
+            // Damage ends the image: the rows before it are right, and whoever needs all of them counts. Where a word for
+            // the end of a line stands before each row, the next word tells where to go on, as a fax machine does: the
+            // damaged row is kept as far as it was read.
+            if (!decoder.Next(k, byteAlign) && !(decoder._damaged && k >= 0 && marked && decoder.ToNextLine())) break;
             decoder.Paint(line, blackIs1);
             output.Add(line);
         }
@@ -59,6 +62,7 @@ internal sealed class CcittDecoder
     private bool Next(int k, bool byteAlign)
     {
         bool twoDimensional = k < 0;
+        _damaged = false;
         if (k < 0)
         {
             if (byteAlign) Align();
@@ -76,7 +80,23 @@ internal sealed class CcittDecoder
         _count = 0;
         bool ok = twoDimensional ? ReadTwoDimensional() : ReadOneDimensional();
         _row.AsSpan(_count).Fill(_columns);
+        _damaged = !ok;
         return ok;
+    }
+
+    /// <summary>Goes to the next word for the end of a line, eleven zeros in a row; false when there is none.</summary>
+    private bool ToNextLine()
+    {
+        long end = _data.Length * 8L;
+        int zeros = 0;
+        for (long at = _bit; at < end; at++)
+        {
+            zeros = (_data[at >> 3] >> (int)(7 - (at & 7)) & 1) == 0 ? zeros + 1 : 0;
+            if (zeros < 11) continue;
+            _bit = at - 10;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Takes an end-of-line word, eleven zeros or more and a one; false when none is here.</summary>
