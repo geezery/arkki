@@ -4,7 +4,7 @@
 
 Arkki is a PDF library for .NET, written in C#. It creates documents with a
 paginating layout engine, opens and edits existing files, fills and creates
-forms, encrypts, and signs.
+forms, draws pages as pictures, encrypts, and signs.
 
 - **Pure managed code.** No System.Drawing, no native binaries, no browser
   engine. It runs the same on Windows, Linux and macOS.
@@ -22,12 +22,13 @@ a part of the job. Arkki is one library for all of it.
 
 Arkki is Finnish for a sheet of paper.
 
-## New in 1.3
+## New in 1.4
 
-Documents a screen reader can read (tagged PDF and PDF/UA-1), secure redaction
-of existing files, PDF/A in parts 2 and 3 at every level, subsets of OpenType
-CFF fonts, and space around any element. See
-[[What's New in 1.3|Whats-New-in-1-3]], and [[1.2|Whats-New-in-1-2]] before it.
+Pages as pictures, Arabic and Hebrew, SVG files as vector graphics, and
+e-invoices in a package of their own. Files from other producers are read
+further, and keep their tags and PDF/A conformance when they are changed. See
+[[What's New in 1.4|Whats-New-in-1-4]], and [[1.3|Whats-New-in-1-3]] and
+[[1.2|Whats-New-in-1-2]] before it.
 
 ## Start here
 
@@ -55,6 +56,7 @@ CFF fonts, and space around any element. See
 | Page | What it covers |
 |---|---|
 | [[Reading]] | Text, search, annotations, page labels, destinations, boxes, attachments, bookmarks, active content |
+| [[Pages as Pictures]] | A page as PNG or JPEG: previews, thumbnails, and what a picture lacks |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach, redact |
 | [[Encryption and Signing]] | AES-256, and PAdES signatures from B-B to B-LTA: visible, locking fields, verified with later changes judged |
 | [[E-Invoices]] | Finvoice, Peppol, XRechnung and Factur-X: write, read, check and print one invoice |
@@ -79,7 +81,7 @@ of tests that run on every change, so they work with the version they describe.
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking |
 | `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
 

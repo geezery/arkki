@@ -12,7 +12,7 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 | Path | What |
 |---|---|
 | `Arkki.slnx`, `Directory.Build.props` | Solution; shared build settings, the version and NuGet package metadata. |
-| `src/Arkki.Pdf/` | The core package, by feature: `Document/`, `Drawing/`, `Fonts/`, `Images/`, `Barcodes/`, `Layout/`, `Forms/`, `Reading/`, `Merging/`, `Security/`, `Internal/` (writer, serializer). |
+| `src/Arkki.Pdf/` | The core package, by feature: `Document/`, `Drawing/`, `Fonts/`, `Images/`, `Barcodes/`, `Layout/`, `Forms/`, `Reading/`, `Rendering/` (pages as pictures), `Merging/`, `Security/`, `Internal/` (writer, serializer). |
 | `src/Arkki.Pdf.Signing/` | PAdES signing and verification; depends on `System.Security.Cryptography.Pkcs` only. |
 | `src/Arkki.Pdf.Invoicing/` | E-invoices: `Model/` (one `Invoice`), `Xml/` (a writer and a reader for UBL, CII and Finvoice), `Rules/` (EN 16931 and the formats' own), `Pdf/` (the printed invoice); depends on `Arkki.Pdf` only. |
 | `tests/Arkki.Tests/` | A console test program (no test framework): `Program.cs` calls each suite's `Run()`; `Assert.cs` has `Check`, `Equal`, `Throws`; `External.cs` asks qpdf, poppler, pypdf, pyHanko and zxing-cpp (which reads the barcodes back) when they are installed. Suites mirror the source folders. |

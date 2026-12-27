@@ -8,14 +8,14 @@
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-1f5eff)](https://github.com/geezery/arkki/blob/main/LICENSE)
 
 PDF for .NET, written in C#: create documents with a paginating layout engine, open and edit existing
-files, fill and create forms, encrypt, and sign. Pure managed code that runs the same on Windows, Linux and
+files, fill and create forms, draw pages as pictures, encrypt, and sign. Pure managed code that runs the same on Windows, Linux and
 macOS: no System.Drawing, no native binaries, no browser engine. The core package has no dependencies;
 signing adds only Microsoft's `System.Security.Cryptography.Pkcs`, and e-invoices nothing. Licensed under the Mozilla Public
 License 2.0.
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
 | `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
 
@@ -323,6 +323,21 @@ A character no part of the file identifies is U+FFFD in the text, never a guess,
 foreach (PdfReadIssue issue in reader.GetReadReport().Issues)
     Console.WriteLine(issue);   // page index 0: 3 unidentified character(s) in font Oddity
 ```
+
+`RenderPage` draws a page as a picture, for a preview, a thumbnail or a printer. The gallery's pictures are made with it.
+It is meant for ordinary documents from any program, and tells what it could not draw as the file has it:
+
+```csharp
+File.WriteAllBytes("page.png", reader.RenderPage(0).ToPng());      // 96 pixels to the inch
+
+PdfPageImage small = reader.RenderPage(0, new PdfRenderOptions { Width = 300 });
+File.WriteAllBytes("small.jpg", small.ToJpeg());
+foreach (PdfRenderIssue issue in small.Issues)
+    Console.WriteLine(issue);   // 214 character(s) drawn with letters of another font than Calibri
+```
+
+A font the file only names is replaced by letters that come with Arkki, or by the font your `FindFont` gives. See
+[Pages as pictures](https://github.com/geezery/arkki/wiki/Pages-as-Pictures).
 
 `GetAnnotations` lists reviewers' comments, marked text and links:
 
@@ -670,8 +685,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Shaping of Indic scripts, tagging the pages of an untagged PDF, and rendering pages to
-images. Of SVG: filters, blend modes, animation, text along a path and links to other files.
+Shaping of Indic scripts, and tagging the pages of an untagged PDF. Of pages as pictures: JBIG2, JPEG 2000 and
+progressive JPEG pictures, ICC colour profiles and overprint. Of SVG: filters, blend modes, animation, text along a path and links to other files.
 
 ## Build and test
 

@@ -17,12 +17,16 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfBox](#pdfbox-record-struct) | record struct | A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. |
 | [PdfDestination](#pdfdestination-class) | class | A place in the document that a link leads to, or that a name stands for: a page and where on it. |
 | [PdfPageBoxes](#pdfpageboxes-class) | class | The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. |
+| [PdfPageImage](#pdfpageimage-class) | class | A page as a picture, made by [`PdfReader.RenderPage`](#renderpage). |
 | [PdfReadIssue](#pdfreadissue-class) | class | One thing on a page that could not be read. |
 | [PdfReadIssueKind](#pdfreadissuekind-enum) | enum | What a [`PdfReadIssue`](#pdfreadissue-class) is about. |
 | [PdfReadReport](#pdfreadreport-class) | class | What of a document's text and pictures could not be read. |
 | [PdfReader](#pdfreader-class) | class | Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). |
 | [PdfReaderOptions](#pdfreaderoptions-class) | class | How a file is opened: its password, and limits stricter than the reader's own, for a service that takes files from anywhere. |
 | [PdfRectangle](#pdfrectangle-record-struct) | record struct | A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. |
+| [PdfRenderIssue](#pdfrenderissue-class) | class | One thing that is not in a page's picture as the file has it. |
+| [PdfRenderIssueKind](#pdfrenderissuekind-enum) | enum | What a [`PdfRenderIssue`](#pdfrenderissue-class) is about. |
+| [PdfRenderOptions](#pdfrenderoptions-class) | class | How [`PdfReader.RenderPage`](#renderpage) draws a page. |
 | [PdfTextLine](#pdftextline-class) | class | A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. |
 | [PdfTextMatch](#pdftextmatch-class) | class | A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext). |
 | [PdfTextRun](#pdftextrun-class) | class | A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. |
@@ -692,6 +696,88 @@ PdfBox ToCanvas(PdfRectangle rectangle)
 
 A rectangle of this page, such as [`PdfPageBoxes.TrimBox`](#trimbox), in the page's canvas coordinates. What lies outside the visible page gets coordinates below zero or beyond its size.
 
+## PdfPageImage class
+
+```csharp
+public sealed class PdfPageImage
+```
+
+A page as a picture, made by [`PdfReader.RenderPage`](#renderpage).
+
+[All types](#types) · Members: [`Dpi`](#dpi), [`Height`](#height-1), [`IsComplete`](#iscomplete-1), [`Issues`](#issues), [`Pixels`](#pixels), [`Width`](#width-1), [`ToJpeg`](#tojpeg), [`ToPng`](#topng)
+
+### Properties
+
+#### `Dpi`
+
+```csharp
+double Dpi { get; }
+```
+
+How many pixels an inch of the page takes.
+
+#### `Height`
+
+```csharp
+int Height { get; }
+```
+
+The height in pixels.
+
+#### `IsComplete`
+
+```csharp
+bool IsComplete { get; }
+```
+
+True when everything on the page was drawn, though perhaps with letters of another font; false when the picture lacks something or simplifies it.
+
+#### `Issues`
+
+```csharp
+IReadOnlyList<PdfRenderIssue> Issues { get; }
+```
+
+What is not in the picture as the file has it: letters of another font, pictures and content that could not be drawn.
+
+#### `Pixels`
+
+```csharp
+ReadOnlyMemory<byte> Pixels { get; }
+```
+
+The pixels row by row from the top, each as red, green, blue and opacity. The colours are not multiplied by the opacity.
+
+#### `Width`
+
+```csharp
+int Width { get; }
+```
+
+The width in pixels.
+
+### Methods
+
+#### `ToJpeg`
+
+```csharp
+byte[] ToJpeg(int quality = 90)
+```
+
+The picture as a JPEG file, which is smaller for pages with photographs. Transparent parts become white.
+
+- `quality`: From 1, the smallest file, to 100, the best picture.
+
+**Throws** `InvalidOperationException`: The picture is wider or higher than the 65 535 pixels a JPEG file can have.
+
+#### `ToPng`
+
+```csharp
+byte[] ToPng()
+```
+
+The picture as a PNG file, which keeps every pixel as it is.
+
 ## PdfReadIssue class
 
 ```csharp
@@ -814,7 +900,7 @@ public sealed class PdfReader
 
 Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after [`PdfReader.Open(byte[], string)`](#open) apart from an internal object cache, so one reader is used by one thread at a time.
 
-[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTextLines`](#gettextlines), [`Open`](#open), [`SearchText`](#searchtext)
+[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTextLines`](#gettextlines), [`Open`](#open), [`RenderPage`](#renderpage), [`SearchText`](#searchtext)
 
 ### Properties
 
@@ -1091,6 +1177,21 @@ Reads a PDF file. An encrypted file opens with its user or owner password (or no
 
 **Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The file is encrypted and the password does not open it.
 
+#### `RenderPage`
+
+```csharp
+PdfPageImage RenderPage(int pageIndex, PdfRenderOptions? options = null)
+```
+
+Draws a page (zero-based) as a picture, turned the way it is shown. It is made for ordinary documents, such as invoices, reports, forms and scans, from any program. What could not be drawn as the file has it is listed in [`PdfPageImage.Issues`](#issues). The same file gives the same pixels on every machine.
+
+- `pageIndex`: The page, counted from zero.
+- `options`: The size, the background and more; null for the whole page on white at 96 pixels to the inch.
+
+**Throws** `ArgumentException`: [`PdfRenderOptions.Area`](#area) has no size or lies outside the page.
+
+**Throws** `InvalidDataException`: The picture would have more pixels than [`PdfRenderOptions.MaxPixels`](#maxpixels), the page asks for more work than any real page does, or it goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
+
 #### `SearchText`
 
 ```csharp
@@ -1201,7 +1302,7 @@ public readonly record struct PdfRectangle
 
 A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. [`PdfPageBoxes.ToCanvas`](#tocanvas) converts it to the canvas's coordinates.
 
-[All types](#types) · Members: [`Bottom`](#bottom-1), [`Height`](#height-1), [`Left`](#left-1), [`Right`](#right-1), [`Top`](#top-2), [`Width`](#width-1)
+[All types](#types) · Members: [`Bottom`](#bottom-1), [`Height`](#height-2), [`Left`](#left-1), [`Right`](#right-1), [`Top`](#top-2), [`Width`](#width-2)
 
 ### Constructors
 
@@ -1264,6 +1365,146 @@ double Width { get; }
 
 The width.
 
+## PdfRenderIssue class
+
+```csharp
+public sealed class PdfRenderIssue
+```
+
+One thing that is not in a page's picture as the file has it. See [`PdfPageImage.Issues`](#issues).
+
+[All types](#types) · Members: [`Count`](#count-1), [`Detail`](#detail-2), [`FontName`](#fontname-1), [`Kind`](#kind-3), [`ToString`](#tostring-4)
+
+### Properties
+
+#### `Count`
+
+```csharp
+required int Count { get; init; }
+```
+
+How many characters, or how many times something was painted.
+
+#### `Detail`
+
+```csharp
+string? Detail { get; init; }
+```
+
+The reason in words; null for characters.
+
+#### `FontName`
+
+```csharp
+string? FontName { get; init; }
+```
+
+The font of the characters, without the letters that mark a subset; null when the finding is not about a font, or the font has no name.
+
+#### `Kind`
+
+```csharp
+required PdfRenderIssueKind Kind { get; init; }
+```
+
+What happened.
+
+### Methods
+
+#### `ToString`
+
+```csharp
+override string ToString()
+```
+
+The finding in words, for a log.
+
+## PdfRenderIssueKind enum
+
+```csharp
+public enum PdfRenderIssueKind
+```
+
+What a [`PdfRenderIssue`](#pdfrenderissue-class) is about.
+
+| Value | Meaning |
+|---|---|
+| `FontReplaced` | The file does not have the font, only its name, and letters of a similar one were drawn. The words are the same and stand in the same places; the shapes of the letters differ. [`PdfRenderOptions.FindFont`](#findfont) can give the right one. |
+| `CharacterNotDrawn` | Characters that are not in the picture: their font is damaged, or no font at hand has them. |
+| `ImageNotDrawn` | A picture on the page that was left out, because it is in a coding Arkki does not decode, such as JBIG2, JPEG 2000 or a progressive JPEG, or is damaged. |
+| `ContentNotDrawn` | A part of the page that was left out: content, a pattern or a shading that could not be read, or an annotation that does not say how it looks. |
+| `Simplified` | Something that was drawn in a simpler way than the file asks for, such as a group whose parts are to cut each other out. |
+
+[All types](#types)
+
+## PdfRenderOptions class
+
+```csharp
+public sealed class PdfRenderOptions
+```
+
+How [`PdfReader.RenderPage`](#renderpage) draws a page. Options that set nothing give the whole page on white at 96 pixels to the inch, the size it has on a screen.
+
+[All types](#types) · Members: [`Annotations`](#annotations), [`Area`](#area), [`Background`](#background), [`Dpi`](#dpi-1), [`FindFont`](#findfont), [`MaxPixels`](#maxpixels), [`Width`](#width-3)
+
+### Properties
+
+#### `Annotations`
+
+```csharp
+bool Annotations { get; init; }
+```
+
+Whether annotations are drawn: the fields of a form, stamps, highlights and signatures. True unless set. Those the file hides on a screen are not drawn.
+
+#### `Area`
+
+```csharp
+PdfBox? Area { get; init; }
+```
+
+The part of the page to draw, in the coordinates the page's canvas draws in; null for all of it.
+
+#### `Background`
+
+```csharp
+Color? Background { get; init; }
+```
+
+The colour of the paper; white unless set, and null for a picture that is transparent where nothing is drawn.
+
+#### `Dpi`
+
+```csharp
+double Dpi { get; init; }
+```
+
+How many pixels an inch of the page takes, from 1 to 4800: 96 for a screen, 150 to 300 for printing or for reading text from the picture. Not used when [`PdfRenderOptions.Width`](#width-3) is set.
+
+#### `FindFont`
+
+```csharp
+Func<string, byte[]?>? FindFont { get; init; }
+```
+
+Gives a font the file only names: it is called with the name, such as "Calibri-Bold", and returns the bytes of a TrueType, OpenType or Type 1 font, or null to have Arkki use its own letters. Arkki never looks for fonts on the machine by itself, so that a page looks the same everywhere.
+
+#### `MaxPixels`
+
+```csharp
+int MaxPixels { get; init; }
+```
+
+The most pixels the picture may have; a page that would take more is refused. 50 million unless set, and at most 400 million. A pixel takes four bytes of memory.
+
+#### `Width`
+
+```csharp
+int? Width { get; init; }
+```
+
+The picture's width in pixels, for a thumbnail or a place on a web page; the height follows from the page. Null to use [`PdfRenderOptions.Dpi`](#dpi-1).
+
 ## PdfTextLine class
 
 ```csharp
@@ -1272,7 +1513,7 @@ public sealed class PdfTextLine
 
 A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. Made by [`PdfReader.GetTextLines`](#gettextlines).
 
-[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-4)
+[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-5)
 
 ### Properties
 
@@ -1318,7 +1559,7 @@ public sealed class PdfTextMatch
 
 A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext).
 
-[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-4), [`Text`](#text-1), [`ToString`](#tostring-5)
+[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-4), [`Text`](#text-1), [`ToString`](#tostring-6)
 
 ### Properties
 
@@ -1364,7 +1605,7 @@ public sealed class PdfTextRun
 
 A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. The box is in the coordinates the page's canvas draws in: the origin at the top-left corner of the visible page (its crop box), y down, in points, before the page's rotation. So a box can be handed straight to [`PdfCanvas`](API-Arkki-Pdf#pdfcanvas-class) or to a method such as [`PdfPage.AddSignatureField`](API-Arkki-Pdf#addsignaturefield) on the same page.
 
-[All types](#types) · Members: [`FontSize`](#fontsize), [`Height`](#height-2), [`Text`](#text-2), [`Width`](#width-2), [`X`](#x-1), [`Y`](#y-1)
+[All types](#types) · Members: [`FontSize`](#fontsize), [`Height`](#height-3), [`Text`](#text-2), [`Width`](#width-4), [`X`](#x-1), [`Y`](#y-1)
 
 ### Properties
 

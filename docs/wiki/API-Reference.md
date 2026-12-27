@@ -9,5 +9,5 @@ Every public type and member of `Arkki.Pdf`, `Arkki.Pdf.Signing` and `Arkki.Pdf.
 | [Arkki.Pdf.Fonts](API-Arkki-Pdf-Fonts) | `Arkki.Pdf` | 1 | TrueType and OpenType fonts |
 | [Arkki.Pdf.Invoicing](API-Arkki-Pdf-Invoicing) | `Arkki.Pdf.Invoicing` | 23 | E-invoices: Finvoice, Peppol BIS, XRechnung and Factur-X, written, read, checked and printed |
 | [Arkki.Pdf.Layout](API-Arkki-Pdf-Layout) | `Arkki.Pdf` | 66 | The layout engine: text, tables, containers, pagination, templates |
-| [Arkki.Pdf.Reading](API-Arkki-Pdf-Reading) | `Arkki.Pdf` | 21 | Reading existing files: text, fields, bookmarks, attachments and more |
+| [Arkki.Pdf.Reading](API-Arkki-Pdf-Reading) | `Arkki.Pdf` | 25 | Reading existing files: text, fields, bookmarks, attachments and more |
 | [Arkki.Pdf.Signing](API-Arkki-Pdf-Signing) | `Arkki.Pdf.Signing` | 16 | PAdES signatures and their verification |

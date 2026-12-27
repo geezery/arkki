@@ -76,6 +76,8 @@ They are far above any real document. Those marked "can be tightened" are proper
 | Form fields: depth, options of one field | 32, 100 000 | Left out | `Reading/ReaderLimits.cs` |
 | Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
 | Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
+| A page as a picture: pixels | 50 000 000, can be set to 400 000 000 | Refused | `Rendering/PdfRenderOptions.cs` |
+| A page as a picture: work | Far over any real page, by the size of the picture | Refused | `Rendering/RenderBudget.cs` |
 | Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
 | Redaction: operands before one operator | 4 096 | Refused | `Redaction/ContentTokenizer.cs` |
 | Redaction: a JPEG blanked in part | 67 108 864 coefficients | The image is removed whole | `Redaction/JpegBlanker.cs` |
@@ -281,7 +283,7 @@ written new, and a signature can only be checked before redaction.
 - Every run of the tests mutates every sample file, fonts, pictures and templates in
   thousands of ways, and checks that each ends in a result or a documented exception.
 - Traps made by hand: decompression bombs, reference cycles, huge counts, deep nesting,
-  objects used in two roles, and files prepared before signing so that an innocent change
+  pages that ask for endless drawing, objects used in two roles, and files prepared before signing so that an innocent change
   afterwards would show something else.
 - What Arkki writes is checked in CI with qpdf, poppler, pypdf, pyHanko and
   veraPDF, and its barcodes are read back with zxing-cpp.

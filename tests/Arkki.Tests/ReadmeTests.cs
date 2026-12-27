@@ -162,6 +162,9 @@ internal static class ReadmeTests
         foreach (PdfBookmarkInfo b in read.GetBookmarks()) _ = $"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it";
         foreach (PdfReadIssue issue in read.GetReadReport().Issues) _ = issue.ToString();
         Check("README: all text of the edited file is read", read.GetReadReport().IsComplete);
+        PdfPageImage small = read.RenderPage(0, new PdfRenderOptions { Width = 300 });
+        foreach (PdfRenderIssue issue in small.Issues) _ = issue.ToString();
+        Check("README: a page is drawn", read.RenderPage(0).ToPng().Length > 0 && small.ToJpeg().Length > 0 && small.IsComplete);
         var contract = new PdfDocument();
         contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
         byte[] contractPdf = contract.ToArray();

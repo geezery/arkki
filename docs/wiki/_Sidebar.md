@@ -3,6 +3,7 @@
 **Start**
 - [[Getting Started]]
 - [[Concepts]]
+- [[What's New in 1.4|Whats-New-in-1-4]]
 - [[What's New in 1.3|Whats-New-in-1-3]]
 - [[What's New in 1.2|Whats-New-in-1-2]]
 - [[Migrating from PDFsharp]]
@@ -19,6 +20,7 @@
 
 **Existing files**
 - [[Reading]]
+- [[Pages as Pictures]]
 - [[Editing and Merging]]
 - [[Encryption and Signing]]
 - [[E-Invoices]]

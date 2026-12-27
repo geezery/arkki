@@ -613,6 +613,7 @@ templates for a known library version:
 | `"numbers"`, `{{name:number}}`, `{{name:money}}`, `{{name:percent}}` | 1.3.1 |
 | `"auto"` for `"decimal"` on a column | 1.3.1 |
 | `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox`, `signatureField` | 1.3.1 |
+| `"direction"` on the root and a text, `directed` | 1.4.0 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0

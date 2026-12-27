@@ -23,6 +23,7 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
                  Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
                  Writer:   objects, streams, xref                      (PdfWriter, internal)
                  Reader:   xref, objects, page tree of existing files  (PdfReader)
+                 Pictures: page content -> pixels, with a report        (PdfReader.RenderPage)
                  Merging:  copy pages and what they reference          (PageImporter, internal)
 ```
 
@@ -131,6 +132,16 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped. Merged forms share one `/DR`:
   when two of them use one name for different fonts, `MergedFormFonts` gives the later font a new name and rewrites
   the `/DA` of the fields that type in it.
+- **Pages as pictures.** `PagePicture` sets the size and the turn, and `PageRenderer` walks the content: `ContentReader`
+  gives operators, `GraphicsState` keeps what they set, and everything becomes a path that `Raster/` fills in bands
+  with exact area coverage, in 8 bits to a channel. Letters are paths too: `Fonts/` reads the outlines of TrueType, CFF
+  and Type 1 programs without their hinting, and `CodeMap` finds the glyph of a code by the rules of the standard. A group,
+  a soft mask or a pattern is drawn on a surface of its own and then laid on the page. Nothing asks the machine:
+  no fonts, no graphics card, no culture, so the pixels are the same everywhere, and a test holds their SHA-256.
+  What cannot be drawn goes to `RenderReport`, never silently past. `RenderBudget` counts the work, in pixels touched
+  and pieces of path, because a small file can ask for the same big pattern a million times.
+  `standard-fonts.bin` has parts of open fonts for text whose font the file only names, and the widths
+  of the 14 standard fonts; `tools/make_standard_fonts.py` makes it.
 - **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
   their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
   through it, because both must leave what earlier signatures cover exactly as it is.
@@ -246,6 +257,11 @@ src/Arkki.Pdf/
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
   Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic and its pieces (Arkki.Pdf)
   Svg/           SvgOptions (Arkki.Pdf); the parser, style sheets, paths and renderer of SVG files (Arkki.Pdf.Svg, internal)
+  Rendering/     PdfRenderOptions, PdfPageImage, PdfRenderIssue (Arkki.Pdf.Reading); the rest internal (Arkki.Pdf.Rendering)
+    Raster/      paths, strokes, coverage, surfaces and blending
+    Fonts/       glyph outlines, codes to glyphs, the letters for fonts a file only names
+    Colors/      colour spaces, functions, shadings
+    Images/      pictures on the page; the PNG and JPEG writers
   Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
   Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer

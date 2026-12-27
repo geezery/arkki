@@ -86,6 +86,8 @@ Two kinds of font are not worked out: a composite font whose encoding is an olde
 Chinese, Japanese or Korean character set (such as `90ms-RKSJ-H`), and one whose glyphs
 are only numbered. Both can be read when they have a ToUnicode map, as most do.
 
+To see what a page looks like, draw it: [[Pages as Pictures]].
+
 ## Find text
 
 `SearchText` looks through the whole document, or one page of it:
