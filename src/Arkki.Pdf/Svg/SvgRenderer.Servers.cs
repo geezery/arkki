@@ -96,9 +96,12 @@ internal sealed partial class SvgRenderer
         foreach (SvgNode s in n.Children.Where(c => c.Name == "stop"))
         {
             last = Math.Max(last, s.Attribute("offset") is { } o ? SvgValues.Share(s, o) : 0);
-            Color current = s.Property("color") is { } c ? SvgColors.Parse(s, c, _options.CurrentColor).Color : _options.CurrentColor;
+            // currentColor is the stop's colour, which it has from the gradient and what is around that.
+            Color current = _options.CurrentColor;
+            for (SvgNode? up = s; up is not null; up = up.Parent)
+                if (up.Property("color") is { } c && c is not "inherit" && !c.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) { current = SvgColors.Parse(up, c, current).Color; break; }
             var (color, alpha) = SvgColors.Parse(s, s.Property("stop-color") ?? "black", current);
-            stops.Add(new(last, color, alpha * (s.Property("stop-opacity") is { } a ? SvgValues.Share(s, a) : 1)));
+            stops.Add(new(last, Seen(color), alpha * (s.Property("stop-opacity") is { } a ? SvgValues.Share(s, a) : 1)));
         }
         Count(stops.Count / 16);
         return stops;
@@ -147,6 +150,12 @@ internal sealed partial class SvgRenderer
     /// <summary>The function from a place along a gradient, 0 to 1, to its colour.</summary>
     private static string Function(List<Stop> stops, Func<Stop, string> value)
     {
+        // Several stops at the very end: the last is the colour after the gradient, and the others end just before it.
+        // The same at the start, where the first is the colour before it.
+        const double Step = 1e-6;
+        stops = [.. stops];
+        for (int i = stops.Count - 2; i >= 0 && stops[i].At >= 1 && stops[^1].At >= 1; i--) stops[i] = stops[i] with { At = 1 - Step };
+        for (int i = 1; i < stops.Count && stops[i].At <= 0 && stops[0].At <= 0; i++) stops[i] = stops[i] with { At = Step };
         var parts = new List<(double To, string From, string Until)>();
         if (stops[0].At > 0) parts.Add((stops[0].At, value(stops[0]), value(stops[0])));
         for (int i = 1; i < stops.Count; i++)

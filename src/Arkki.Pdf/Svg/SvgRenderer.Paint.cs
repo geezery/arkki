@@ -116,8 +116,21 @@ internal sealed partial class SvgRenderer
             if (server?.Name == "pattern") return Pattern(server, node, style, opacity);
             if (!paint.Draws) return null; // nothing to paint with, as in a browser
         }
-        return new Source(Rgb(paint.Color), "", 0, paint.Alpha * opacity, null);
+        return new Source(Rgb(Seen(paint.Color)), "", 0, paint.Alpha * opacity, null);
     }
+
+    /// <summary>
+    /// The colour to paint with. In a mask that lets through by lightness it is the grey of that lightness: SVG weighs red,
+    /// green and blue otherwise than PDF does, and a grey is as light to both.
+    /// </summary>
+    private Color Seen(Color c)
+    {
+        if (!_byLightness) return c;
+        double light = 0.2125 * c.R + 0.7154 * c.G + 0.0721 * c.B;
+        return new Color(light, light, light);
+    }
+
+    private bool _byLightness;
 
     private static string Rgb(Color c) => $"{Level(c.R)} {Level(c.G)} {Level(c.B)}";
 

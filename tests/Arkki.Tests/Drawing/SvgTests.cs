@@ -270,6 +270,63 @@ internal static class SvgTests
         // A gradient that repeats holds its last colour to the end of each round, and starts the next with its first.
         string rounds = "<linearGradient id=\"g\" x2=\".25\" spreadMethod=\"repeat\"><stop offset=\".25\" stop-color=\"red\"/><stop offset=\".75\" stop-color=\"blue\"/></linearGradient><rect width=\"100\" height=\"20\" fill=\"url(#g)\"/>";
         Equal("svg: a repeating gradient between its rounds", ("0000FF", "FF0000", "FF0000"), (Seen(rounds, 23, 10), Seen(rounds, 27, 10), Seen(rounds, 3, 10)));
+        ColoursAsBrowsers();
+        NotInSilence();
+    }
+
+    private static void ColoursAsBrowsers()
+    {
+        // currentColor is the colour of the element that is painted, not of the one where the word was written.
+        const string Box = "<rect width=\"100\" height=\"100\"";
+        Equal("svg: currentColor from around, with the colour of the shape", ("FF0000", "FF0000"),
+            (Seen($"<g fill=\"currentColor\" color=\"blue\">{Box} color=\"red\"/></g>", 50, 50), Seen($"<g stroke=\"currentColor\" stroke-width=\"40\" fill=\"none\" color=\"blue\">{Box} color=\"red\"/></g>", 5, 50)));
+        Equal("svg: and where it is written, as before", "0000FF", Seen($"<g color=\"red\">{Box} color=\"blue\" fill=\"currentColor\"/></g>", 50, 50));
+        string stops = $"<linearGradient id=\"g\" color=\"red\"><stop offset=\"0\" stop-color=\"currentColor\"/><stop offset=\"1\" stop-color=\"currentColor\"/></linearGradient>{Box} fill=\"url(#g)\"/>";
+        Equal("svg: currentColor of a stop is the gradient's colour", "FF0000", Seen(stops, 50, 50));
+
+        // A mask lets through by the lightness of its colours, which SVG counts with weights of its own: red is 21 % light.
+        string mask = $"<mask id=\"m\">{Box} fill=\"red\"/></mask>{Box} mask=\"url(#m)\"/>";
+        int seen = Convert.ToInt32(Seen(mask, 50, 50)[..2], 16);
+        Check("svg: a mask of a colour, by the weights of SVG", Math.Abs(seen - 201) <= 2, $"{seen}");
+        string faded = $"<linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"red\"/></linearGradient><mask id=\"m\">{Box} fill=\"url(#g)\"/></mask>{Box} mask=\"url(#m)\"/>";
+        seen = Convert.ToInt32(Seen(faded, 50, 50)[..2], 16);
+        Check("svg: the same for a gradient in a mask", Math.Abs(seen - 201) <= 2, $"{seen}");
+
+        // Two stops at the end: the last one is the colour after the gradient; two at the start: the first one before it.
+        string after = "<linearGradient id=\"g\" x2=\".5\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"blue\"/><stop offset=\"1\" stop-color=\"lime\"/></linearGradient><rect width=\"100\" height=\"20\" fill=\"url(#g)\"/>";
+        Equal("svg: two stops at the end of a gradient", "00FF00", Seen(after, 75, 10));
+        string before = "<linearGradient id=\"g\" x1=\".5\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"0\" stop-color=\"blue\"/><stop offset=\"1\" stop-color=\"blue\"/></linearGradient><rect width=\"100\" height=\"20\" fill=\"url(#g)\"/>";
+        Equal("svg: two stops at its start", ("FF0000", "0000FF"), (Seen(before, 25, 10), Seen(before, 75, 10)));
+
+        // The colour behind the whole drawing, as drawing programs write it on the root element.
+        var doc = new PdfDocument();
+        doc.AddPage(100, 100).Canvas.Graphic(PdfGraphic.FromSvg(Svg("<rect width=\"10\" height=\"10\"/>", "width=\"100\" height=\"100\" style=\"background-color: rgb(255, 0, 0)\"")), 0, 0, 100, 100);
+        Equal("svg: the background of the root element", "FF0000", Convert.ToHexString(Arkki.Pdf.Reading.PdfReader.Open(doc.ToArray()).RenderPage(0, new Arkki.Pdf.Reading.PdfRenderOptions { Dpi = 72 }).Pixels.Span.Slice((50 * 100 + 50) * 4, 3)));
+    }
+
+    private static void NotInSilence()
+    {
+        const string Line = "<path d=\"M0 50h100\" stroke=\"black\" stroke-width=\"10\"";
+        foreach (var (what, content) in ((string, string)[])[
+            ("dashes by a length the file gives", Line + " pathLength=\"10\" stroke-dasharray=\"1\"/>"), ("small capitals", "<text y=\"20\" font-variant=\"small-caps\">a</text>"),
+            ("words with their first letters made capitals", "<text y=\"20\" style=\"text-transform:capitalize\">a</text>"), ("a line over text", "<text y=\"20\" text-decoration=\"overline\">a</text>"),
+            ("text from right to left", "<text y=\"20\" direction=\"rtl\">a</text>"), ("an opacity taken from around", "<g opacity=\".5\"><rect width=\"9\" height=\"9\" opacity=\"inherit\"/></g>"),
+            ("a picture as the background", "<g/>|background: url(x.png)")])
+        {
+            string[] parts = content.Split('|');
+            Throws<NotSupportedException>($"svg: refused, not left out: {what}", () => PdfGraphic.FromSvg(Svg(parts[0], "width=\"100\" height=\"100\"" + (parts.Length > 1 ? $" style=\"{parts[1]}\"" : "")), Fonts));
+        }
+        // A length the file gives changes nothing in a line without dashes, and capitals are made of the letters.
+        Check("svg: a path length without dashes is drawn", Seen(Line + " pathLength=\"10\"/>", 50, 50) == "000000");
+        string shout = PdfReader.Open(Document(Graphic("<text y=\"20\" style=\"text-transform:uppercase\">Äiti</text><text y=\"40\" style=\"text-transform:lowercase\">ÄITI</text>"))).ExtractText();
+        Check("svg: text made capitals and small letters", shout.Contains("ÄITI") && shout.Contains("äiti"), shout);
+
+        // Many raised parts in one text: each is back on the line after it, and the work does not grow with their square.
+        var raised = new System.Text.StringBuilder("<text y=\"20\">");
+        for (int i = 0; i < 3000; i++) raised.Append("<tspan baseline-shift=\"super\">a</tspan>");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Graphic(raised + "</text>");
+        Check("svg: three thousand raised parts take no time", watch.ElapsedMilliseconds < 2000, $"{watch.ElapsedMilliseconds} ms");
     }
 
     /// <summary>A picture after a shape that is partly seen through: the picture itself is not.</summary>

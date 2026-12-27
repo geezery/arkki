@@ -320,13 +320,16 @@ What is drawn:
 - transformations, view boxes, `<use>`, `<symbol>`, nested `<svg>`, markers
 - linear and radial gradients, also repeated and fading, and patterns
 - clipping, masks and opacity
-- text in the fonts you give, with `<tspan>`, anchors, spacing and underlines
+- text in the fonts you give, with `<tspan>`, anchors, spacing, underlines and
+  `text-transform` to capitals or small letters
 - style sheets whose selectors are types, classes, ids, `a b` and `a > b`
 - PNG and JPEG pictures inside the file, in base64
+- a background colour on the root element, as drawing programs write it
 
 What is refused, with a `NotSupportedException` that names it and its line:
 filters, blend modes, animation, scripts, HTML in `foreignObject`, text along a
-path, vertical and right-to-left text, `calc()`, and anything in another file.
+path, vertical and right-to-left text, small capitals, a line over text, dashes
+measured by a `pathLength`, `calc()`, and anything in another file.
 Nothing is left out in silence, and no other file is ever opened. A damaged file
 is an `InvalidDataException`.
 
@@ -338,6 +341,8 @@ is an `InvalidDataException`.
 - Rules inside `@media screen` and `@media all` count, and those for `print` or with states such as `:hover` do
   not. A rule under another condition, or with a selector of another kind (`[width]`, `:first-child`, `a + b`), is
   refused: left out, it would be missing from the drawing without a word.
+- What only a viewer can decide is drawn one way: of a `<switch>` the branch that asks for no language, and
+  nothing of what a click or a pointer would start.
 - A graphic made of SVG can be used in PDF/A and PDF/UA-1 documents. As with any
   picture, a tagged document wants an `Alt` or `Decorative`.
 

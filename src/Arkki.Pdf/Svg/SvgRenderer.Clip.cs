@@ -165,13 +165,15 @@ internal sealed partial class SvgRenderer
         Action inner = paint;
         Affine units = ContentUnits(mask, "maskContentUnits", node, style);
         Rect area = Area(mask, "maskUnits", node, style, "-10%", "120%");
-        bool alpha = mask.Property("mask-type") == "alpha";
+        bool alpha = mask.Property("mask-type") == "alpha", around = _byLightness;
+        _byLightness = !alpha;
         int form = Group(() =>
         {
             Clip(SvgPath.Rectangle(area.X0, area.Y0, area.X1 - area.X0, area.Y1 - area.Y0), false);
             _out.Concat(units);
             Children(mask, new SvgStyle { Current = _options.CurrentColor }.Of(mask, _viewport));
         }, " /CS /DeviceRGB");
+        _byLightness = around;
         int state = SoftMask(alpha ? "/Alpha" : "/Luminosity", form);
         _active.Remove(mask);
         paint = () =>

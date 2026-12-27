@@ -76,6 +76,9 @@ internal sealed partial class SvgRenderer
         _viewport = new(16, width, height);
         _out.Concat(new Affine(point, 0, 0, -point, 0, h));
         SvgStyle style = new SvgStyle { Current = _options.CurrentColor };
+        // The colour behind the whole drawing, which drawing programs write on the root element as a browser shows it.
+        if ((_root.Style.GetValueOrDefault("background-color") ?? _root.Style.GetValueOrDefault("background")) is { } behind && behind.Trim() is not ("none" or "transparent" or "inherit" or "initial" or "unset"))
+            Paint(_root, SvgPath.Rectangle(0, 0, width, height), style with { Fill = SvgPaint.Parse(_root, behind, style.Of(_root, _viewport).Current) }, fill: true, stroke: false);
         Element(_root, style, () => Inside(_root, style.Of(_root, _viewport), width, height, clip: false));
         // As a group, a drawing that blends fades as a whole when it is drawn with an opacity of its own.
         _pieces[0] = Form(_out, _region, _transparent ? "" : null);
@@ -116,8 +119,11 @@ internal sealed partial class SvgRenderer
         SvgStyle style = around.Of(node, _viewport);
         Affine place = SvgValues.Transform(node, node.Property("transform"));
         if (!Geom.TryInvert(place, out _)) return; // flattened to a line: nothing is seen
-        double opacity = node.Property("opacity") is { } o && o != "inherit" ? SvgValues.Share(node, o) : 1;
+        if (node.Property("opacity") is "inherit") throw node.Unsupported("an opacity taken from the element around");
+        double opacity = node.Property("opacity") is { } o ? SvgValues.Share(node, o) : 1;
         if (opacity == 0) return;
+        // Dashes measured by a length the file gives for the path, and not by the path's own.
+        if (node.Attribute("pathLength") is not null && style.Dash.Length > 0) throw node.Unsupported("dashes by a pathLength");
         if (opacity < 1 && draw is null && OnePaint(node, style))
         {
             // One painting fades by itself; only what lies over something else in the same element needs a group.

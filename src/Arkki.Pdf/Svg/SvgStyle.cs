@@ -5,6 +5,9 @@ internal readonly record struct SvgPaint(bool Draws, Color Color, double Alpha, 
 {
     public static readonly SvgPaint None = new(false, default, 0, null);
 
+    /// <summary>True for <c>currentColor</c>: the colour is that of the element that is painted, wherever the word was written.</summary>
+    public bool IsCurrent { get; init; }
+
     public static SvgPaint Parse(SvgNode node, string text, Color current)
     {
         text = text.Trim();
@@ -13,7 +16,7 @@ internal readonly record struct SvgPaint(bool Draws, Color Color, double Alpha, 
         if (!text.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
         {
             var (color, alpha) = SvgColors.Parse(node, text, current);
-            return new(true, color, alpha, null);
+            return new(true, color, alpha, null) { IsCurrent = text.Equals("currentColor", StringComparison.OrdinalIgnoreCase) };
         }
         string id = SvgStyle.Reference(node, text)!;
         // After the reference comes at most what to paint with when it is not there: nothing, or a colour.
@@ -56,6 +59,9 @@ internal sealed record SvgStyle
     /// <summary>How far below the point the baseline is, in font sizes, by the name of the line that is put on the point.</summary>
     public string Baseline { get; init; } = "auto";
 
+    /// <summary>True for text written in capitals, false in small letters, null as it is.</summary>
+    public bool? Capitals { get; init; }
+
     /// <summary>The lines under or through the text, each drawn in the paint of the element that asks for it.</summary>
     public (bool Through, SvgStyle Of)[] Lines { get; init; } = [];
 
@@ -74,7 +80,13 @@ internal sealed record SvgStyle
     {
         string? P(string name) => node.Property(name) is { } v && v is not ("inherit" or "unset" or "initial" or "revert") ? v : null;
         SvgStyle s = this;
-        if (P("color") is { } color && !color.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) s = s with { Current = SvgColors.Parse(node, color, Current).Color };
+        if (P("color") is { } color && !color.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
+        {
+            s = s with { Current = SvgColors.Parse(node, color, Current).Color };
+            // A paint of currentColor from around is this element's colour now.
+            if (s.Fill.IsCurrent) s = s with { Fill = s.Fill with { Color = s.Current } };
+            if (s.Stroke.IsCurrent) s = s with { Stroke = s.Stroke with { Color = s.Current } };
+        }
         if (P("font-size") is { } size) s = s with { FontSize = FontSizeOf(node, size) };
         SvgValues.Units units = viewport with { FontSize = s.FontSize };
         if (P("fill") is { } fill) s = s with { Fill = SvgPaint.Parse(node, fill, s.Current) };
@@ -112,8 +124,14 @@ internal sealed record SvgStyle
         if (P("writing-mode") is { } mode && mode is not ("lr" or "lr-tb" or "horizontal-tb")) throw node.Unsupported($"the writing mode '{mode}'");
         if (P("white-space") is { } white) s = s with { PreservesSpace = white.StartsWith("pre", StringComparison.Ordinal) && white != "pre-line" };
         else if (node.PreservesSpace) s = s with { PreservesSpace = true };
+        // What would change the letters or their order, and is not done, is refused and not left out.
+        if ((P("font-variant") ?? P("font-variant-caps")) is { } variant && variant != "normal") throw node.Unsupported($"the font variant '{variant}'");
+        if (P("direction") is { } direction && direction != "ltr") throw node.Unsupported($"text in the direction '{direction}'");
+        if (P("text-transform") is { } letters)
+            s = s with { Capitals = letters switch { "none" => null, "uppercase" => true, "lowercase" => false, _ => throw node.Unsupported($"the text transform '{letters}'") } };
         if ((P("text-decoration") ?? P("text-decoration-line")) is { } lines && lines != "none")
         {
+            if (lines.Contains("overline", StringComparison.Ordinal)) throw node.Unsupported("a line over text");
             SvgStyle of = s;
             if (lines.Contains("underline", StringComparison.Ordinal)) s = s with { Lines = [.. s.Lines, (false, of)] };
             if (lines.Contains("line-through", StringComparison.Ordinal)) s = s with { Lines = [.. s.Lines, (true, of)] };

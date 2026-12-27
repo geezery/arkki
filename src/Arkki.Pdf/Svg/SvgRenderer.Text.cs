@@ -179,7 +179,8 @@ internal sealed partial class SvgRenderer
             switch (child.Name)
             {
                 case "#text":
-                    foreach (Rune rune in child.Text.EnumerateRunes())
+                    string text = style.Capitals switch { true => child.Text.ToUpperInvariant(), false => child.Text.ToLowerInvariant(), null => child.Text };
+                    foreach (Rune rune in text.EnumerateRunes())
                     {
                         Rune r = rune.Value is '\n' or '\r' or '\t' ? new Rune(' ') : rune;
                         if (!style.PreservesSpace && r.Value == ' ' && space) continue;
@@ -238,7 +239,8 @@ internal sealed partial class SvgRenderer
             letters[first].Dy -= up;
             _shifted.Add((letters, letters.Count, up));
         }
-        // What follows a raised or lowered part is on the line again.
+        // What follows a raised or lowered part is on the line again. Those of a text that has ended are not kept.
+        _shifted.RemoveAll(s => !ReferenceEquals(s.Item1, letters));
         foreach (var (list, at, up) in _shifted.ToArray())
             if (ReferenceEquals(list, letters) && letters.Count > at)
             {
