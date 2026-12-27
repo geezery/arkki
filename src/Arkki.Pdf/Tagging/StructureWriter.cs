@@ -131,6 +131,8 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         int id = writer.Reserve();
         // A sequence on the element's own page is written as its number alone.
         int own = -1;
+        bool hasContent = false;
+        LinkAnnotation? leads = null;
         // A table has an element for every cell, so the buffers are used again: one for each depth of the tree, for an
         // element's kids are gathered while the elements under it are written.
         if (_depth == _kids.Count) _kids.Add(new ByteBuf(64));
@@ -143,12 +145,14 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
             else if (kid.Annotation is { } annotation)
             {
                 var (key, annotationId) = _annotations[annotation];
+                leads ??= annotation as LinkAnnotation;
                 _owners.Add(key, $"{id} 0 R");
                 kids.Ascii("<< /Type /OBJR /Obj ").Int(annotationId).Ascii(" 0 R /Pg ").Int(pageIds[view.IndexOf(annotation.Page)]).Ascii(" 0 R >> ");
             }
             else
             {
                 int page = view.IndexOf(kid.Page!);
+                hasContent = true;
                 _marks[page][kid.Mark] = id;
                 if (own < 0) own = page;
                 if (page == own) kids.Int(kid.Mark).Sp();
@@ -161,7 +165,10 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         b.Reset();
         b.Ascii("<< /Type /StructElem /S /").Ascii(element.Type).Ascii(" /P ").Int(parentId).Ascii(" 0 R");
         if (own >= 0) b.Ascii(" /Pg ").Int(pageIds[own]).Ascii(" 0 R");
-        if (element.Alt is { } alt) Text(b.Ascii(" /Alt "), alt);
+        // A link is named by its element: by its description when it has one, and when it has no words of its own
+        // (a link in a footer, whose words are not in the tree) by what its annotation says of it.
+        string? alt = element.Alt ?? (element.Type != "Link" ? null : element.Description ?? (!hasContent && leads is not null ? DescriptionOf(leads) : null));
+        if (alt is not null) Text(b.Ascii(" /Alt "), alt);
         if (element.Language is { } language) Text(b.Ascii(" /Lang "), language);
         if (element.Attributes is { } attributes) b.Ascii(" /A << ").Ascii(attributes).Ascii(" >>");
         else if (element is { Type: "Figure", Box: { } box })

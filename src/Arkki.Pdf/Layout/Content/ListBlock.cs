@@ -98,6 +98,8 @@ public sealed class ListBlock : Element
     {
         ListMarker.Number => "Decimal",
         ListMarker.LowerLetter => "LowerAlpha",
+        // A list without markers says so: read as a bulleted one, a reader would look for bullets that are not there.
+        ListMarker.None => "None",
         _ => "Disc",
     };
 

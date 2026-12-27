@@ -49,7 +49,7 @@ internal static class KeptTagsTests
         return doc.ToArray();
     }
 
-    private const string First = "H1'Report' P'Account FI21 1234' Link@Link", Second = "Table(TR(TH'Name'[Scope Column] TH'Salary'[Scope Column]) TR(TD'Maija' TD'4500'))",
+    private const string First = "H1'Report' P'Account FI21 1234' Link@Link[Alt https://example.com/]", Second = "Table(TR(TH'Name'[Scope Column] TH'Salary'[Scope Column]) TR(TD'Maija' TD'4500'))",
         Third = "Figure''[Alt A chart of the salary 4500] P'The end'";
 
     private static StructureDump Same(string name, byte[] pdf, string expected)
@@ -159,7 +159,7 @@ internal static class KeptTagsTests
         Check("the picture's description, which said the text, is gone", !raw.Contains(Hex("4500")) && !raw.Contains("4500"));
 
         result = PdfRedactor.Redact(Report(), p => p.Text("1234"));
-        d = Same("part of a paragraph", result.Pdf, $"H1'Report' P'Account FI21 ' Link@Link {Second} {Third}");
+        d = Same("part of a paragraph", result.Pdf, $"H1'Report' P'Account FI21 ' Link@Link[Alt https://example.com/] {Second} {Third}");
 
         result = PdfRedactor.Redact(Report(), p => p.Area(0, new PdfBox(0, 45, 300, 60)));
         d = Same("a paragraph and a link", result.Pdf, $"H1'Report' {Second} {Third}");

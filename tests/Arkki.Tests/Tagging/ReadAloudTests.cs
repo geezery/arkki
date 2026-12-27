@@ -15,9 +15,39 @@ internal static class ReadAloudTests
 {
     public static void Run()
     {
+        Links();
+        Lists();
         FlattenedBoxes();
         Invoice();
         RequiredFields();
+    }
+
+    private static void Links()
+    {
+        PdfDocument doc = TaggedPdfTests.New(out TextStyle body);
+        new FlowDocument
+        {
+            Footer = _ => new TextBlock([new TextSpan("example.com", body) { Link = new Uri("https://example.com/") }]),
+            Content = new TextBlock([new TextSpan("Pay ", body), new TextSpan("here", body) { Link = new Uri("https://pay.example/1187"), LinkDescription = "Pay invoice 1187" },
+                new TextSpan(" or read ", body), new TextSpan("the terms", body) { Link = new Uri("https://example.com/terms") }]),
+        }.RenderTo(doc);
+        StructureDump d = TaggedPdfTests.Read("links read aloud", doc);
+        string?[] names = [.. Of(d, "Link").Select(l => Text(d, l, "Alt")).Order(StringComparer.Ordinal)];
+        // The link with a description is named by it; the one whose words say enough has no other name; the footer's,
+        // which has no words in the tree at all, is named by what its annotation says of it.
+        Equal("links: a description is the link's name, and a link without words has one too", 3, names.Length);
+        Check("links: the names", names[0] is null && names.Contains("Pay invoice 1187") && names.Count(n => n is { Length: > 0 }) == 2, string.Join('|', names));
+        // The annotation and the element say the same of a link.
+        string contents = string.Join('|', Enumerable.Range(0, d.Reader.PageCount).SelectMany(p => d.Reader.GetAnnotations(p)).Where(a => a.Kind == PdfAnnotationKind.Link).Select(a => a.Contents).Order(StringComparer.Ordinal));
+        Check("links: the annotation says what the element says", names.Where(n => n is not null).All(n => contents.Contains(n!, StringComparison.Ordinal)), contents);
+    }
+
+    private static void Lists()
+    {
+        PdfDocument doc = TaggedPdfTests.New(out TextStyle body);
+        new FlowDocument { Content = new Column(new ListBlock(body, ListMarker.None).Add("one").Add("two"), new ListBlock(body, ListMarker.Dash).Add("three"), new ListBlock(body, ListMarker.Number).Add("four")) }.RenderTo(doc);
+        var d = new StructureDump(doc.ToArray());
+        Equal("lists: one without markers says so", "None|Disc|Decimal", string.Join('|', Of(d, "L").Select(l => ((d.Reader.Resolve(l.Get("A")) as PdfDict)?.Get("ListNumbering") as PdfName)?.Encoded)));
     }
 
     /// <summary>A field that must be filled says so in its flags, which is where a screen reader looks; nothing else changes.</summary>

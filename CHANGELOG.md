@@ -65,6 +65,10 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
 - A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
   `SearchText`, where it was a Latin-1 guess or missing.
+- A link's `LinkDescription` is now also the name of the link in the tags (`/Alt`), which is where a screen reader takes
+  it from; it was in the annotation only. A link with no words of its own in the tags, such as one in a footer, is named
+  by what its annotation says. A list with `ListMarker.None` is tagged as a list without markers, where it said
+  bullets. These change the bytes of tagged documents that have such links or lists, and of no other.
 - Faster, with less memory, and the same bytes: a table lays out in about two thirds of the time and allocates a third of
   what it did (50 000 rows: 143 MB where it was 419), for text that fits its cell on one line is no longer gone through
   word by word. Reading a file allocates about half: a buffer made for every compressed stream is now borrowed. A page

@@ -115,7 +115,7 @@ internal static class TaggedPdfTests
         var uri = new Uri("https://example.com/a");
         StructureDump d = Flow("links", body => new TextBlock([new("See ", body), new("our site", body) { Link = uri }, new(" or ", body),
             new("here", body with { Underline = true }) { Link = uri, LinkDescription = "The price list" }, new(".", body)], HAlign.Left));
-        Equal("tagged: links in a paragraph", "P'See '(Link'our site'@Link)' or '(Link'here'@Link)'.'", d.Text);
+        Equal("tagged: links in a paragraph", "P'See '(Link'our site'@Link)' or '(Link'here'@Link[Alt The price list])'.'", d.Text);
         Equal("tagged: a link's annotation says its text, or its description", "our site|The price list", string.Join("|", Contents(d)));
 
         d = Flow("a link over lines and pages", body => new TextBlock([new("See ", body), new(string.Join(" ", Enumerable.Repeat("long link text", 8)), body with { Bold = true }) { Link = uri }, new(" end", body)]), height: 80, width: 110);
@@ -135,7 +135,7 @@ internal static class TaggedPdfTests
         page.Canvas.EndTag();
         doc.RemovePageAt(2);
         d = Read("links by hand", doc);
-        Equal("tagged: links by hand; one to a removed page is gone", "Link@Link Link@Link P(Link'Next'@Link[Alt Go on])", d.Text);
+        Equal("tagged: links by hand; one to a removed page is gone", "Link@Link[Alt https://example.com/a] Link@Link[Alt 2] P(Link'Next'@Link[Alt Go on])", d.Text);
         Equal("tagged: what they say", "https://example.com/a|2|Go on", string.Join("|", Contents(d)));
     }
 
@@ -326,7 +326,7 @@ internal static class TaggedPdfTests
             PageOverlay = (c, _) => { c.BeginTag(PdfTag.P); c.Text(body.Font, 8, 5, 95, "draft"); c.EndTag(); },
         }.RenderTo(doc);
         StructureDump d = Read("running parts", doc);
-        Equal("tagged: what repeats on the pages is no part of the text, and its link is there once", "P'one' Link@Link@Link P'two' P'tagged' P'pay here'", d.Text);
+        Equal("tagged: what repeats on the pages is no part of the text, and its link is there once", "P'one' Link@Link@Link[Alt Example Ltd] P'two' P'tagged' P'pay here'", d.Text);
         Equal("tagged: the link of a footer says its text", "Example Ltd", Contents(d).Distinct().Single());
         Equal("tagged: the running parts are decoration", "backgroundheadercustompage 2 Example Ltddraft", d.Artifacts[1]);
     }
@@ -395,7 +395,7 @@ internal static class TaggedPdfTests
         }
         var (pdf, written) = Make(json);
         var dump = new StructureDump(pdf);
-        Equal("tagged: a template", "H1'Hinnasto'[Lang fi] P(Link'here'@Link) P'or '(Link'there'@Link) Figure''[Alt Logo of Arkki] Figure''[Alt Number A-1] Table(TR(TH(P'name')[Scope Row] TD(P'value')))", dump.Text);
+        Equal("tagged: a template", "H1'Hinnasto'[Lang fi] P(Link'here'@Link[Alt Prices of Arkki]) P'or '(Link'there'@Link[Alt More]) Figure''[Alt Logo of Arkki] Figure''[Alt Number A-1] Table(TR(TH(P'name')[Scope Row] TD(P'value')))", dump.Text);
         Equal("tagged: a template's links", "Prices of Arkki|More", string.Join("|", Contents(dump)));
         Check("tagged: the keys are written back and mean the same", Make(written).Pdf.AsSpan().SequenceEqual(pdf), written);
         foreach (var (what, from, to) in ((string, string, string)[])[("a heading level", "\"heading\": 1", "\"heading\": 7"), ("a language", "\"fi\"", "\"in Finnish\""), ("a decoration with a description", "\"decorative\": true", "\"decorative\": true, \"alt\": \"x\"")])
