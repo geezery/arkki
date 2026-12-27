@@ -337,7 +337,9 @@ Open points, to be checked against a printed original:
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
 - In CI, Mustang checks the XML of the Factur-X samples and the Peppol messages of the showcase against the schemas and
-  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA.
+  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA. Of invoices from the model it checks every kind
+  of tax and of invoice in each European format, a Finvoice of another sender converted to them, deliveries said in
+  part, an invoice of many rows, and the hybrid PDFs of Factur-X and XRechnung.
 
 ## Roadmap
 

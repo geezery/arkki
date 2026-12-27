@@ -19,7 +19,7 @@ internal static class InvoicePdfTests
             if (validate)
             {
                 PdfA3bTests.Validate($"Invoice from the model, {format}", pdf, "3a");
-                if (format == InvoiceFormat.FacturX) Mustang.Validate($"Invoice from the model, {format}", pdf);
+                Mustang.Validate($"Invoice from the model, {format}", pdf);
                 continue;
             }
             InvoiceMessage read = InvoiceXml.Read(pdf);
@@ -42,9 +42,26 @@ internal static class InvoicePdfTests
                 foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.Full()), ("credit note", Invoices.Full(InvoiceType.CreditNote)), ("German invoice", Invoices.German()) })
                     Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
             Mustang.Validate("Credit note from the model", Hybrid(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.FacturX, accessible: false));
+            foreach ((string name, Func<Invoice> make) in Others())
+                foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(f => f != InvoiceFormat.Finvoice))
+                {
+                    Invoice invoice = make();
+                    // Peppol takes an invoice and a credit note, and of the other kinds only the prepayment.
+                    if (format == InvoiceFormat.PeppolBis && invoice.Type is InvoiceType.Partial or InvoiceType.Corrected or InvoiceType.SelfBilled) continue;
+                    Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
+                }
             return;
         }
 
+        // What the validator is asked about is written and read back here too, where there is no validator.
+        foreach ((string name, Func<Invoice> make) in Others())
+            foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>())
+            {
+                Invoice invoice = make();
+                if (format == InvoiceFormat.PeppolBis && invoice.Type is InvoiceType.Partial or InvoiceType.Corrected or InvoiceType.SelfBilled) continue;
+                Invoice back = InvoiceXml.Read(InvoiceXml.Write(invoice, format)).Invoice;
+                Equal($"{format}, {name}: comes back with its sums and rows", (invoice.Number, invoice.Type, Sums(invoice), invoice.Lines.Count), (back.Number, back.Type, Sums(back), back.Lines.Count));
+            }
         Texts();
         Codes();
         byte[] once = InvoicePdf.Render(Invoices.Full(), Options()).ToArray();
@@ -61,6 +78,25 @@ internal static class InvoicePdfTests
         Throws<InvalidOperationException>("Embed: an invoice with errors", () => InvoicePdf.Embed(new PdfDocument(), new Invoice()));
         Check("an empty invoice can be looked at", PdfReader.Open(InvoicePdf.Render(new Invoice(), Options()).ToArray()).PageCount == 1);
     }
+
+    /// <summary>
+    /// Invoices the validator has more to say of: each kind there is, one of another sender on its way from Finvoice to the
+    /// European formats, a delivery of which only a part is said, none at all, and an invoice of many rows.
+    /// </summary>
+    private static IEnumerable<(string Name, Func<Invoice> Make)> Others()
+    {
+        foreach (InvoiceType type in Enum.GetValues<InvoiceType>().Except([InvoiceType.Invoice, InvoiceType.CreditNote])) yield return ($"an invoice of the kind {type}", () => Invoices.Full(type));
+        yield return ("a Finvoice of another sender", () => InvoiceXml.Read(File.ReadAllBytes(Path.Combine(TestData.Root, "samples", "data", "finvoice-sample.xml"))).Invoice);
+        yield return ("a delivery with a name only", () => With(v => v.DeliveryAddress = null));
+        yield return ("a delivery with an address only", () => With(v => v.DeliveryName = null));
+        yield return ("no delivery", () => With(v => (v.DeliveryName, v.DeliveryAddress, v.DeliveryDate) = (null, null, null)));
+        yield return ("an invoice of many rows", () => With(v => { for (int i = 0; i < 120; i++) v.Lines.Add(new() { Name = $"Rivi {i}", UnitPrice = i, VatRate = 25.5m }); }));
+        yield return ("a corrected German invoice", () => { Invoice v = Invoices.German(); v.Type = InvoiceType.Corrected; v.PrecedingInvoices.Add(new("R-0", new(2026, 10, 1))); return v; });
+
+        static Invoice With(Action<Invoice> change) { Invoice v = Invoices.Full(); change(v); return v; }
+    }
+
+    private static (decimal, decimal, decimal) Sums(Invoice v) => (v.Sums.Net, v.Sums.Vat, v.Sums.Payable);
 
     internal static Invoice OfKind(VatCategory category)
     {
