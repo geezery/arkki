@@ -8,4 +8,10 @@ public enum PdfReadIssueKind
 
     /// <summary>A part of the page's content that could not be decoded. Its text is missing.</summary>
     UnreadableContent,
+
+    /// <summary>
+    /// A picture in a coding Arkki does not decode, such as JBIG2, JPEG 2000 or a progressive JPEG. The text is not
+    /// affected; the picture is kept as it is, and redaction removes it whole where an area touches it.
+    /// </summary>
+    UnreadableImage,
 }

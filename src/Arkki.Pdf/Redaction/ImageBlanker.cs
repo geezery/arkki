@@ -3,8 +3,8 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf.Redaction;
 
 /// <summary>
-/// Blanks an image where areas cover it, in a copy for the page. Samples stored unfiltered or with
-/// Flate are set to zero; a sequential Huffman JPEG has the 8×8 blocks the areas touch set flat in its coefficients.
+/// Blanks an image where areas cover it, in a copy for the page. Samples stored plain, or with a filter that gives
+/// them back exactly (Flate, LZW, fax and the like), are set to zero and stored with Flate; a sequential Huffman JPEG has the 8×8 blocks the areas touch set flat in its coefficients.
 /// A soft mask or stencil mask is blanked in the same place, since a mask can hold the shape of letters. An area is
 /// rounded outwards to whole samples or blocks. Any other image, or one that cannot be read exactly, is not blanked:
 /// the caller removes it whole.
@@ -41,7 +41,7 @@ internal sealed class ImageBlanker(RedactionOutput output)
             entries.Add(e);
         }
 
-        if (filters.Count == 0 || filters is ["FlateDecode" or "Fl"])
+        if (filters.All(IsLossless))
         {
             byte[]? samples = Samples(image, width, height);
             if (samples is null) return null;
@@ -53,13 +53,34 @@ internal sealed class ImageBlanker(RedactionOutput output)
                     ClearBits(samples.AsSpan((int)(row * rowBytes), (int)rowBytes), (long)c0 * bits * components, (long)(c1 + 1) * bits * components);
             return output.WriteStream(new PdfDict([.. entries.Where(e => e.Key != "DecodeParms")]), samples, "FlateDecode");
         }
-        if (filters is ["DCTDecode" or "DCT"])
+        if (filters[^1] is "DCTDecode" or "DCT" && filters.SkipLast(1).All(IsLossless) && Unwrapped(image, filters) is { } stored)
         {
-            byte[]? jpeg = JpegBlanker.Blank(image.Data.ToArray(), width, height, ranges);
+            byte[]? jpeg = JpegBlanker.Blank(stored, width, height, ranges);
             if (jpeg is null) return null;
+            if (filters.Count > 1 && image.Get("DecodeParms") is { } parms)
+            {
+                // Only the JPEG's own parameters go with it.
+                entries.RemoveAll(e => e.Key == "DecodeParms");
+                if (Reader.Resolve(parms) is PdfArray list && list.Items.Count == filters.Count && Reader.Resolve(list.Items[^1]) is PdfDict own)
+                    entries.Add(new("DecodeParms", own));
+            }
             return output.WriteStream(new PdfDict(entries), jpeg, "DCTDecode");
         }
         return null;
+    }
+
+    private static bool IsLossless(string filter) => filter is "FlateDecode" or "Fl" or "LZWDecode" or "LZW" or "ASCII85Decode" or "A85"
+        or "ASCIIHexDecode" or "AHx" or "RunLengthDecode" or "RL" or "CCITTFaxDecode" or "CCF";
+
+    /// <summary>The JPEG file inside the filters around it; null when they cannot be read.</summary>
+    private byte[]? Unwrapped(PdfStream image, List<string> filters)
+    {
+        if (filters.Count == 1) return image.Data.ToArray();
+        var parms = Reader.Resolve(image.Get("DecodeParms")) as PdfArray;
+        var around = new PdfStream([new("Filter", new PdfArray([.. filters.SkipLast(1).Select(f => new PdfName(f))]))], image.Data);
+        if (parms is not null) around = new PdfStream([.. around.Entries, new("DecodeParms", parms)], image.Data);
+        try { return Reader.Decode(around); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
     }
 
     /// <summary>The image's samples, exactly as many as its size needs; null when they cannot all be read.</summary>
@@ -71,6 +92,12 @@ internal sealed class ImageBlanker(RedactionOutput output)
         if (bits is not (1 or 2 or 4 or 8 or 16) || components is < 1 or > 32) return null;
         long rowBytes = ((long)width * bits * components + 7) / 8, length = rowBytes * height;
         if (length > ReaderLimits.DecodedStreamBytes) return null;
+        // A fax image whose rows are not the image's has its samples in other places than its size says.
+        if (Filters(image) is [.., "CCITTFaxDecode" or "CCF"] and var f)
+        {
+            PdfValue? parms = Reader.Resolve(image.Get("DecodeParms"));
+            if (Reader.Resolve(parms is PdfArray list ? list.Items.ElementAtOrDefault(f.Count - 1) : parms) is not PdfDict fax || (fax.Get("Columns") is null ? 1728 : Int(fax, "Columns")) != width) return null;
+        }
         byte[] data;
         try { data = Reader.Decode(image); }
         catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }

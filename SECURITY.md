@@ -88,7 +88,7 @@ throw-away certificates.
   any form the page paints, or in a soft mask. Text no one sees counts: an OCR layer, clipped text, text in a
   hidden layer, text of size zero. Text whose place Arkki cannot know exactly (a font without exact widths, a Type 3
   font, vertical writing) is removed whole when its line can reach an area. An image is blanked where an area
-  covers it when it is stored as samples or as a sequential Huffman JPEG, its masks with it; any other image the
+  covers it when it is stored as samples, in a lossless coding (Flate, LZW, RunLength, CCITT fax) or as a sequential Huffman JPEG, its masks with it; any other image the
   area touches is removed whole, as every inline image is. A path is cut at the area's edge. An annotation whose
   box touches an area is removed, and a form field goes with its value.
 - **The document-level items that could repeat removed words are absent**: XMP metadata, document information,

@@ -13,17 +13,20 @@ public sealed class PdfReadIssue
     /// <summary>The page, counted from zero.</summary>
     public required int PageIndex { get; init; }
 
-    /// <summary>How many characters, or how many pieces of content.</summary>
+    /// <summary>How many characters, how many pieces of content, or how many different pictures.</summary>
     public required int Count { get; init; }
 
-    /// <summary>The font of the characters, without the letters that mark a subset; null for content, and when the font has no name.</summary>
+    /// <summary>The font of the characters, without the letters that mark a subset; null for content and pictures, and when the font has no name.</summary>
     public string? FontName { get; init; }
 
-    /// <summary>Why content could not be decoded, in words; null for characters.</summary>
+    /// <summary>Why content or a picture could not be decoded, in words; null for characters.</summary>
     public string? Detail { get; init; }
 
     /// <summary>The finding in words, for a log.</summary>
-    public override string ToString() => Kind == PdfReadIssueKind.UnknownCharacters
-        ? string.Create(CultureInfo.InvariantCulture, $"page index {PageIndex}: {Count} unidentified character(s) in font {FontName ?? "(no name)"}")
-        : string.Create(CultureInfo.InvariantCulture, $"page index {PageIndex}: {Count} piece(s) of content not read: {Detail}");
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"page index {PageIndex}: {Count} ") + Kind switch
+    {
+        PdfReadIssueKind.UnknownCharacters => $"unidentified character(s) in font {FontName ?? "(no name)"}",
+        PdfReadIssueKind.UnreadableImage => $"picture(s) not read: {Detail}",
+        _ => $"piece(s) of content not read: {Detail}",
+    };
 }

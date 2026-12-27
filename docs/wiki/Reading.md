@@ -74,6 +74,10 @@ if (!report.IsComplete)
 |---|---|
 | `UnknownCharacters` | `Count` characters of the font `FontName` are U+FFFD in the text |
 | `UnreadableContent` | A part of the page could not be decoded, and its text is missing; `Detail` says why |
+| `UnreadableImage` | A picture in a coding Arkki does not read: JBIG2, JPEG 2000, or a progressive JPEG. The text is whole all the same, and `IsTextComplete` stays true |
+
+The filters Arkki decodes are Flate, LZW, ASCII85, ASCIIHex, RunLength, CCITT fax (Group 3
+and 4) and sequential JPEG.
 
 A search or a redaction by text cannot find a word whose characters are not known. Look at
 the report first when nothing may be missed, and mark such places by their area.

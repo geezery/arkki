@@ -8,7 +8,12 @@ project uses [semantic versioning](https://semver.org/).
 ### Added
 
 - `PdfReader.GetReadReport`: what of a document's text could not be read, as `PdfReadIssue`s: characters whose font does
-  not say what they are, with the font's name and their number, and content that could not be decoded.
+  not say what they are, with the font's name and their number, content that could not be decoded, and
+  pictures in a coding Arkki does not read (JBIG2, JPEG 2000, progressive JPEG).
+- The stream filters LZW, ASCII85, ASCIIHex, RunLength, CCITT fax (Group 3 and 4) and sequential JPEG, wherever a stream is
+  read: page content, attachments, fonts, cross-references. TIFF predictors of every sample size.
+- Redaction blanks a CCITT fax image, one stored with LZW or RunLength, and a JPEG inside another filter in the area
+  only. They were removed whole. A page whose content is in one of these filters can be redacted; it was refused.
 
 ### Changed
 

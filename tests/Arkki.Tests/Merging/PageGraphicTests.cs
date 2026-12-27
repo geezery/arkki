@@ -211,7 +211,7 @@ internal static class PageGraphicTests
         External.QpdfClean("graphic of an empty page", empty);
 
         Throws<NotSupportedException>("several streams in a filter Arkki does not decode", () => PdfGraphic.Load(
-            Pdf(catalog, pages, "<< /Type /Page /Parent 2 0 R /Contents [4 0 R 5 0 R] >>", Stream("q"), Stream("Q~>", " /Filter /ASCII85Decode"))));
+            Pdf(catalog, pages, "<< /Type /Page /Parent 2 0 R /Contents [4 0 R 5 0 R] >>", Stream("q"), Stream("Q", " /Filter /NoSuchDecode"))));
 
         // Resources that reference each other in a ring, and a reference back to the page, do not loop or pull pages in.
         byte[] ring = Draw(Pdf(catalog, pages,

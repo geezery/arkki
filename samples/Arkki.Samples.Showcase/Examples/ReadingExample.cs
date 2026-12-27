@@ -130,9 +130,9 @@ public static class ReadingExample
     /// <summary>What of the text could not be read: such a file is for a person to look at, not for a program to file.</summary>
     private static void Unread(StringBuilder o, PdfReadReport report)
     {
-        Line(o, $"text: {(report.IsComplete ? "all of it read" : "not all of it read")}");
+        Line(o, $"text: {(report.IsComplete ? "all of it read" : report.IsTextComplete ? "all of it read, but not every picture" : "not all of it read")}");
         foreach (PdfReadIssue i in report.Issues)
-            Line(o, $"  page {i.PageIndex + 1}: {i.Count} {(i.Kind == PdfReadIssueKind.UnknownCharacters ? $"characters of {i.FontName} are not known" : $"parts left out: {i.Detail}")}");
+            Line(o, $"  page {i.PageIndex + 1}: {i.Count} {i.Kind switch { PdfReadIssueKind.UnknownCharacters => $"characters of {i.FontName} are not known", PdfReadIssueKind.UnreadableImage => $"pictures not read: {i.Detail}", _ => $"parts left out: {i.Detail}" }}");
     }
 
     private static string Size(PdfRectangle r) => string.Create(CultureInfo.InvariantCulture, $"{r.Width:0} x {r.Height:0}");

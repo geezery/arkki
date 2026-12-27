@@ -368,7 +368,8 @@ File.WriteAllBytes("redacted.pdf", redacted.Pdf);
   removed words, are not in the new file; the plan can keep the information, bookmarks and attachments.
 - The new file is read back and checked before it is returned. A page Arkki cannot follow exactly ends the call with
   an exception and no file.
-- Scans in sequential JPEG are blanked in the area only; pictures in codings Arkki does not write are removed whole.
+- Scans in CCITT fax coding and sequential JPEG are blanked in the area only; JBIG2, JPEG 2000 and progressive JPEG
+  pictures are removed whole.
 
 What it claims and what it does not: [Security model](https://github.com/geezery/arkki/wiki/Security-Model).
 

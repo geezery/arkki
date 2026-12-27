@@ -142,6 +142,7 @@ Action[] suites =
     () => StampNameTests.Run(),
     () => TextExtractionTests.Run(),
     () => FontTextTests.Run(),
+    () => FilterTests.Run(),
     () => TextPositionTests.Run(),
     () => TextSearchTests.Run(),
     () => FileSizeTests.Run(),

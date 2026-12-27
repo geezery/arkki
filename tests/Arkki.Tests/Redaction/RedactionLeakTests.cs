@@ -86,12 +86,12 @@ internal static class RedactionLeakTests
 
     private static void Unreadable()
     {
-        // Page 2 is coded with LZW, which Arkki does not read: what it holds, or uses of shared resources, is not known.
+        // Page 2 is coded with a filter that Arkki does not read: what it holds, or uses of shared resources, is not known.
         byte[] Pdf(string second) => Build(Catalog, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources 6 0 R /Contents 5 0 R >>",
             $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources {second} /Contents 7 0 R >>",
             Stream("", Line + " /Fm1 Do"), $"<< /Font << /F1 {Widths()} >> /XObject << /Fm1 8 0 R >> >>",
-            Stream("/Filter /LZWDecode", "\u0080\u000b\u0060\u0050"), Stream("/Type /XObject /Subtype /Form /BBox [0 0 600 800]", "0 0 1 1 re f"));
+            Stream("/Filter /NoSuchDecode", "\u0080\u000b\u0060\u0050"), Stream("/Type /XObject /Subtype /Form /BBox [0 0 600 800]", "0 0 1 1 re f"));
         Throws<NotSupportedException>("a page that cannot be read could hold a marked text: refused", () => PdfRedactor.Redact(Pdf("<< >>"), plan => plan.Text(Secret)));
         Throws<NotSupportedException>("one that shares resources with a redacted page could use them: refused", () => RedactLine(Pdf("6 0 R")));
         Check("one that shares none is copied as it is", !Everything(RedactLine(Pdf($"<< /Font << /F1 {Widths()} >> >>")).Pdf).Contains(Secret));

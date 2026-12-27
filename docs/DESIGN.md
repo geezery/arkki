@@ -66,6 +66,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count. What hangs off the pages has a reader class of its own beside it:
   form fields (`FormFieldReader`), annotations, page labels, destinations, outline, attachments, active content.
+- **Filters.** `StreamDecoder` decodes a stream by its filters; those of any length are in `Reading/Filters`, and
+  JPEG is `JpegFile` (the file's coefficients, which redaction also blanks) and `JpegDecoder` (samples, in whole
+  numbers only, so every machine gets the same). Each filter writes through `FilterOutput`, which holds the limit.
+  JBIG2 and JPEG 2000 are not decoded: `GetReadReport` names such pictures.
 - **What a character is.** `TextFonts` asks a font's /ToUnicode map first and `CodeText` for what it leaves out: the
   encoding, the glyph names (`GlyphNames`, a 23 kB table of the Adobe Glyph List) and last the embedded font program
   (`FontProgram`), which is decoded only when a code needs it. `EmbeddedTrueType` is not `TrueTypeFont`: a font in a PDF

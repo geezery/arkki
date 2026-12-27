@@ -77,8 +77,8 @@ public sealed partial class PdfReader
     }
 
     /// <summary>
-    /// What of a page's text (zero-based) could not be read: characters whose font does not say what they are, which
-    /// text extraction gives as U+FFFD, and content that could not be decoded.
+    /// What of a page (zero-based) could not be read: characters whose font does not say what they are, which text
+    /// extraction gives as U+FFFD, content that could not be decoded, and pictures in a coding Arkki does not read.
     /// </summary>
     /// <exception cref="InvalidDataException">The page holds more text than any real page does, or goes over a limit of <see cref="PdfReaderOptions"/>.</exception>
     public PdfReadReport GetReadReport(int pageIndex)
@@ -88,7 +88,7 @@ public sealed partial class PdfReader
         return new PdfReadReport(Issues(pageIndex));
     }
 
-    /// <summary>What of the text of the whole document could not be read; see <see cref="GetReadReport(int)"/>.</summary>
+    /// <summary>What of the whole document could not be read; see <see cref="GetReadReport(int)"/>.</summary>
     /// <exception cref="InvalidDataException">A page holds more text than any real page does, or goes over a limit of <see cref="PdfReaderOptions"/>.</exception>
     public PdfReadReport GetReadReport() => new([.. Enumerable.Range(0, PageCount).SelectMany(Issues)]);
 
@@ -101,6 +101,8 @@ public sealed partial class PdfReader
             issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnreadableContent, PageIndex = pageIndex, Count = why.Count(), Detail = why.Key });
         foreach (var (font, count) in text.Unknown)
             issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnknownCharacters, PageIndex = pageIndex, Count = count, FontName = font.Length == 0 ? null : font });
+        foreach (var why in text.UnreadableImages.GroupBy(m => m.Value, StringComparer.Ordinal))
+            issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnreadableImage, PageIndex = pageIndex, Count = why.Count(), Detail = why.Key });
         return issues;
     }
 

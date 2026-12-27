@@ -203,12 +203,12 @@ internal static class AttachmentAndBookmarkTests
     private static void DamagedLists()
     {
         // An attachment stored with a filter Arkki does not decode is listed, and says so when its bytes are asked for.
-        byte[] lzw = Build("<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(x) 4 0 R] >> >> >>", Pages(3),
+        byte[] unknown = Build("<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(x) 4 0 R] >> >> >>", Pages(3),
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>", "<< /Type /Filespec /F (x) /EF << /F 5 0 R >> >>",
-            Stream("/Filter /LZWDecode", "abc"));
-        PdfAttachment unreadable = PdfReader.Open(lzw).GetAttachments().Single();
+            Stream("/Filter /NoSuchDecode", "abc"));
+        PdfAttachment unreadable = PdfReader.Open(unknown).GetAttachments().Single();
         Throws<NotSupportedException>("an attachment with an unsupported filter fails when read", () => _ = unreadable.Data);
-        Equal("and is still carried through open and save, undecoded", 1, PdfReader.Open(PdfDocument.Open(lzw).ToArray()).GetAttachments().Count);
+        Equal("and is still carried through open and save, undecoded", 1, PdfReader.Open(PdfDocument.Open(unknown).ToArray()).GetAttachments().Count);
 
         // A file whose outline is one object pointing at itself still opens, and the loop ends.
         byte[] loop = Build("<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>", Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",

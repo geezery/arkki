@@ -24,6 +24,11 @@ internal sealed class TextExtractor(PdfReader reader)
     /// <summary>Why content was left out, for each stream that could not be decoded.</summary>
     public List<string> Unreadable { get; } = [];
 
+    /// <summary>The pictures the page paints in a coding that is not read, each once, with the name of the coding.</summary>
+    public Dictionary<PdfStream, string> UnreadableImages { get; } = new(ReferenceEqualityComparer.Instance);
+
+    private readonly HashSet<PdfStream> _images = new(ReferenceEqualityComparer.Instance);
+
     public string Extract(ReaderPage page)
     {
         var output = new StringBuilder();
@@ -226,7 +231,11 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         if (_formDepth >= ReaderLimits.FormDepth || _formBudget <= 0 || _formPaintings >= ReaderLimits.FormPaintings) return;
         if (reader.Resolve((reader.Resolve(_resources?.Get("XObject")) as PdfDict)?.Get(name)) is not PdfStream form) return;
-        if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" }) return;
+        if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" })
+        {
+            Picture(form);
+            return;
+        }
         if (!_activeForms.Add(form)) return; // a form that draws itself
         try
         {
@@ -251,6 +260,21 @@ internal sealed class TextExtractor(PdfReader reader)
             SetResources(resources);
         }
         finally { _activeForms.Remove(form); }
+    }
+
+    /// <summary>Notes a picture whose coding is not read. The filters tell, and for a JPEG its header; nothing is decoded for this.</summary>
+    private void Picture(PdfStream image)
+    {
+        if (reader.Resolve(image.Get("Subtype")) is not PdfName { Decoded: "Image" } || !_images.Add(image)) return;
+        PdfValue? filter = reader.Resolve(image.Get("Filter"));
+        List<PdfValue> filters = filter is PdfArray list ? list.Items : filter is null ? [] : [filter];
+        foreach (PdfValue f in filters)
+        {
+            string name = (reader.Resolve(f) as PdfName)?.Decoded ?? "";
+            if (name is "DCTDecode" or "DCT" && filters.Count == 1 && !JpegDecoder.CanDecode(image.Data.Span)) UnreadableImages[image] = "progressive or unusual JPEG";
+            else if (!StreamDecoder.Reads(name)) { UnreadableImages[image] = name; return; }
+        }
+        if (reader.Resolve(image.Get("SMask")) is PdfStream mask) Picture(mask);
     }
 
     private static void SkipInlineImage(PdfParser p, byte[] content)

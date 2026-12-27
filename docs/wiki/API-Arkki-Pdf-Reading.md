@@ -19,7 +19,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfPageBoxes](#pdfpageboxes-class) | class | The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. |
 | [PdfReadIssue](#pdfreadissue-class) | class | One thing on a page that could not be read. |
 | [PdfReadIssueKind](#pdfreadissuekind-enum) | enum | What a [`PdfReadIssue`](#pdfreadissue-class) is about. |
-| [PdfReadReport](#pdfreadreport-class) | class | What of a document's text could not be read. |
+| [PdfReadReport](#pdfreadreport-class) | class | What of a document's text and pictures could not be read. |
 | [PdfReader](#pdfreader-class) | class | Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). |
 | [PdfReaderOptions](#pdfreaderoptions-class) | class | How a file is opened: its password, and limits stricter than the reader's own, for a service that takes files from anywhere. |
 | [PdfRectangle](#pdfrectangle-record-struct) | record struct | A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. |
@@ -710,7 +710,7 @@ One thing on a page that could not be read. See [`PdfReader.GetReadReport()`](#g
 required int Count { get; init; }
 ```
 
-How many characters, or how many pieces of content.
+How many characters, how many pieces of content, or how many different pictures.
 
 #### `Detail`
 
@@ -718,7 +718,7 @@ How many characters, or how many pieces of content.
 string? Detail { get; init; }
 ```
 
-Why content could not be decoded, in words; null for characters.
+Why content or a picture could not be decoded, in words; null for characters.
 
 #### `FontName`
 
@@ -726,7 +726,7 @@ Why content could not be decoded, in words; null for characters.
 string? FontName { get; init; }
 ```
 
-The font of the characters, without the letters that mark a subset; null for content, and when the font has no name.
+The font of the characters, without the letters that mark a subset; null for content and pictures, and when the font has no name.
 
 #### `Kind`
 
@@ -766,6 +766,7 @@ What a [`PdfReadIssue`](#pdfreadissue-class) is about.
 |---|---|
 | `UnknownCharacters` | Characters whose font does not say what they are. They are U+FFFD in the text. |
 | `UnreadableContent` | A part of the page's content that could not be decoded. Its text is missing. |
+| `UnreadableImage` | A picture in a coding Arkki does not decode, such as JBIG2, JPEG 2000 or a progressive JPEG. The text is not affected; the picture is kept as it is, and redaction removes it whole where an area touches it. |
 
 [All types](#types)
 
@@ -775,7 +776,7 @@ What a [`PdfReadIssue`](#pdfreadissue-class) is about.
 public sealed class PdfReadReport
 ```
 
-What of a document's text could not be read. Made by [`PdfReader.GetReadReport()`](#getreadreport). Look at it before you trust the text of a file from outside: a character that cannot be identified is U+FFFD in the text, never a guess.
+What of a document's text and pictures could not be read. Made by [`PdfReader.GetReadReport()`](#getreadreport). Look at it before you trust the text of a file from outside: a character that cannot be identified is U+FFFD in the text, never a guess.
 
 [All types](#types)
 
@@ -787,7 +788,15 @@ What of a document's text could not be read. Made by [`PdfReader.GetReadReport()
 bool IsComplete { get; }
 ```
 
-True when every character was identified and all content could be decoded. A picture of text is not text and is not reported.
+True when nothing was found: all content could be decoded, every character identified, and every picture is in a coding Arkki reads.
+
+#### `IsTextComplete`
+
+```csharp
+bool IsTextComplete { get; }
+```
+
+True when the text is whole, whatever the pictures are: all content could be decoded and every character identified. Words in a picture are not text and are not reported.
 
 #### `Issues`
 
@@ -1016,7 +1025,7 @@ Page size in points, as the page's crop box (falling back to its media box) give
 PdfReadReport GetReadReport()
 ```
 
-What of the text of the whole document could not be read; see `PdfReader.GetReadReport(int)`.
+What of the whole document could not be read; see `PdfReader.GetReadReport(int)`.
 
 **Throws** `InvalidDataException`: A page holds more text than any real page does, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
 
@@ -1024,7 +1033,7 @@ What of the text of the whole document could not be read; see `PdfReader.GetRead
 PdfReadReport GetReadReport(int pageIndex)
 ```
 
-What of a page's text (zero-based) could not be read: characters whose font does not say what they are, which text extraction gives as U+FFFD, and content that could not be decoded.
+What of a page (zero-based) could not be read: characters whose font does not say what they are, which text extraction gives as U+FFFD, content that could not be decoded, and pictures in a coding Arkki does not read.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
 

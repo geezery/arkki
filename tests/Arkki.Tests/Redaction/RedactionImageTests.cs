@@ -19,6 +19,28 @@ internal static class RedactionImageTests
         HostileJpegs();
         InlineAndWhole();
         OutsideTheAreas();
+        OtherCodings();
+    }
+
+    /// <summary>A fax image and a JPEG inside another filter are blanked where the area is, not removed.</summary>
+    private static void OtherCodings()
+    {
+        // 16 white rows of 16 pixels in Group 4: a one for each row, and the end of the block.
+        const string fax = "<< /Type /XObject /Subtype /Image /Width 16 /Height 16 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode "
+            + "/DecodeParms << /K -1 /Columns 16 >> /Length 5 >>\nstream\n\u00FF\u00FF\u0000\u0010\u0001\nendstream";
+        PdfRedactionResult result = PdfRedactor.Redact(ImagePage(fax), plan => plan.Area(0, 100, 100, 50, 50));
+        var (image, reader) = FirstImage(result.Pdf);
+        byte[] samples = reader.Decode(image);
+        Check("fax: blanked where the area covers it", result.Areas[0].ImagesBlanked == 1 && samples.Length == 32 && samples[0] == 0 && samples[1] == 0xFF && samples[14] == 0 && samples[16] == 0xFF && image.Get("DecodeParms") is null);
+        PdfRedactionResult other = PdfRedactor.Redact(ImagePage(fax.Replace("/Columns 16", "/Columns 8")), plan => plan.Area(0, 100, 100, 50, 50));
+        Equal("fax: rows of another width than the image's take it whole", 1, other.Areas[0].ImagesRemoved);
+
+        string jpeg = Convert.ToHexString(File.ReadAllBytes(Path.Combine(Images, "redact-gray.jpg"))) + ">";
+        PdfRedactionResult wrapped = PdfRedactor.Redact(ImagePage(Stream("/Type /XObject /Subtype /Image /Width 96 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode]", jpeg)),
+            plan => plan.Area(0, 100, 100, 50, 50));
+        var (inner, again) = FirstImage(wrapped.Pdf);
+        byte[] grey = again.Decode(inner);
+        Check("a JPEG inside another filter: its blocks are blanked", wrapped.Areas[0].ImagesBlanked == 1 && grey[0] == 128 && grey[10 * 96 + 10] == 128);
     }
 
     private static byte[] Flate(byte[] data)
