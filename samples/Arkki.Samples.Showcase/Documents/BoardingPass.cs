@@ -35,6 +35,8 @@ internal static class BoardingPass
         c.SetFillColor(Color.White);
         c.Text(type.Sans.Bold, 14, 70, 39, "AURORA AIR", PdfTag.H1);
         c.TextRight(type.Sans.Regular, 9, stub - 18, 38, "BOARDING PASS  \u00B7  ECONOMY", PdfTag.P);
+        // The codes of the airports are said as the towns they stand for.
+        void Airport(double x, string code, string town) => c.Tag(PdfTag.P, new PdfTagOptions { Expansion = town }, () => c.Text(type.Sans.Bold, 38, x, 104, code));
         c.Text(type.Sans.Bold, 11, stub + 16, 38, "AK 417", PdfTag.P);
 
         void Field(double x, double y, string label, string value, double size = 12, Color? ink = null)
@@ -48,9 +50,9 @@ internal static class BoardingPass
         }
         // Where from and where to, with the route between them.
         c.SetFillColor(night);
-        c.Text(type.Sans.Bold, 38, 30, 104, "HEL", PdfTag.P);
+        Airport(30, "HEL", "Helsinki");
         double to = stub - 18 - type.Sans.Bold.Width("LIS", 38);
-        c.Text(type.Sans.Bold, 38, to, 104, "LIS", PdfTag.P);
+        Airport(to, "LIS", "Lisbon");
         c.SetFillColor(grey);
         c.Text(type.Sans.Regular, 8.5, 31, 118, "Helsinki, 07:35", PdfTag.P);
         c.TextRight(type.Sans.Regular, 8.5, stub - 18, 118, "Lisbon, 10:20", PdfTag.P);
@@ -96,7 +98,8 @@ internal static class BoardingPass
         Field(stub + 16, 168, "SEAT", "14A", 15);
         Field(stub + 66, 168, "GATE", "28", 15);
         c.SetFillColor(grey);
-        c.Text(type.Sans.Regular, 6.5, stub + 16, h - 26, "HEL \u2192 LIS   14 MAR   07:35", PdfTag.P);
+        c.Tag(PdfTag.P, new PdfTagOptions { ActualText = "From Helsinki to Lisbon on 14 March at 07:35", Language = "en-GB" },
+            () => c.Text(type.Sans.Regular, 6.5, stub + 16, h - 26, "HEL \u2192 LIS   14 MAR   07:35"));
         c.Tag(PdfTag.P, () => c.TextRotated(type.Mono.Regular, 6, w - 18, h - 30, 90, "ETKT 105 2417 339 028"));
     }
 

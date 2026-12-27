@@ -50,8 +50,12 @@ internal static class ProofSheet
             Footer = p => new TextBlock($"Drawn by PdfReader.RenderPage  \u00B7  page {p.PageNumber} of {p.PageCount}", small, HAlign.Center),
             Content = new Column(
                 new TextBlock("Proof sheet", body with { Size = 24, Bold = true, LineHeight = 1.2 }) { HeadingLevel = 1 },
-                new TextBlock("Six documents of this showcase, each opened as a finished file and its first page drawn as a picture. Nothing else looked at the files: fonts, " +
-                    "gradients, clipping and Arabic are drawn by the library that also wrote them.", body) { SpaceBefore = 4 },
+                // A screen reader is told what the eye takes in at once: what "PDF" is short for, how the Finnish name is
+                // said, and that the arrow means "to".
+                new TextBlock([
+                    new TextSpan("Six documents of this showcase, each opened as a finished ", body), new TextSpan("PDF", body) { Expansion = "Portable Document Format" },
+                    new TextSpan(" file and its first page drawn as a picture: file ", body), new TextSpan("→", body) { ActualText = "to" }, new TextSpan(" pixels. Nothing else looked at the files: fonts, " +
+                        "gradients, clipping and Arabic are drawn by ", body), new TextSpan("Arkki", body with { Italic = true }) { Language = "fi" }, new TextSpan(", the library that also wrote them.", body)]) { SpaceBefore = 4 },
                 new Column([.. rows]) { Spacing = 16 }.Space(14),
                 new Column(
                     new TextBlock("A detail for the printer", body with { Size = 14, Bold = true, Ink = Teal }) { HeadingLevel = 2 },

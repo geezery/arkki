@@ -18,7 +18,8 @@ internal static class Datasheet
         var type = new Typeset(doc);
         (double width, double height) = PageSize.Landscape(PageSize.A3);
         PdfCanvas c = doc.AddPage(width, height).Canvas;
-        Frame(c, type, width, height);
+        // The frame and its zone marks are for the eye that looks for a detail: said aloud, they would be sixteen numbers and twelve letters.
+        c.Artifact(() => Frame(c, type, width, height));
         c.Tag(PdfTag.Figure, "The flange from the front: outer diameter 200 mm, bore 82.5 mm, eight holes of 18 mm on a circle of 160 mm.", () => Front(c, type, 296, 326));
         c.Tag(PdfTag.Figure, "Section A-A: 58 mm long with a plate of 21 mm and a neck that narrows from 112 mm to the pipe.", () => Section(c, type, 588, 326));
 
@@ -206,6 +207,8 @@ internal static class Datasheet
 
         var parts = Grid(new(Len.Pt(24)), new(Len.Star()) { RowHeader = true }, new(Len.Auto()), new(Len.Pt(30), HAlign.Right), new(Len.Pt(48), HAlign.Right));
         parts.SetHeader(bold, "No", "Part", "Material", "Pcs", "kg");
+        (parts.Caption, parts.CaptionGap) = (new TextBlock("Parts of the joint", bold), 3);
+        parts.Summary = "The parts of the flanged joint, a row for each: its number in the drawing, its name, its material, how many, and its weight in kilograms.";
         parts.AddRow(cell, "1", "Weld neck flange DN 80", "P250GH", "1", "7.4").AddRow(cell, "2", "Gasket 142 x 89 x 2", "Graphite", "1", "0.04").AddRow(cell, "3", "Hexagon bolt M16 x 70", "5.6", "8", "1.2").AddRow(cell, "4", "Hexagon nut M16", "5", "8", "0.3");
 
         var title = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Star()), new TableColumn(Len.Star()), new TableColumn(Len.Star())]) { CellPaddingX = 7, CellPaddingY = 5 };

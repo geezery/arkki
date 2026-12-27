@@ -15,12 +15,30 @@ public sealed partial class Table
         /// <summary>What this part has in common with the table's parts on other pages; null for a table on one page.</summary>
         public object? Identity { get; init; }
 
+        /// <summary>The table's caption, on its first part, and the height of the rows under it.</summary>
+        public Fragment? CaptionPart { get; init; }
+        public double Body { get; init; }
+
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
             bool mirrored = canvas.Direction == TextDirection.RightToLeft;
             // Where a cell stands from the table's left edge: from right to left, the first column is the rightmost.
             double At(PlacedCell cell) => mirrored ? Width - cell.X - cell.Width : cell.X;
             StructureElement? table = canvas.Enter("Table", Identity, groups: true);
+            if (table is { Attributes: null } && !string.IsNullOrWhiteSpace(_t.Summary))
+            {
+                var summary = new Internal.ByteBuf(64);
+                Internal.PdfSerializer.WriteString(summary.Ascii("/O /Table /Summary "), Internal.PdfSerializer.TextBytes(_t.Summary), hex: true);
+                table.Attributes = System.Text.Encoding.Latin1.GetString(summary.Span);
+            }
+            if (CaptionPart is { } caption)
+            {
+                // The caption is the table's first part, to the eye and to a reader.
+                StructureElement? tagged = canvas.Enter("Caption");
+                caption.Draw(canvas, x, y);
+                if (tagged is not null) canvas.EndTag();
+                y += Height - Body;
+            }
             // Rows joined by a cell spanning rows are drawn in layers, so that a lower row's background does
             // not cover the cell. A row on its own is a group of one: background, cells, rules.
             for (int first = 0, end; first < _rows.Count; first = end)
@@ -70,11 +88,11 @@ public sealed partial class Table
                 {
                     double top = y + _rows[r].Y;
                     PlacedCell[] cells = _rows[r].Cells;
-                    if (_rows[r].IsRepeat) canvas.BeginArtifact();
+                    if (_rows[r].IsRepeat) canvas.BeginArtifactOf(PdfCanvas.RepeatArtifact);
                     StructureElement? row = EnterRow(canvas, _rows[r]);
                     for (int c = 0; c < cells.Length; c++)
                     {
-                        StructureElement? tag = row is null ? null : EnterCell(canvas, _rows[r], _rows[r].Source[c]);
+                        StructureElement? tag = row is null ? null : EnterCell(canvas, _rows[r], _rows[r].Source[c], table!);
                         cells[c].Fragment?.Draw(canvas, x + At(cells[c]) + _t.CellPaddingX, top + cells[c].Dy);
                         canvas.Leave(tag);
                     }

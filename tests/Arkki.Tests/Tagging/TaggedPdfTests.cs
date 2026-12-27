@@ -193,7 +193,7 @@ internal static class TaggedPdfTests
         }, height: 170);
         Check("tagged: the table takes several pages", d.Reader.PageCount >= 3, d.Reader.PageCount.ToString());
         Equal("tagged: a table over pages is one table with its header and total once",
-            "Table(TR(TH(P'Item')[Scope Column] TH(P'Sum')[Scope Column]) TR(TD(P'Group')[ColSpan 2]) "
+            "Table(TR(TH(P'Item')[Scope Column] TH(P'Sum')[Scope Column]) TR(TH(P'Group')[ColSpan 2]) "
             + string.Join(" ", Enumerable.Range(0, 12).Select(i => $"TR(TD(P'row{i}') TD(P'1'))")) + " TR(TD(P'Subtotal') TD) TR(TD(P'Total') TD(P'14')))", d.Text);
         Check("tagged: what the table repeats is decoration", d.Artifacts[0].Contains("Carried") && d.Artifacts[1].StartsWith("ItemSumBrought") && d.Artifacts[1].Contains("Group (continued)"), string.Join("|", d.Artifacts));
     }

@@ -114,10 +114,13 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         if (view is not null) names.Type("Document", null);
         foreach (StructureElement element in view?.All() ?? []) names.Type(element.Type, null);
         Copy!.Plan();
-        bool joined = drawn.Count > 0 || Copy.Files > 1;
+        // What is drawn on the pages of one file goes into that file's own document, at the place of its page.
+        bool woven = drawn.Count > 0 && Copy.Files == 1 && Copy.HasOneGroup;
+        bool joined = !woven && (drawn.Count > 0 || Copy.Files > 1);
         int parentId = joined ? writer.Reserve() : rootId;
+        if (woven) Copy.Woven = top => [.. drawn.Select(e => (Write(e, top), view!.FirstPageOf(e)))];
         var tops = Copy.Write(parentId, pageIds, _marks, language);
-        tops.AddRange(drawn.Select(e => (Write(e, parentId), view!.FirstPageOf(e))));
+        if (!woven) tops.AddRange(drawn.Select(e => (Write(e, parentId), view!.FirstPageOf(e))));
         foreach (var (key, elements) in Copy.Owners)
             _owners.Add(key, elements.TryGetValue(-1, out int one) ? $"{one} 0 R"
                 : "[" + string.Join(' ', Enumerable.Range(0, elements.Keys.Max() + 1).Select(n => elements.TryGetValue(n, out int e) ? $"{e} 0 R" : "null")) + "]");
@@ -130,6 +133,8 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
     {
         int id = writer.Reserve();
         // A sequence on the element's own page is written as its number alone.
+        // A header cell that others name is given its id before anything under or after it is written.
+        if (element.IsNamed) names.Owner(element.WrittenId = names.Id(System.Text.Encoding.ASCII.GetBytes($"H{++_named}"), replace: false), id);
         int own = -1;
         bool hasContent = false;
         LinkAnnotation? leads = null;
@@ -169,8 +174,14 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         // (a link in a footer, whose words are not in the tree) by what its annotation says of it.
         string? alt = element.Alt ?? (element.Type != "Link" ? null : element.Description ?? (!hasContent && leads is not null ? DescriptionOf(leads) : null));
         if (alt is not null) Text(b.Ascii(" /Alt "), alt);
+        if (element.ActualText is { } actual) Text(b.Ascii(" /ActualText "), actual);
+        if (element.Expansion is { } expansion) Text(b.Ascii(" /E "), expansion);
         if (element.Language is { } language) Text(b.Ascii(" /Lang "), language);
-        if (element.Attributes is { } attributes) b.Ascii(" /A << ").Ascii(attributes).Ascii(" >>");
+        if (element.IsNamed) PdfSerializer.WriteString(b.Ascii(" /ID "), element.WrittenId!, hex: false);
+        string? headers = element.Headers is { Count: > 0 } heads && heads.Exists(h => h.WrittenId is not null)
+            ? " /Headers [" + string.Concat(heads.Where(h => h.WrittenId is not null).Select(h => $"({System.Text.Encoding.ASCII.GetString(h.WrittenId!)}) ")) + "]" : null;
+        if (element.Attributes is { } attributes) b.Ascii(" /A << ").Ascii(attributes).Ascii(headers ?? "").Ascii(" >>");
+        else if (headers is not null) b.Ascii(" /A << /O /Table").Ascii(headers).Ascii(" >>");
         else if (element is { Type: "Figure", Box: { } box })
         {
             var (x1, y1, x2, y2) = element.Page!.ToPdfRect(box.X0, box.Y0, box.X1 - box.X0, box.Y1 - box.Y0);
@@ -181,6 +192,7 @@ internal sealed class StructureWriter(PdfWriter writer, int[] pageIds, int[] mar
         return id;
     }
 
+    private int _named;
     private readonly List<ByteBuf> _kids = [];
     private readonly ByteBuf _body = new(256);
     private int _depth;

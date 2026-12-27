@@ -32,6 +32,9 @@ internal sealed class FieldFragment : Fragment
         PdfFormField made = _field.Make(canvas.Page, left, top, _box.Width);
         if ((_field.Description ?? _field.DefaultDescription) is { } description) made.Description = description;
         if (_field.Required) made.Required = true;
+        // The buttons of a group share the group's description: each is told apart by its own label.
+        if (_field is RadioButtonField && _field.Label?.Text is { Length: > 0 } own && canvas.IsTagged && canvas.Page.Annotations[^1].Element is { } button)
+            button.Alt ??= own.ReplaceLineEndings(" ");
         if (_field.HasLabelBeside) _label?.Draw(canvas, x + labelX, y + _text.Y);
         canvas.Leave(paragraph);
     }

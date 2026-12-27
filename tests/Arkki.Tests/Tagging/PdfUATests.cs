@@ -76,7 +76,8 @@ internal static class PdfUATests
             string xmp = Encoding.UTF8.GetString(XmpTests.RawPacket(pdf));
             Equal($"{name}: names PDF/UA in the metadata", ua, xmp.Contains("<pdfuaid:part>1</pdfuaid:part>"));
             Equal($"{name}: names level A in the metadata", profile != PdfAProfile.None, xmp.Contains("<pdfaid:conformance>A</pdfaid:conformance>"));
-            Equal($"{name}: shows the title", ua, Encoding.Latin1.GetString(pdf).Contains("/DisplayDocTitle true"));
+            // Every tagged document with a title shows it in the window, where a reader hears it when the file opens.
+            Equal($"{name}: shows the title", true, Encoding.Latin1.GetString(pdf).Contains("/DisplayDocTitle true"));
             External.QpdfClean(name, pdf);
             if (!validate) continue;
             if (ua) PdfA3bTests.Validate(name, pdf, "ua1");

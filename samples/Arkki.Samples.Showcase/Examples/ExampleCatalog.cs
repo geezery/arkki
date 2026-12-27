@@ -26,6 +26,7 @@ public static class ExampleCatalog
         ("What a font can write", () => LayoutExample.Fonts("Пётр Лебедев, 5 €")),
         ("An amount in every language", () => LayoutExample.Numbers(-1234.5m)),
         ("Barcode numbers", LayoutExample.Codes),
+        ("A table tagged by hand", () => ReadingExample.Examine(LayoutExample.TableByHand())),
         ("Checking the signatures of an agreement", () => SignatureExample.CheckAsync(Agreement.BuildSigned(), []).GetAwaiter().GetResult()),
     ];
 }

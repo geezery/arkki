@@ -54,6 +54,7 @@ internal sealed partial class TextFragment : Fragment
             : canvas.Direction);
         // Centre the font's ascent+descent box inside the line box.
         double baseline = (advance - (font.Ascent - font.Descent) * _style.Size) / 2 + font.Ascent * _style.Size;
+        if (_start == 0 && _block.HeadingLevel is { } heading) canvas.Headings?.Add(heading, _block.Text, canvas.Page, y);
         StructureElement? paragraph = EnterParagraph(canvas);
         bool tagged = paragraph is not null;
         OpenLink? open = paragraph?.OpenLink;
@@ -94,6 +95,12 @@ internal sealed partial class TextFragment : Fragment
                     if (piece.Link is null) open = null;
                     else if (open?.Link != piece.Link) open = NewLink(canvas, piece.Link);
                     if (open is not null) canvas.Enter(open.Element);
+                    // Words that are struck out are not what stands: the element says that they are.
+                    else if (piece.Style.Strikethrough && !piece.IsTab && canvas.Enter("Span") is { } struck)
+                    {
+                        struck.Attributes = "/O /Layout /TextDecorationType /LineThrough";
+                        open = new OpenLink(Struck, struck);
+                    }
                 }
                 if (piece.IsTab)
                 {
@@ -121,6 +128,7 @@ internal sealed partial class TextFragment : Fragment
                     canvas.EndArtifact();
                 }
                 if (open is not null) canvas.EndTag();
+                if (ReferenceEquals(open?.Link, Struck)) open = null;
 
                 // Neighbouring pieces of one link (a bold word in it, a letter from a fallback font) make one clickable area.
                 if (!Equals(piece.Link, link))
@@ -149,11 +157,15 @@ internal sealed partial class TextFragment : Fragment
         return element;
     }
 
+    /// <summary>Stands for struck-out words while their element is open.</summary>
+    private static readonly TextLink Struck = new(null, null);
+
     private static OpenLink NewLink(PdfCanvas canvas, TextLink link)
     {
-        StructureElement element = canvas.Enter("Link")!;
+        // A span that only says something of its words, and leads nowhere, is a Span.
+        StructureElement element = canvas.Enter(link.Target is null ? "Span" : "Link")!;
         canvas.EndTag();
-        element.Description = link.Description;
+        (element.Description, element.Language, element.ActualText, element.Expansion) = (link.Description, link.Language, link.ActualText, link.Expansion);
         return new OpenLink(link, element);
     }
 
@@ -245,7 +257,7 @@ internal sealed partial class TextFragment : Fragment
     /// <summary>Makes the stretch of the line a link, as tall as the paragraph's font from ascent to descent.</summary>
     private void AddLink(PdfCanvas canvas, TextLink? link, StructureElement? element, double x0, double x1, double baseline)
     {
-        if (link is null || x1 <= x0) return;
+        if (link?.Target is null || x1 <= x0) return;
         PdfFont font = _style.Font;
         // In a footer the text of the link is decoration, so the link has to say for itself where it leads.
         string? description = canvas.IsTagged && element is null

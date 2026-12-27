@@ -33,6 +33,11 @@ internal static class TaggingRules
             Refuse(font.DrawnCharacters.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0,
                 "PDF/UA-1 needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE do not count as one.");
         }
+        // What is meant to be read has a tag, and what is not says so: words and pictures drawn with neither are written
+        // as decoration, which no reader says and no validator can find.
+        for (int i = 0; i < doc.Pages.Count; i++)
+            Refuse(doc.Pages[i].Canvas.Untagged is not null, $"PDF/UA-1 needs a tag for everything that is read, and on page {i + 1} {doc.Pages[i].Canvas.Untagged} is drawn with no tag open: " +
+                "draw it inside a tag (PdfCanvas.Tag or BeginTag, such as P or Figure), or inside PdfCanvas.Artifact or BeginArtifact when it is decoration.");
         ValidateElements(view);
         ValidateFields(doc);
     }
@@ -43,6 +48,7 @@ internal static class TaggingRules
         foreach (StructureElement element in view.All())
         {
             string where = $"on page {view.IndexOf(element.Page!) + 1}";
+            if (element.Type == "Formula") Refuse(element.Alt is null, $"PDF/UA-1 needs a description of every formula: give the Formula tag {where} an alt text that says it in words.");
             if (element.Type == "Figure")
                 Refuse(element.Alt is null, element.Name is { } box
                     ? $"PDF/UA-1 needs a description of every picture: set Alt on the {box} {where}, or Decorative when it tells nothing."

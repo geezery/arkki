@@ -23,9 +23,21 @@ internal sealed class StructureElement(string type, StructureElement? parent, Pd
 
     /// <summary>What a reader hears instead of the content.</summary>
     public string? Alt { get; set; }
+    /// <summary>The text the content stands for, and what an abbreviation in it is short for.</summary>
+    public string? ActualText { get; set; }
+    public string? Expansion { get; set; }
     public string? Language { get; set; }
     /// <summary>The body of the attribute dictionary, such as "/O /Table /ColSpan 2"; null for none.</summary>
     public string? Attributes { get; set; }
+
+    /// <summary>True for a header cell that other cells name as theirs: it is written with an id.</summary>
+    public bool IsNamed { get; set; }
+    /// <summary>The id the element was last written with.</summary>
+    public byte[]? WrittenId { get; set; }
+    /// <summary>The header cells of a cell of a table whose headers cannot be told by rows and columns alone.</summary>
+    public List<StructureElement>? Headers { get; set; }
+    /// <summary>What the layout keeps of an element between the pages it is drawn on.</summary>
+    public object? State { get; set; }
 
     /// <summary>What the element is called in a message: a class name, or the text of a heading.</summary>
     public string? Name { get; set; }

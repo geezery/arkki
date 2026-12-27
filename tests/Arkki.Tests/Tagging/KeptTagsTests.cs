@@ -123,7 +123,7 @@ internal static class KeptTagsTests
         doc.Pages[0].Canvas.Text(font, 10, 20, 200, "Added note", PdfTag.P);
         doc.Pages[0].Canvas.Text(font, 8, 20, 290, "stamp");
         doc.AddPage(300, 300).Canvas.Text(font, 10, 20, 30, "New page", PdfTag.P);
-        d = Same("tagged drawing on an opened file", doc.ToArray(), $"Document({First} {Second} {Third}) P'Added note' P'New page'");
+        d = Same("tagged drawing on an opened file", doc.ToArray(), $"{First} P'Added note' {Second} {Third} P'New page'");
         Equal("a new tag's page and number are its own", "true", MarkInfo(doc.ToArray()));
         Equal("what has no tag is decoration", "stamp", d.Artifacts[0]);
 

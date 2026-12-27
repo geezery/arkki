@@ -4,7 +4,7 @@ Every public type and member of `Arkki.Pdf`, `Arkki.Pdf.Signing` and `Arkki.Pdf.
 
 | Namespace | Package | Types | What it holds |
 |---|---|---|---|
-| [Arkki.Pdf](API-Arkki-Pdf) | `Arkki.Pdf` | 34 | Documents and pages, the canvas, colours, images, page graphics, forms, tagged PDF, PDF/A, redaction, encryption |
+| [Arkki.Pdf](API-Arkki-Pdf) | `Arkki.Pdf` | 36 | Documents and pages, the canvas, colours, images, page graphics, forms, tagged PDF, PDF/A, redaction, encryption |
 | [Arkki.Pdf.Barcodes](API-Arkki-Pdf-Barcodes) | `Arkki.Pdf` | 9 | Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417 |
 | [Arkki.Pdf.Fonts](API-Arkki-Pdf-Fonts) | `Arkki.Pdf` | 1 | TrueType and OpenType fonts |
 | [Arkki.Pdf.Invoicing](API-Arkki-Pdf-Invoicing) | `Arkki.Pdf.Invoicing` | 23 | E-invoices: Finvoice, Peppol BIS, XRechnung and Factur-X, written, read, checked and printed |

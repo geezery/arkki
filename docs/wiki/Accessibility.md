@@ -78,8 +78,9 @@ screen reader.
 |---|---|---|
 | `TextBlock` | A paragraph, or a heading | `HeadingLevel` (1 to 6), `Language` for a paragraph in another language |
 | `TextSpan` with a `Link` | A link, which says its text | `LinkDescription`, when the text says little by itself ("here") |
+| `TextSpan` | Nothing of its own, unless it says something | `Language` for words of another language, `ActualText` for what is read in place of a sign ("yes" for a tick), `Expansion` for what an abbreviation is short for |
 | `ListBlock` | A list of items with their labels, nested as drawn | |
-| `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows |
+| `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows, `Caption` for a caption above it, `Summary` for what it is about |
 | `TextField` and the other form fields | One paragraph with its label | `Label` or `Description`; a group of radio buttons always a `Description` |
 | `ImageBox`, `BarcodeBox` | A figure | `Alt`, a description, or `Decorative` when it tells nothing |
 | `Column`, `Row`, `Box`, the keep-together wrappers | Nothing of their own; their children follow in order | |
@@ -89,7 +90,25 @@ screen reader.
 A paragraph, list or table that goes on over several pages is still one. What a
 table repeats is read once: the header on its first page and the footer on its
 last are rows, and repeated headers, "(continued)" rows and totals carried
-forward are decoration.
+forward are decoration. Running heads, feet, page backgrounds and repeated rows
+say of which kind of decoration they are, for a program that turns the pages
+into flowing text.
+
+In a table with groups (`AddGroup`) a cell's headers cannot be told by its row
+and its column alone: "Customer A" heads the rows down to the next group and no
+further. There each cell names its headers: those of its columns, the one of its
+row, and its group's header, which is a header cell too.
+
+Struck-out words say that they are struck out. Few readers tell it, so a price
+that no longer holds is better said in words as well ("was 100"), or given an
+`ActualText`.
+
+`FlowDocument.BookmarkHeadings = 2` makes bookmarks of the headings of levels 1
+and 2, each under the heading above it. The pane of bookmarks is how someone who
+reads by keyboard or with a magnifier finds their way in a long document.
+
+A document that is tagged and has a title shows the title in the window, where a
+reader hears it when the file opens.
 
 **Headers, footers, page backgrounds and overlays are decoration too**, because
 they would be read in the middle of a sentence on every page. What a reader
@@ -114,6 +133,11 @@ message names the page and the element, and says what to set:
 
 - no `Info.Title` or no `Language`
 - a picture or barcode with neither `Alt` nor `Decorative`
+- words, a picture or a bar code drawn on the canvas with no tag open and
+  outside every artifact scope: they would be written as decoration, which no
+  reader says and no validator can find. Draw them inside `canvas.Tag(...)`, or
+  inside `canvas.Artifact(...)` when they are decoration. Lines and fills need
+  neither. A `Custom` element draws with no tag open, so its words need one too
 - headings that skip a level, such as 1 followed by 3, or that do not begin at 1
 - a character its font does not have
 - a form field without a `Description`, or field text without `Form.FieldFont`
@@ -135,7 +159,8 @@ signatures and redaction. No setting is needed.
   file without tags is among them, the result says that its tags may not cover
   everything (`/Suspects`).
 - **Stamps** are decoration, so a reader is not told "COPY" on every page. To add
-  something that is read, set `Tagged` before drawing and give it a tag:
+  something that is read, set `Tagged` before drawing and give it a tag. It is
+  read with the page it stands on, after what the file has on that page:
 
 <!-- snippet: accessibility-opened -->
 ```csharp
@@ -195,6 +220,19 @@ and `Artifact` always end what they began, also when the drawing throws.
 
 In a document that is not tagged the tags do nothing, so one drawing routine
 serves both.
+
+A tag can say more than its kind, with `PdfTagOptions`: a language, a text to
+read in its place, what an abbreviation stands for, what a header cell heads and
+how many rows and columns a cell takes, and what a table is about. The kinds of
+tag include `Note`, `Reference`, `BlockQuote`, `Quote`, `Code`, `Formula` (which
+needs an `Alt`, as a figure does), `TOC` with `TOCI`, `Part` and `Art`.
+
+```csharp
+var rowHeader = new PdfTagOptions { Scope = PdfHeaderScope.Row };
+canvas.Tag(PdfTag.TH, rowHeader, () => canvas.Text(font, 10, 50, 90, "Q1"));
+canvas.Tag(PdfTag.P, new PdfTagOptions { Language = "sv", Expansion = "mervärdesskatt" },
+    () => canvas.Text(font, 10, 50, 110, "moms"));
+```
 
 ## Form fields
 
@@ -258,11 +296,7 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
   file
 - a tag for a signature field that is first made when signing a file that is
   signed already (make it with `AddSignatureField`)
-- a language, a replacement text or an expansion for a span within a paragraph,
-  and header cells named by id, for irregular tables and for the groups of a
-  table
-- a caption or a summary for a table, bookmarks made of the headings, and the
-  types Note, Reference, BlockQuote, Code and TOC
-- a name of its own for each button of a radio group: they share the group's
-  description
+- header cells named by id for irregular tables, other than those with groups
+- a name of its own for a radio button placed by hand with `AddRadioButton`; a
+  `RadioButtonField` of the layout is named by its label
 - PDF/UA-2

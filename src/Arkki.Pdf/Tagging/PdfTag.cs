@@ -1,7 +1,7 @@
 namespace Arkki.Pdf;
 
 /// <summary>
-/// What a piece of a page is to someone who cannot see it, for <see cref="PdfCanvas.BeginTag"/>: the standard
+/// What a piece of a page is to someone who cannot see it, for <see cref="PdfCanvas.BeginTag(PdfTag, string?)"/>: the standard
 /// structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
 /// </summary>
 public enum PdfTag
@@ -48,4 +48,24 @@ public enum PdfTag
     TH,
     /// <summary>A table cell.</summary>
     TD,
+    /// <summary>A footnote or an endnote, said apart from the text it belongs to.</summary>
+    Note,
+    /// <summary>What points to something elsewhere in the document: the mark of a footnote, an entry of a list of contents.</summary>
+    Reference,
+    /// <summary>A quotation of one or more paragraphs.</summary>
+    BlockQuote,
+    /// <summary>A quotation within a line of text.</summary>
+    Quote,
+    /// <summary>Program text.</summary>
+    Code,
+    /// <summary>A formula; like a <see cref="Figure"/> it needs a description of what it says.</summary>
+    Formula,
+    /// <summary>A list of contents, of <see cref="TOCI"/>; it holds nothing drawn itself.</summary>
+    TOC,
+    /// <summary>One entry of a list of contents.</summary>
+    TOCI,
+    /// <summary>A large part of a document, such as a volume or a chapter; it only groups other tags.</summary>
+    Part,
+    /// <summary>An article: a text that stands by itself among others; it only groups other tags.</summary>
+    Art,
 }

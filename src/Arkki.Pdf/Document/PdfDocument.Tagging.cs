@@ -11,7 +11,7 @@ public sealed partial class PdfDocument
     /// Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document
     /// aloud: headings, paragraphs, lists, tables and pictures come from the layout, with
     /// <see cref="Layout.TextBlock.HeadingLevel"/>, <see cref="Layout.ImageBox.Alt"/> and the like for what the layout cannot
-    /// know, and what is drawn by hand is tagged with <see cref="PdfCanvas.BeginTag"/>. False by default, and always true
+    /// know, and what is drawn by hand is tagged with <see cref="PdfCanvas.BeginTag(PdfTag, string?)"/>. False by default, and always true
     /// with <see cref="PdfUA1"/> or level A of <see cref="PdfA"/>. By itself it claims no conformance.
     /// <para>Set it before drawing: the tags are written with the drawing. New form fields of a tagged document cannot be
     /// flattened.</para>

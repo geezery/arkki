@@ -7,6 +7,16 @@ public sealed partial class Table
 
     internal override LayoutResult Layout(double width, double height, double page)
     {
+        // The caption stands above the first part of the table, and takes its room from the rows.
+        Fragment? caption = null;
+        double above = 0;
+        if (Caption is not null && _identity is null)
+        {
+            LayoutResult laid = Caption.Layout(width, height);
+            if (laid.Status != LayoutStatus.Full) return LayoutResult.None(this);
+            (caption, above) = (laid.Fragment, laid.Fragment!.Height + CaptionGap);
+            height -= above;
+        }
         double[] widths = ColumnWidths(width);
         var rows = new List<RowLayout>();
         double y = 0;
@@ -180,7 +190,7 @@ public sealed partial class Table
         }
 
         object? identity = last ? _identity : _identity ?? new object();
-        var fragment = new TableFragment(this, rows, width, y) { Source = this, Identity = identity };
+        var fragment = new TableFragment(this, rows, width, y + above) { Source = this, Identity = identity, CaptionPart = caption, Body = y };
         if (last) return LayoutResult.Full(fragment);
         var next = new Table(this, index, head, headStarted, identity!);
         PageBreakKind kind = head is not null ? PageBreakKind.KeepGivenUp : keptBack ? PageBreakKind.KeptWithNext : PageBreakKind.MovedWhole;

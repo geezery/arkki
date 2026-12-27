@@ -539,7 +539,7 @@ The option chosen from the start; null for none.
 public sealed class Custom : Element
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) what it draws is decoration unless the callback tags it with [`PdfCanvas.BeginTag`](API-Arkki-Pdf#begintag).
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) what it draws is decoration unless the callback tags it with [`PdfCanvas.BeginTag(PdfTag, string)`](API-Arkki-Pdf#begintag).
 
 [All types](#types)
 
@@ -1058,9 +1058,19 @@ Paginates an element tree. Layout runs first and produces positioned fragments f
 
 Content that was asked to stay whole but is taller than an empty page breaks as a last resort instead of failing: first what is kept with the next element lets go, then a [`KeepTogether`](#keeptogether-class), a [`Row`](#row-class) or a table row breaks where it can. Only what cannot break at all, such as an image or one line of text taller than the page, ends in `InvalidOperationException`.
 
-[All types](#types) · Members: [`Content`](#content-2), [`Direction`](#direction-2), [`Footer`](#footer), [`FooterGap`](#footergap), [`Header`](#header), [`HeaderGap`](#headergap), [`LastPageOverlay`](#lastpageoverlay), [`LastPageReserve`](#lastpagereserve), [`Margins`](#margins), [`PageBackground`](#pagebackground), [`PageHeight`](#pageheight), [`PageOverlay`](#pageoverlay), [`PageWidth`](#pagewidth), [`Diagnose`](#diagnose), [`DiagnoseAll`](#diagnoseall), [`Measure`](#measure), [`RenderAll`](#renderall), [`RenderTo`](#renderto)
+[All types](#types) · Members: [`BookmarkHeadings`](#bookmarkheadings), [`Content`](#content-2), [`Direction`](#direction-2), [`Footer`](#footer), [`FooterGap`](#footergap), [`Header`](#header), [`HeaderGap`](#headergap), [`LastPageOverlay`](#lastpageoverlay), [`LastPageReserve`](#lastpagereserve), [`Margins`](#margins), [`PageBackground`](#pagebackground), [`PageHeight`](#pageheight), [`PageOverlay`](#pageoverlay), [`PageWidth`](#pagewidth), [`Diagnose`](#diagnose), [`DiagnoseAll`](#diagnoseall), [`Measure`](#measure), [`RenderAll`](#renderall), [`RenderTo`](#renderto)
 
 ### Properties
+
+#### `BookmarkHeadings`
+
+```csharp
+int BookmarkHeadings { get; init; }
+```
+
+Makes bookmarks of the headings: every [`TextBlock`](#textblock-class) with a [`TextBlock.HeadingLevel`](#headinglevel) up to this one gets a bookmark at its place, under the heading of a lower level before it. 0 (the default) makes none. The pane of bookmarks is how someone who reads by keyboard or with a magnifier finds their way in a long document; a screen reader has the headings themselves.
+
+**Throws** `ArgumentOutOfRangeException`: The value is not from 0 to 6.
 
 #### `Content`
 
@@ -1116,7 +1126,7 @@ Gap between header and content, and between content and footer unless [`FlowDocu
 Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 ```
 
-Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) tag what it writes with [`PdfCanvas.BeginTag`](API-Arkki-Pdf#begintag), or a screen reader passes over it; the header, the footer, [`FlowDocument.PageBackground`](#pagebackground) and [`FlowDocument.PageOverlay`](#pageoverlay) are always decoration.
+Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) tag what it writes with [`PdfCanvas.BeginTag(PdfTag, string)`](API-Arkki-Pdf#begintag), or a screen reader passes over it; the header, the footer, [`FlowDocument.PageBackground`](#pagebackground) and [`FlowDocument.PageOverlay`](#pageoverlay) are always decoration.
 
 #### `LastPageReserve`
 
@@ -3064,7 +3074,7 @@ A table that breaks between rows and repeats its header on every page it continu
 
 A row moves to the next page whole when it does not fit. In a [`FlowDocument`](#flowdocument-class), a row taller than an empty page splits between the lines of its cells and continues under the repeated header.
 
-[All types](#types) · Members: [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-19), [`SetHeader`](#setheader)
+[All types](#types) · Members: [`Caption`](#caption), [`CaptionGap`](#captiongap), [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`Summary`](#summary), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-19), [`SetHeader`](#setheader)
 
 ### Constructors
 
@@ -3075,6 +3085,24 @@ Table(IReadOnlyList<TableColumn> columns)
 A table with the given columns; add rows with [`Table.AddRow(Element[])`](#addrow).
 
 ### Properties
+
+#### `Caption`
+
+```csharp
+TextBlock? Caption { get; set; }
+```
+
+A caption above the table, such as "Table 2. Sales by region": it is drawn on the table's first page, and in a tagged document it is the table's caption, which a screen reader says on entering the table. Null (the default) for none.
+
+#### `CaptionGap`
+
+```csharp
+double CaptionGap { get; set; }
+```
+
+The space between the [`Table.Caption`](#caption) and the table in points, 4 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is negative or not a number.
 
 #### `CellPaddingX`
 
@@ -3195,6 +3223,14 @@ RowStripes? Stripes { get; set; }
 ```
 
 Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with [`RowStripes.First`](#first). The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own [`RowStyle.Background`](#background-4) and a cell's [`CellFill`](#cellfill-class) are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
+
+#### `Summary`
+
+```csharp
+string? Summary { get; set; }
+```
+
+What the table is about and how it is laid out, for someone who cannot glance over it: "Sales by region, a row for each quarter and a total at the end". It is not drawn; a tagged document tells it to a screen reader. Null (the default) for none.
 
 #### `VerticalAlign`
 
@@ -3928,7 +3964,7 @@ public sealed record TextSpan
 
 A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`.
 
-[All types](#types) · Members: [`Link`](#link), [`LinkDescription`](#linkdescription), [`Style`](#style-2), [`Text`](#text-1)
+[All types](#types) · Members: [`ActualText`](#actualtext), [`Expansion`](#expansion), [`Language`](#language-1), [`Link`](#link), [`LinkDescription`](#linkdescription), [`Style`](#style-2), [`Text`](#text-1)
 
 ### Constructors
 
@@ -3940,6 +3976,32 @@ TextSpan(string Text, TextStyle Style)
 - `Style`: How the run looks.
 
 ### Properties
+
+#### `ActualText`
+
+```csharp
+string? ActualText { get; init; }
+```
+
+What a screen reader says in place of the span's text: "yes" for a tick, "minus 3" for "−3". The text is still what is seen and copied. Null (the default) for the text itself. Keep such a span short enough to stay on one page.
+
+#### `Expansion`
+
+```csharp
+string? Expansion { get; init; }
+```
+
+What an abbreviation stands for, such as "value added tax" for "VAT": a screen reader can say it in full. Null (the default) for none.
+
+#### `Language`
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the span when it is not the paragraph's, as a tag such as "sv" or "en-GB": a screen reader then says the words as that language says them. Null (the default) for the language around it. Used in a tagged document.
+
+**Throws** `ArgumentException`: The value is not a language tag.
 
 #### `Link`
 

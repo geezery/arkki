@@ -39,6 +39,12 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   and mixed directions by the Unicode Bidirectional Algorithm, everywhere text is drawn or measured.
   `FlowDocument.Direction`, `TextBlock.Direction` and `element.Direction(...)` turn paragraphs, tables, rows, lists, tab
   stops and fields around; templates have `"direction"` and the element `directed`.
+- For screen readers: `TextSpan.Language`, `ActualText` and `Expansion` (a part of a paragraph in another language, read
+  as something else, or short for something); `Table.Caption` and `Table.Summary`; `FlowDocument.BookmarkHeadings`, which
+  makes bookmarks of the headings; `PdfTagOptions` and `PdfHeaderScope` for tags by hand (`BeginTag(tag, options)`,
+  `Tag(tag, options, draw)`): a language, a text in place of the content, the scope and spans of a table's cells; and the
+  tags `Note`, `Reference`, `BlockQuote`, `Quote`, `Code`, `Formula`, `TOC`, `TOCI`, `Part` and `Art`. Templates have
+  the keys for all of them.
 - `PdfFormField.Required`, `Required` on the form fields of the layout and `"required"` in templates: a field that
   must be filled, which a screen reader says with the field's name.
 - `PdfReader.RenderPage`: a page of any ordinary PDF as a picture, as PNG, JPEG or pixels, the same on every machine.
@@ -65,6 +71,15 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
 - A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
   `SearchText`, where it was a Latin-1 guess or missing.
+- A PDF/UA-1 document refuses words, pictures and bar codes drawn on the canvas with no tag open and outside every
+  artifact scope, with an `InvalidOperationException` that names the page and the text. Before, they were written as
+  decoration without a word, so no screen reader said them and no validator could tell. Put them in `canvas.Tag(...)`,
+  or in `canvas.Artifact(...)` when they are decoration; lines and fills need neither.
+- Tagged documents say more: in a table with groups each cell names its headers, the group's among them (`/Headers`,
+  with ids); each `RadioButtonField` is named by its own label; struck-out words say so; what the layout draws as
+  decoration says its kind (header, footer, background, repeated row); a tagged document with a title shows it in the
+  window (it was only with `PdfUA1`). What is drawn and tagged on a page of an opened file is read with that page; it was
+  read after the last page.
 - A link's `LinkDescription` is now also the name of the link in the tags (`/Alt`), which is where a screen reader takes
   it from; it was in the annotation only. A link with no words of its own in the tags, such as one in a footer, is named
   by what its annotation says. A list with `ListMarker.None` is tagged as a list without markers, where it said

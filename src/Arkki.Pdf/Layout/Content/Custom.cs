@@ -3,7 +3,7 @@ namespace Arkki.Pdf.Layout;
 /// <summary>
 /// Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document
 /// (<see cref="PdfDocument.Tagged"/>) what it draws is decoration unless the callback tags it with
-/// <see cref="PdfCanvas.BeginTag"/>.
+/// <see cref="PdfCanvas.BeginTag(PdfTag, string?)"/>.
 /// </summary>
 /// <param name="fixedHeight">The height of the area in points.</param>
 /// <param name="draw">Draws the area: the canvas, its left and top edges on the page, and its width, in points.</param>

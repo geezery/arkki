@@ -101,6 +101,8 @@ public static class LayoutExample
             { Background = pale, BorderColor = blue, BorderWidth = 0.6, MinHeight = 60, VerticalAlign = VAlign.Middle, CornerRadius = 4 };
         return new FlowDocument
         {
+            // The headings are the bookmarks, down to the second level.
+            BookmarkHeadings = 2,
             PageWidth = PageSize.Portrait(PageSize.A5).Width, PageHeight = PageSize.Portrait(PageSize.A5).Height,
             Margins = new Margins(Unit.Inch(0.6), Unit.Inch(0.6), Unit.Inch(0.6), Unit.Inch(0.5)),
             PageOverlay = (c, p) =>
@@ -208,6 +210,43 @@ public static class LayoutExample
         NumberStyle swiss = NumberStyle.German with { GroupSeparator = "\u2019", DecimalSeparator = '.', Currency = "CHF", CurrencyFirst = true };
         NumberStyle[] styles = [NumberStyle.Finnish, NumberStyle.Swedish, NumberStyle.Norwegian, NumberStyle.Danish, NumberStyle.Estonian, NumberStyle.German, NumberStyle.English, swiss];
         return $"{string.Join(" | ", styles.Select(s => s.Money(amount)))} | {yen.Money(amount, decimals: 0)}\n";
+    }
+
+    /// <summary>
+    /// A table drawn on the canvas, cell by cell, and tagged by hand: what a layout's <see cref="Table"/> says of itself
+    /// is said here with <see cref="PdfTagOptions"/>. The corner heads both ways, the quarters head their rows, and a
+    /// cell that stands for two rows says so.
+    /// </summary>
+    public static byte[] TableByHand()
+    {
+        PdfDocument doc = Typeset.Document("Sales by quarter", "Arkki");
+        var type = new Typeset(doc);
+        PdfCanvas c = doc.AddPage(PageSize.A5).Canvas;
+        c.Tag(PdfTag.H1, () => c.Text(type.Sans.Bold, 16, 40, 50, "Sales by quarter"));
+        void Cell(PdfTag tag, PdfTagOptions options, int column, int row, string text) =>
+            c.Tag(tag, options, () => c.Text(tag == PdfTag.TH ? type.Sans.Bold : type.Sans.Regular, 10, 40 + column * 90, 90 + row * 18, text));
+        c.Tag(PdfTag.Table, new PdfTagOptions { Summary = "Sales in thousands of euros, a row for each quarter, a column for each region" }, () =>
+        {
+            c.Tag(PdfTag.TR, () =>
+            {
+                Cell(PdfTag.TH, new PdfTagOptions { Scope = PdfHeaderScope.Both }, 0, 0, "Quarter");
+                Cell(PdfTag.TH, new PdfTagOptions { ColSpan = 2 }, 1, 0, "North and south");
+            });
+            c.Tag(PdfTag.TR, () =>
+            {
+                Cell(PdfTag.TH, new PdfTagOptions { Scope = PdfHeaderScope.Row }, 0, 1, "Q1");
+                Cell(PdfTag.TD, new PdfTagOptions(), 1, 1, "120");
+                Cell(PdfTag.TD, new PdfTagOptions { RowSpan = 2, ActualText = "no sales" }, 2, 1, "\u2013");
+            });
+            c.Tag(PdfTag.TR, () =>
+            {
+                Cell(PdfTag.TH, new PdfTagOptions { Scope = PdfHeaderScope.Row }, 0, 2, "Q2");
+                Cell(PdfTag.TD, new PdfTagOptions(), 1, 2, "135");
+            });
+        });
+        // A formula is said in words, as a picture is.
+        c.Tag(PdfTag.Formula, new PdfTagOptions { Alt = "Growth is 135 divided by 120, minus 1: 12.5 per cent" }, () => c.Text(type.Sans.Regular, 10, 40, 170, "135 / 120 \u2212 1 = 12.5 %"));
+        return doc.ToArray();
     }
 
     /// <summary>Barcode contents worked out by hand: the check digit of a carton, and a Code 128 symbol as numbers.</summary>

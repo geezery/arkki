@@ -24,6 +24,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
 | [PdfFormField](#pdfformfield-class) | class | A form field (AcroForm) by its fully qualified name, such as "customer.name". |
 | [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
+| [PdfHeaderScope](#pdfheaderscope-enum) | enum | What a header cell of a table heads. |
 | [PdfImage](#pdfimage-class) | class | A raster image. |
 | [PdfInfo](#pdfinfo-class) | class | The document's metadata (the information dictionary). |
 | [PdfOutline](#pdfoutline-class) | class | The outline (bookmarks) viewers show beside the pages. |
@@ -34,7 +35,8 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfRedactionPlan](#pdfredactionplan-class) | class | What [`PdfRedactor.Redact`](#redact) removes: areas of pages, every place a text is written, and which items of the document to keep. |
 | [PdfRedactionResult](#pdfredactionresult-class) | class | The redacted file and what was removed to make it. |
 | [PdfRedactor](#pdfredactor-static-class) | static class | Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. |
-| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag`](#begintag): the standard structure types of a tagged PDF that Arkki writes. |
+| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag): the standard structure types of a tagged PDF that Arkki writes. |
+| [PdfTagOptions](#pdftagoptions-class) | class | What a tag on the canvas says of its content beyond its kind: a description, a language, a text to read in its place, and for the cells of a table drawn by hand, what a header heads and how many rows and columns a cell takes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a [`PdfXmpSchema`](#pdfxmpschema-class): a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
 | [SvgOptions](#svgoptions-class) | class | What [`PdfGraphic.FromSvg(string, SvgOptions)`](#fromsvg) needs besides the file: the fonts of its text, and the colour it leaves open. |
@@ -726,6 +728,17 @@ Says that what is drawn until [`PdfCanvas.EndArtifact`](#endartifact) is decorat
 #### `BeginTag`
 
 ```csharp
+void BeginTag(PdfTag tag, PdfTagOptions options)
+```
+
+As `PdfCanvas.BeginTag(PdfTag, string)`, with all a tag can say of its content: see [`PdfTagOptions`](#pdftagoptions-class). What does not go with the kind of tag, such as a scope on a paragraph, is left out.
+
+- `tag`: What it is.
+- `options`: What it says of its content.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun.
+
+```csharp
 void BeginTag(PdfTag tag, string? alt = null)
 ```
 
@@ -1014,12 +1027,22 @@ Outlines a rectangle whose corners are rounded with the given radius; the radius
 void Tag(PdfTag tag, Action draw)
 ```
 
-Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
+Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
 
 - `tag`: What it is.
 - `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)), or the drawing left a scope open.
+
+```csharp
+void Tag(PdfTag tag, PdfTagOptions options, Action draw)
+```
+
+Draws inside a tag that says more of its content than its kind: a language, a text to read in its place, the scope of a header cell.
+
+- `tag`: What it is.
+- `options`: What it says of its content.
+- `draw`: Draws the content.
 
 ```csharp
 void Tag(PdfTag tag, string alt, Action draw)
@@ -1031,7 +1054,7 @@ Runs `draw` with a tag open around it that a screen reader says as `alt`: a pict
 - `alt`: What a screen reader says instead of the content.
 - `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)), or the drawing left a scope open.
 
 #### `Text`
 
@@ -1047,7 +1070,7 @@ void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text
 
 Draws text with its baseline starting at (x, y), as a `tag` of its own: a paragraph, a heading, a cell.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor)
@@ -1069,7 +1092,7 @@ void TextCentered(
 
 Draws text centred on `xCenter`, as a `tag` of its own.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void TextCentered(
@@ -1103,7 +1126,7 @@ void TextRight(
 
 Draws text aligned so that it ends at `xRight`, as a `tag` of its own.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void TextRight(
@@ -1277,7 +1300,7 @@ When true, an OpenType font with CFF outlines (.otf) is embedded with only the g
 bool Tagged { get; set; }
 ```
 
-Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with [`TextBlock.HeadingLevel`](API-Arkki-Pdf-Layout#headinglevel), [`ImageBox.Alt`](API-Arkki-Pdf-Layout#alt-1) and the like for what the layout cannot know, and what is drawn by hand is tagged with [`PdfCanvas.BeginTag`](#begintag). False by default, and always true with [`PdfDocument.PdfUA1`](#pdfua1) or level A of [`PdfDocument.PdfA`](#pdfa). By itself it claims no conformance.
+Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with [`TextBlock.HeadingLevel`](API-Arkki-Pdf-Layout#headinglevel), [`ImageBox.Alt`](API-Arkki-Pdf-Layout#alt-1) and the like for what the layout cannot know, and what is drawn by hand is tagged with [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag). False by default, and always true with [`PdfDocument.PdfUA1`](#pdfua1) or level A of [`PdfDocument.PdfA`](#pdfa). By itself it claims no conformance.
 
 Set it before drawing: the tags are written with the drawing. New form fields of a tagged document cannot be flattened.
 
@@ -2042,6 +2065,22 @@ Makes a graphic of one page of a PDF file.
 
 **Throws** `NotSupportedException`: The page's content is stored in a way Arkki does not read.
 
+## PdfHeaderScope enum
+
+```csharp
+public enum PdfHeaderScope
+```
+
+What a header cell of a table heads.
+
+| Value | Meaning |
+|---|---|
+| `Column` | The cells below it. |
+| `Row` | The cells of its row. |
+| `Both` | Both: the corner cell of a table with headers along the top and down the side. |
+
+[All types](#types)
+
 ## PdfImage class
 
 ```csharp
@@ -2715,7 +2754,7 @@ It does not hide the length of removed text, find words drawn as pictures or out
 public enum PdfTag
 ```
 
-What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag`](#begintag): the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
+What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag): the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
 
 | Value | Meaning |
 |---|---|
@@ -2740,8 +2779,102 @@ What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag
 | `TR` | A table row, of `PdfTag.TH` and `PdfTag.TD`; it holds nothing drawn itself. |
 | `TH` | A cell that heads its column. |
 | `TD` | A table cell. |
+| `Note` | A footnote or an endnote, said apart from the text it belongs to. |
+| `Reference` | What points to something elsewhere in the document: the mark of a footnote, an entry of a list of contents. |
+| `BlockQuote` | A quotation of one or more paragraphs. |
+| `Quote` | A quotation within a line of text. |
+| `Code` | Program text. |
+| `Formula` | A formula; like a `PdfTag.Figure` it needs a description of what it says. |
+| `TOC` | A list of contents, of `PdfTag.TOCI`; it holds nothing drawn itself. |
+| `TOCI` | One entry of a list of contents. |
+| `Part` | A large part of a document, such as a volume or a chapter; it only groups other tags. |
+| `Art` | An article: a text that stands by itself among others; it only groups other tags. |
 
 [All types](#types)
+
+## PdfTagOptions class
+
+```csharp
+public sealed class PdfTagOptions
+```
+
+What a tag on the canvas says of its content beyond its kind: a description, a language, a text to read in its place, and for the cells of a table drawn by hand, what a header heads and how many rows and columns a cell takes.
+
+[All types](#types) · Members: [`ActualText`](#actualtext), [`Alt`](#alt), [`ColSpan`](#colspan), [`Expansion`](#expansion), [`Language`](#language-1), [`RowSpan`](#rowspan), [`Scope`](#scope), [`Summary`](#summary)
+
+### Properties
+
+#### `ActualText`
+
+```csharp
+string? ActualText { get; init; }
+```
+
+What a screen reader says in place of the text that is drawn: "yes" for a tick.
+
+#### `Alt`
+
+```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says instead of the content: the description of a figure, a formula or a link.
+
+#### `ColSpan`
+
+```csharp
+int ColSpan { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum) and [`PdfTag.TD`](#pdftag-enum): how many columns the cell takes; 1 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is less than 1.
+
+#### `Expansion`
+
+```csharp
+string? Expansion { get; init; }
+```
+
+What an abbreviation in the content stands for, such as "value added tax" for "VAT".
+
+#### `Language`
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the content when it is not the document's, as a tag such as "sv" or "en-GB".
+
+**Throws** `ArgumentException`: The value is not a language tag.
+
+#### `RowSpan`
+
+```csharp
+int RowSpan { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum) and [`PdfTag.TD`](#pdftag-enum): how many rows the cell takes; 1 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is less than 1.
+
+#### `Scope`
+
+```csharp
+PdfHeaderScope Scope { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum): what the header cell heads. A column, by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is not a scope.
+
+#### `Summary`
+
+```csharp
+string? Summary { get; init; }
+```
+
+For [`PdfTag.Table`](#pdftag-enum): what the table is about and how it is laid out, for someone who cannot glance over it.
 
 ## PdfXmpProperty class
 
@@ -2787,7 +2920,7 @@ public sealed class PdfXmpSchema
 
 Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with [`PdfDocument.AddXmpSchema`](#addxmpschema). In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
-[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-21), [`Set`](#set)
+[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-22), [`Set`](#set)
 
 ### Properties
 

@@ -93,6 +93,18 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
     /// <summary>How many trees have something in the new file.</summary>
     public int Files => _tops.Select(t => t.Part).Distinct().Count();
 
+    /// <summary>True when all that stays is under one element that groups others, such as the Document of one file.</summary>
+    public bool HasOneGroup => _tops is [{ Node.Role: "Document" or "Part" or "Art" or "Sect" or "Div" }];
+
+    /// <summary>
+    /// Writes what was drawn here under the one group (<see cref="HasOneGroup"/>), given its number, and tells the
+    /// elements with the first page of each: they are put among what the group holds, each after what stands on its
+    /// page and the pages before it. A note added on page 1 is then read with page 1, and not after the last page.
+    /// </summary>
+    public Func<int, List<(int Id, int First)>>? Woven { get; set; }
+    private List<(int Id, int First)> _woven = [];
+    private Node? _into;
+
     /// <summary>Decides which elements stay. The pages and their annotations are written by then.</summary>
     public void Plan()
     {
@@ -109,6 +121,7 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
     {
         List<(Part Part, Node Node)> tops = _tops;
         foreach (var (part, top) in tops) Number(part, top);
+        if (Woven is not null && HasOneGroup) (_into, _woven) = (tops[0].Node, [.. Woven(tops[0].Node.Id).OrderBy(w => w.First)]);
         foreach (var (part, top) in tops)
         {
             // A language the old file gave for all its text goes with the text when the new file does not say the same.
@@ -199,8 +212,12 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
     {
         int own = -1;
         var kids = new ByteBuf(64);
+        int woven = 0;
         foreach (var (element, page, number, mark) in node.Kids)
         {
+            // What was drawn on an earlier page than this kid begins on comes before it.
+            if (ReferenceEquals(node, _into))
+                for (int first = element?.First ?? page; woven < _woven.Count && _woven[woven].First < first; woven++) kids.Int(_woven[woven].Id).Ascii(" 0 R ");
             if (element is not null)
             {
                 kids.Int(element.Id).Ascii(" 0 R ");
@@ -222,6 +239,8 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
             else kids.Ascii("<< /Type /MCR /Pg ").Int(pageIds[page]).Ascii(" 0 R /Stm ").Int(target).Ascii(" 0 R /MCID ").Int(mark).Ascii(" >> ");
         }
 
+        if (ReferenceEquals(node, _into))
+            for (; woven < _woven.Count; woven++) kids.Int(_woven[woven].Id).Ascii(" 0 R ");
         var b = new ByteBuf(128);
         b.Ascii("<< /Type /StructElem /S /").Bytes(Encoding.Latin1.GetBytes(TypeOf(part, node))).Ascii(" /P ").Int(parentId).Ascii(" 0 R");
         if (own >= 0) b.Ascii(" /Pg ").Int(pageIds[own]).Ascii(" 0 R");
@@ -233,7 +252,7 @@ internal sealed class StructureCopy(PdfWriter writer, PageImporter importer, Str
             int[] kept = [.. refs.Items.OfType<PdfRef>().Select(r => part.ByNumber.TryGetValue(r.Number, out Node? n) ? n.Id : 0).Where(n => n > 0)];
             if (kept.Length > 0) b.Ascii(" /Ref [").Ascii(string.Join(' ', kept.Select(n => $"{n} 0 R"))).Ascii("]");
         }
-        if (node.Kids.Count > 0) b.Ascii(" /K [").Bytes(kids.Span).Ascii("]");
+        if (kids.Length > 0) b.Ascii(" /K [").Bytes(kids.Span).Ascii("]");
         b.Ascii(" >>");
         writer.WriteObject(node.Id, b);
         foreach (var kid in node.Kids) if (kid.Element is { } child) Write(part, child, node.Id, pageIds, marks, null);

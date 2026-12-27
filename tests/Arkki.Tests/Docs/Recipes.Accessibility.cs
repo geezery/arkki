@@ -93,7 +93,7 @@ internal static partial class Recipes
         canvas.Text(font, 10, 50, 700, "Approved on 27 December 2026", PdfTag.P);
         canvas.Text(font, 8, 50, 820, "COPY");               // decoration
         #endregion
-        Equal("recipe accessibility-opened", "Document(H1'Contract') P'Approved on 27 December 2026'", Structure("accessibility-opened", doc));
+        Equal("recipe accessibility-opened", "H1'Contract' P'Approved on 27 December 2026'", Structure("accessibility-opened", doc));
     }
 
     private static void AccessibilityForm()

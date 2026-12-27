@@ -298,7 +298,9 @@ internal sealed class DocumentSaver
         bool marked = _pages.All(p => p.Source?.Structure is not { IsMarked: false }), suspect = _structure is null && !_pages.All(HasTags);
         if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked ").Ascii(marked ? "true" : "false").Ascii(suspect ? " /Suspects true" : "").Ascii(" >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
         // PDF/UA-1 wants the title shown in the window's title bar, where a viewer otherwise shows the file's name.
-        if (_doc.PdfUA1) _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
+        // So does every reader of a tagged document that has a title: it is what is read out when the file opens.
+        if (_doc.PdfUA1 || structureId > 0 && !string.IsNullOrWhiteSpace(_doc.Info.Title))
+            _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
         else if (_doc.PrintAtActualSize) _b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) _b.Ascii(" /Outlines ").Int(outlineId).Ascii(_doc.Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) _b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");

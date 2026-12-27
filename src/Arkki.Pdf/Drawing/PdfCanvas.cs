@@ -187,6 +187,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(image);
         F(x); F(y); F(width); F(height);
+        Picture("an image");
         Mark(x, y, width, height);
         if (image.Orientation == 1)
         {
@@ -224,6 +225,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(graphic);
         F(x); F(y); F(width); F(height);
+        Picture("a graphic");
         Mark(x, y, width, height);
         var (a, b, c, d, e, f) = graphic.Placement(x, y, width, height);
         _b.Ascii("q ").Num(a).Sp().Num(b).Sp().Num(c).Sp().Num(d).Sp().Num(e).Sp().Num(f)
@@ -240,6 +242,7 @@ public sealed partial class PdfCanvas
         double cx = x;
         double total = 0;
         foreach (byte module in modules) total += module;
+        Picture("a bar code");
         Mark(x, y, total * moduleWidth, height);
         for (int i = 0; i < modules.Length; i++)
         {
@@ -258,6 +261,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(matrix);
         F(x); F(y); F(width); F(height);
+        Picture("a bar code");
         Mark(x, y, width, height);
         double mw = width / matrix.Columns, mh = height / matrix.Rows;
         for (int row = 0; row < matrix.Rows; row++)

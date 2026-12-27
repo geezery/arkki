@@ -115,6 +115,8 @@ internal static partial class TemplateCodec
 
         TemplateNode? header = root.Child("header"), footer = root.Child("footer");
         TextDirection direction = root.Choice("direction", TextDirection.Auto, AllDirections);
+        // "bookmarkHeadings": 2 makes bookmarks of the headings of levels 1 and 2.
+        int bookmarks = root.Int("bookmarkHeadings", 0, 0, 6);
         root.Done();
         return new FlowDocument
         {
@@ -122,7 +124,7 @@ internal static partial class TemplateCodec
             Header = PageElement(header, "the header", scope, resources, data, styles),
             Footer = PageElement(footer, "the footer", scope, resources, data, styles),
             Content = content, Direction = direction,
-            HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve,
+            HeaderGap = headerGap, FooterGap = footerGap, LastPageReserve = reserve, BookmarkHeadings = bookmarks,
             PageBackground = resources.PageBackground, PageOverlay = resources.PageOverlay, LastPageOverlay = resources.LastPageOverlay,
         };
     }
@@ -245,6 +247,7 @@ internal static partial class TemplateCodec
         w.Json.WriteNumber("version", Version);
 
         w.Choice("direction", document.Direction, TextDirection.Auto, AllDirections);
+        w.Int("bookmarkHeadings", document.BookmarkHeadings, 0);
         w.Json.WriteStartObject("page");
         w.Number("width", document.PageWidth);
         w.Number("height", document.PageHeight);

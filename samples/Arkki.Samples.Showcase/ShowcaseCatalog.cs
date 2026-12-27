@@ -55,7 +55,7 @@ public static class ShowcaseCatalog
         new("tickets", "Tickets", "A boarding pass and a concert ticket, with PDF417, QR and Data Matrix codes.", "Documents/BoardingPass.cs", ["Barcodes", "Drawing"], BoardingPass.Build) { Accessible = true },
         new("labels", "Labels", "Parcel, pallet and shelf labels at their real size: Code 128, GS1 Data Matrix, ITF-14, EAN-13.", "Documents/ShippingLabels.cs", ["Barcodes", "Drawing", "OpenType fonts"], ShippingLabels.Build) { Accessible = true },
         new("receipt", "Till receipt", "An 80 mm roll whose length is measured from its content; tab stops and kept spaces.", "Documents/Receipt.cs", ["Barcodes", "Typography", "Drawing"], Receipt.Build) { Accessible = true },
-        new("project-plan", "Project plan", "Elements of your own in the layout: a progress bar and a bar in the margin that goes on over a page break; a stamp on the last page.", "Examples/LayoutExample.cs", ["Own elements", "Tables", "Lists"], LayoutExample.Plan) { Accessible = true },
+        new("project-plan", "Project plan", "Elements of your own in the layout: a progress bar and a bar in the margin that goes on over a page break; a stamp on the last page.", "Examples/LayoutExample.cs", ["Own elements", "Tables", "Lists", "Bookmarks"], LayoutExample.Plan) { Accessible = true },
         new("board-pack", "Board pack", "Pages of four finished PDFs in one file, stamped, with thumbnails, links, bookmarks and the sources attached. Each page brings its tags along.", "Documents/BoardPack.cs", ["Editing and merging", "Tags kept", "PDF graphics", "Forms", "Bookmarks", "Attachments", "Links"], BoardPack.Build),
     ];
 }
