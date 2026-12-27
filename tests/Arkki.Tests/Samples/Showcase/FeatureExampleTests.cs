@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using Arkki.Pdf;
+using Arkki.Pdf.Invoicing;
 using Arkki.Pdf.Signing;
 using Arkki.Samples.Showcase;
 using static Arkki.Tests.Assert;
@@ -22,12 +23,15 @@ internal static class FeatureExampleTests
         ["ImageCrop.IsNone"] = "tells what the maker knows",
         ["Len.IsAuto"] = "tells what the maker knows",
         ["Len.ctor"] = "made by Len.Pt, Len.Star and Len.Auto",
+        ["InvoiceIssue.ctor"] = "made by the library",
+        ["InvoiceTotals.ctor"] = "made by the library",
         ["PdfForm.ctor"] = "a document makes its form",
         ["PdfInfo.ctor"] = "a document makes its information",
         ["PdfOutline.ctor"] = "a document makes its outline",
         ["PdfPasswordException.ctor"] = "thrown by the reader",
         ["PdfRectangle.ctor"] = "made by the library",
         ["TablePart.ctor"] = "made by the library",
+        ["VatSubtotal.ctor"] = "made by the library",
     };
 
     public static void Run()
@@ -36,7 +40,7 @@ internal static class FeatureExampleTests
         foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "Arkki.Samples.*.dll")) used.UnionWith(References(file));
         Check("the samples were found and call the library", used.Contains("PdfDocument.AddPage") && used.Contains("PdfSigner.Sign"), $"{used.Count} members");
 
-        string[] all = [.. Members(typeof(PdfDocument).Assembly).Concat(Members(typeof(PdfSigner).Assembly)).Distinct().Order(StringComparer.Ordinal)];
+        string[] all = [.. Members(typeof(PdfDocument).Assembly).Concat(Members(typeof(PdfSigner).Assembly)).Concat(Members(typeof(InvoiceXml).Assembly)).Distinct().Order(StringComparer.Ordinal)];
         string[] without = [.. all.Where(m => !used.Contains(m) && !Exempt.ContainsKey(m))];
         Check($"each of the {all.Length} public members has an example in samples/", without.Length == 0, string.Join(", ", without));
         string[] stale = [.. Exempt.Keys.Where(m => used.Contains(m) || !all.Contains(m))];

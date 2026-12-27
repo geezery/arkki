@@ -12,6 +12,7 @@ public static class ExampleCatalog
         ("A locked file without its password", () => ReadingExample.Examine(LabReport.BuildEncrypted())),
         ("A locked file with its password", () => ReadingExample.Examine(LabReport.BuildEncrypted(), LabReport.Password)),
         ("The message inside an invoice, read back", () => ReadingExample.ReadInvoice(FinnishInvoice.Build()) + ReadingExample.ReadInvoice(CountryInvoice.BuildGermany())),
+        ("One invoice in every format", ModelInvoice.EveryFormat),
         ("Finding a text and what stands beside it", () => ReadingExample.Find(LabReport.Build(), "ferritin")),
         ("One file for each page", () => string.Join("\n", PagesExample.Separate(Agreement.Build()).Select(f => $"{f.Key} {f.Value.Length} bytes")) + "\n"),
         ("Pages in another order", () => ReadingExample.Examine(PagesExample.Rearrange(Agreement.Build(), Certificate.Build()))),
