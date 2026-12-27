@@ -14,9 +14,11 @@ internal sealed class CcittDecoder
     private int[] _above, _row;
     private int _count;
 
-    private CcittDecoder(byte[] data, int columns)
+    private readonly bool _marked; // a word for the end of a line stands before each row
+
+    private CcittDecoder(byte[] data, int columns, bool marked)
     {
-        (_data, _columns) = (data, columns);
+        (_data, _columns, _marked) = (data, columns, marked);
         _above = new int[columns + 4];
         _row = new int[columns + 4];
         _row.AsSpan().Fill(columns); // above the first row is a white one
@@ -27,14 +29,19 @@ internal sealed class CcittDecoder
     /// <param name="columns">Pixels in a row.</param>
     /// <param name="rows">The number of rows; 0 when only the end of the data tells.</param>
     /// <param name="byteAlign">True when each row starts at a whole byte.</param>
+    /// <param name="endOfLine">True when the file says that a word for the end of a line stands before each row.</param>
     /// <param name="blackIs1">True when a black pixel is a 1 bit in the result.</param>
     /// <param name="maxBytes">What the image may decode to.</param>
     /// <param name="exceeded">Makes the exception for an image that decodes to more.</param>
     /// <exception cref="InvalidDataException">No row can be read.</exception>
-    public static byte[] Decode(byte[] data, int k, int columns, int rows, bool byteAlign, bool blackIs1, long maxBytes, Func<Exception> exceeded)
+    public static byte[] Decode(byte[] data, int k, int columns, int rows, bool byteAlign, bool endOfLine, bool blackIs1, long maxBytes, Func<Exception> exceeded)
     {
         if (columns is < 1 or > 1 << 16) throw new InvalidDataException("A fax image has an invalid width.");
-        var decoder = new CcittDecoder(data, columns);
+        // Where rows start at whole bytes, the zeros that fill a byte and a wide row that begins with seven more look like
+        // the word for the end of a line. So the word is looked for only in a stream that has it: one that says so, or
+        // begins with one, as every such stream does. Without whole bytes nothing can be taken for it.
+        bool marked = endOfLine || !byteAlign || data.Length >= 2 && data[0] == 0 && (data[1] & 0xE0) == 0;
+        var decoder = new CcittDecoder(data, columns, marked);
         int stride = (columns + 7) / 8;
         var output = new FilterOutput(Math.Max(rows, 64) * stride, maxBytes, exceeded);
         var line = new byte[stride];
@@ -59,10 +66,10 @@ internal sealed class CcittDecoder
         }
         else
         {
-            bool marked = EndOfLine(byteAlign);
+            bool marked = _marked && EndOfLine();
             if (!marked && byteAlign) Align();
             if (k > 0) twoDimensional = Take(1) == 0;
-            if (marked && EndOfLine(byteAlign)) return false; // one word right after another ends the image
+            if (marked && EndOfLine()) return false; // one word right after another ends the image
         }
         if (_bit >= _data.Length * 8L) return false;
         (_above, _row) = (_row, _above);
@@ -73,13 +80,11 @@ internal sealed class CcittDecoder
     }
 
     /// <summary>Takes an end-of-line word, eleven zeros or more and a one; false when none is here.</summary>
-    private bool EndOfLine(bool byteAlign)
+    private bool EndOfLine()
     {
         if (Peek(11) != 0) return false;
         long at = _bit + 11, end = _data.Length * 8L;
         while (at < end && (_data[at >> 3] >> (int)(7 - (at & 7)) & 1) == 0) at++;
-        // Where rows start at whole bytes the word ends at one, which tells it from a row that begins with zeros.
-        if (byteAlign && at < end && (at & 7) != 7) return false;
         _bit = at + 1;
         return true;
     }

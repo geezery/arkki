@@ -39,6 +39,7 @@ internal static class FilterTests
         ByteCodes();
         LzwCodes();
         Faxes();
+        FaxRowsAtWholeBytes();
         Jpegs();
         Predictors();
         Limits();
@@ -92,7 +93,7 @@ internal static class FilterTests
             byte[] other = Decode($"/Filter /CCF /DecodeParms << /K {k} /Columns {Width} /Rows 7 >>", coded);
             Check($"{name}: the other colours, and as many rows as asked for", other.Length == 6 * 7 && other[0] == (byte)~image[0]);
         }
-        Check("a white row and then the end", CcittDecoder.Decode([0b1000_0000, 0b0000_1000, 0b0000_0000, 0b1000_0000], -1, 16, 0, false, false, 99, Over).SequenceEqual(new byte[] { 0xFF, 0xFF }));
+        Check("a white row and then the end", CcittDecoder.Decode([0b1000_0000, 0b0000_1000, 0b0000_0000, 0b1000_0000], -1, 16, 0, false, false, false, 99, Over).SequenceEqual(new byte[] { 0xFF, 0xFF }));
         foreach (string words in (string[])[CcittCodes.WhiteWords + " " + CcittCodes.LongWords, CcittCodes.BlackWords + " " + CcittCodes.LongWords])
         {
             string[] all = words.Split(' ');
@@ -103,6 +104,21 @@ internal static class FilterTests
         {
             for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) if (!right(x, y)) return false;
             return true;
+        }
+    }
+
+    /// <summary>Rows that start at whole bytes, as TIFF's compression 2 and some scanners write them.</summary>
+    private static void FaxRowsAtWholeBytes()
+    {
+        // Three white rows of 2480 pixels, without words for the end of a line: the zeros that fill a byte and the seven
+        // that a wide run begins with were taken for such a word, and rows were lost.
+        byte[] wide = Decode("/Filter /CCITTFaxDecode /DecodeParms << /K 0 /Columns 2480 /Rows 3 /EncodedByteAlign true >>", [0x01, 0xD0, 0xB0, 0x01, 0xD0, 0xB0, 0x01, 0xD0, 0xB0]);
+        Check("fax: wide rows at whole bytes are all read", wide.Length == 3 * 310 && wide.All(b => b == 0xFF), $"{wide.Length} bytes");
+        // The word at the start of each row, and the row right after it.
+        foreach (string k in (string[])["0", "0 /EndOfLine true"])
+        {
+            byte[] marked = Decode($"/Filter /CCITTFaxDecode /DecodeParms << /K {k} /Columns 16 /Rows 3 /EncodedByteAlign true >>", [0x00, 0x1A, 0x80, 0x00, 0x1A, 0x80, 0x00, 0x1A, 0x80]);
+            Check($"fax: rows at whole bytes that begin with the word for the end of a line (K {k})", marked.Length == 6 && marked.All(b => b == 0xFF), $"{marked.Length} bytes");
         }
     }
 

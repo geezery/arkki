@@ -46,7 +46,7 @@ internal static class StreamDecoder
                 "ASCIIHexDecode" or "AHx" => ByteFilters.AsciiHex(data, maxBytes, exceeded),
                 "RunLengthDecode" or "RL" => ByteFilters.RunLength(data, maxBytes, exceeded),
                 "CCITTFaxDecode" or "CCF" => CcittDecoder.Decode(data, Int(p, "K", 0, resolve), Int(p, "Columns", 1728, resolve), Int(p, "Rows", 0, resolve),
-                    Bool(p, "EncodedByteAlign", resolve), Bool(p, "BlackIs1", resolve), maxBytes, exceeded),
+                    Bool(p, "EncodedByteAlign", resolve), Bool(p, "EndOfLine", resolve), Bool(p, "BlackIs1", resolve), maxBytes, exceeded),
                 "DCTDecode" or "DCT" => Jpeg(data, p?.Get("ColorTransform") is null ? null : Int(p, "ColorTransform", 1, resolve), maxBytes, exceeded),
                 _ => throw new NotSupportedException($"Stream filter /{name} is not supported here."),
             };

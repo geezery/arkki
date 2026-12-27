@@ -33,6 +33,9 @@ internal sealed class RenderImage : PixelSource
     /// <summary>What hides parts of the picture, when it has another number of pixels.</summary>
     public RenderImage? Mask { get; private set; }
 
+    /// <summary>True when the data ends before the picture's last row, as that of a damaged scan does.</summary>
+    public bool IsCut => (long)(_height - 1) * _stride >= _data.Length || (Mask?.IsCut ?? false);
+
     /// <summary>What the decoded samples take in memory.</summary>
     public long Size => _data.Length + (_own?._data.Length ?? 0) + (Mask?._data.Length ?? 0);
 
@@ -126,6 +129,12 @@ internal sealed class RenderImage : PixelSource
 
     public override void Row(int y, Span<byte> pixels)
     {
+        // A row the data does not have is left empty: zeros would be black, a bar across a fax that lost its end.
+        if ((long)y * _stride >= _data.Length)
+        {
+            pixels[..(_width * 4)].Clear();
+            return;
+        }
         Samples(y);
         if (IsStencil || IsMask)
         {

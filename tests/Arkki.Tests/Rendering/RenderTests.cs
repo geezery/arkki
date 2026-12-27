@@ -202,6 +202,10 @@ internal static class RenderTests
         Check("render: a pattern painted with itself is told", Told(RenderSamples.Page("/Pattern cs /P scn 0 0 100 100 re f", "/Pattern << /P 6 0 R >>", "",
             HandMadePdf.Stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 5 5] /XStep 5 /YStep 5 /Resources << /Pattern << /P 6 0 R >> >>", "/Pattern cs /P scn 0 0 5 5 re f")))
             .Contains("ContentNotDrawn: A pattern", StringComparison.Ordinal));
+        // A fax that lost its end: the rows that are missing are left empty, where zeros would be a black bar, and it is told.
+        PdfPageImage cutFax = PdfReader.Open(RenderSamples.Page("100 0 0 100 0 0 cm /I Do", "/XObject << /I 6 0 R >>", "",
+            HandMadePdf.Stream("/Type /XObject /Subtype /Image /Width 8 /Height 4 /BitsPerComponent 1 /ColorSpace /DeviceGray", "\u00FF"))).RenderPage(0);
+        Check("render: rows that a picture's data lacks are left empty and told of", At(cutFax, 50, 10) == "FFFFFF" && cutFax.Issues is [{ Kind: PdfRenderIssueKind.ImageNotDrawn }] && !cutFax.IsComplete, $"{At(cutFax, 50, 10)} {string.Join("; ", cutFax.Issues)}");
         Check("render: a knockout group is told", PdfReader.Open(RenderSamples.Page("/G Do", "/XObject << /G 6 0 R >>", "",
             HandMadePdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /K true >>", "0 0 9 9 re f"))).RenderPage(0).Issues is [{ Kind: PdfRenderIssueKind.Simplified, Count: 1 }]);
     }

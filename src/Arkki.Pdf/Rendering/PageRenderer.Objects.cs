@@ -48,6 +48,7 @@ internal sealed partial class PageRenderer
     private void DrawImage(PdfStream image)
     {
         if (_hidden > 0 || _s.Clip.Box.IsEmpty || Picture(image) is not { } picture || _colorsLocked && !picture.IsStencil) return;
+        if (picture.IsCut) _report.Add(PdfRenderIssueKind.ImageNotDrawn, "A picture's data ends before its last row; the rows that are missing are left empty.");
         Affine m = _s.Ctm;
         var corners = new[] { m.Apply(0, 0), m.Apply(1, 0), m.Apply(1, 1), m.Apply(0, 1) };
         if (corners.Any(c => !(Math.Abs(c.X) < 1e8 && Math.Abs(c.Y) < 1e8))) return;
