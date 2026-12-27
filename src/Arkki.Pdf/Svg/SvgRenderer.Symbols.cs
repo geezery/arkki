@@ -96,6 +96,8 @@ internal sealed partial class SvgRenderer
         return up;
     }
 
+    private const long MaxPicture = 64_000_000;
+
     private readonly Dictionary<SvgNode, (int Target, PdfImage Image)> _images = [];
 
     private void Image(SvgNode node)
@@ -110,6 +112,10 @@ internal sealed partial class SvgRenderer
             byte[] data;
             try { data = Convert.FromBase64String(Uri.UnescapeDataString(link[(comma + 1)..])); }
             catch (FormatException) { throw node.Damaged("the picture is not base64"); }
+            // A PNG says its size at its start, and a few bytes can say billions of pixels, which would all be made room for.
+            if (data.Length >= 24 && data.AsSpan(1, 3).SequenceEqual("PNG"u8)
+                && (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16)) * System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)) > MaxPicture)
+                throw new InvalidDataException($"The SVG file has a picture of more pixels than any drawing holds ({node.Where}).");
             PdfImage loaded = PdfImage.Load(data);
             _externals.Add(loaded.Write);
             _images.Add(node, known = (-_externals.Count, loaded));

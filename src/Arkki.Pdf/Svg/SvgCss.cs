@@ -52,7 +52,7 @@ internal static class SvgCss
         }
     }
 
-    private static void Read(SvgNode style, string css, List<Rule> rules)
+    private static void Read(SvgNode style, string css, List<Rule> rules, int depth = 0)
     {
         css = WithoutComments(css);
         int at = 0;
@@ -76,10 +76,20 @@ internal static class SvgCss
             at = Math.Min(close + 1, css.Length);
             if (head.StartsWith("@keyframes", StringComparison.OrdinalIgnoreCase) || head.StartsWith("@-webkit-keyframes", StringComparison.OrdinalIgnoreCase))
                 throw style.Unsupported("an animation (@keyframes)");
+            if (head.StartsWith("@media", StringComparison.OrdinalIgnoreCase))
+            {
+                // Rules for every screen count as if they stood alone, and rules for paper do not. Any other condition
+                // would be left out or let in by a guess.
+                string media = head[6..].Trim().ToLowerInvariant();
+                if (media is "" or "all" or "screen" && depth < 8) Read(style, body, rules, depth + 1);
+                else if (media != "print") throw style.Unsupported($"style rules for some screens only (@media {SvgNode.Short(media)})");
+                continue;
+            }
+            if (head.StartsWith("@supports", StringComparison.OrdinalIgnoreCase)) throw style.Unsupported("style rules under a condition (@supports)");
             if (head.StartsWith('@')) continue;
             List<(string, string, bool)> values = Values(style, body);
             foreach (string selector in head.Split(','))
-                if (Selector(selector.Trim()) is { } parts)
+                if (Selector(style, selector.Trim()) is { } parts)
                     rules.Add(new Rule(parts, parts.Sum(p => (p.Id is null ? 0 : 10_000) + p.Classes.Length * 100 + (p.Type is null ? 0 : 1)), values));
         }
     }
@@ -148,8 +158,15 @@ internal static class SvgCss
         yield return body[start..];
     }
 
-    /// <summary>The parts of a selector, or null for one that is not understood, whose rule then does not count.</summary>
-    private static Part[]? Selector(string text)
+    // What an element is only while someone points at it or follows a link: never, in a drawing on paper.
+    private static readonly string[] Passing = [":hover", ":active", ":focus", ":visited", ":link", ":target", "::"];
+
+    /// <summary>
+    /// The parts of a selector; null for one that matches nothing in a drawing that stands still, whose rule then does not
+    /// count. One that chooses by something else than names, classes and ids is refused: left out, its rule would be
+    /// missing from the drawing without a word.
+    /// </summary>
+    private static Part[]? Selector(SvgNode style, string text)
     {
         var parts = new List<Part>();
         bool child = false;
@@ -157,7 +174,8 @@ internal static class SvgCss
         {
             if (word == ">") { child = true; continue; }
             if (word == ":root") { parts.Add(new Part("svg", null, [], child)); child = false; continue; }
-            if (word.AsSpan().IndexOfAny(":[+~()") >= 0) return null;
+            if (Passing.Any(p => word.Contains(p, StringComparison.OrdinalIgnoreCase))) return null;
+            if (word.AsSpan().IndexOfAny(":[+~()") >= 0) throw style.Unsupported($"the selector '{SvgNode.Short(text)}'");
             string? type = null, id = null;
             var classes = new List<string>();
             for (int i = 0; i < word.Length;)

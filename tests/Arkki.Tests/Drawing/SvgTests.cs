@@ -26,6 +26,7 @@ internal static class SvgTests
         Copies();
         Refused();
         PictureAfterAFadedShape();
+        AsBrowsersDraw();
         Damaged();
         Traps();
         Documents();
@@ -40,7 +41,8 @@ internal static class SvgTests
 
     private static byte[] Document(PdfGraphic g)
     {
-        var doc = new PdfDocument { Compression = CompressionLevel.NoCompression };
+        // With a date of its own: two documents made on either side of a second are otherwise not the same bytes.
+        var doc = new PdfDocument { Compression = CompressionLevel.NoCompression, Info = { CreationDate = TestData.Date } };
         doc.AddPage(200, 200).Canvas.Graphic(g, 0, 0, g.Width, g.Height);
         return doc.ToArray();
     }
@@ -228,6 +230,48 @@ internal static class SvgTests
         }
     }
 
+    /// <summary>The colour of a point of a drawing of 100 by 100, drawn as a page: what a viewer would show there.</summary>
+    private static string Seen(string content, int x, int y)
+    {
+        var doc = new PdfDocument();
+        doc.AddPage(100, 100).Canvas.Graphic(Graphic(content), 0, 0, 100, 100);
+        ReadOnlySpan<byte> pixels = Arkki.Pdf.Reading.PdfReader.Open(doc.ToArray()).RenderPage(0, new Arkki.Pdf.Reading.PdfRenderOptions { Dpi = 72 }).Pixels.Span;
+        return Convert.ToHexString(pixels.Slice((y * 100 + x) * 4, 3));
+    }
+
+    /// <summary>Patterns, clip rules and gradients as browsers draw them, each looked at in the picture of the page.</summary>
+    private static void AsBrowsersDraw()
+    {
+        // What a pattern holds is placed from the corner of its tile, wherever the tile starts.
+        string moved = "<pattern id=\"p\" x=\"5\" y=\"5\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\"/></pattern><rect width=\"60\" height=\"60\" fill=\"url(#p)\"/>";
+        Equal("svg: a pattern whose tile starts off the corner", ("000000", "FFFFFF", "000000", "FFFFFF"), (Seen(moved, 7, 7), Seen(moved, 12, 12), Seen(moved, 17, 27), Seen(moved, 2, 2)));
+        string inBox = "<pattern id=\"p\" width=\".25\" height=\".25\"><circle cx=\"5\" cy=\"5\" r=\"4\"/></pattern><rect x=\"20\" y=\"20\" width=\"40\" height=\"40\" fill=\"url(#p)\"/>";
+        Equal("svg: a pattern by the box of a shape that is not at the corner", ("000000", "000000", "FFFFFF"), (Seen(inBox, 25, 25), Seen(inBox, 35, 45), Seen(inBox, 30, 30)));
+        string parts = "<pattern id=\"p\" width=\".5\" height=\".5\" patternContentUnits=\"objectBoundingBox\"><rect width=\".25\" height=\".25\"/></pattern><rect x=\"20\" y=\"20\" width=\"40\" height=\"40\" fill=\"url(#p)\"/>";
+        Equal("svg: a pattern whose content is in parts of the box", ("000000", "FFFFFF", "000000"), (Seen(parts, 25, 25), Seen(parts, 35, 35), Seen(parts, 45, 45)));
+
+        // The rule of a clip path of several shapes is the clip path's, not that of what it clips or of how the shape is filled.
+        const string Frame = "<path d=\"M0 0h100v100H0zM25 25h50v50H25z\"/><rect width=\"1\" height=\"1\"/>";
+        string ring = $"<clipPath id=\"c\" clip-rule=\"evenodd\">{Frame}</clipPath><rect width=\"100\" height=\"100\" fill=\"red\" clip-path=\"url(#c)\"/>";
+        Equal("svg: a clip path of several shapes with a rule of its own", ("FF0000", "FFFFFF"), (Seen(ring, 10, 10), Seen(ring, 50, 50)));
+        string whole = $"<clipPath id=\"c\">{Frame.Replace("<path ", "<path fill-rule=\"evenodd\" ")}</clipPath><g clip-rule=\"evenodd\"><rect width=\"100\" height=\"100\" fill=\"red\" clip-path=\"url(#c)\"/></g>";
+        Equal("svg: neither the fill rule of the shape nor the rule around what is clipped counts", "FF0000", Seen(whole, 50, 50));
+        string one = "<clipPath id=\"c\"><path d=\"M0 0h100v100H0zM25 25h50v50H25z\"/></clipPath><g clip-rule=\"evenodd\"><rect width=\"100\" height=\"100\" fill=\"red\" clip-path=\"url(#c)\"/></g>";
+        Equal("svg: the same for a clip path of one shape", "FF0000", Seen(one, 50, 50));
+
+        // Style rules that would be left out without a word are refused; those that can never count on paper are passed over.
+        const string Box = "<rect width=\"100\" height=\"100\"/>";
+        Equal("svg: rules for every screen count", ("FF0000", "FF0000"), (Seen("<style>@media screen{rect{fill:red}}</style>" + Box, 50, 50), Seen("<style>@media all{rect{fill:red}}</style>" + Box, 50, 50)));
+        Equal("svg: rules for paper, and for a pointer over the shape, do not", ("000000", "000000"), (Seen("<style>@media print{rect{fill:red}}</style>" + Box, 50, 50), Seen("<style>rect:hover{fill:red}</style>" + Box, 50, 50)));
+        foreach (string sheet in (string[])["@media (min-width: 600px){rect{fill:red}}", "@supports (display:grid){rect{fill:red}}", "rect:first-child{fill:red}", "rect[width]{fill:red}", "g + rect{fill:red}", "rect:not(.a){fill:red}"])
+            Throws<NotSupportedException>($"svg: refused, not left out: {sheet}", () => Graphic($"<style>{sheet}</style>{Box}"));
+        Throws<NotSupportedException>("svg: a style sheet in another file", () => PdfGraphic.FromSvg("<?xml-stylesheet href=\"x.css\" type=\"text/css\"?>" + Svg(Box)));
+
+        // A gradient that repeats holds its last colour to the end of each round, and starts the next with its first.
+        string rounds = "<linearGradient id=\"g\" x2=\".25\" spreadMethod=\"repeat\"><stop offset=\".25\" stop-color=\"red\"/><stop offset=\".75\" stop-color=\"blue\"/></linearGradient><rect width=\"100\" height=\"20\" fill=\"url(#g)\"/>";
+        Equal("svg: a repeating gradient between its rounds", ("0000FF", "FF0000", "FF0000"), (Seen(rounds, 23, 10), Seen(rounds, 27, 10), Seen(rounds, 3, 10)));
+    }
+
     /// <summary>A picture after a shape that is partly seen through: the picture itself is not.</summary>
     private static void PictureAfterAFadedShape()
     {
@@ -278,6 +322,9 @@ internal static class SvgTests
         Ends("a gradient of thousands of stops for every shape", Svg("<linearGradient id=\"g\">" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<stop offset=\"{i / 20000.0:0.#####}\"/>")) + "</linearGradient>" + string.Concat(Enumerable.Repeat("<rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", 5000))));
         Ends("dashes by the thousand for every line", Svg("<g stroke=\"#000\" stroke-dasharray=\"" + string.Concat(Enumerable.Repeat("1 ", 50_000)) + "\">" + string.Concat(Enumerable.Repeat("<path d=\"M0 0h1\"/>", 2000)) + "</g>"));
         Ends("a shape of a million corners, copied", Svg("<polygon id=\"p\" fill=\"none\" points=\"" + string.Concat(Enumerable.Repeat("1 2 ", 500_000)) + "\"/>" + string.Concat(Enumerable.Repeat("<use href=\"#p\"/>", 200))));
+        // A PNG of 60 000 by 60 000 pixels by its header, and nothing after it.
+        byte[] claim = [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 0xEA, 0x60, 0, 0, 0xEA, 0x60, 8, 2, 0, 0, 0, 0, 0, 0, 0];
+        Ends("a picture that says it is huge", Svg($"<image href=\"data:image/png;base64,{Convert.ToBase64String(claim)}\" width=\"9\" height=\"9\"/>"));
         Ends("more rules than work", Svg("<style>" + string.Concat(Enumerable.Repeat("g g g x{fill:red}", 20_000)) + "</style>" + string.Concat(Enumerable.Repeat("<g/>", 5000))));
         // An entity in the text of an element is passed over by the reader, which never opens the file.
         Equal("svg: an entity of another file in a text is not read", 6.75, PdfGraphic.FromSvg("<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc>&f;</desc></svg>").Width);

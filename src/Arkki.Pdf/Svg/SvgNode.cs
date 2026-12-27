@@ -49,7 +49,7 @@ internal sealed class SvgNode(string name, SvgNode? parent, int line)
         var settings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = 1_000_000, MaxCharactersInDocument = 100_000_000,
-            IgnoreComments = true, IgnoreProcessingInstructions = true,
+            IgnoreComments = true,
         };
         SvgNode? root = null, open = null;
         try
@@ -60,6 +60,8 @@ internal sealed class SvgNode(string name, SvgNode? parent, int line)
             {
                 switch (xml.NodeType)
                 {
+                    case XmlNodeType.ProcessingInstruction when xml.Name == "xml-stylesheet":
+                        throw new NotSupportedException($"The SVG file uses a style sheet in another file (xml-stylesheet), which Arkki does not draw (line {lines.LineNumber}).");
                     case XmlNodeType.Element:
                         bool own = xml.NamespaceURI is "http://www.w3.org/2000/svg" or "";
                         if (root is null && (!own || xml.LocalName != "svg")) throw new InvalidDataException("The file is not an SVG file: its first element is not <svg>.");

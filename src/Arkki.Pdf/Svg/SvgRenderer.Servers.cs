@@ -131,7 +131,9 @@ internal sealed partial class SvgRenderer
             line = [line[0], line[1], line[2], line[0] + to * dx, line[1] + to * dy, line[2] + to * grows];
         }
         Count(stops.Count / 16 * (to - from));
-        Stop[] one = [.. stops];
+        // A round runs from 0 to 1: before its first stop it has that stop's colour, and after its last that one's, so
+        // that the colours of two rounds meet at an edge and do not run into each other.
+        Stop[] one = [.. stops[0].At > 0 ? [stops[0] with { At = 0 }] : (Stop[])[], .. stops, .. stops[^1].At < 1 ? [stops[^1] with { At = 1 }] : (Stop[])[]];
         stops.Clear();
         double count = to - from;
         for (int i = from; i < to; i++)
@@ -173,10 +175,16 @@ internal sealed partial class SvgRenderer
         if (!_active.Add(holder)) throw p.Damaged("the pattern is painted with itself");
 
         Affine place = new Affine(1, 0, 0, 1, tile.X0, tile.Y0).Then(SvgValues.Transform(p, all.Attribute("patternTransform"))).Then(_out.Ctm);
+        // What the pattern holds is placed from the corner of the tile (SVG 1.1, 13.3), wherever on the page the tile
+        // starts: in the units of the drawing, or in parts of the box of what is painted, which gives only the size.
         Rect? box = SvgValues.ViewBox(all);
-        Affine content = box is not null ? SvgValues.Fit(all, box, width, height)
-            : ContentUnits(all, "patternContentUnits", node, style).Then(new Affine(1, 0, 0, 1, -tile.X0, -tile.Y0));
-        if (all.Attribute("patternContentUnits") != "objectBoundingBox" && box is null) content = new Affine(1, 0, 0, 1, -tile.X0, -tile.Y0);
+        Affine content = Affine.Identity;
+        if (box is not null) content = SvgValues.Fit(all, box, width, height);
+        else if (all.Attribute("patternContentUnits") == "objectBoundingBox")
+        {
+            Affine units = ContentUnits(all, "patternContentUnits", node, style);
+            content = new Affine(units.A, units.B, units.C, units.D, 0, 0);
+        }
         var (outer, region) = (_out, _region);
         (_out, _region) = (new SvgStream(), new Rect(0, 0, width, height));
         _out.Concat(content);

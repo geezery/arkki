@@ -77,7 +77,7 @@ internal sealed partial class SvgRenderer
         }
         if (shape.Name is not ("path" or "rect" or "circle" or "ellipse" or "polygon" or "polyline") || !style.Visible) return null;
         SvgPath path = Shape(shape, style) ?? new SvgPath();
-        return (path.Transformed(place.Then(ContentUnits(clip, "clipPathUnits", node, around))), style.ClipEvenOdd);
+        return (path.Transformed(place.Then(ContentUnits(clip, "clipPathUnits", node, around))), ClipsEvenOdd(shape, shapes[0]));
     }
 
     private Affine Moved(SvgNode use) => new(1, 0, 0, 1, SvgValues.Length(use, "x", _viewport, SvgValues.Side.X, 0), SvgValues.Length(use, "y", _viewport, SvgValues.Side.Y, 0));
@@ -107,7 +107,7 @@ internal sealed partial class SvgRenderer
             Action all = () =>
             {
                 foreach (SvgNode child in clip.Children)
-                    if (!Silent.Contains(child.Name)) Element(Covering(child), covers.Of(clip, _viewport));
+                    if (!Silent.Contains(child.Name)) Element(Covering(child, ClipsEvenOdd(child, child)), covers.Of(clip, _viewport));
             };
             if (Find(SvgStyle.Reference(clip, clip.Property("clip-path"))) is { Name: "clipPath" } more)
             {
@@ -131,7 +131,21 @@ internal sealed partial class SvgRenderer
     }
 
     /// <summary>A shape of a clip path as it covers: filled, by its clip rule, and without strokes, colours or opacity.</summary>
-    private static SvgNode Covering(SvgNode child)
+    /// <summary>
+    /// The rule by which a shape of a clip path covers: its own clip-rule, or that of the clip path and what is around the
+    /// clip path. Neither how the shape would be filled nor the rule around what is clipped has a say.
+    /// </summary>
+    /// <param name="shape">The shape, which for a use element is what it draws.</param>
+    /// <param name="inClip">The element in the clip path: the shape itself, or the use element.</param>
+    private static bool ClipsEvenOdd(SvgNode shape, SvgNode inClip)
+    {
+        if (shape.Property("clip-rule") is { } own and not "inherit") return own == "evenodd";
+        for (SvgNode? n = inClip; n is not null; n = n.Parent)
+            if (n.Property("clip-rule") is { } rule and not "inherit") return rule == "evenodd";
+        return false;
+    }
+
+    private static SvgNode Covering(SvgNode child, bool evenOdd)
     {
         var copy = new SvgNode(child.Name, child.Parent, child.Line);
         foreach (var (k, v) in child.Attributes) copy.Attributes[k] = v;
@@ -141,7 +155,7 @@ internal sealed partial class SvgRenderer
         copy.Style["fill"] = "black";
         copy.Style["stroke"] = "none";
         copy.Style["fill-opacity"] = "1";
-        if (child.Property("clip-rule") is { } rule) copy.Style["fill-rule"] = rule;
+        copy.Style["fill-rule"] = evenOdd ? "evenodd" : "nonzero";
         return copy;
     }
 

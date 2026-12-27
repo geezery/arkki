@@ -335,7 +335,9 @@ is an `InvalidDataException`.
 - Text needs a font: add each family with `SvgOptions.AddFont`. The first one
   also stands in for families that were not added. A character none of them has
   is an `ArgumentException`, not an empty box.
-- Rules inside `@media`, and those with states such as `:hover`, do not count.
+- Rules inside `@media screen` and `@media all` count, and those for `print` or with states such as `:hover` do
+  not. A rule under another condition, or with a selector of another kind (`[width]`, `:first-child`, `a + b`), is
+  refused: left out, it would be missing from the drawing without a word.
 - A graphic made of SVG can be used in PDF/A and PDF/UA-1 documents. As with any
   picture, a tagged document wants an `Alt` or `Decorative`.
 
