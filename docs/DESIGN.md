@@ -55,8 +55,13 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   serialized objects whose references are left open, and forgets the reader: that makes it
   immutable and shareable like a `PdfImage`. A document that draws it numbers the objects and
   writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
-  applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
-  parser.
+  applies the page's rotation.
+- **SVG.** `PdfGraphic.FromSvg` makes the same kind of object: pieces with open references, plus the fonts and images
+  that write themselves when a document is saved. `SvgNode` reads the elements, `SvgCss` gives each its values once,
+  and `SvgRenderer` walks them, keeping its own transformation so that the matrix of a gradient or pattern can be
+  written for the form it is in. One shape clips and fades with plain operators; several, a mask or a fading gradient
+  take a soft mask or a group. What is not drawn throws, because a logo with a part missing is worse than none. All
+  that is drawn is counted against one limit, since `<use>` lets a few lines ask for any amount.
 - **Reader.** `CrossReferenceLoader` reads the cross-reference once, when the file opens (tables, streams, `/Prev`
   chains, hybrid files), and falls back to scanning for `n g obj` when it is missing or wrong. The scan finds the
   trailer before it opens object streams, because an encrypted file's streams can be read only once decryption is set
@@ -226,7 +231,8 @@ src/Arkki.Pdf/
     Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
-  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
+  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic and its pieces (Arkki.Pdf)
+  Svg/           SvgOptions (Arkki.Pdf); the parser, style sheets, paths and renderer of SVG files (Arkki.Pdf.Svg, internal)
   Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
   Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer

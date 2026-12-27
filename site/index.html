@@ -338,7 +338,7 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-13h1l5 13M6 14h7M17 10h2a2 2 0 0 1 2 2v7h-3a2 2 0 0 1 0-4h3"/></svg>
         <h3>Fonts and images</h3>
-        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are too when you ask for it, and whole otherwise. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page, a logo that stays sharp.</p>
+        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are too when you ask for it, and whole otherwise. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. An SVG file, or a page of another PDF, goes in as a vector graphic: a logo or a chart that stays sharp, a letterhead under every page.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M10 9v11"/></svg>
@@ -564,7 +564,7 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
       <li>PDF/A for imported pages or encrypted files</li>
       <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
       <li>Rendering pages to images</li>
-      <li>SVG files (vector art goes in as a PDF page)</li>
+      <li>SVG filters, animation and text along a path (such a file is refused, not drawn in part)</li>
       <li>Signature policies (PAdES-EPES) and checks of certificate policies</li>
       <li>RSA-PSS signatures from an external signer</li>
       <li>Signing encrypted PDFs</li>

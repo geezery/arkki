@@ -76,9 +76,9 @@ internal sealed class DocumentSaver
 
         Refuse(_doc.Encryption is not null, " does not allow encryption.");
         Refuse(_pages.Any(p => p.IsImported), " mode supports only new pages, not those of an opened file.");
-        Refuse(_doc.Graphics.Count != 0, " mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
+        Refuse(_doc.Graphics.Any(g => !g.IsMadeHere), " mode does not support page graphics (PdfGraphic) of another PDF, whose page cannot be vouched for. One made of an SVG file is allowed.");
         Refuse(_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400), " page dimensions must be between 3 and 14400 points.");
-        Refuse(_doc.AddedImages.Any(i => i.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
+        Refuse(_doc.AddedImages.Any(i => i.IsCmyk) || _doc.Graphics.Any(g => g.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
         Refuse(_doc.AddedFonts.Any(f => f.HasMissingGlyph), " requires the selected fonts to contain every drawn glyph.");
         foreach (PdfFont f in _doc.AddedFonts)
             Refuse(f.IsUsed && f.Face.IsCff && f.CffProgram(subset: true) is null,
@@ -229,7 +229,7 @@ internal sealed class DocumentSaver
     /// <summary>The page objects with their annotations, then the page tree.</summary>
     private void WritePages()
     {
-        bool archivalTransparency = IsArchival && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask));
+        bool archivalTransparency = IsArchival && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask) || _doc.Graphics.Any(g => g.HasTransparency));
         for (int i = 0; i < _pages.Count; i++)
         {
             PdfPage page = _pages[i];

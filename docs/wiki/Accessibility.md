@@ -110,7 +110,8 @@ message names the page and the element, and says what to set:
 - a character its font does not have
 - a form field without a `Description`, or field text without `Form.FieldFont`
 - encryption without `PdfPermissions.ExtractForAccessibility`
-- a page or a `PdfGraphic` from another file, which Arkki cannot vouch for
+- a page or a `PdfGraphic` from another PDF, which Arkki cannot vouch for (one
+  made of an SVG file is fine)
 
 The new form fields of a tagged document cannot be flattened, checked or not.
 
@@ -245,10 +246,10 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
 
 ## Not included
 
-- keeping, merging or reading the tags of existing files: an opened file is
-  saved without being a tagged document
-- flattening the fields of a tagged document, and a tag for a signature field
-  that is first made when signing (make it with `AddSignatureField`)
+- tagging the pages of an untagged file, and an API that reads the tags of a
+  file
+- a tag for a signature field that is first made when signing a file that is
+  signed already (make it with `AddSignatureField`)
 - a language for a span within a paragraph, and header cells named by id, for
   irregular tables
 - PDF/UA-2

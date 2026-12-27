@@ -126,18 +126,18 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>41</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>37</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>42</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>38</span></button>
     <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>29</span></button>
     <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>13</span></button>
     <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>13</span></button>
     <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
-    <button type="button" aria-pressed="false" data-tag="Images">Images <span>9</span></button>
+    <button type="button" aria-pressed="false" data-tag="Images">Images <span>10</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>10</span></button>
     <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>9</span></button>
-    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>8</span></button>
+    <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>7</span></button>
     <button type="button" aria-pressed="false" data-tag="Bookmarks">Bookmarks <span>6</span></button>
-    <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="OpenType fonts">OpenType fonts <span>6</span></button>
     <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>5</span></button>
@@ -152,6 +152,7 @@ footer .right{margin-left:auto}
     <button type="button" aria-pressed="false" data-tag="Flattening">Flattening <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Own elements">Own elements <span>1</span></button>
     <button type="button" aria-pressed="false" data-tag="Redaction">Redaction <span>1</span></button>
+    <button type="button" aria-pressed="false" data-tag="SVG">SVG <span>1</span></button>
     <!-- /filter -->
   </div>
   <p class="count" id="count" role="status"></p>
@@ -171,6 +172,13 @@ footer .right{margin-left:auto}
       <p>Grouped tables with sparklines, decimal alignment, striped rows, a balance carried over pages.</p>
       <ul class="tags" aria-label="Features"><li>Tables</li><li>Charts</li><li>Bookmarks</li><li>Accessible</li><li>PDF/A</li></ul>
       <div class="go"><a href="showcase/portfolio-report.pdf" aria-label="Open the PDF: Portfolio report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/PortfolioReport.cs" aria-label="See the code: Portfolio report">See the code</a></div>
+    </li>
+    <li id="energy-report" data-tags="SVG|Charts|Images|Accessible|PDF/A">
+      <a class="sheet" href="showcase/energy-report.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/energy-report.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/energy-report.pdf">Energy report</a></h2>
+      <p>A logo, icons and a chart from SVG files: vector, with text that is text, in a document that is accessible and archival at once.</p>
+      <ul class="tags" aria-label="Features"><li>SVG</li><li>Charts</li><li>Images</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/energy-report.pdf" aria-label="Open the PDF: Energy report">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/EnergyReport.cs" aria-label="See the code: Energy report">See the code</a></div>
     </li>
     <li id="invoice-finland" data-tags="E-invoice|Tables|Barcodes|Images|Attachments|Accessible|PDF/A">
       <a class="sheet" href="showcase/invoice-finland.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-finland.jpg" alt="" loading="lazy"></a>

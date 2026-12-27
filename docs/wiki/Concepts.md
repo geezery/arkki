@@ -108,7 +108,7 @@ customer does.
 
 A **`PdfImage`** (PNG or JPEG) is decoded and compressed once, then embedded
 once in every document that uses it. A **`PdfGraphic`** is one page of another
-PDF, kept as vector drawing: a letterhead or a logo that stays sharp. Both are
+PDF, or an SVG file, kept as vector drawing: a letterhead or a logo that stays sharp. Both are
 immutable and shareable like fonts.
 
 ## New files, rewritten files and updated files

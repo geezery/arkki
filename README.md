@@ -224,6 +224,9 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
   frame and cuts off the overflow; `Crop = new ImageCrop(0.1, 0, 0.1, 0)` cuts the sides away first.
 - A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
   exists only as vector art. It is stored once per document and stays sharp at any size.
+- An SVG file as a vector graphic: `PdfGraphic.FromSvg` draws logos, icons and charts with their gradients, patterns,
+  clipping, masks, opacity, style sheets and text, also in PDF/A and PDF/UA-1 documents. A file that uses something it
+  does not draw, such as a filter, is refused with the place named; nothing is left out in silence.
 - Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
   (plain or GS1) and PDF417; others plug in through `IBarcodeSymbology`.
 
@@ -237,6 +240,8 @@ var labels = new Column(
 ```csharp
 PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));  // load once
 PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("logo.pdf"), pageIndex: 0);
+
+PdfGraphic icon = PdfGraphic.FromSvg(File.ReadAllBytes("icon.svg"));
 
 new FlowDocument
 {
@@ -423,7 +428,7 @@ File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
 validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
 embedded as a subset) and RGB or grayscale images; links are allowed. Form fields are allowed when `doc.Form.FieldFont` is set.
-These modes reject imported pages, page graphics (`PdfGraphic`) and encryption, and an existing PDF is not converted
+These modes reject imported pages, page graphics (`PdfGraphic`) made of another PDF and encryption, and an existing PDF is not converted
 to PDF/A.
 
 A PDF/A file stays PDF/A when `PdfForm.Fill` fills it or `PdfSigner` signs it. What would end that, most often text in
@@ -621,8 +626,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Right-to-left and complex-script shaping (Arabic, Indic), tagging the pages of an untagged PDF, rendering pages to
-images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
+Right-to-left and complex-script shaping (Arabic, Indic), tagging the pages of an untagged PDF, and rendering pages to
+images. Of SVG: filters, blend modes, animation, text along a path and links to other files.
 
 ## Build and test
 

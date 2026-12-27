@@ -23,6 +23,10 @@ project uses [semantic versioning](https://semver.org/).
 - `PdfDocument.Tagged` can be set on an opened tagged file: what is drawn on its pages, and new pages, are then added to
   its tags. A file without tags is saved exactly as before.
 - A new visible signature in a tagged file that has no signature yet is added to the tags.
+- `PdfGraphic.FromSvg`: an SVG file as a vector graphic, for the canvas, `ImageBox` and templates, also in PDF/A and
+  PDF/UA-1 documents. It draws shapes, paths, transformations, gradients, patterns, clipping, masks, opacity, markers,
+  style sheets, PNG and JPEG pictures inside the file, and text in the fonts of `SvgOptions`. A file that uses anything
+  else, such as a filter, is refused with the element and line named.
 
 ### Changed
 

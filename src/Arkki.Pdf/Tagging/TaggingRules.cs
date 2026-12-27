@@ -24,7 +24,7 @@ internal static class TaggingRules
         Refuse(!LanguageTag.IsWellFormed(doc.Language!), $"PDF/UA-1 needs a language tag such as \"en\" or \"fi-FI\", and PdfDocument.Language is '{doc.Language}'.");
         Refuse(doc.Encryption is { } e && !e.Permissions.HasFlag(PdfPermissions.ExtractForAccessibility),
             "PDF/UA-1 needs the text to be readable by a screen reader: add PdfPermissions.ExtractForAccessibility to the encryption's permissions.");
-        Refuse(doc.Graphics.Count != 0, "PDF/UA-1 does not go with page graphics (PdfGraphic): what another file's page holds, such as fonts that are not embedded, cannot be vouched for.");
+        Refuse(doc.Graphics.Any(g => !g.IsMadeHere), "PDF/UA-1 does not go with page graphics (PdfGraphic) of another PDF: what another file's page holds, such as fonts that are not embedded, cannot be vouched for.");
         Refuse(doc.XmpSchemas.Any(s => s.NamespaceUri == Internal.PdfAWriter.UaNamespace || s.Prefix == "pdfuaid"),
             "PDF/UA-1 writes the metadata schema pdfuaid itself: leave it out of the custom XMP schemas.");
         foreach (PdfFont font in doc.AddedFonts)

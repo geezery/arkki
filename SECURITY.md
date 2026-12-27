@@ -31,6 +31,10 @@ that decodes past 256 MB (a decompression bomb) is refused.
 all streams together may decode to, and the number of objects, pages, nesting levels and characters of a page. They
 can only be tightened, and a file over one is refused with `InvalidDataException`.
 
+`PdfGraphic.FromSvg` treats an SVG file the same way. It never opens another file or address, whatever the file
+links to; entities, nesting, style rules and everything drawn have limits, so a few lines that ask for endless copies
+are refused; and scripts are refused, not run.
+
 The test suite mutates every sample file thousands of times on each run and adds hand-made traps
 (`tests/Arkki.Tests/Robustness`). If you serve many users, still run PDF parsing with the memory and
 time limits you would give any parser of untrusted input.

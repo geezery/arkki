@@ -134,6 +134,7 @@ Action[] suites =
     () => CanvasTagTests.Run(),
     () => PdfUATests.Run(),
     KeptTagsTests.Run,
+    SvgTests.Run,
     () => PdfReaderTests.Run(),
     () => ReaderLimitTests.Run(),
     () => AttachmentAndBookmarkTests.Run(),

@@ -115,7 +115,7 @@ an existing file, not only from view. See [[Editing and Merging]].
 ### What is not included?
 
 Right-to-left and complex-script shaping (Arabic, Indic), tagging
-the pages of an untagged PDF, rendering pages to images, and SVG. In forms: push
+the pages of an untagged PDF, and rendering pages to images. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS
 signatures, signature policies, and signing encrypted PDFs; the full list
 is on [[Encryption and Signing]]. Annotations other than links and form fields
@@ -123,10 +123,11 @@ are read but not written.
 
 ### Can I use a vector logo, or an SVG?
 
-As a PDF. Export the logo to PDF from the drawing program and load the page
-with `PdfGraphic.Load`; it is drawn like an image and stays vector. A
-letterhead goes under every page the same way. SVG files themselves are not
-read. See [[Fonts Images Barcodes]].
+Yes, both. `PdfGraphic.FromSvg` makes a graphic of an SVG file, and
+`PdfGraphic.Load` of a page of a PDF; either is drawn like an image and stays
+vector. A letterhead goes under every page the same way. An SVG file with
+filters or other effects Arkki does not draw is refused: export that one to PDF
+from the drawing program. See [[Fonts Images Barcodes]].
 
 ### Can it make accessible documents (tagged PDF, PDF/UA)?
 

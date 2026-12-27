@@ -23,7 +23,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfFontUsage](#pdffontusage-class) | class | What one font of a document has drawn so far: the characters, the glyphs that will be embedded, and the characters it had no glyph for. |
 | [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
 | [PdfFormField](#pdfformfield-class) | class | A form field (AcroForm) by its fully qualified name, such as "customer.name". |
-| [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
+| [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
 | [PdfImage](#pdfimage-class) | class | A raster image. |
 | [PdfInfo](#pdfinfo-class) | class | The document's metadata (the information dictionary). |
 | [PdfOutline](#pdfoutline-class) | class | The outline (bookmarks) viewers show beside the pages. |
@@ -37,6 +37,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag`](#begintag): the standard structure types of a tagged PDF that Arkki writes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a [`PdfXmpSchema`](#pdfxmpschema-class): a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
+| [SvgOptions](#svgoptions-class) | class | What [`PdfGraphic.FromSvg(string, SvgOptions)`](#fromsvg) needs besides the file: the fonts of its text, and the colour it leaves open. |
 | [TextAnchor](#textanchor-enum) | enum | Which line of the text a [`PdfCanvas`](#pdfcanvas-class) text call's y coordinate gives. |
 | [Unit](#unit-static-class) | static class | Unit conversions. |
 
@@ -1953,9 +1954,9 @@ The field's name, kind and value, for debugging.
 public sealed class PdfGraphic
 ```
 
-One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. It is drawn with [`PdfCanvas.Graphic`](#graphic) or placed in the flow with [`ImageBox`](API-Arkki-Pdf-Layout#imagebox-class), and stays vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut to its crop box; its links, form fields and other annotations are not part of the picture. Instances are immutable: load a letterhead once at start-up and reuse it in every document, from any thread. A document stores the page's content, fonts and images once, however many of its pages draw it.
+One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. It is drawn with [`PdfCanvas.Graphic`](#graphic) or placed in the flow with [`ImageBox`](API-Arkki-Pdf-Layout#imagebox-class), and stays vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut to its crop box; its links, form fields and other annotations are not part of the picture. Instances are immutable: load a letterhead once at start-up and reuse it in every document, from any thread. A document stores the page's content, fonts and images once, however many of its pages draw it.
 
-[All types](#types)
+[All types](#types) · Members: [`Height`](#height), [`Width`](#width-1), [`FromSvg`](#fromsvg), [`Load`](#load)
 
 ### Properties
 
@@ -1976,6 +1977,42 @@ double Width { get; }
 Width in points, as the page is shown: a page turned on its side reports its sides swapped.
 
 ### Methods
+
+#### `FromSvg`
+
+```csharp
+static PdfGraphic FromSvg(byte[] svg, SvgOptions? options = null)
+```
+
+Makes a graphic of the bytes of an SVG file, as `PdfGraphic.FromSvg(string, SvgOptions)` does. The coding is UTF-8 or what the file says; a compressed .svgz file is unpacked.
+
+- `svg`: The file's bytes.
+- `options`: The fonts of its text, and the colour of `currentColor`; null for a file without text.
+
+**Throws** `InvalidDataException`: The file is not SVG, is damaged, or draws more than any drawing does.
+
+**Throws** `NotSupportedException`: The file uses something Arkki does not draw; the message names it and its line.
+
+**Throws** `ArgumentException`: The file has text, and no font was given that has its characters.
+
+```csharp
+static PdfGraphic FromSvg(string svg, SvgOptions? options = null)
+```
+
+Makes a graphic of an SVG file: a logo, an icon or a chart, which stays vector. It draws shapes and paths, transformations, gradients, patterns, clipping, masks, opacity, markers, text in the fonts of `options`, PNG and JPEG pictures inside the file, and style sheets with simple selectors. A pixel is 3/4 of a point.
+
+A file that uses anything else is refused, never drawn with a part missing: filters, blend modes, animation, scripts, HTML content, text along a path, and links to other files, of which none is ever opened.
+
+Unlike a page of another PDF, the graphic can be used in a PDF/A or PDF/UA-1 document: its fonts are embedded.
+
+- `svg`: The text of the file.
+- `options`: The fonts of its text, and the colour of `currentColor`; null for a file without text.
+
+**Throws** `InvalidDataException`: The text is not SVG, is damaged, or draws more than any drawing does.
+
+**Throws** `NotSupportedException`: The file uses something Arkki does not draw; the message names it and its line.
+
+**Throws** `ArgumentException`: The file has text, and no font was given that has its characters.
 
 #### `Load`
 
@@ -2787,6 +2824,47 @@ PdfXmpSchema Set(string name, string value, string? description = null)
 Sets a property to a text value and returns the schema, so calls chain. Setting a name again replaces its value. `description` says what the property means; a PDF/A file carries it in its description of the schema.
 
 **Throws** `ArgumentException`: The name is not an XML name, or the value has characters XML cannot hold.
+
+## SvgOptions class
+
+```csharp
+public sealed class SvgOptions
+```
+
+What [`PdfGraphic.FromSvg(string, SvgOptions)`](#fromsvg) needs besides the file: the fonts of its text, and the colour it leaves open.
+
+[All types](#types)
+
+### Properties
+
+#### `CurrentColor`
+
+```csharp
+Color CurrentColor { get; init; }
+```
+
+The colour `currentColor` stands for where the file does not set one: an icon drawn in it takes this. Black by default.
+
+### Methods
+
+#### `AddFont`
+
+```csharp
+SvgOptions AddFont(
+    string family,
+    TrueTypeFont regular,
+    TrueTypeFont? bold = null,
+    TrueTypeFont? italic = null,
+    TrueTypeFont? boldItalic = null)
+```
+
+Gives the font for text whose `font-family` names `family`. The first font added also draws text in a family that was not added. A missing face falls back to the nearest one there is.
+
+- `family`: The name in the file, such as "Inter" or "sans-serif"; upper and lower case are the same.
+- `regular`: The upright face of normal weight.
+- `bold`: The face for a weight of 600 or more.
+- `italic`: The italic face.
+- `boldItalic`: The bold italic face.
 
 ## TextAnchor enum
 

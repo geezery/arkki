@@ -1,0 +1,344 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
+using Arkki.Pdf;
+using Arkki.Pdf.Layout;
+using Arkki.Pdf.Reading;
+using static Arkki.Tests.Assert;
+
+namespace Arkki.Tests;
+
+/// <summary>SVG files as graphics: what is drawn, what is refused, and that no file can hang or crash it.</summary>
+internal static class SvgTests
+{
+    private static readonly SvgOptions Fonts = new SvgOptions().AddFont("Sans", TestData.Regular, TestData.Bold);
+
+    public static void Run()
+    {
+        Sizes();
+        Shapes();
+        Paths();
+        Styles();
+        Colours();
+        Painting();
+        Clipping();
+        Texts();
+        Copies();
+        Refused();
+        Damaged();
+        Traps();
+        Documents();
+        Mutated();
+        Painted();
+    }
+
+    private static string Svg(string content, string attributes = "width=\"100\" height=\"100\"") =>
+        $"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" {attributes}>{content}</svg>";
+
+    private static PdfGraphic Graphic(string content, SvgOptions? options = null) => PdfGraphic.FromSvg(Svg(content), options ?? Fonts);
+
+    private static byte[] Document(PdfGraphic g)
+    {
+        var doc = new PdfDocument { Compression = CompressionLevel.NoCompression };
+        doc.AddPage(200, 200).Canvas.Graphic(g, 0, 0, g.Width, g.Height);
+        return doc.ToArray();
+    }
+
+    /// <summary>Everything written for a drawing: its dictionaries, and its streams decoded, with line ends as spaces.</summary>
+    private static string Written(string content, SvgOptions? options = null)
+    {
+        byte[] pdf = Document(Graphic(content, options));
+        PdfReader reader = PdfReader.Open(pdf);
+        var all = new StringBuilder(Encoding.Latin1.GetString(pdf));
+        foreach (int id in Enumerable.Range(1, 200))
+            if (reader.Resolve(new PdfRef(id, 0)) is PdfStream s && s.Get("Type") is PdfName { Encoded: "XObject" or "Pattern" }) all.Append(Encoding.Latin1.GetString(reader.Decode(s)));
+        return all.Replace("\r", "").Replace('\n', ' ').ToString();
+    }
+
+    private static void Has(string name, string content, params string[] expected)
+    {
+        string written = Written(content);
+        foreach (string e in expected) Check($"svg: {name}: {e}", written.Contains(e, StringComparison.Ordinal), written.Length < 6000 ? written : "(long)");
+    }
+
+    private static void Sizes()
+    {
+        static (double, double) Of(string attributes) => PdfGraphic.FromSvg(Svg("", attributes)) is var g ? (g.Width, g.Height) : default;
+        Equal("svg: a pixel is 3/4 of a point", (75.0, 37.5), Of("width=\"100\" height=\"50px\""));
+        Equal("svg: a size in millimetres", (595.2756, 841.8898), Of("width=\"210mm\" height=\"297mm\""));
+        Equal("svg: the size of the view box", (18.0, 9.0), Of("viewBox=\"0 0 24 12\""));
+        Equal("svg: a width, and the shape of the view box", (75.0, 37.5), Of("width=\"100\" viewBox=\"0 0 24 12\""));
+        Equal("svg: a height, and the shape of the view box", (75.0, 37.5), Of("height=\"50\" viewBox=\"0 0 24 12\""));
+        Equal("svg: a size in percent is the view box's", (18.0, 9.0), Of("width=\"100%\" height=\"100%\" viewBox=\"0 0 24 12\""));
+        Equal("svg: without any size, as a browser", (225.0, 112.5), Of(""));
+        Throws<InvalidDataException>("svg: no size at all", () => Of("width=\"0\" height=\"10\""));
+        Throws<InvalidDataException>("svg: a view box of nothing", () => Of("viewBox=\"0 0 0 10\""));
+        byte[] text = Encoding.UTF8.GetBytes(Svg("<rect width=\"9\" height=\"9\"/>"));
+        using var packed = new MemoryStream();
+        using (var z = new GZipStream(packed, CompressionMode.Compress, true)) z.Write(text);
+        Check("svg: a compressed file is the same", Document(PdfGraphic.FromSvg(packed.ToArray())).AsSpan().SequenceEqual(Document(PdfGraphic.FromSvg(text))));
+        string latin = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>" + Svg("<text y=\"20\">ä</text>");
+        Check("svg: a file in Latin-1", PdfReader.Open(Document(PdfGraphic.FromSvg(Encoding.Latin1.GetBytes(latin), Fonts))).ExtractText().Contains('ä'));
+        Throws<NotSupportedException>("svg: another coding", () => PdfGraphic.FromSvg(Encoding.ASCII.GetBytes("<?xml version=\"1.0\" encoding=\"koi8-r\"?><svg/>")));
+        Throws<ArgumentNullException>("svg: no text", () => PdfGraphic.FromSvg((string)null!));
+        Throws<ArgumentNullException>("svg: no bytes", () => PdfGraphic.FromSvg((byte[])null!));
+        Throws<ArgumentException>("svg: a font without a family", () => new SvgOptions().AddFont(" ", TestData.Regular));
+    }
+
+    private static void Shapes()
+    {
+        Has("the page is upside down for it", "", "0.75 0 0 -0.75 0 75 cm");
+        Has("a rectangle", "<rect x=\"1\" y=\"2\" width=\"30\" height=\"40\"/>", "0 0 0 rg 1 2 m 31 2 l 31 42 l 1 42 l h f");
+        Has("rounded corners", "<rect width=\"30\" height=\"40\" rx=\"50\"/>", "15 0 m 15 0 l 23.284271 0 30");
+        Has("a circle", "<circle cx=\"10\" cy=\"10\" r=\"5\"/>", "15 10 m 15 12.761424 12.761424 15 10 15 c");
+        Has("a line is stroked only", "<line x2=\"9\" y2=\"9\" stroke=\"red\"/>", "1 0 0 RG 1 w 0 J 0 j 4 M [] 0 d 0 0 m 9 9 l S");
+        Has("a polygon", "<polygon points=\"0,0 10-10,5.5.5\" fill-rule=\"evenodd\"/>", "0 0 m 10 -10 l 5.5 0.5 l h f*");
+        Has("fill and stroke together", "<rect width=\"9\" height=\"9\" fill=\"blue\" stroke=\"lime\" stroke-width=\"2\" stroke-dasharray=\"3\" stroke-dashoffset=\"-1\"/>", "0 0 1 rg", "0 1 0 RG 2 w", "[3 3] 5 d", "l h B");
+        Has("the stroke first", "<rect width=\"9\" height=\"9\" fill=\"blue\" stroke=\"lime\" paint-order=\"stroke\"/>", "l h S 0 0 1 rg", "l h f");
+        foreach (string nothing in (string[])["<rect width=\"9\"/>", "<circle r=\"0\"/>", "<g display=\"none\"><rect width=\"9\" height=\"9\"/></g>", "<path d=\"\"/>", "<rect width=\"9\" height=\"9\" visibility=\"hidden\"/>", "<rect width=\"9\" height=\"9\" fill=\"none\"/>", "<rect width=\"9\" height=\"9\" transform=\"scale(0)\"/>"])
+            Check($"svg: nothing is drawn by {nothing}", !Written(nothing).Contains(" rg ", StringComparison.Ordinal));
+        Has("transformations in order", "<g transform=\"translate(10,20) scale(2)\"><rect transform=\"rotate(90)\" width=\"9\" height=\"9\"/></g>", "2 0 0 2 10 20 cm", "0 1 -1 0 0 0 cm");
+        Has("transformations of CSS", "<g style=\"transform: translate(1in, 10px) rotate(.25turn)\"><rect width=\"9\" height=\"9\"/></g>", "0 1 -1 0 96 10 cm");
+        Has("units", "<rect x=\"1cm\" y=\"10%\" width=\"1em\" height=\"12pt\" font-size=\"20\"/>", "37.795276 10 m 57.795276 10 l 57.795276 26 l");
+    }
+
+    private static void Paths()
+    {
+        Has("relative and repeated commands", "<path d=\"m1 1 2 0 0 2zM10,10h5v5H10z\"/>", "1 1 m 3 1 l 3 3 l h 10 10 m 15 10 l 15 15 l 10 15 l h f");
+        Has("a smooth curve", "<path d=\"M0 0C1 2 3 4 5 5S8 8 9 9\"/>", "1 2 3 4 5 5 c 7 6 8 8 9 9 c");
+        Has("a quadratic curve", "<path d=\"M0 0Q3 3 6 0t6 0\"/>", "2 2 4 2 6 0 c 8 -2 10 -2 12 0 c");
+        Has("an arc with its flags run together", "<path d=\"M0 0a5 5 0 0110 0\"/>", "m 0 -2.761424 2.238576 -5 5 -5 c 7.761424 -5 10 -2.761424 10 0 c f");
+        Has("an arc too small for its ends", "<path d=\"M0 0A1 1 0 0 1 10 0\"/>", "5 -5 c", "10 0 c");
+        Has("numbers without spaces", "<path d=\"M.5.5L-1-1e1\"/>", "0.5 0.5 m -1 -10 l");
+        foreach (string bad in (string[])["10 10", "L1 1", "M1", "M1 1X", "M0 0a1 1 0 2 0 1 1", "M0 0 L 1 #"])
+            Throws<InvalidDataException>($"svg: the path '{bad}'", () => Graphic($"<path d=\"{bad}\"/>"));
+    }
+
+    private static void Styles()
+    {
+        const string rect = "<rect class=\"a b\" id=\"r\" width=\"9\" height=\"9\" fill=\"#111\"/>";
+        void Fill(string name, string css, string content, string rg) => Has(name, $"<style>{css}</style>{content}", rg + " rg");
+        Fill("a style before an attribute", "rect{fill:red}", rect, "1 0 0");
+        Fill("a class before a type", ".a{fill:lime} rect{fill:red}", rect, "0 1 0");
+        Fill("an id before a class", "#r{fill:blue} .a.b{fill:red}", rect, "0 0 1");
+        Fill("the later of two", ".a{fill:red} .b{fill:lime}", rect, "0 1 0");
+        Fill("important before all", "rect{fill:lime !important} #r{fill:red}", rect, "0 1 0");
+        Fill("inside another", "g .a{fill:lime}", $"<g><g>{rect}</g></g>", "0 1 0");
+        Fill("directly inside another", "svg > .a{fill:lime} g>g>.a{fill:red}", $"<g><g>{rect}</g></g>", "1 0 0");
+        Fill("the way up is searched in full", ".p > g .a{fill:lime}", $"<g class=\"p\"><g><g><g>{rect}</g></g></g></g>", "0 1 0");
+        Fill("comments and lists", "/* rect{fill:red} */ circle, .a { fill : lime ; }", rect, "0 1 0");
+        Fill("states, media and faces do not count", "rect:hover{fill:red} @media print{rect{fill:red}} @font-face{font-family:x;src:url(x.woff)}", rect, "0.0667 0.0667 0.0667");
+        Has("the style attribute", "<style>#r{fill:red}</style>" + rect.Replace("/>", " style=\"fill:lime\"/>"), "0 1 0 rg");
+        Has("what is inherited", "<g fill=\"lime\"><g>" + rect.Replace(" fill=\"#111\"", "") + "</g></g>", "0 1 0 rg");
+        Has("currentColor of the file", "<g color=\"lime\"><rect width=\"9\" height=\"9\" fill=\"currentColor\"/></g>", "0 1 0 rg");
+        Check("svg: currentColor of the options", Written("<rect width=\"9\" height=\"9\" fill=\"currentColor\"/>", new SvgOptions { CurrentColor = new Color(0, 0, 1) }).Contains("0 0 1 rg", StringComparison.Ordinal));
+        Has("entities of the file", "<rect width=\"9\" height=\"9\" fill=\"&#x72;ed\"/>", "1 0 0 rg");
+        Check("svg: a document type with entities", Encoding.Latin1.GetString(Document(PdfGraphic.FromSvg("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [<!ENTITY ns \"http://www.w3.org/2000/svg\">]><svg xmlns=\"&ns;\" width=\"8\" height=\"8\"/>"))).Contains("/BBox [0 0 6 6]", StringComparison.Ordinal));
+    }
+
+    private static void Colours()
+    {
+        foreach (var (css, rg) in ((string, string)[])[("#0f0", "0 1 0"), ("#00ff00", "0 1 0"), ("RGB(0,255,0)", "0 1 0"), ("rgb(0% 100% 0%)", "0 1 0"), ("hsl(120, 100%, 50%)", "0 1 0"), ("hsl(240deg 100% 50%)", "0 0 1"), ("rebeccapurple", "0.4 0.2 0.6"), ("#336699ff", "0.2 0.4 0.6")])
+            Has($"the colour {css}", $"<rect width=\"9\" height=\"9\" fill=\"{css}\"/>", rg + " rg");
+        foreach (string css in (string[])["#0f08", "rgba(0,255,0,.5333)", "rgb(0 255 0 / 53.33%)", "hsla(120,100%,50%,0.5333)"])
+            Has($"the colour {css}", $"<rect width=\"9\" height=\"9\" fill=\"{css}\"/>", "0 1 0 rg", "/ca 0.5333 /CA 1");
+        foreach (string css in (string[])["bluish", "#12", "lab(1 2 3)", "rgb(1,2)"])
+            Throws<NotSupportedException>($"svg: the colour {css}", () => Graphic($"<rect width=\"9\" height=\"9\" fill=\"{css}\"/>"));
+    }
+
+    private static void Painting()
+    {
+        const string stops = "<stop offset=\"0\" stop-color=\"red\"/><stop offset=\"50%\" stop-color=\"lime\"/><stop offset=\"1\" stop-color=\"blue\"/>";
+        Has("a linear gradient over the box", $"<linearGradient id=\"g\">{stops}</linearGradient><rect x=\"10\" width=\"40\" height=\"20\" fill=\"url(#g)\"/>",
+            "/ShadingType 2 /Coords [0 0 1 0] /Extend [true true] /ColorSpace /DeviceRGB", "/Bounds [0.5]", "/C0 [1 0 0] /C1 [0 1 0]", "/Matrix [30 0 0 -15 7.5 75]", "/Pattern cs");
+        Has("a gradient that continues another", $"<linearGradient id=\"a\" x2=\"0\" y2=\"1\">{stops}</linearGradient><linearGradient id=\"g\" xlink:href=\"#a\" gradientUnits=\"userSpaceOnUse\" y1=\"5\" /><rect width=\"40\" height=\"20\" fill=\"url(#g)\"/>", "/Coords [0 5 0 1]");
+        Has("a radial gradient", $"<radialGradient id=\"g\" fx=\"0.25\">{stops}</radialGradient><rect width=\"40\" height=\"20\" stroke=\"url(#g)\"/>", "/ShadingType 3 /Coords [0.25 0.5 0 0.5 0.5 0.5]", "/Pattern CS");
+        Has("a gradient that fades", "<linearGradient id=\"g\"><stop/><stop offset=\"1\" stop-opacity=\"0\"/></linearGradient><rect width=\"40\" height=\"20\" fill=\"url(#g)\"/>", "/S /Luminosity", "/ColorSpace /DeviceGray");
+        Has("a gradient that repeats", "<linearGradient id=\"g\" x2=\".25\" spreadMethod=\"repeat\"><stop stop-color=\"red\"/><stop offset=\"1\"/></linearGradient><rect width=\"40\" height=\"20\" fill=\"url(#g)\"/>", "/Bounds [0.25 0.5 0.75]", "/Coords [0 0 1 0]");
+        Has("a gradient of one colour", "<linearGradient id=\"g\"><stop stop-color=\"lime\"/></linearGradient><rect width=\"40\" height=\"20\" fill=\"url(#g)\"/>", "0 1 0 rg");
+        Has("a paint that is not there has a second", "<rect width=\"40\" height=\"20\" fill=\"url(#none) lime\"/>", "0 1 0 rg");
+        Check("svg: a paint that is not there draws nothing", !Written("<rect width=\"40\" height=\"20\" fill=\"url(#none)\"/>").Contains(" rg ", StringComparison.Ordinal));
+        Has("a pattern", "<pattern id=\"p\" width=\"10\" height=\"5\" patternUnits=\"userSpaceOnUse\"><rect width=\"3\" height=\"3\" fill=\"lime\"/></pattern><rect width=\"40\" height=\"20\" fill=\"url(#p)\"/>", "/PatternType 1", "/XStep 10 /YStep 5", "0 1 0 rg");
+        Has("the opacity of one shape", "<rect width=\"9\" height=\"9\" opacity=\".5\" fill-opacity=\".5\"/>", "/ca 0.25");
+        Has("the opacity of a group", "<g opacity=\".5\"><rect width=\"9\" height=\"9\"/><rect width=\"5\" height=\"5\"/></g>", "/Group << /S /Transparency >>", "/ca 0.5 /CA 0.5");
+        Check("svg: nothing transparent, no group", !Written("<g opacity=\"1\"><rect width=\"9\" height=\"9\"/></g>").Contains("/Group", StringComparison.Ordinal));
+    }
+
+    private static void Clipping()
+    {
+        const string rect = "<rect width=\"40\" height=\"20\" clip-path=\"url(#c)\"/>";
+        Has("one shape clips as it is", "<clipPath id=\"c\"><circle r=\"5\" clip-rule=\"evenodd\"/></clipPath>" + rect, "h W* n");
+        Has("a clip in parts of the box", "<clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\".5\" height=\"1\"/></clipPath>" + rect, "0 0 m 20 0 l 20 20 l 0 20 l h W n");
+        Has("several shapes clip together", "<clipPath id=\"c\"><circle r=\"5\"/><rect width=\"9\" height=\"9\"/></clipPath>" + rect, "/SMask << /Type /Mask /S /Alpha /G ");
+        Has("a clip of nothing hides", "<clipPath id=\"c\"/>" + rect, "0 0 m 0 0 l 0 0 l 0 0 l h W n");
+        Has("a mask", "<mask id=\"c\"><circle r=\"5\" fill=\"white\"/></mask>" + rect.Replace("clip-path", "mask"), "/S /Luminosity", "/S /Transparency /CS /DeviceRGB");
+        Has("a view inside", "<svg x=\"5\" y=\"6\" width=\"20\" height=\"10\" viewBox=\"0 0 10 10\"><rect width=\"9\" height=\"9\"/></svg>", "1 0 0 1 5 6 cm", "W n", "1 0 0 1 5 0 cm");
+    }
+
+    private static void Texts()
+    {
+        PdfReader Read(string content) => PdfReader.Open(Document(Graphic(content)));
+        Check("svg: text can be read", Read("<text x=\"10\" y=\"20\" font-size=\"16\">Hei <tspan font-weight=\"bold\">maailma</tspan> äö</text>").ExtractText().Contains("Hei maailma äö", StringComparison.Ordinal));
+        PdfTextRun One(string attributes, string text = "Hamburg") => Read($"<text {attributes}>{text}</text>").ExtractTextRuns(0)[0];
+        double wide = TestData.Regular.UnitsPerEm > 0 ? One("x=\"50\" y=\"20\"").Width : 0;
+        void Near(string name, double expected, double actual) => Check($"svg: {name}", Math.Abs(expected - actual) < 0.05, $"{expected} against {actual}");
+        Near("text starts at its x", 37.5, One("x=\"50\" y=\"20\"").X);
+        Near("text in the middle", 37.5 - wide / 2, One("x=\"50\" y=\"20\" text-anchor=\"middle\"").X);
+        Near("text at the end", 37.5 - wide, One("x=\"50\" y=\"20\" text-anchor=\"end\"").X);
+        Near("letters apart", wide + 6 * 1.5, One("x=\"50\" y=\"20\" letter-spacing=\"2\"").Width);
+        Near("a length to fill", 60, One("x=\"5\" y=\"20\" textLength=\"80\"").Width);
+        Near("spaces run together", One("x=\"5\"", "a b").Width, One("x=\"5\"", "\n  a \n b  ").Width);
+        Check("svg: spaces kept", One("x=\"5\" style=\"white-space:pre\"", "a     b").Width > One("x=\"5\"", "a b").Width + 5);
+        Equal("svg: a place for each letter", 3, Read("<text x=\"5 40 80\" y=\"20\">abc</text>").ExtractTextRuns(0).Count);
+        Has("outlined text", "<text y=\"20\" fill=\"none\" stroke=\"red\">a</text>", "1 Tr", "1 0 0 RG");
+        Has("a line under text", "<text y=\"20\" text-decoration=\"underline\" fill=\"lime\">a</text>", "l h f", "0 1 0 rg");
+        Throws<ArgumentException>("svg: text without a font", () => PdfGraphic.FromSvg(Svg("<text>a</text>")));
+        Throws<ArgumentException>("svg: a character no font has", () => Graphic("<text>漢</text>"));
+        Throws<NotSupportedException>("svg: text from right to left", () => Graphic("<text>שלום</text>"));
+        var two = new SvgOptions().AddFont("First", TestData.Regular).AddFont("Second", TestData.Bold);
+        Check("svg: the family asked for", Written("<text y=\"20\" font-family=\"'None', SECOND\">a</text>", two).Contains("Bold", StringComparison.Ordinal));
+        Check("svg: another family is the first given", !Written("<text y=\"20\" font-family=\"None\">a</text>", two).Contains("Bold", StringComparison.Ordinal));
+        Check("svg: the short form of a font", Written("<text y=\"20\" style=\"font: italic 700 20px/1.2 Sans, serif\">a</text>").Contains("20 Tf", StringComparison.Ordinal));
+    }
+
+    private static void Copies()
+    {
+        Has("a copy", "<defs><rect id=\"r\" width=\"9\" height=\"9\"/></defs><use href=\"#r\" x=\"3\" y=\"4\" fill=\"lime\"/>", "1 0 0 1 3 4 cm", "0 1 0 rg");
+        Has("a symbol in its box", "<symbol id=\"s\" viewBox=\"0 0 10 10\"><rect width=\"9\" height=\"9\"/></symbol><use xlink:href=\"#s\" width=\"20\" height=\"20\"/>", "2 0 0 2 0 0 cm");
+        Has("a marker at each corner", "<marker id=\"m\" orient=\"auto\"><rect width=\"1\" height=\"1\" fill=\"lime\"/></marker><path d=\"M0 0H10V10\" marker-start=\"url(#m)\" marker-end=\"url(#m)\" stroke=\"red\"/>", "0 1 -1 0 10 10 cm", "0 1 0 rg");
+        string png = Convert.ToBase64String(File.ReadAllBytes(TestData.LogoPath));
+        Has("a picture inside the file", $"<image href=\"data:image/png;base64,{png}\" width=\"50\" height=\"50\"/>", "/Subtype /Image", "/Xx1 Do");
+        Has("the first of a switch", "<switch><foreignObject/><g><rect width=\"9\" height=\"9\" fill=\"lime\"/></g><rect width=\"8\" height=\"8\" fill=\"red\"/></switch>", "0 1 0 rg");
+        Has("notes of drawing programs", "<metadata><x xmlns=\"urn:x\"/></metadata><y xmlns=\"urn:y\" width=\"1\"/><title>t</title><rect width=\"9\" height=\"9\" fill=\"lime\"/>", "0 1 0 rg");
+    }
+
+    private static void Refused()
+    {
+        const string rect = "<rect width=\"9\" height=\"9\"";
+        foreach (var (what, content) in ((string, string)[])[
+            ("a script", "<script>1</script>"), ("an animation", rect + "><animate/></rect>"), ("an animation", "<style>@keyframes x{from{x:1}}</style>"), ("a filter", $"<filter id=\"f\"/>{rect} filter=\"url(#f)\"/>"),
+            ("a filter", rect + " style=\"filter:blur(2px)\"/>"), ("the blend mode", rect + " style=\"mix-blend-mode:multiply\"/>"), ("foreignObject", "<foreignObject/>"), ("<textPath>", "<text><textPath>a</textPath></text>"),
+            ("a link to another file", "<image href=\"photo.png\"/>"), ("a link to another file", "<use href=\"other.svg#a\"/>"), ("a link to another file", rect + " fill=\"url(other.svg#a)\"/>"), ("@import", "<style>@import url(x.css);</style>"),
+            ("the element <blob>", "<blob/>"), ("a computed length", rect + " x=\"calc(1px + 2px)\"/>"), ("the writing mode", "<text writing-mode=\"tb\">a</text>"), ("a picture that is not PNG or JPEG", "<image href=\"data:image/svg+xml;base64,AAAA\"/>"), ("a script", "<g onload=\"x()\"/>")])
+        {
+            string message = "";
+            try { Graphic("\n" + content); } catch (NotSupportedException e) { message = e.Message; }
+            Check($"svg: refused with its place: {what}", message.Contains(what, StringComparison.Ordinal) && message.Contains("line 2", StringComparison.Ordinal), message);
+        }
+    }
+
+    private static void Damaged()
+    {
+        foreach (string text in (string[])["", "plain text", "<svg", "<html/>", "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></svg>", "<svg xmlns=\"urn:other\"/>", Svg("<rect width=\"wide\"/>"), Svg("<g transform=\"rotate(\"/>"), Svg("<polygon points=\"1 a\"/>"),
+            Svg("", "viewBox=\"0 0 1\""), Svg("<image href=\"data:image/png;base64,!!\" width=\"1\" height=\"1\"/>")])
+            Throws<InvalidDataException>($"svg: damaged: {(text.Length > 60 ? text[^60..] : text)}", () => PdfGraphic.FromSvg(text));
+        Throws<InvalidDataException>("svg: a damaged compressed file", () => PdfGraphic.FromSvg([0x1F, 0x8B, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 9]));
+    }
+
+    /// <summary>Small files that ask for endless work, or for a file or an address outside.</summary>
+    private static void Traps()
+    {
+        void Ends(string name, string text)
+        {
+            var clock = Stopwatch.StartNew();
+            Throws<InvalidDataException>($"svg: {name}", () => PdfGraphic.FromSvg(text, Fonts));
+            Check($"svg: {name}, soon", clock.Elapsed < TimeSpan.FromSeconds(30), clock.Elapsed.ToString());
+        }
+        Ends("what draws itself", Svg("<g id=\"a\"><use href=\"#a\"/></g>"));
+        Ends("two that draw one another", Svg("<g id=\"a\"><use href=\"#b\"/></g><g id=\"b\"><use href=\"#a\"/></g>"));
+        Ends("a pattern painted with itself", Svg("<pattern id=\"p\" width=\"1\" height=\"1\"><rect width=\"9\" height=\"9\" fill=\"url(#p)\"/></pattern><rect width=\"9\" height=\"9\" fill=\"url(#p)\"/>"));
+        Ends("a mask masked by itself", Svg("<mask id=\"m\"><rect width=\"9\" height=\"9\" fill=\"#fff\" mask=\"url(#m)\"/></mask><rect width=\"9\" height=\"9\" mask=\"url(#m)\"/>"));
+        Ends("a clip clipped by itself", Svg("<clipPath id=\"m\" clip-path=\"url(#m)\"><rect width=\"9\" height=\"9\"/></clipPath><rect width=\"9\" height=\"9\" clip-path=\"url(#m)\"/>"));
+        Ends("copies of copies", Svg("<rect id=\"a0\" width=\"9\" height=\"9\"/>" + string.Concat(Enumerable.Range(1, 40).Select(i => $"<g id=\"a{i}\"><use href=\"#a{i - 1}\"/><use href=\"#a{i - 1}\"/></g>")) + "<use href=\"#a40\"/>"));
+        Ends("boxes of copies of copies", Svg("<clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"1\"/></clipPath><defs><rect id=\"a0\" width=\"9\" height=\"9\"/>" + string.Concat(Enumerable.Range(1, 40).Select(i => $"<g id=\"a{i}\"><use href=\"#a{i - 1}\"/><use href=\"#a{i - 1}\"/></g>")) + "</defs><use href=\"#a40\" clip-path=\"url(#c)\"/>"));
+        Ends("elements nested too deep", "<svg xmlns=\"http://www.w3.org/2000/svg\">" + string.Concat(Enumerable.Repeat("<g>", 5000)) + string.Concat(Enumerable.Repeat("</g>", 5000)) + "</svg>");
+        Ends("entities of entities", "<!DOCTYPE svg [<!ENTITY a0 \"aaaaaaaaaa\">" + string.Concat(Enumerable.Range(1, 12).Select(i => $"<!ENTITY a{i} \"{string.Concat(Enumerable.Repeat($"&a{i - 1};", 10))}\">")) + "]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&a12;</text></svg>");
+        Ends("an entity of another file", "<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc id=\"&f;\"/></svg>");
+        Ends("more rules than work", Svg("<style>" + string.Concat(Enumerable.Repeat("g g g x{fill:red}", 20_000)) + "</style>" + string.Concat(Enumerable.Repeat("<g/>", 5000))));
+        // An entity in the text of an element is passed over by the reader, which never opens the file.
+        Equal("svg: an entity of another file in a text is not read", 6.75, PdfGraphic.FromSvg("<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc>&f;</desc></svg>").Width);
+    }
+
+    private static void Documents()
+    {
+        PdfGraphic g = Graphic("<linearGradient id=\"g\"><stop/><stop offset=\"1\" stop-opacity=\"0\"/></linearGradient><rect width=\"90\" height=\"50\" fill=\"url(#g)\"/><text x=\"5\" y=\"80\">Text</text>");
+        var one = new PdfDocument();
+        for (int i = 0; i < 3; i++) one.AddPage().Canvas.Graphic(g, 0, 0, 100, 100);
+        one.AddPage().Canvas.Graphic(g, 0, 0, 50, 50);
+        Check("svg: the same bytes each time", Document(g).AsSpan().SequenceEqual(Document(g)));
+        External.QpdfClean("svg", one.ToArray());
+
+        byte[] Archive(PdfAProfile profile, PdfGraphic graphic)
+        {
+            var doc = new PdfDocument { PdfA = profile, PdfUA1 = true, Language = "en", Info = { Title = "Drawing" } };
+            var font = doc.AddFont(TestData.Regular);
+            new FlowDocument { Content = new Column(new TextBlock("Drawing", new TextStyle(new FontFamily(font, font), 12)) { HeadingLevel = 1 }, new ImageBox(graphic, 100, 100) { Alt = "A drawing" }) }.RenderTo(doc);
+            return doc.ToArray();
+        }
+        byte[] pdf = Archive(PdfAProfile.A2a, g);
+        Check("svg: in PDF/A and PDF/UA", pdf.Length > 0 && Encoding.Latin1.GetString(pdf).Contains("/S /Transparency", StringComparison.Ordinal));
+        External.QpdfClean("svg, archived", pdf);
+        Throws<InvalidOperationException>("svg: a page of another file is still refused in PDF/A", () => Archive(PdfAProfile.A2a, PdfGraphic.Load(Document(g))));
+        Check("svg: a drawing drawn again from its PDF", PdfReader.Open(Document(PdfGraphic.Load(Document(g)))).ExtractText().Contains("Text", StringComparison.Ordinal));
+    }
+
+    /// <summary>A file changed at random is drawn or refused; nothing else comes of it.</summary>
+    private static void Mutated()
+    {
+        string whole = Svg("<style>.a{fill:red;stroke:blue} g > .b{opacity:.5}</style><defs><linearGradient id=\"g\" spreadMethod=\"reflect\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-opacity=\"0\"/></linearGradient><radialGradient id=\"r\" href=\"#g\" fx=\"0\"/><pattern id=\"p\" width=\"5\" height=\"5\" patternUnits=\"userSpaceOnUse\"><circle r=\"2\"/></pattern>" +
+            "<clipPath id=\"c\"><circle r=\"20\"/><rect width=\"9\" height=\"9\"/></clipPath><mask id=\"m\"><rect width=\"50\" height=\"50\" fill=\"#fff\"/></mask><marker id=\"k\" orient=\"auto\" viewBox=\"0 0 9 9\"><path d=\"M0 0L9 9\"/></marker></defs>" +
+            "<g transform=\"translate(1 2) rotate(30,4,5)\"><path class=\"b\" d=\"M1 1C2 2 3 3 4 4S5 5 6 6Q7 7 8 8T9 9A5 5 0 0 1 20 20Z\" fill=\"url(#g)\" marker-mid=\"url(#k)\" stroke-dasharray=\"3 2\"/></g><rect class=\"a\" width=\"50\" height=\"50\" clip-path=\"url(#c)\" mask=\"url(#m)\"/><use href=\"#p\" x=\"5\"/><ellipse cx=\"50\" cy=\"50\" rx=\"9\" ry=\"5\" fill=\"url(#p)\" stroke=\"url(#r)\"/><text x=\"5 9\" dy=\"1em\" text-anchor=\"middle\" font=\"bold 9px Sans\">ab <tspan baseline-shift=\"super\">c</tspan></text>");
+        var random = new Random(20261227);
+        string alphabet = "0123456789.-eE,%#\"<>/= ()abcghmprstuxyzMLCZ;:{}&";
+        string? wrong = null;
+        int drawn = 0;
+        var clock = Stopwatch.StartNew();
+        for (int i = 0; i < 4000 && wrong is null; i++)
+        {
+            var s = new StringBuilder(whole);
+            for (int n = random.Next(1, 4); n > 0; n--)
+            {
+                int at = random.Next(s.Length);
+                switch (random.Next(4))
+                {
+                    case 0: s.Remove(at, Math.Min(random.Next(1, 12), s.Length - at)); break;
+                    case 1: s.Insert(at, alphabet[random.Next(alphabet.Length)]); break;
+                    case 2: s.Insert(at, whole.Substring(random.Next(whole.Length - 20), random.Next(20))); break;
+                    default: s[at] = alphabet[random.Next(alphabet.Length)]; break;
+                }
+            }
+            string text = s.ToString();
+            try { Document(PdfGraphic.FromSvg(text, Fonts)); drawn++; }
+            catch (Exception e) when (e is InvalidDataException or NotSupportedException or ArgumentException { InnerException: null } && e is not ArgumentOutOfRangeException and not ArgumentNullException) { }
+            catch (Exception e) { wrong = $"{e} from {text}"; }
+        }
+        Check("svg: changed at random, drawn or refused", wrong is null, wrong);
+        Check("svg: changed at random, many are still drawn", drawn > 300, $"{drawn}");
+        Check("svg: changed at random, in time", clock.Elapsed < TimeSpan.FromSeconds(90), clock.Elapsed.ToString());
+    }
+
+    /// <summary>The colours at a few points, as poppler paints them.</summary>
+    private static void Painted()
+    {
+        PdfGraphic g = PdfGraphic.FromSvg(Svg("<linearGradient id=\"g\"><stop stop-color=\"red\"/><stop offset=\"1\" stop-color=\"blue\"/></linearGradient><clipPath id=\"c\"><circle cx=\"150\" cy=\"50\" r=\"40\"/><rect x=\"110\" y=\"100\" width=\"80\" height=\"20\"/></clipPath>" +
+            "<rect width=\"100\" height=\"100\" fill=\"url(#g)\"/><rect x=\"100\" width=\"100\" height=\"150\" fill=\"lime\" clip-path=\"url(#c)\"/><g opacity=\".5\"><rect y=\"150\" width=\"80\" height=\"50\" fill=\"red\"/><rect y=\"150\" x=\"40\" width=\"80\" height=\"50\" fill=\"blue\"/></g>", "width=\"200\" height=\"200\""));
+        var doc = new PdfDocument();
+        PdfCanvas c = doc.AddPage(200, 200).Canvas;
+        c.SetFillColor(new Color(1, 0, 0)); // what the page has set does not show in the drawing
+        c.Graphic(g, 0, 0, 200, 200);
+        if (External.Render(doc.ToArray()) is not { } image) return;
+        void At(int x, int y, int red, int green, int blue)
+        {
+            var p = image.Rgb.AsSpan((y * image.Width + x) * 3, 3);
+            Check($"svg: painted at {x},{y}", Math.Abs(p[0] - red) < 12 && Math.Abs(p[1] - green) < 12 && Math.Abs(p[2] - blue) < 12, $"{p[0]} {p[1]} {p[2]}");
+        }
+        At(2, 50, 252, 0, 3);
+        At(50, 50, 128, 0, 128);
+        At(150, 50, 0, 255, 0);
+        At(105, 5, 255, 255, 255);
+        At(150, 110, 0, 255, 0);
+        At(20, 175, 255, 127, 127);
+        At(60, 175, 127, 127, 255); // blue hides the red of its own group
+        At(180, 180, 255, 255, 255);
+    }
+}

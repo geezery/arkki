@@ -194,22 +194,27 @@ public sealed partial class PdfCanvas
                 .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
             return;
         }
-        // A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it
-        // upright. Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
-        (int a, int b, int c, int d, int e, int f) = image.Orientation switch
-        {
-            2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
-            3 => (-1, 0, 0, 1, 1, 0),   // upside down
-            4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
-            5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
-            6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
-            7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
-            _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
-        };
+        (int a, int b, int c, int d, int e, int f) = Upright(image.Orientation);
         _b.Ascii("q ").Num(a * width).Sp().Num(b * height).Sp().Num(c * width).Sp().Num(d * height).Sp()
             .Num(x + e * width).Sp().Num(y + f * height)
             .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
     }
+
+    /// <summary>
+    /// A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it upright.
+    /// Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
+    /// </summary>
+    internal static (int A, int B, int C, int D, int E, int F) Upright(int orientation) => orientation switch
+    {
+        1 => (1, 0, 0, -1, 0, 1),
+        2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
+        3 => (-1, 0, 0, 1, 1, 0),   // upside down
+        4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
+        5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
+        6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
+        7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
+        _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
+    };
 
     /// <summary>
     /// Draws a page of another PDF into the given rectangle, as a viewer shows that page. The rectangle is filled
