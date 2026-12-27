@@ -19,6 +19,7 @@ internal static class KeptTagsTests
         Flattened();
         Redacted();
         RedactedForms();
+        RedactedWithoutAPage();
         NamesClash();
         FromOthers();
         Hostile();
@@ -205,6 +206,23 @@ internal static class KeptTagsTests
         Check("texts, class and id come along", para.Get("Alt") is PdfString && r.Resolve(para.Get("C")) is PdfArray { Items: [PdfName { Encoded: "C1" }] } && para.Get("ID") is PdfString
             && (r.Resolve(s.Root.Get("ClassMap")) as PdfDict)?.Get("C1") is not null && s.Root.Get("IDTree") is not null);
         External.QpdfClean("another maker's tags", pdf);
+    }
+
+    /// <summary>An element whose content cannot be found, in a file that is not sound: a redaction cannot tell whether its words were removed, so they go.</summary>
+    private static void RedactedWithoutAPage()
+    {
+        byte[] pdf = Build(["<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /StructParents 0 /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>",
+            Stream("", "/P << /MCID 0 >> BDC BT /F1 12 Tf 20 250 Td (Public) Tj ET EMC /Span << /MCID 3 >> BDC BT /F1 12 Tf 20 200 Td (John Smith) Tj ET EMC"),
+            "<< /Type /StructTreeRoot /K [6 0 R 7 0 R] /ParentTree << /Nums [0 [6 0 R null null 7 0 R]] >> >>",
+            "<< /Type /StructElem /S /P /P 5 0 R /Pg 3 0 R /K 0 /ActualText (Open words) >>",
+            // No /Pg here or above: the mark cannot be placed on a page.
+            "<< /Type /StructElem /S /Span /P 5 0 R /K 3 /ActualText (John Smith) /Alt (John Smith) >>"]);
+        PdfRedactionResult result = PdfRedactor.Redact(pdf, p => p.Area(0, new PdfBox(10, 85, 200, 30)));
+        PdfReader r = PdfReader.Open(result.Pdf);
+        string all = Everything(r);
+        Check("the words of an element whose content was not found do not stay", !r.ExtractText(0).Contains("John") && !all.Contains("John"), all);
+        Check("the words of an element that lost nothing stay", r.ExtractText(0).Contains("Public") && all.Contains("Open words"), all);
     }
 
     private static void RedactedForms()
