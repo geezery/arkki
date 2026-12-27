@@ -1180,17 +1180,23 @@ Reads a PDF file. An encrypted file opens with its user or owner password (or no
 #### `RenderPage`
 
 ```csharp
-PdfPageImage RenderPage(int pageIndex, PdfRenderOptions? options = null)
+PdfPageImage RenderPage(
+    int pageIndex,
+    PdfRenderOptions? options = null,
+    CancellationToken cancellationToken = default)
 ```
 
 Draws a page (zero-based) as a picture, turned the way it is shown. It is made for ordinary documents, such as invoices, reports, forms and scans, from any program. What could not be drawn as the file has it is listed in [`PdfPageImage.Issues`](#issues). The same file gives the same pixels on every machine.
 
 - `pageIndex`: The page, counted from zero.
 - `options`: The size, the background and more; null for the whole page on white at 96 pixels to the inch.
+- `cancellationToken`: Stops the drawing: a service that draws files from strangers gives each page a time it may take.
 
 **Throws** `ArgumentException`: [`PdfRenderOptions.Area`](#area) has no size or lies outside the page.
 
-**Throws** `InvalidDataException`: The picture would have more pixels than [`PdfRenderOptions.MaxPixels`](#maxpixels), the page asks for more work than any real page does, or it goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
+**Throws** `InvalidDataException`: The picture would have more pixels than [`PdfRenderOptions.MaxPixels`](#maxpixels), the page asks for more work or memory than any real page does, or it goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
+
+**Throws** `OperationCanceledException`: `cancellationToken` was cancelled.
 
 #### `SearchText`
 

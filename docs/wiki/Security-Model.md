@@ -77,7 +77,10 @@ They are far above any real document. Those marked "can be tightened" are proper
 | Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
 | Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
 | A page as a picture: pixels | 50 000 000, can be set to 400 000 000 | Refused | `Rendering/PdfRenderOptions.cs` |
-| A page as a picture: work | Far over any real page, by the size of the picture | Refused | `Rendering/RenderBudget.cs` |
+| A page as a picture: work | 400 million steps and 400 for each pixel; real pages take some thirty for each pixel | Refused | `Rendering/RenderBudget.cs` |
+| A page as a picture: clips, masks and layers kept at once | 32 MB and 32 bytes for each pixel | Refused | `Rendering/RenderBudget.cs` |
+| A page as a picture: one path, one stroked line | 2 000 000 points, 8 000 000 points of its outline | Refused | `Rendering/PageRenderer.Paths.cs`, `Rendering/Raster/Stroker.cs` |
+| A page as a picture: forms inside forms, forms painted | 12, 100 000 | Left out and reported | `Reading/ReaderLimits.cs` |
 | Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
 | Redaction: operands before one operator | 4 096 | Refused | `Redaction/ContentTokenizer.cs` |
 | Redaction: a JPEG blanked in part | 67 108 864 coefficients | The image is removed whole | `Redaction/JpegBlanker.cs` |

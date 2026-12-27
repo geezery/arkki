@@ -7,9 +7,16 @@ namespace Arkki.Samples.Showcase;
 /// <summary>Pages as pictures: a thumbnail for a list, a page to print, a part of a page, and what a picture lacks.</summary>
 public static class PictureExample
 {
-    /// <summary>A small picture of the first page, for a list of documents.</summary>
-    public static byte[] Thumbnail(byte[] pdf, int width) =>
-        PdfReader.Open(pdf).RenderPage(0, new PdfRenderOptions { Width = width }).ToJpeg(80);
+    /// <summary>
+    /// A small picture of the first page, for a list of documents. The file may come from anyone, so the page gets two
+    /// seconds: null when it took longer, or asked for more than a page does.
+    /// </summary>
+    public static byte[]? Thumbnail(byte[] pdf, int width)
+    {
+        using var time = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try { return PdfReader.Open(pdf).RenderPage(0, new PdfRenderOptions { Width = width, MaxPixels = 1_000_000 }, time.Token).ToJpeg(80); }
+        catch (Exception e) when (e is OperationCanceledException or InvalidDataException) { return null; }
+    }
 
     /// <summary>The top of a page without a paper of its own, to lay over something else: comments and fields are left out.</summary>
     public static byte[] Letterhead(byte[] pdf, double height)

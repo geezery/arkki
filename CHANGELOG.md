@@ -43,6 +43,7 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   `PdfRenderOptions` sets the resolution or width, the background, a part of the page, whether annotations are drawn, a
   limit for the size, and `FindFont`, which gives fonts the file only names. `PdfPageImage.Issues` lists what could not
   be drawn as the file has it: replaced fonts, missing characters, and pictures in JBIG2, JPEG 2000 or progressive JPEG.
+  The work and the memory a page may take are limited, and a `CancellationToken` stops a drawing.
   The package has letters of its own for fonts that are not in the file, and is about 100 kB larger for them.
 
 ### Changed

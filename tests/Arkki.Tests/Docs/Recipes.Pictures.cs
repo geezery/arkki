@@ -49,6 +49,20 @@ internal static partial class Recipes
         #endregion
         Check("wiki: a font that is found", right.IsComplete);
 
+        byte[] upload = pdf;
+        #region picture-timeout
+        using var time = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            var limits = new PdfRenderOptions { Width = 200, MaxPixels = 1_000_000 };
+            byte[] thumbnail = PdfReader.Open(upload).RenderPage(0, limits, time.Token).ToJpeg(80);
+            File.WriteAllBytes("thumbnail.jpg", thumbnail);
+        }
+        catch (OperationCanceledException) { Console.WriteLine("The page took too long to draw."); }
+        catch (InvalidDataException e) { Console.WriteLine($"The page was refused: {e.Message}"); }
+        #endregion
+        Check("wiki: a thumbnail within its time", written.ContainsKey("thumbnail.jpg"));
+
         #region picture-area
         // The box around the total, large enough to read, with nothing behind it.
         PdfBox total = reader.SearchText("378,00")[0].Boxes[0];

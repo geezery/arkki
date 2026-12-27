@@ -92,7 +92,7 @@ if (!picture.IsComplete)
 | `FontReplaced` | The file only names the font; letters of a similar one stand in the same places | stays true |
 | `CharacterNotDrawn` | The font is damaged, or no font at hand has the character | false |
 | `ImageNotDrawn` | A picture in JBIG2, JPEG 2000 or progressive JPEG, or a damaged one | false |
-| `ContentNotDrawn` | A part of the page could not be read, or an annotation does not say how it looks | false |
+| `ContentNotDrawn` | A part of the page could not be read, an annotation does not say how it looks, or a form draws itself without end | false |
 | `Simplified` | Drawn in a simpler way than the file asks for | false |
 
 ## Fonts the file does not have
@@ -130,11 +130,34 @@ letters, tickets, scans.
 
 ## Files from strangers
 
-Drawing is a harder job than reading text, and a small file can ask for endless
-work. A picture over `MaxPixels`, and a page that takes more work than any real
-one, end in `InvalidDataException`; nothing hangs. The limits of
-[`PdfReaderOptions`](Reading#limits-for-files-from-strangers) hold here too. For
-thumbnails of uploads, set `Width` and a small `MaxPixels`.
+Drawing is a harder job than reading text, and a file of a few hundred bytes
+can ask for hours of work or gigabytes of memory. Arkki counts both as it draws:
+
+| What | Limit | Over it |
+|---|---|---|
+| The size of the picture | `MaxPixels`, 50 million unless set | `InvalidDataException` |
+| Work: every path, pixel, glyph and step of a function | Far above any real page, more for a larger picture | `InvalidDataException` |
+| Memory kept at once in clips, masks and layers | 32 MB and 32 bytes for each pixel of the picture | `InvalidDataException` |
+| Time | Yours to set, with a `CancellationToken` | `OperationCanceledException` |
+
+The work limit stops a hostile page in some seconds. A service that draws
+uploads should not wait that long: give each page the time it may take.
+
+<!-- snippet: picture-timeout -->
+```csharp
+using var time = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+try
+{
+    var limits = new PdfRenderOptions { Width = 200, MaxPixels = 1_000_000 };
+    byte[] thumbnail = PdfReader.Open(upload).RenderPage(0, limits, time.Token).ToJpeg(80);
+    File.WriteAllBytes("thumbnail.jpg", thumbnail);
+}
+catch (OperationCanceledException) { Console.WriteLine("The page took too long to draw."); }
+catch (InvalidDataException e) { Console.WriteLine($"The page was refused: {e.Message}"); }
+```
+
+The limits of [`PdfReaderOptions`](Reading#limits-for-files-from-strangers) hold
+here too. For thumbnails of uploads, set `Width` and a small `MaxPixels`.
 
 A reader is for one thread at a time. To draw many pages at once, open one
 reader for each thread.
@@ -148,6 +171,9 @@ reader for each thread.
 - JBIG2, JPEG 2000 and progressive JPEG pictures are left out and reported.
 - Small text is not fitted to the pixels by the font's instructions: at 72 to
   the inch it is a little softer than on a Windows screen.
-- Chinese, Japanese and Korean text is drawn when the font is in the file.
+- Chinese, Japanese and Korean text is drawn when the font is in the file and
+  its codes are glyph numbers (`Identity-H`, as programs of this century write)
+  or Unicode. Text in the older encodings, such as `90ms-RKSJ-H`, is left out
+  and reported.
 - Text recognition is not included. A page drawn at 300 to the inch is what
   such a program wants.

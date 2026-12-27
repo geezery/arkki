@@ -35,9 +35,12 @@ can only be tightened, and a file over one is refused with `InvalidDataException
 links to; entities, nesting, style rules and everything drawn have limits, so a few lines that ask for endless copies
 are refused; and scripts are refused, not run.
 
-`PdfReader.RenderPage` counts its work. A picture larger than `PdfRenderOptions.MaxPixels`, or a page that asks for more
-drawing than any real one, is refused with `InvalidDataException`. Scripts are never run, links and files a page names
-are never opened, and fonts come from the file, from the library or from your `FindFont`, never from the machine.
+`PdfReader.RenderPage` counts its work and its memory. Every loop whose length the file sets counts its turns: paths
+and the rows they cross, pixels, glyphs, the steps of functions, colour spaces and fonts read. A picture larger than
+`PdfRenderOptions.MaxPixels`, a page that asks for more work than any real one, and a page that keeps more clips, masks
+and layers at once than 32 MB and 32 bytes for each pixel are refused with `InvalidDataException`. A hostile page is
+stopped in seconds; a `CancellationToken` stops it when you say. Scripts are never run, links and files a page names are
+never opened, and fonts come from the file, from the library or from your `FindFont`, never from the machine.
 
 `InvoiceXml.Read` (`Arkki.Pdf.Invoicing`) refuses a message with a document type definition, so entities cannot expand
 or reach a file or an address, and limits its depth and size. A link in an invoice is never opened. That an invoice
