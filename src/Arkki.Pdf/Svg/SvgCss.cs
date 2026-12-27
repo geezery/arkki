@@ -20,20 +20,32 @@ internal static class SvgCss
             Read(style, string.Concat(style.Children.Select(c => c.Text)), rules);
         List<Rule> sorted = [.. rules.OrderBy(r => r.Weight)]; // later rules of the same weight stay later
         long work = 0;
+        const string TooMany = "The SVG file has more style rules for its elements than any drawing has.";
+        // The classes of an element, cut once: every element under it asks for them.
+        var classes = new Dictionary<SvgNode, string[]>(ReferenceEqualityComparer.Instance);
+        string[] ClassesOf(SvgNode n)
+        {
+            if (classes.TryGetValue(n, out string[]? known)) return known;
+            string text = n.Attribute("class") ?? "";
+            if ((work += text.Length) > 20_000_000) throw new InvalidDataException(TooMany);
+            return classes[n] = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        }
         foreach (SvgNode node in root.All())
         {
             if (node.Name[0] == '#') continue;
             var important = new List<(string, string)>();
             void Set(List<(string Name, string Value, bool Important)> values)
             {
+                // Every declaration that is set is work, and one rule can have ten thousand for every element.
+                if ((work += values.Count) > 20_000_000) throw new InvalidDataException(TooMany);
                 foreach (var (name, value, strong) in values)
                     if (strong) important.Add((name, value));
                     else node.Style[name] = value;
             }
             // From the element up, with the classes of each.
             var up = new List<(SvgNode Node, string[] Classes)>();
-            for (SvgNode? n = node; n is not null; n = n.Parent) up.Add((n, n.Attribute("class")?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? []));
-            if ((work += sorted.Count + up.Count) > 20_000_000) throw new InvalidDataException("The SVG file has more style rules for its elements than any drawing has.");
+            for (SvgNode? n = sorted.Count == 0 ? null : node; n is not null; n = n.Parent) up.Add((n, ClassesOf(n)));
+            if ((work += sorted.Count + up.Count) > 20_000_000) throw new InvalidDataException(TooMany);
             foreach (Rule rule in sorted) if (Matches(rule.Selector, up, ref work)) Set(rule.Values);
             if (node.Attribute("style") is { } own) Set(Values(node, own));
             foreach (var (name, value) in important) node.Style[name] = value;
@@ -46,9 +58,11 @@ internal static class SvgCss
         int at = 0;
         while (true)
         {
-            int open = css.IndexOf('{', at), end = css.IndexOf(';', at);
+            // The end of a rule without braces is looked for only where one starts, or every rule would look through the rest of the sheet.
+            bool atRule = css.AsSpan(at).TrimStart().StartsWith("@");
+            int open = css.IndexOf('{', at), end = atRule ? css.IndexOf(';', at) : -1;
             string head;
-            if (css.AsSpan(at).TrimStart().StartsWith("@") && end >= 0 && (open < 0 || end < open))
+            if (atRule && end >= 0 && (open < 0 || end < open))
             {
                 head = css[at..end].Trim();
                 if (head.StartsWith("@import", StringComparison.OrdinalIgnoreCase)) throw style.Unsupported("a style sheet in another file (@import)");

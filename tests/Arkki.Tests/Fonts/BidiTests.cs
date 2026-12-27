@@ -41,5 +41,10 @@ internal static class BidiTests
         Check("Hebrew, Arabic and Arabic digits need it", BidiText.Needed("abc ש") && BidiText.Needed("ش") && BidiText.Needed("١٢") && BidiText.Needed("👍 ש") && BidiText.Needed("\U0001E900"));
         Check("so does a character that only steers directions", new[] { "\u200E", "\u200F", "a\u202Bb", "\u2066+971 2\u2069", "👍\u2068" }.All(t => BidiText.Needed(t)));
         Equal("brackets have mirror images", ')', (char)UnicodeRanges.MirrorOf('('));
+
+        // Isolates that open without end: beyond the depth the algorithm follows, none looks through the rest of the text.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        byte[] deep = BidiText.Levels(new string('\u2068', 300_000) + "\u05D0", 0);
+        Check("isolates opened by the hundred thousand are resolved soon", deep.Length == 300_001 && clock.Elapsed.TotalSeconds < 10, $"{clock.Elapsed.TotalSeconds:0} s");
     }
 }

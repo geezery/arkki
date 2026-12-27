@@ -160,7 +160,10 @@ internal static class BidiText
                     bool isolate = c is RLI or LRI or FSI;
                     levels[i] = level;
                     if (isolate && over != ON) classes[i] = over;
-                    bool right = c is RLE or RLO or RLI || c == FSI && StartsRight(original, i + 1, matching[i] < 0 ? original.Length : matching[i]);
+                    // Which way a first strong isolate runs is looked for only where it can count: one that opens
+                    // too deep is passed over, and thousands of them would each look through the rest of the text.
+                    bool counts = overflowIsolates == 0 && overflowEmbeddings == 0 && level < MaxDepth;
+                    bool right = c is RLE or RLO or RLI || c == FSI && counts && StartsRight(original, i + 1, matching[i] < 0 ? original.Length : matching[i]);
                     int next = right ? (level + 1) | 1 : (level + 2) & ~1;
                     if (next <= MaxDepth && overflowIsolates == 0 && overflowEmbeddings == 0)
                     {

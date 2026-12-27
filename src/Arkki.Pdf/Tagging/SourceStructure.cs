@@ -36,7 +36,8 @@ internal sealed class SourceStructure
     private readonly PdfReader _reader;
     private readonly Dictionary<int, int> _pages = [];
     private readonly Dictionary<int, int> _annotationPages = [];
-    private readonly HashSet<int> _seen = [];
+    private readonly HashSet<int> _seen = [], _lists = [];
+    private readonly Dictionary<int, int> _formMarks = [];
     private int _kids, _marks;
     private bool _holds;
 
@@ -113,10 +114,24 @@ internal sealed class SourceStructure
         return true;
     }
 
+    /// <summary>The marks of a form are numbered by themselves, and counted with those of the pages: each takes a place in the parent tree.</summary>
+    private bool ReachInForm(int stream, int count)
+    {
+        int more = count - _formMarks.GetValueOrDefault(stream);
+        if (more <= 0) return true;
+        if (_marks + more > MaxMarks) return false;
+        _marks += more;
+        _formMarks[stream] = count;
+        return true;
+    }
+
     private List<Kid> Read(PdfValue? holds, int page, int depth)
     {
         var kids = new List<Kid>();
         if (depth > MaxDepth) return kids;
+        // A list that is an object of its own belongs to one element. Read wherever it is named, a list whose elements
+        // name the list again would be a tree of millions of elements in a file of a few lines.
+        if (holds is PdfRef listed && Get(holds) is PdfArray && !_lists.Add(listed.Number)) return kids;
         foreach (PdfValue item in Get(holds) is PdfArray list ? list.Items : holds is null ? [] : [holds])
         {
             if (++_kids > MaxKids) break;
@@ -128,7 +143,9 @@ internal sealed class SourceStructure
                 switch ((Get(d.Get("Type")) as PdfName)?.Decoded)
                 {
                     case "MCR":
-                        if (Get(d.Get("MCID")) is PdfNumber n) Marked(kids, on, d.Get("Stm") is PdfRef stream ? stream.Number : 0, n.IntValue);
+                        if (Get(d.Get("MCID")) is not PdfNumber n) break;
+                        if (d.Get("Stm") is not PdfRef stream) Marked(kids, on, 0, n.IntValue);
+                        else if (Get(stream) is PdfStream) Marked(kids, on, stream.Number, n.IntValue);
                         break;
                     case "OBJR":
                         if (d.Get("Obj") is not PdfRef target) break;
@@ -152,7 +169,7 @@ internal sealed class SourceStructure
 
     private void Marked(List<Kid> kids, int page, int stream, int mark)
     {
-        if (page < 0 || mark is < 0 or >= MaxMark || stream == 0 && !Reach(page, mark + 1)) return;
+        if (page < 0 || mark is < 0 or >= MaxMark || !(stream == 0 ? Reach(page, mark + 1) : ReachInForm(stream, mark + 1))) return;
         kids.Add(new(null, page, stream, mark));
         _holds = true;
     }

@@ -20,6 +20,24 @@ internal static class FontTextTests
         EmbeddedSimpleFonts();
         Unidentified();
         DamagedPrograms();
+        RightToLeft();
+    }
+
+    /// <summary>Text from right to left, where the order it is read in is worked out from the page.</summary>
+    private static void RightToLeft()
+    {
+        const string Hebrew = "/Subtype /Type1 /BaseFont /Own /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [200 /afii57664 /afii57665] >>";
+        // Letters and numbers by turns, and one Hebrew letter that has the line looked at: each number walked back over all before it.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string turns = Text(Hebrew, string.Concat(Enumerable.Repeat("6131", 150_000)) + "C8");
+        Check("a long line of letters and numbers by turns is read soon", turns.Length > 300_000 && clock.Elapsed.TotalSeconds < 20, $"{turns.Length} characters in {clock.Elapsed.TotalSeconds:0} s");
+
+        // A sign of another font between Hebrew words is one character, though it takes two units of UTF-16.
+        string page = PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            $"<< /Type /Page /Parent 2 0 R /Resources << /Font << /H << /Type /Font {Hebrew} >> /E << /Type /Font /Subtype /Type1 /BaseFont /Signs /ToUnicode 5 0 R >> >> >> /Contents 4 0 R >>",
+            HandMadePdf.Stream("", "BT /H 10 Tf 10 50 Td <C8C9> Tj /E 10 Tf 20 0 Td <41> Tj /H 10 Tf 20 0 Td <C8C9> Tj ET"),
+            HandMadePdf.Stream("", "1 beginbfchar <41> <D83DDC4D> endbfchar"))).ExtractText(0);
+        Check("a sign outside the first plane stays whole between Hebrew words", page.Contains("\U0001F44D", StringComparison.Ordinal) && !page.Replace("\U0001F44D", "", StringComparison.Ordinal).Any(char.IsSurrogate), string.Join(" ", page.Select(c => ((int)c).ToString("X4"))));
     }
 
     private static PdfReader Open(string font, string codes, params string[] more) => PdfReader.Open(HandMadePdf.Build([HandMadePdf.Catalog, HandMadePdf.Pages(3),

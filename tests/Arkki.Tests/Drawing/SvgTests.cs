@@ -256,6 +256,15 @@ internal static class SvgTests
         Ends("an entity of another file", "<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc id=\"&f;\"/></svg>");
         Ends("clip paths that clip one another, by the thousand", Svg("<rect width=\"9\" height=\"9\" clip-path=\"url(#c0)\"/>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<clipPath id=\"c{i}\" clip-path=\"url(#c{i + 1})\"/>"))));
         Throws<NotSupportedException>("svg: a paint of references without end", () => PdfGraphic.FromSvg(Svg("", $"fill=\"{string.Concat(Enumerable.Repeat("url(#a)", 100_000))}\"")));
+        Ends("a rule of thousands of declarations for every element", Svg("<style>g{" + string.Concat(Enumerable.Range(0, 5000).Select(i => $"a{i}:x;")) + "}</style>" + string.Concat(Enumerable.Repeat("<g/>", 20_000))));
+        // Read once and not for every element under them, classes by the hundred thousand cost little; so do rules without a semicolon between them.
+        var sheet = Stopwatch.StartNew();
+        PdfGraphic.FromSvg(Svg($"<g class=\"{string.Concat(Enumerable.Repeat("a ", 500_000))}\">" + string.Concat(Enumerable.Repeat("<g><g><g/></g></g>", 30_000)) + "</g><style>x{fill:red}</style>"));
+        PdfGraphic.FromSvg(Svg("<style>" + string.Concat(Enumerable.Repeat("a{}", 400_000)) + "</style>"));
+        Check("svg: long classes and long sheets are read soon", sheet.Elapsed < TimeSpan.FromSeconds(20), sheet.Elapsed.ToString());
+        Ends("a gradient of thousands of stops for every shape", Svg("<linearGradient id=\"g\">" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<stop offset=\"{i / 20000.0:0.#####}\"/>")) + "</linearGradient>" + string.Concat(Enumerable.Repeat("<rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", 5000))));
+        Ends("dashes by the thousand for every line", Svg("<g stroke=\"#000\" stroke-dasharray=\"" + string.Concat(Enumerable.Repeat("1 ", 50_000)) + "\">" + string.Concat(Enumerable.Repeat("<path d=\"M0 0h1\"/>", 2000)) + "</g>"));
+        Ends("a shape of a million corners, copied", Svg("<polygon id=\"p\" fill=\"none\" points=\"" + string.Concat(Enumerable.Repeat("1 2 ", 500_000)) + "\"/>" + string.Concat(Enumerable.Repeat("<use href=\"#p\"/>", 200))));
         Ends("more rules than work", Svg("<style>" + string.Concat(Enumerable.Repeat("g g g x{fill:red}", 20_000)) + "</style>" + string.Concat(Enumerable.Repeat("<g/>", 5000))));
         // An entity in the text of an element is passed over by the reader, which never opens the file.
         Equal("svg: an entity of another file in a text is not read", 6.75, PdfGraphic.FromSvg("<!DOCTYPE svg [<!ENTITY f SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><desc>&f;</desc></svg>").Width);

@@ -100,6 +100,7 @@ internal sealed partial class SvgRenderer
             var (color, alpha) = SvgColors.Parse(s, s.Property("stop-color") ?? "black", current);
             stops.Add(new(last, color, alpha * (s.Property("stop-opacity") is { } a ? SvgValues.Share(s, a) : 1)));
         }
+        Count(stops.Count / 16);
         return stops;
     }
 

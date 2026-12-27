@@ -10,6 +10,7 @@ internal sealed class ShapingTable
     private readonly TableReader _t;
     private readonly int _lookups, _count, _extension;
     private readonly Dictionary<uint, Dictionary<uint, int[]>> _features = [];
+    private Lookup?[]? _read; // each lookup as it was first read
 
     public ShapingTable(TableReader table, int extensionType)
     {
@@ -35,9 +36,16 @@ internal sealed class ShapingTable
     /// <summary>A lookup: its type, looked up through an extension, its flags, its mark filtering set (-1 for none) and its subtables.</summary>
     public Lookup? Read(int index)
     {
-        if (index >= _count) return null;
+        if ((uint)index >= (uint)_count) return null;
+        // Read once: a text asks for the same lookups at every glyph, and a font can say that each has 65 535 parts.
+        lock (_features) return (_read ??= new Lookup?[_count])[index] ??= ReadFromTable(index);
+    }
+
+    private Lookup ReadFromTable(int index)
+    {
         int at = _lookups + _t.U16(_lookups + 2 + index * 2);
         int type = _t.U16(at), flags = _t.U16(at + 2), count = _t.U16(at + 4);
+        _t.Charge(count + 1);
         var subtables = new int[count];
         for (int i = 0; i < count; i++)
         {

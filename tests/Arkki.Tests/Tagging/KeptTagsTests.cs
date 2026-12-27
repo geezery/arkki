@@ -283,6 +283,14 @@ internal static class KeptTagsTests
         Equal("a tree of nothing is none", "none", Kept(Tree("<< /Type /StructTreeRoot /K [6 0 R 99 0 R null (x)] >>", "<< /S /P /Pg 99 0 R /K 0 >>")));
         Equal("a root that is no dictionary is none", "none", Kept(Tree("[1 2]")));
         Equal("an object no page lists is not dragged in", "1", Kept(Tree("<< /Type /StructTreeRoot /K 6 0 R >>", "<< /S /P /Pg 3 0 R /K [0 << /Type /OBJR /Obj 7 0 R >>] >>", "<< /Type /Annot /Contents (gone) >>")));
+        // A list of elements that each hold the list again: read at every naming, it was five million elements.
+        Equal("a list that its own elements name is read once, and the element left with nothing goes", "1", Kept(Tree("<< /Type /StructTreeRoot /K 6 0 R >>", "[ << /S /Div /Pg 3 0 R /K 6 0 R >> << /S /P /Pg 3 0 R /K [0 6 0 R] >> ]")));
+        // Marks said to be inside forms, each form with room for 200 000: every one took a place in the new parent tree.
+        string inForms = string.Concat(Enumerable.Range(0, 2000).Select(i => $"<< /Type /MCR /Stm {8 + i % 40} 0 R /MCID 199999 >> "));
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Equal("marks in forms are counted with those of pages", "1", Kept(Tree("<< /Type /StructTreeRoot /K 6 0 R >>",
+            [$"<< /S /P /Pg 3 0 R /K [0 {inForms} << /Type /MCR /Stm 99 0 R /MCID 5 >>] >>", "null", .. Enumerable.Repeat(Stream("/Type /XObject /Subtype /Form /BBox [0 0 1 1]", ""), 40)])));
+        Check("and take no memory without end", GC.GetAllocatedBytesForCurrentThread() - before < 1_500_000_000, $"{(GC.GetAllocatedBytesForCurrentThread() - before) >> 20} MB");
         string deep = string.Concat(Enumerable.Range(6, 3000).Select(i => $"<< /S /Div /Pg 3 0 R /K [0 {i + 1} 0 R] >>|"));
         Equal("a tree deeper than any is cut", "257", Kept(Tree("<< /Type /StructTreeRoot /K 6 0 R >>", [.. deep.Split('|', StringSplitOptions.RemoveEmptyEntries), "null"])));
     }

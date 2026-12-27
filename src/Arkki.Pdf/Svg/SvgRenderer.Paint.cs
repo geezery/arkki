@@ -92,6 +92,7 @@ internal sealed partial class SvgRenderer
         _out.Set("cap", style.Cap + " J");
         _out.Set("join", style.Join + " j");
         _out.Set("miter", Text(style.MiterLimit) + " M");
+        Count(style.Dash.Length / 16);
         _out.Set("dash", $"[{string.Join(' ', style.Dash.Select(d => Text(d * scale)))}] {Text(style.Dash.Length == 0 ? 0 : Offset(style) * scale)} d");
     }
 

@@ -46,11 +46,14 @@ internal static class ReadingOrder
     /// </summary>
     public static IEnumerable<PdfTextRun> Split(PdfTextRun run, IReadOnlyList<int>? starts = null)
     {
+        // Without glyphs to go by, a character is one: the two halves of one outside the first plane stay together.
+        if (starts is null && run.Text.AsSpan().IndexOfAnyInRange('\uD800', '\uDFFF') >= 0) starts = Characters(run.Text)[..^1];
         int count = starts?.Count ?? run.Text.Length;
         int Start(int g) => g >= count ? run.Text.Length : starts?[g] ?? g;
         var kinds = new Kind[count];
         for (int g = 0; g < count; g++) kinds[g] = KindOf(run.Text[Start(g)..Start(g + 1)]);
         // What stands between two of a kind is of that kind: the spaces of a sentence, the point of an amount.
+        int floor = 0, top = -1; // the stretch that the walk back below has made to run to the right already
         for (int g = 0, last = -1; g < count; g++)
         {
             if (kinds[g] == Kind.Neutral) continue;
@@ -59,7 +62,17 @@ internal static class ReadingOrder
                 : kinds[last] != Kind.ToLeft && kinds[g] != Kind.ToLeft);
             if (joins)
             {
-                if (kinds[last] != kinds[g]) for (int k = g; k >= 0 && kinds[k] is Kind.ToRight or Kind.Number; k--) kinds[k] = Kind.ToRight;
+                if (kinds[last] != kinds[g])
+                {
+                    int k = g;
+                    while (k >= 0 && kinds[k] is Kind.ToRight or Kind.Number)
+                    {
+                        // Walked before: letters and numbers by turns would have each number walk back over all before it.
+                        if (k == top) k = floor - 1;
+                        else kinds[k--] = Kind.ToRight;
+                    }
+                    (floor, top) = (k + 1, g);
+                }
                 for (int k = last + 1; k < g; k++) kinds[k] = kinds[g];
             }
             last = g;
@@ -155,8 +168,17 @@ internal static class ReadingOrder
         if (Of([.. cut.Select(r => r.Run.Text)], i => between(cut[i - 1], cut[i]), leansLeft) is not var (_, levels)) return cut;
         for (int i = 0; i < cut.Count; i++)
             if ((levels[i] & 1) == 1 && KindOf(cut[i].Run.Text) == Kind.Neutral)
-                cut[i] = cut[i] with { Run = cut[i].Run.Reversed([.. Enumerable.Range(0, cut[i].Run.Text.Length + 1)]) };
+                cut[i] = cut[i] with { Run = cut[i].Run.Reversed(Characters(cut[i].Run.Text)) };
         return cut;
+    }
+
+    /// <summary>Where each character of a text starts, and where the last ends: one that takes two units of UTF-16 is one.</summary>
+    private static int[] Characters(string text)
+    {
+        var starts = new List<int>(text.Length + 1);
+        for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1) starts.Add(i);
+        starts.Add(text.Length);
+        return [.. starts];
     }
 
     /// <summary>Brackets are drawn mirrored in text that runs from right to left; as text they are what was written.</summary>

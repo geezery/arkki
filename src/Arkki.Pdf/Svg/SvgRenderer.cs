@@ -202,9 +202,10 @@ internal sealed partial class SvgRenderer
         switch (node.Name)
         {
             case "path":
-                if (_paths.TryGetValue(node, out SvgPath? known)) Count(known.Steps.Count / 16);
-                else if (node.Property("d") is { } d && d != "none")
+                // Counted at every use, the first too: a path can be drawn, and kept, once for each copy of what holds it.
+                if (!_paths.TryGetValue(node, out SvgPath? known) && node.Property("d") is { } d && d != "none")
                     _paths.Add(node, known = SvgPath.Parse(node, d.StartsWith("path(", StringComparison.Ordinal) ? d[5..].TrimEnd(')').Trim('"', '\'') : d));
+                if (known is not null) Count(known.Steps.Count / 16);
                 return known;
             case "rect":
             {
@@ -232,6 +233,7 @@ internal sealed partial class SvgRenderer
             {
                 if (node.Attribute("points") is not { } text) return null;
                 double[] p = SvgValues.Numbers(node, text);
+                Count(p.Length / 32);
                 if (p.Length < 2) return null;
                 SvgPath path = new SvgPath().Move(p[0], p[1]);
                 for (int i = 2; i + 1 < p.Length; i += 2) path.Line(p[i], p[i + 1]);
@@ -255,7 +257,12 @@ internal sealed partial class SvgRenderer
         return _pieces.Count - 1;
     }
 
-    private int Add(string body) => Add(new GraphicPiece.Builder().Ascii(body).Build());
+    private int Add(string body)
+    {
+        // What is written beside the drawing counts as the drawing does: the function of a gradient can be long, and there is one for each use.
+        if ((_written += body.Length) > MaxContent) throw new InvalidDataException("The SVG file draws more than any drawing does.");
+        return Add(new GraphicPiece.Builder().Ascii(body).Build());
+    }
 
     /// <summary>A drawing as a form; <paramref name="group"/> is the body of its transparency group, or null for none.</summary>
     private GraphicPiece Form(SvgStream drawing, Rect box, string? group)
