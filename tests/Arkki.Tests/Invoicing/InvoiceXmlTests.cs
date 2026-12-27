@@ -224,6 +224,30 @@ internal static class InvoiceXmlTests
         left.Attachments.Add(new("Toimituslista 55", "Lähetyslista"));
         string[] told = [.. InvoiceXml.Check(left, InvoiceFormat.Finvoice).Where(i => !i.IsError).Select(i => i.Rule)];
         Check("Finvoice: what is left out is told", told.Contains("ARKKI-FINVOICE-ACCOUNT-BIC") && told.Contains("ARKKI-FINVOICE-ATTACHMENT"), string.Join(' ', told));
+
+        // The schema wants a name and an address of where the goods go. One given without the other is written with the
+        // buyer's, and what is the buyer's does not come back as something that was said of the delivery.
+        Invoice named = Simple(InvoiceType.Invoice), placed = Simple(InvoiceType.Invoice);
+        (named.DeliveryName, named.DeliveryAddress, placed.DeliveryName) = ("Varasto 2", null, null);
+        placed.DeliveryAddress = new() { Street = "Varastotie 1", PostCode = "40320", Town = "Jyväskylä", Country = "FI" };
+        Invoice nameBack = InvoiceXml.Read(InvoiceXml.Write(named, InvoiceFormat.Finvoice)).Invoice, placeBack = InvoiceXml.Read(InvoiceXml.Write(placed, InvoiceFormat.Finvoice)).Invoice;
+        Equal("Finvoice: a delivery with a name only comes back as it was", ("Varasto 2", null), (nameBack.DeliveryName, nameBack.DeliveryAddress?.Street));
+        Equal("Finvoice: a delivery with an address only comes back as it was", (null, "Varastotie 1"), (placeBack.DeliveryName, placeBack.DeliveryAddress?.Street));
+
+        // The name of an account has up to 70 characters, and a unit in words up to 14.
+        Invoice account = Simple(InvoiceType.Invoice);
+        account.Accounts[0] = account.Accounts[0] with { Name = "Esimerkki Konepaja Oy, asiakasvarojen tili 2" };
+        Equal("Finvoice: an account's name of 44 characters fits", "", string.Join(' ', InvoiceXml.Check(account, InvoiceFormat.Finvoice).Where(i => i.IsError).Select(i => i.Rule)));
+        Invoice unit = Simple(InvoiceType.Invoice);
+        unit.Lines[0].UnitText = "kuormalavallinen";
+        Equal("Finvoice: a unit of 16 characters does not", "ARKKI-FINVOICE-LENGTH", string.Join(' ', InvoiceXml.Check(unit, InvoiceFormat.Finvoice).Where(i => i.IsError).Select(i => i.Rule)));
+
+        // "t" is an hour to some and a tonne to others, so it is not taken for either; a tonne that is written comes back a tonne.
+        Invoice tonnes = Simple(InvoiceType.Invoice);
+        tonnes.Lines[0].Unit = "TNE";
+        string heavy = Encoding.UTF8.GetString(InvoiceXml.Write(tonnes, InvoiceFormat.Finvoice));
+        Equal("Finvoice: tonnes without their code are not hours", null, InvoiceXml.Read(Encoding.UTF8.GetBytes(heavy.Replace(" QuantityUnitCodeUN=\"TNE\"", ""))).Invoice.Lines[0].Unit);
+        Check("the test took the code away", heavy.Contains(" QuantityUnitCodeUN=\"TNE\""));
     }
 
     private static void NotRead()

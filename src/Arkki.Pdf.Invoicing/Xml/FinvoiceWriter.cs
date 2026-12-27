@@ -108,7 +108,7 @@ internal sealed class FinvoiceWriter
     private IEnumerable<XElement?> Contact(InvoiceParty p, string who) =>
         [T(who + "ContactPersonName", p.Contact.Name, 70), Node(who + "CommunicationDetails", T(who + "PhoneNumberIdentifier", p.Contact.Phone, 35), T(who + "EmailaddressIdentifier", p.Contact.Email, 70))];
 
-    private XElement? Account(InvoiceAccount a) => a.Bic is null ? null : Node("SellerAccountDetails", AccountId("SellerAccountID", a), Bic("SellerBic", a.Bic), T("SellerAccountName", a.Name, 35, 2));
+    private XElement? Account(InvoiceAccount a) => a.Bic is null ? null : Node("SellerAccountDetails", AccountId("SellerAccountID", a), Bic("SellerBic", a.Bic), T("SellerAccountName", a.Name, 70));
 
     private XElement? Bic(string name, string? bic)
     {
@@ -119,7 +119,9 @@ internal sealed class FinvoiceWriter
     private static XElement? AccountId(string name, InvoiceAccount a) => Node(name, new XAttribute("IdentificationSchemeName", Iban.IsValid(a.Number) ? "IBAN" : "BBAN"), Iban.Compact(a.Number));
 
     private XElement? Delivery() => _invoice.DeliveryAddress is not { } address && _invoice.DeliveryName is null ? null
-        : Node("DeliveryPartyDetails", T("DeliveryOrganisationName", _invoice.DeliveryName ?? _invoice.Buyer.Name, 35, 2), Address(_invoice.DeliveryAddress ?? _invoice.Buyer.Address, "Delivery"));
+        // The schema wants both, so the buyer's stands for the one that is not given; the name may go over two elements,
+        // which is what a buyer's name of 70 characters needs.
+        : Node("DeliveryPartyDetails", Wrapped("DeliveryOrganisationName", _invoice.DeliveryName ?? _invoice.Buyer.Name, 35, 2), Address(_invoice.DeliveryAddress ?? _invoice.Buyer.Address, "Delivery"));
 
     private XElement? Details()
     {
@@ -159,7 +161,9 @@ internal sealed class FinvoiceWriter
     {
         string number = Comma(Number(quantity));
         if (number.Length > 14) Issue("ARKKI-FINVOICE-LENGTH", $"{name} of Finvoice has at most 14 characters, and '{number}' has {number.Length}.");
-        return Node(name, Attribute("QuantityUnitCode", Codes.UnitText(l)), Attribute("QuantityUnitCodeUN", l.Unit), number);
+        string unit = Codes.UnitText(l);
+        if (unit.Length > 14) Issue("ARKKI-FINVOICE-LENGTH", $"The unit of a quantity in Finvoice has at most 14 characters, and '{unit}' has {unit.Length}.");
+        return Node(name, Attribute("QuantityUnitCode", unit), Attribute("QuantityUnitCodeUN", l.Unit), number);
     }
 
     private XElement? Line(InvoiceLine l, int index)

@@ -11,7 +11,7 @@ internal static class Codes
 
     private static readonly (string Code, string Finnish, string[] Names)[] Units =
     [
-        ("C62", "kpl", ["kpl", "st", "stk", "pcs", "pc", "ea", "stück", "stuck", "tk"]), ("H87", "kpl", []), ("HUR", "h", ["h", "t", "tunti", "tuntia", "hour", "tim", "std"]), ("DAY", "pv", ["pv", "pvä", "d", "day", "dag", "tag"]),
+        ("C62", "kpl", ["kpl", "st", "stk", "pcs", "pc", "ea", "stück", "stuck", "tk"]), ("H87", "kpl", []), ("HUR", "h", ["h", "tunti", "tuntia", "hour", "tim", "std"]), ("DAY", "pv", ["pv", "pvä", "d", "day", "dag", "tag"]),
         ("MON", "kk", ["kk", "mon", "month", "mån", "monat"]), ("ANN", "v", ["v", "vuosi", "a", "year", "år", "jahr"]), ("WEE", "vko", ["vko", "vk", "week"]), ("MIN", "min", ["min"]), ("KGM", "kg", ["kg"]), ("GRM", "g", ["g"]), ("TNE", "t", ["tn", "tonni"]),
         ("MTR", "m", ["m", "jm"]), ("KMT", "km", ["km"]), ("CMT", "cm", ["cm"]), ("MMT", "mm", ["mm"]), ("MTK", "m²", ["m2", "m²", "neliö"]), ("MTQ", "m³", ["m3", "m³"]), ("LTR", "l", ["l", "ltr"]), ("KWH", "kWh", ["kwh"]), ("MWH", "MWh", ["mwh"]),
         ("SET", "sarja", ["sarja", "set", "srj"]), ("PR", "pari", ["pari", "pr", "par"]), ("XPK", "pkt", ["pkt", "pkg"]), ("XBX", "ltk", ["ltk", "box"]), ("LS", "erä", ["erä", "era"]), ("P1", "%", ["%"]),

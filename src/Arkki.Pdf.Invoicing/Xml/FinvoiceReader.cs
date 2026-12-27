@@ -61,11 +61,19 @@ internal sealed class FinvoiceReader
         }
         if (_root["DeliveryPartyDetails"] is { } delivery)
         {
-            _invoice.DeliveryName = delivery.Text("DeliveryOrganisationName");
+            // A long name goes over several elements.
+            _invoice.DeliveryName = string.Join(' ', delivery.All("DeliveryOrganisationName").Select(n => n.Value).OfType<string>()) is { Length: > 0 } name ? name : null;
             if (delivery["DeliveryPostalAddressDetails"] is { } address) Address(_invoice.DeliveryAddress = new(), address, "Delivery");
+            // The schema wants both a name and an address, so a sender that has one writes the buyer's for the other.
+            // What is the buyer's was not said of the delivery, and would be said of it in every other format.
+            if (_invoice.DeliveryName == _invoice.Buyer.Name) _invoice.DeliveryName = null;
+            if (_invoice.DeliveryAddress is { } to && Same(to, _invoice.Buyer.Address)) _invoice.DeliveryAddress = null;
         }
         _invoice.DeliveryDate = _root.Date("DeliveryDetails/DeliveryDate");
     }
+
+    private static bool Same(InvoiceAddress a, InvoiceAddress b) =>
+        (a.Street, a.Street2, a.Street3, a.PostCode, a.Town, a.Region, a.Country) == (b.Street, b.Street2, b.Street3, b.PostCode, b.Town, b.Region, b.Country);
 
     private void Party(InvoiceParty p, string who)
     {
