@@ -182,6 +182,13 @@ internal static class PdfAUpdateTests
         // Level u: every glyph stands for a character, in parts 2 and 3 as in part 1.
         Refuses("a signature at level u with a glyph that stands for no character", "glyph", () => PdfSigner.Sign(Form(PdfAProfile.A3u), pki.Signer,
             new PdfSignatureOptions { FieldName = "sign", Appearance = new PdfSignatureAppearance { Text = "A\uFEFFB", Font = File.ReadAllBytes(FontFile) } }));
+        // Part 1, with a drawing of SVG that has text: its font is a subset as any other, without the list part 1 wants.
+        byte[] first = Edited(form, "<pdfaid:part>3", "<pdfaid:part>1");
+        PdfGraphic letters = PdfGraphic.FromSvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"50\" height=\"20\"><text y=\"15\">Ok</text></svg>", new SvgOptions().AddFont("Sans", TestData.Regular));
+        PdfGraphic shapes = PdfGraphic.FromSvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"50\" height=\"20\"><rect width=\"9\" height=\"9\"/></svg>");
+        PdfSignatureOptions Drawn(PdfGraphic g) => new() { FieldName = "sign", Appearance = new PdfSignatureAppearance { Text = "", Draw = (_, canvas) => canvas.Graphic(g, 0, 0, 50, 20) } };
+        Refuses("text of an SVG drawing in a signature of part 1", "CIDSet", () => PdfSigner.Sign(first, pki.Signer, Drawn(letters)));
+        Check("PDF/A: shapes of an SVG drawing in a signature of part 1 are right", PdfSignatureVerifier.Verify(PdfSigner.Sign(first, pki.Signer, Drawn(shapes))).Single().IsIntact);
         // Level a, signed before: the tags are no longer touched, and the new box would not be in them.
         byte[] tagged = PdfSigner.Sign(Form(PdfAProfile.A2a), pki.Signer, new PdfSignatureOptions { FieldName = "First" });
         Refuses("a new visible field in a signed file of level a", "tags", () => PdfSigner.Sign(tagged, pki.Signer, new PdfSignatureOptions { FieldName = "New", Appearance = Look() }));

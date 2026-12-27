@@ -64,7 +64,7 @@ internal static class AppearanceBuilder
             if (claim is not null)
             {
                 // A glyph for every character, and at levels u and a a character for every glyph, in every part.
-                foreach (PdfFont font in doc.AddedFonts) claim.Font("the signature's appearance", font);
+                foreach (PdfFont font in doc.AddedFonts.Concat(doc.Graphics.SelectMany(g => g.Fonts))) claim.Font("the signature's appearance", font);
                 if (claim.Part == 1 && (doc.AddedImages.Any(i => i.HasSoftMask) || doc.Opacities.Any(o => o < 1) || doc.Graphics.Any(g => g.HasTransparency)))
                     claim.Add("the signature's appearance is partly transparent, which part 1 does not allow");
             }

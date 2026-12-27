@@ -48,7 +48,7 @@ internal sealed partial class SvgRenderer
     }
 
     /// <summary>The finished drawing: its pieces (the form first), its size in points, and what matters to an archive.</summary>
-    internal sealed record Result(GraphicPiece[] Pieces, Action<PdfWriter, int>[] Externals, double Width, double Height, bool Transparent, bool Cmyk);
+    internal sealed record Result(GraphicPiece[] Pieces, Action<PdfWriter, int>[] Externals, double Width, double Height, bool Transparent, bool Cmyk, PdfFont[] Fonts);
 
     public static Result Render(TextReader text, SvgOptions options)
     {
@@ -82,7 +82,7 @@ internal sealed partial class SvgRenderer
         Element(_root, style, () => Inside(_root, style.Of(_root, _viewport), width, height, clip: false));
         // As a group, a drawing that blends fades as a whole when it is drawn with an opacity of its own.
         _pieces[0] = Form(_out, _region, _transparent ? "" : null);
-        return new Result([.. _pieces.Select(p => p!)], [.. _externals], w, h, _transparent, _cmyk);
+        return new Result([.. _pieces.Select(p => p!)], [.. _externals], w, h, _transparent, _cmyk, [.. _fonts.Values.Select(f => f.Font)]);
     }
 
     /// <summary>The content of an svg element or a symbol, in a viewport of this size.</summary>

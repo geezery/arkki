@@ -93,7 +93,7 @@ public sealed class PdfGraphic
     private static PdfGraphic FromSvg(TextReader text, SvgOptions? options)
     {
         Svg.SvgRenderer.Result r = Svg.SvgRenderer.Render(text, options ?? new SvgOptions());
-        return new PdfGraphic(r.Pieces, 0, 0, r.Width, r.Height, 0) { _externals = r.Externals, IsMadeHere = true, HasTransparency = r.Transparent, IsCmyk = r.Cmyk };
+        return new PdfGraphic(r.Pieces, 0, 0, r.Width, r.Height, 0) { _externals = r.Externals, IsMadeHere = true, HasTransparency = r.Transparent, IsCmyk = r.Cmyk, Fonts = r.Fonts };
     }
 
     /// <summary>True for a graphic Arkki drew itself, so that it is known what is in it.</summary>
@@ -101,6 +101,9 @@ public sealed class PdfGraphic
 
     /// <summary>True when it blends with what lies under it; known only of one made here.</summary>
     internal bool HasTransparency { get; private init; }
+
+    /// <summary>The fonts the text of a drawing is written in, each embedded as a subset; none for a page of a PDF.</summary>
+    internal IReadOnlyList<PdfFont> Fonts { get; private init; } = [];
 
     /// <summary>True when a picture in it is CMYK; known only of one made here.</summary>
     internal bool IsCmyk { get; private init; }
