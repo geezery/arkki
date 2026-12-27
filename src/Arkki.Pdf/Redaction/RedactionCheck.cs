@@ -50,9 +50,24 @@ internal static class RedactionCheck
             if (matcher.Holds(field.Name) || field.Value is { } v && matcher.Holds(v)) throw Failed("a form field still holds a marked text");
         foreach (PdfBookmarkInfo b in Flatten(reader.GetBookmarks()))
             if (matcher.Holds(b.Title)) throw Failed("a bookmark still holds a marked text");
+        if (reader.Structure is { } tags && tags.Tops.Any(e => TagHolds(reader, e, matcher))) throw Failed("the tags still hold a marked text");
         PdfInfo info = reader.Info;
         foreach (string? s in new[] { info.Title, info.Author, info.Subject, info.Keywords, info.Creator })
             if (s is not null && matcher.Holds(s)) throw Failed("the document information still holds a marked text");
+    }
+
+    /// <summary>True when an element, or one inside it, says a marked text in an entry of its own.</summary>
+    private static bool TagHolds(PdfReader reader, SourceStructure.Element element, TextMatcher matcher)
+    {
+        bool Holds(PdfValue? value, int depth) => depth < 8 && reader.Resolve(value) switch
+        {
+            PdfString s => matcher.Holds(Internal.PdfSerializer.DecodeText(s.Bytes)),
+            PdfArray a => a.Items.Any(i => Holds(i, depth + 1)),
+            PdfDict d => d.Entries.Any(e => Holds(e.Value, depth + 1)),
+            _ => false,
+        };
+        return element.Dict.Entries.Any(e => e.Key is not ("P" or "K" or "Pg" or "ID" or "Ref" or "NS") && Holds(e.Value, 0))
+            || element.Kids.Any(k => k.Element is { } child && TagHolds(reader, child, matcher));
     }
 
     private static IEnumerable<PdfBookmarkInfo> Flatten(IReadOnlyList<PdfBookmarkInfo> list) =>

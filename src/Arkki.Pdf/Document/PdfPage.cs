@@ -25,6 +25,7 @@ public sealed class PdfPage
     {
         Document = document;
         Source = source;
+        SourceIndex = index;
         SourcePage = source.Pages[index];
         double[] box = SourcePage.Box;
         OriginX = Math.Min(box[0], box[2]);
@@ -35,6 +36,13 @@ public sealed class PdfPage
     }
 
     internal PdfDocument Document { get; }
+
+    /// <summary>How many marked sequences the page of an opened file has numbered for its tags.</summary>
+    internal int OwnMarks => SourcePage is null ? 0 : _ownMarks ??= Source!.Structure?.Marks[SourceIndex] ?? 0;
+    private int? _ownMarks;
+
+    /// <summary>The page's index in the file it comes from.</summary>
+    internal int SourceIndex { get; }
 
     /// <summary>Page width in points.</summary>
     public double Width { get; }

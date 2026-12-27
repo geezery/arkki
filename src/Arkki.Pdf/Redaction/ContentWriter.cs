@@ -20,6 +20,10 @@ internal sealed class ContentWriter
         public PdfName Tag { get; } = tag;
         public PdfValue Properties { get; set; } = properties;
         public bool Lost { get; set; }
+        /// <summary>True when something the sequence paints stays.</summary>
+        public bool Paints { get; set; }
+        /// <summary>The number the structure tree knows the sequence by; null for none.</summary>
+        public int? Mark { get; init; }
     }
 
     /// <summary>A font chosen for text: it stays with the choice only if text shown in it stays.</summary>
@@ -59,9 +63,9 @@ internal sealed class ContentWriter
         _current.Ascii(" ID ").Bytes(data).Ascii("\nEI\n");
     }
 
-    public Opening Open(PdfName tag, PdfValue properties)
+    public Opening Open(PdfName tag, PdfValue properties, int? mark)
     {
-        var opening = new Opening(tag, properties);
+        var opening = new Opening(tag, properties) { Mark = mark };
         Aside(opening);
         return opening;
     }

@@ -14,6 +14,8 @@ internal sealed class FormFlattening
 {
     private readonly SaveContext _ctx;
     private readonly PageImporter? _importer;
+    private readonly FlattenedTags? _tags;
+    private IReadOnlyList<PdfPage> _pages = [];
     private readonly Dictionary<int, ByteBuf> _content = [];
     private readonly Dictionary<int, string> _names = [];
     private readonly HashSet<string> _takenNames = [];
@@ -28,8 +30,9 @@ internal sealed class FormFlattening
 
     private static readonly double[] Identity = [1, 0, 0, 1, 0, 0];
 
-    private FormFlattening(SaveContext ctx, PageImporter? importer)
+    private FormFlattening(SaveContext ctx, PageImporter? importer, FlattenedTags? tags)
     {
+        _tags = tags;
         _ctx = ctx;
         _importer = importer;
     }
@@ -47,10 +50,10 @@ internal sealed class FormFlattening
     /// Writes the appearances and works out what each page paints. Null when no field was flattened, so a document
     /// that does not use flattening is saved exactly as before.
     /// </summary>
-    public static FormFlattening? Build(SaveContext ctx, IReadOnlyList<PdfPage> pages, PdfForm form, PageImporter? importer)
+    public static FormFlattening? Build(SaveContext ctx, IReadOnlyList<PdfPage> pages, PdfForm form, PageImporter? importer, FlattenedTags? tags)
     {
         if (!form.HasFlattened) return null;
-        var flat = new FormFlattening(ctx, importer);
+        var flat = new FormFlattening(ctx, importer, tags) { _pages = pages };
 
         // A page may already use a name like ours, when a file flattened here before is flattened again.
         foreach (PdfPage page in pages)
@@ -86,6 +89,7 @@ internal sealed class FormFlattening
         if (importer is not null)
         {
             importer.DroppedAnnotations = [.. widgets.Keys];
+            if (tags is not null) tags.Dropped = importer.DroppedAnnotations;
             foreach (PdfReader r in form.FlattenedImports.Select(f => f.Reader!).Distinct())
             {
                 if (r.Resolve(r.AcroForm?.Get("Fields")) is not PdfArray top) continue;
@@ -113,7 +117,7 @@ internal sealed class FormFlattening
 
         if (!_appearances.TryGetValue((r, widgetNumber), out Drawn? drawn))
             _appearances[(r, widgetNumber)] = drawn = Appearance(r, field, widget, width, height);
-        if (drawn is not null) Paint(pageIndex, drawn, x, y, width, height);
+        if (drawn is not null) Paint(pageIndex, drawn, x, y, width, height, (r, widgetNumber, field));
     }
 
     /// <summary>The appearance a widget shows now: the one it has, or for a field without one, a new one.</summary>
@@ -166,7 +170,7 @@ internal sealed class FormFlattening
     /// Paints an appearance into a rectangle of the page the way a viewer does (ISO 32000-1, 12.5.5): the form's box,
     /// moved by its matrix, is scaled and shifted to cover the rectangle.
     /// </summary>
-    private void Paint(int pageIndex, Drawn drawn, double x, double y, double width, double height)
+    private void Paint(int pageIndex, Drawn drawn, double x, double y, double width, double height, (PdfReader Reader, int Widget, PdfFormField Field)? source = null)
     {
         double[] b = drawn.Box, m = drawn.Matrix;
         double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
@@ -184,8 +188,16 @@ internal sealed class FormFlattening
         if (!_content.TryGetValue(pageIndex, out ByteBuf? c)) _content[pageIndex] = c = new ByteBuf(128);
         // A scale keeps six decimals: a small appearance stretched over a large box would drift with fewer.
         static string Scale(double v) => v.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+        // On a page with tags the field's element holds what the field became; without one, it is decoration like before.
+        bool tagged = _tags is not null && _pages[pageIndex].Source?.Structure is not null;
+        if (tagged)
+        {
+            if (source is { } s && _importer!.StructureKeys!.ContainsKey((s.Reader, s.Widget)))
+                c.Ascii("/Form << /MCID ").Int(_tags!.Add(s.Reader, s.Widget, pageIndex, _pages[pageIndex], s.Field)).Ascii(" >> BDC\n");
+            else c.Ascii("/Artifact BMC\n");
+        }
         c.Ascii("q ").Ascii(Scale(sx)).Ascii(" 0 0 ").Ascii(Scale(sy)).Sp().Num(x - minX * sx).Sp().Num(y - minY * sy)
-            .Ascii(" cm /").Ascii(Name(drawn.Id)).Ascii(" Do Q\n");
+            .Ascii(" cm /").Ascii(Name(drawn.Id)).Ascii(tagged ? " Do Q\nEMC\n" : " Do Q\n");
     }
 
     /// <summary>The resource name of an appearance; one written once is named once, wherever it is painted.</summary>

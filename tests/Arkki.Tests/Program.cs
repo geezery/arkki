@@ -133,6 +133,7 @@ Action[] suites =
     () => TaggedPdfTests.Run(),
     () => CanvasTagTests.Run(),
     () => PdfUATests.Run(),
+    KeptTagsTests.Run,
     () => PdfReaderTests.Run(),
     () => ReaderLimitTests.Run(),
     () => AttachmentAndBookmarkTests.Run(),

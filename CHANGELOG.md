@@ -16,10 +16,17 @@ project uses [semantic versioning](https://semver.org/).
   only. They were removed whole. A page whose content is in one of these filters can be redacted; it was refused.
 - Form fields in PDF/A documents, when `PdfForm.FieldFont` is set.
 - A PDF/A file stays PDF/A when it is filled with `PdfForm.Fill` or signed with `PdfSigner`.
+- The tags of an opened tagged file are kept when it is edited, merged, split, stamped, flattened or redacted. Before, the
+  new file had none. Only what belongs to the kept pages comes along; names and ids that two merged files use for
+  different things are told apart. Redaction leaves out the elements whose content went, and the alternative texts,
+  replacement texts and titles of those that lost some of it.
+- `PdfDocument.Tagged` can be set on an opened tagged file: what is drawn on its pages, and new pages, are then added to
+  its tags. A file without tags is saved exactly as before.
 - A new visible signature in a tagged file that has no signature yet is added to the tags.
 
 ### Changed
 
+- `PdfRedactionResult.RemovedFromDocument` no longer lists "Structure tree" for a file whose tags are kept.
 - Filling or signing a PDF/A file in a way that would end its conformance is refused with `InvalidOperationException`,
   whose message lists the reasons. `PdfForm.AllowBreakingPdfA` and `PdfSignatureOptions.AllowBreakingPdfA` allow it.
 - Text extraction reads fonts without a ToUnicode map, or with one that leaves characters out: from the encoding and its

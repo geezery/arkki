@@ -31,6 +31,8 @@ internal sealed class DocumentSaver
     private SaveContext _ctx = null!;
     private PageImporter? _importer;
     private FormFlattening? _flattening;
+    private StructureWriter? _tags;
+    private bool _keepsTags;
     private MergedFormFonts? _formFonts;
     private OwnResources _own = null!;
 
@@ -133,8 +135,18 @@ internal sealed class DocumentSaver
         var index = new Dictionary<PdfPage, int>(_pages.Count);
         for (int i = 0; i < _pages.Count; i++) { _pageIds[i] = _w.Reserve(); index[_pages[i]] = i; }
         _ctx = new SaveContext(_w, p => index.TryGetValue(p, out int i) ? _pageIds[i] : null) { FieldFace = _doc.Form.FieldFont, Archival = IsArchival, SubsetCff = _doc.SubsetsCff };
-        if (_structure is not null) _ctx.Structure = new StructureWriter(_w, _structure, _pages, _pageIds);
+        _keepsTags = _pages.Any(HasTags);
+        if (_structure is null && !_keepsTags) return;
+        int[] marks = [.. _pages.Select(p => _structure is not null || HasTags(p) ? p.OwnMarks + p.Canvas.Marks.Count : -1)];
+        _tags = new StructureWriter(_w, _pageIds, marks, _structure, _names);
+        if (_structure is not null) _ctx.Structure = _tags;
     }
+
+    private readonly StructureNames _names = new();
+    private FlattenedTags? _flattenedTags;
+
+    /// <summary>True for a page of an opened file that has tags, which come along.</summary>
+    private static bool HasTags(PdfPage page) => page.Source?.Structure is not null;
 
     /// <summary>Imported pages are registered with the importer, with the form's edits and the fields to flatten.</summary>
     private void PrepareImports()
@@ -145,8 +157,16 @@ internal sealed class DocumentSaver
             _importer ??= new PageImporter(_w, _doc.Compression);
             _importer.RegisterPage(_pages[i].Source!, _pages[i].SourcePage!, _pageIds[i]);
         }
+        if (_keepsTags)
+        {
+            // Before anything is copied: annotations and forms are written with their keys.
+            _flattenedTags = new FlattenedTags();
+            _tags!.Copy = new StructureCopy(_w, _importer!, _names, _flattenedTags);
+            for (int i = 0; i < _pages.Count; i++) if (HasTags(_pages[i])) _tags.Copy.AddPage(_pages[i].Source!, _pages[i].SourceIndex, i, _tags.NextKey);
+        }
         if (_importer is not null) _importer.Overrides = _doc.Form.BuildOverrides(_ctx);
-        _flattening = FormFlattening.Build(_ctx, _pages, _doc.Form, _importer);
+        _flattening = FormFlattening.Build(_ctx, _pages, _doc.Form, _importer, _flattenedTags);
+        for (int i = 0; _flattenedTags is not null && i < _pages.Count; i++) if (_flattenedTags.AddedTo(i) is > 0 and var added) _tags!.AddMarks(i, added);
         if (_importer is not null) _formFonts = MergedFormFonts.Build(FormReaders(), _importer.Overrides);
     }
 
@@ -166,6 +186,8 @@ internal sealed class DocumentSaver
             ReadOnlySpan<byte> content = _pages[i].Canvas.Content;
             // A stamp on a page that already uses this document's resource names is written with names free there.
             if (_pages[i].IsImported && (_renames[i] = _doc.StampRenames(_pages[i])) is { } map) content = StampNames.Apply(content, map);
+            // A stamp without tags is decoration to a reader of a page that has them.
+            if (_structure is null && HasTags(_pages[i]) && !_pages[i].Canvas.IsEmpty) content = PdfDocument.AsArtifact(content);
             if (!flattened.IsEmpty) content = PdfDocument.WithFlattenedFields(content, flattened);
             _w.WriteStream(_contentIds[i], "", content, compress: _doc.Compression != CompressionLevel.NoCompression);
         }
@@ -224,7 +246,7 @@ internal sealed class DocumentSaver
             if (page.IsImported)
             {
                 _importer!.WritePage(page.Source!, page.SourcePage!, _pageIds[i], _pagesId,
-                    new PageExtras(page.Rotation, _contentIds[i], _renames[i] is { } map ? StampNames.Apply(_own, map) : _own, annots));
+                    new PageExtras(page.Rotation, _contentIds[i], _renames[i] is { } map ? StampNames.Apply(_own, map) : _own, annots, HasTags(page) ? i : -1));
                 continue;
             }
             _b.Reset();
@@ -257,7 +279,7 @@ internal sealed class DocumentSaver
     /// <summary>Bookmarks, attachments and names, then the catalog that points to them and holds the form.</summary>
     private void WriteCatalog()
     {
-        int structureId = _ctx.Structure?.Write() ?? 0;
+        int structureId = _tags?.Write(_doc.Language) ?? 0;
         int outlineId = _doc.WriteOutline(_w, _ctx, Importer);
         int namesId = _doc.WriteAttachments(_w, _created, Importer, _doc.NamedDestinations(Importer), out var associated);
 
@@ -268,7 +290,9 @@ internal sealed class DocumentSaver
             _b.Ascii(" /Lang ");
             PdfSerializer.WriteString(_b, PdfSerializer.TextBytes(_doc.Language), hex: false);
         }
-        if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked true >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
+        // Tags that leave pages out, or that their file did not vouch for, are written as what they are.
+        bool marked = _pages.All(p => p.Source?.Structure is not { IsMarked: false }), suspect = _structure is null && !_pages.All(HasTags);
+        if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked ").Ascii(marked ? "true" : "false").Ascii(suspect ? " /Suspects true" : "").Ascii(" >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
         // PDF/UA-1 wants the title shown in the window's title bar, where a viewer otherwise shows the file's name.
         if (_doc.PdfUA1) _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
         else if (_doc.PrintAtActualSize) _b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");

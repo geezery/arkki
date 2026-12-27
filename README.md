@@ -621,7 +621,7 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an opened tagged PDF, rendering pages to
+Right-to-left and complex-script shaping (Arabic, Indic), tagging the pages of an untagged PDF, rendering pages to
 images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
 
 ## Build and test

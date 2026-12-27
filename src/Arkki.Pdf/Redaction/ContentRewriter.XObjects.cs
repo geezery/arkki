@@ -39,6 +39,7 @@ internal sealed partial class ContentRewriter
             if (stencil) Painted(fill: true, stroke: false);
             _res.Use("XObject", name);
             Emit(op);
+            Keeps();
             return;
         }
         Remove();
@@ -50,6 +51,7 @@ internal sealed partial class ContentRewriter
         }
         if (stencil) Painted(fill: true, stroke: false);
         hits[0].Report.ImagesBlanked++;
+        Keeps();
         Emit("Do", new PdfName(_res.Add("XObject", new PdfOutputRef(id))));
     }
 
@@ -59,7 +61,8 @@ internal sealed partial class ContentRewriter
     /// </summary>
     private void Form(ContentOp op, string name, PdfStream form)
     {
-        if (RewriteForm(form, _g.Ctm) is not { } copy)
+        int number = _res.Category("XObject")?.Get(name) is PdfRef r ? r.Number : 0;
+        if (RewriteForm(form, _g.Ctm, number) is not { } copy)
         {
             _res.Use("XObject", name);
             Emit(op);
@@ -69,7 +72,7 @@ internal sealed partial class ContentRewriter
     }
 
     /// <summary>Runs a form's content in place; returns the copy's object number when it changed, null when it did not.</summary>
-    private int? RewriteForm(PdfStream form, Affine ctm)
+    private int? RewriteForm(PdfStream form, Affine ctm, int number = 0)
     {
         if (!_ctx.ActiveForms.Add(form)) throw new InvalidDataException("A form paints itself, so its content has no end.");
         try
@@ -94,6 +97,7 @@ internal sealed partial class ContentRewriter
             }
             var child = new ContentRewriter(_ctx, resources, _g with { Ctm = inner, Clip = clip });
             child.Run(content);
+            if (child.Paints) Keeps();
             // An old form without resources takes the page's, which keep only what the page itself uses: it gets its own.
             bool owned = _ctx.Reader.Resolve(form.Get("Resources")) is PdfDict;
             if (_ctx.Checking || !child.Changed && owned) return null;
@@ -103,7 +107,9 @@ internal sealed partial class ContentRewriter
             byte[] data = child.ToArray(); // before the resources: writing settles which are used
             var copy = new PdfDict([.. form.Entries.Where(e => e.Key is not ("Resources" or "DecodeParms" or "Metadata" or "PieceInfo" or "StructParents")),
                 new("Resources", child.Resources.Build(_ctx.Output!.Filter.Names))]);
-            return _ctx.Output!.WriteStream(copy, data, "FlateDecode");
+            int id = _ctx.Output!.WriteStream(copy, data, "FlateDecode", _ctx.Output.Tags?.KeyOfCopy(number));
+            _ctx.Output.Tags?.Copied(_ctx.PageIndex, number, id, child.Sequences);
+            return id;
         }
         finally
         {
@@ -126,6 +132,7 @@ internal sealed partial class ContentRewriter
         if ((dict.Get("CS") ?? dict.Get("ColorSpace")) is PdfName space && space.Encoded is not ("G" or "RGB" or "CMYK" or "I" or "DeviceGray" or "DeviceRGB" or "DeviceCMYK" or "Indexed"))
             _res.Use("ColorSpace", space.Encoded);
         Painted(fill: true, stroke: false);
+        Keeps();
         _out?.InlineImage(dict, data);
     }
 
@@ -143,6 +150,7 @@ internal sealed partial class ContentRewriter
         }
         _res.Use("Shading", name);
         Emit(op);
+        Keeps();
     }
 
     /// <summary>

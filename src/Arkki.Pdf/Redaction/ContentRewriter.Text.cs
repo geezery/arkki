@@ -67,6 +67,7 @@ internal sealed partial class ContentRewriter
             }
         }
         Painted(fill: true, stroke: true); // text fills or strokes as its rendering mode says
+        if (shown.HoldsText) Keeps();
         if (_g.Choice is { } choice && shown.HoldsText) choice.Used = true;
         if (!changed)
         {

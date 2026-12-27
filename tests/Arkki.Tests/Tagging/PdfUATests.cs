@@ -163,7 +163,7 @@ internal static class PdfUATests
         Refuses("a figure drawn with no description", "BeginTag(PdfTag.Figure) on page 1", (d, _) => { PdfCanvas c = d.AddPage().Canvas; c.BeginTag(PdfTag.Figure); c.FillRect(1, 1, 2, 2); c.EndTag(); });
         Refuses("a first heading of level 2", "\"Deep\" on page 1 is of level 2: set HeadingLevel to 1", (d, b) => Flow(d, new TextBlock("Deep", b) { HeadingLevel = 2 }));
         Refuses("a skipped level", "\"Deep\" on page 1 is of level 3 after one of level 1: set HeadingLevel to 2 or less", (d, b) => Flow(d, new Column(new TextBlock("Top", b) { HeadingLevel = 1 }, new TextBlock("Deep", b) { HeadingLevel = 3 })));
-        Refuses("the pages of another file", "new pages only", (d, _) => d.ImportPages(PdfReader.Open(TestData.Pdf("arkki-2pages"))));
+        Refuses("the pages of another file", "only new pages", (d, _) => d.ImportPages(PdfReader.Open(TestData.Pdf("arkki-2pages"))));
         Refuses("a page graphic", "PdfGraphic", (d, _) => Flow(d, new ImageBox(PdfGraphic.Load(TestData.Pdf("arkki-2pages")), 50, 50) { Alt = "x" }));
         Refuses("a missing glyph", "LiberationSans lacks some: U+8ACB", (d, b) => Flow(d, new TextBlock("請", b)));
         Refuses("encryption that locks a screen reader out", "ExtractForAccessibility", (d, _) => d.Encryption = new PdfEncryption("x", null, PdfPermissions.Print));

@@ -50,6 +50,9 @@ internal sealed class StructureView
     private int PageOf(StructureElement.Kid kid) => kid.Annotation is not { } annotation ? IndexOf(kid.Page!)
         : annotation is LinkAnnotation { Target: { } target } && IndexOf(target) < 0 ? -1 : IndexOf(annotation.Page);
 
+    /// <summary>The first page that has something of an element.</summary>
+    public int FirstPageOf(StructureElement element) => FirstPage(element);
+
     private int FirstPage(StructureElement element)
     {
         if (_firstPage.TryGetValue(element, out int known)) return known;

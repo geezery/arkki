@@ -17,6 +17,10 @@ internal sealed class RedactionArea(Rect rect, Color color, PdfRedactionAreaRepo
 internal sealed class RedactionContext(PdfReader reader, IReadOnlyList<RedactionArea> areas, RedactionOutput? output)
 {
     public PdfReader Reader { get; } = reader;
+
+    /// <summary>The page that is rewritten.</summary>
+    public int PageIndex { get; init; }
+
     public IReadOnlyList<RedactionArea> Areas { get; } = areas;
     public RedactionFonts Fonts { get; } = new(reader);
 

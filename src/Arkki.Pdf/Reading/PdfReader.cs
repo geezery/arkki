@@ -19,6 +19,20 @@ public sealed partial class PdfReader
     private PdfDict _trailer = new([]);
     private readonly List<ReaderPage> _pages = [];
 
+    private SourceStructure? _structure;
+    private bool _structureRead;
+
+    /// <summary>The file's tags; null when it has none.</summary>
+    internal SourceStructure? Structure
+    {
+        get
+        {
+            if (_structureRead) return _structure;
+            _structureRead = true;
+            return _structure = SourceStructure.Read(this);
+        }
+    }
+
     private PdfReader(ReadOnlyMemory<byte> data, PdfReaderOptions options)
     {
         _data = data;

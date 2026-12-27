@@ -13,8 +13,10 @@ public sealed partial class PdfDocument
     /// <see cref="Layout.TextBlock.HeadingLevel"/>, <see cref="Layout.ImageBox.Alt"/> and the like for what the layout cannot
     /// know, and what is drawn by hand is tagged with <see cref="PdfCanvas.BeginTag"/>. False by default, and always true
     /// with <see cref="PdfUA1"/> or level A of <see cref="PdfA"/>. By itself it claims no conformance.
-    /// <para>Set it before drawing: the tags are written with the drawing. A tagged document has new pages only, and its
-    /// form fields cannot be flattened.</para>
+    /// <para>Set it before drawing: the tags are written with the drawing. New form fields of a tagged document cannot be
+    /// flattened.</para>
+    /// <para>The tags of an opened file are kept whether this is set or not. Setting it adds to them what is drawn here, and
+    /// saving then refuses a page from a file without tags; without it, what is drawn on a tagged page is decoration.</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">Something is drawn already, and this would change whether the document is tagged.</exception>
     public bool Tagged

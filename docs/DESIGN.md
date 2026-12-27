@@ -168,6 +168,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   says whether it is repeated. At save `StructureView` drops what is empty or on removed pages and follows the order
   of the pages, `TaggingRules` refuses what cannot be written, and `StructureWriter` writes the elements and the
   parent tree that leads back from each page. In a document that is not tagged `Mark` is one test of a null.
+- **Tags of opened files.** `SourceStructure` reads a file's tree with limits, and `StructureCopy` plans what stays once
+  the pages are written: an element is kept when something it holds is. Pages, annotations and forms get new keys in one
+  parent tree (`PageImporter.StructureKeys`) before they are copied. `TagPolicy` is where flattening and redaction say
+  what became of the content; redaction copies only entries it knows. A file without tags is written as before.
 - **Redaction.** `PdfRedactor` never edits a file: `RedactionWriter` writes a new one that holds only what the pages need.
   `ContentRewriter` interprets a page that has areas as a viewer would, with its forms, and writes the operations back
   from what it understood; what it does not understand ends the call. Three things are written late in
@@ -300,6 +304,6 @@ Library:
 
 1. Hyphenation.
 2. A lambda-style builder on top of the element tree.
-3. Keeping the structure of opened tagged files.
+
 
 Finvoice sample: Swedish and English texts.

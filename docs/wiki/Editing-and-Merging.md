@@ -17,7 +17,8 @@ input is not changed.
 ## Open a file for changes
 
 `PdfDocument.Open` imports every page along with the document information, the
-language, the form fields, the bookmarks and the attachments:
+language, the form fields, the bookmarks, the attachments and the tags
+(see [[Accessibility]]):
 
 ```csharp
 var doc = PdfDocument.Open(File.ReadAllBytes("contract.pdf"));
@@ -201,8 +202,9 @@ What goes from each page:
 | Annotations and fields | An annotation whose box touches an area goes; a form field goes with its value and all its widgets. Annotations and fields whose text, caption, address, script or appearance holds a text given to `plan.Text`, as a string or a name, go anywhere in the document. |
 
 The document loses its XMP metadata, information, bookmarks, named destinations,
-page labels, attachments, signatures, structure tree, XFA form, and the scripts and
-actions of the document itself. The plan can keep three of them by name:
+page labels, attachments, signatures, XFA form, and the scripts and
+actions of the document itself. The tags of a tagged file stay, without the elements
+whose content went and the texts that told of it. The plan can keep three of the rest by name:
 
 <!-- snippet: redact-keep-items -->
 ```csharp

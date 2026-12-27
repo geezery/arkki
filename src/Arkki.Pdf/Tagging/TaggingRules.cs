@@ -8,8 +8,10 @@ internal static class TaggingRules
     /// <summary>Refuses a tagged document that cannot be written as one, and with <see cref="PdfDocument.PdfUA1"/> what the standard does not allow.</summary>
     public static void Validate(PdfDocument doc, StructureView view)
     {
-        Refuse(doc.Pages.Any(p => p.IsImported), "A tagged document has new pages only: Arkki does not tag the pages of another file.");
-        Refuse(doc.Form.HasFlattened, "The fields of a tagged document cannot be flattened: draw their values as tagged text instead.");
+        Refuse(doc.PdfUA1 && doc.Pages.Any(p => p.IsImported), "PDF/UA-1 mode supports only new pages, not those of an opened file, whose tags cannot be vouched for. PdfDocument.Tagged keeps them without the claim.");
+        for (int i = 0; i < doc.Pages.Count; i++)
+            Refuse(doc.Pages[i].Source is { Structure: null }, $"Page {i + 1} comes from a file without tags, and Arkki does not tag the pages of another file: leave PdfDocument.Tagged false to save it as it is.");
+        Refuse(doc.Pages.Any(p => p.Annotations.Any(a => a.IsFlattened)), "The new fields of a tagged document cannot be flattened: draw their values as tagged text instead.");
         for (int i = 0; i < doc.Pages.Count; i++)
             Refuse(doc.Pages[i].Canvas.OpenScopes > 0, $"Page {i + 1} has a tag or an artifact scope that was not ended: call EndTag or EndArtifact.");
         if (doc.PdfUA1) ValidateUA1(doc, view);

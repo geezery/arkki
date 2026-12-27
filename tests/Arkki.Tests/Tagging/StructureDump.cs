@@ -103,7 +103,8 @@ internal sealed partial class StructureDump
         PdfDict page = _reader.Pages[index].Dict;
         PdfDict? fonts = Dict(Dict(page.Get("Resources"))?.Get("Font"));
         var infos = new TextFonts(_reader);
-        string content = Encoding.Latin1.GetString(_reader.Decode((PdfStream)_reader.Resolve(page.Get("Contents"))!));
+        PdfValue? contents = _reader.Resolve(page.Get("Contents"));
+        string content = string.Join("\n", (contents is PdfArray parts ? parts.Items : [contents!]).Select(s => Encoding.Latin1.GetString(_reader.Decode((PdfStream)_reader.Resolve(s)!))));
         var marks = new SortedDictionary<int, StringBuilder>();
         var artifact = new StringBuilder();
         var open = new Stack<StringBuilder?>();
@@ -124,6 +125,7 @@ internal sealed partial class StructureDump
                 open.Push(null);
                 replaced = true;
             }
+            else if (m.Value.EndsWith("<< >> BDC", StringComparison.Ordinal)) open.Push(new StringBuilder());
             else if (m.Value.EndsWith("BMC", StringComparison.Ordinal)) open.Push(artifact);
             else if (m.Value == "EMC") { if (open.Count == 0) Problems.Add($"page {index + 1}: EMC with nothing open"); else if (open.Pop() is null) replaced = false; }
             else if (m.Groups["font"] is { Success: true } name) font = infos.Get(Dict(fonts!.Get(name.Value))!);
@@ -139,7 +141,7 @@ internal sealed partial class StructureDump
         Artifacts.Add(artifact.ToString());
     }
 
-    [GeneratedRegex(@"/\w+ << /MCID (?<mcid>\d+) >> BDC|/Span << /ActualText <FEFF(?<actual>[0-9A-F]{4})> >> BDC|/Artifact BMC|\bEMC\b|/(?<font>AkF\d+) [\d.]+ Tf|<(?<hex>[0-9A-F]+)>|(?<= )(?:f|S|B|Do)(?=\s)")]
+    [GeneratedRegex(@"/\w+ << /MCID (?<mcid>\d+) >> BDC|/Span << /ActualText <FEFF(?<actual>[0-9A-F]{4})> >> BDC|/Artifact BMC|/\w+ << >> BDC|\bEMC\b|/(?<font>AkF\w+) [\d.]+ Tf|<(?<hex>[0-9A-F]+)>|(?<= )(?:f|S|B|Do)(?=\s)")]
     private static partial Regex Token();
 
     private PdfDict? Dict(PdfValue? v) => _reader.Resolve(v) as PdfDict;

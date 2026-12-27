@@ -114,8 +114,8 @@ an existing file, not only from view. See [[Editing and Merging]].
 
 ### What is not included?
 
-Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an
-opened tagged PDF, rendering pages to images, and SVG. In forms: push
+Right-to-left and complex-script shaping (Arabic, Indic), tagging
+the pages of an untagged PDF, rendering pages to images, and SVG. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS
 signatures, signature policies, and signing encrypted PDFs; the full list
 is on [[Encryption and Signing]]. Annotations other than links and form fields
@@ -132,7 +132,8 @@ read. See [[Fonts Images Barcodes]].
 
 Yes, new ones. Set `PdfDocument.PdfUA1` before drawing, mark the headings and
 describe the pictures; the rest of the structure comes from the layout, and
-saving refuses what PDF/UA-1 does not allow. See [[Accessibility]].
+saving refuses what PDF/UA-1 does not allow. The tags of a file you open are kept
+when you edit, merge, split, stamp, flatten or redact it. See [[Accessibility]].
 
 ### Can I archive invoices with their XML?
 

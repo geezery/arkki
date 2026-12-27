@@ -126,8 +126,9 @@ doc.Form.Flatten("customer.name", "agree");
   the picture of the signature, which is then only a picture: saving an opened
   file writes a new file, and no signature made on the old one is valid in it.
 - An unknown name throws `KeyNotFoundException` and flattens nothing.
-- The fields of a tagged document (see [[Accessibility]]) cannot be flattened;
-  saving it throws `InvalidOperationException`.
+- In an opened tagged file (see [[Accessibility]]) a flattened field stays readable
+  to a screen reader. New fields of a document with `Tagged` set cannot be
+  flattened: saving throws `InvalidOperationException`.
 - In a file merged from several forms, a name flattens the field in every one
   of them.
 

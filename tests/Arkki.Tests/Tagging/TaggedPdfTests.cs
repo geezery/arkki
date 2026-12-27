@@ -368,7 +368,7 @@ internal static class TaggedPdfTests
 
         PdfDocument tagged = New(out _);
         tagged.ImportPages(Arkki.Pdf.Reading.PdfReader.Open(TestData.Pdf("arkki-2pages")));
-        Throws<InvalidOperationException>("a tagged document has new pages only", () => tagged.ToArray());
+        Throws<InvalidOperationException>("a tagged document has no page without tags", () => tagged.ToArray());
     }
 
     private static void Templates()

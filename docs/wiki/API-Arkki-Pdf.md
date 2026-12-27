@@ -1278,7 +1278,9 @@ bool Tagged { get; set; }
 
 Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with [`TextBlock.HeadingLevel`](API-Arkki-Pdf-Layout#headinglevel), [`ImageBox.Alt`](API-Arkki-Pdf-Layout#alt-1) and the like for what the layout cannot know, and what is drawn by hand is tagged with [`PdfCanvas.BeginTag`](#begintag). False by default, and always true with [`PdfDocument.PdfUA1`](#pdfua1) or level A of [`PdfDocument.PdfA`](#pdfa). By itself it claims no conformance.
 
-Set it before drawing: the tags are written with the drawing. A tagged document has new pages only, and its form fields cannot be flattened.
+Set it before drawing: the tags are written with the drawing. New form fields of a tagged document cannot be flattened.
+
+The tags of an opened file are kept whether this is set or not. Setting it adds to them what is drawn here, and saving then refuses a page from a file without tags; without it, what is drawn on a tagged page is decoration.
 
 **Throws** `InvalidOperationException`: Something is drawn already, and this would change whether the document is tagged.
 
@@ -2639,7 +2641,8 @@ Redacts a file. `plan` marks areas and texts; the call removes what lies in them
 - Images: blanked where an area covers them when they are stored as samples (unfiltered or Flate) or as sequential Huffman JPEG, with their masks; removed whole otherwise, and always when inline.
 - Drawings: paths are cut at the area's edge; what lies outside is painted as before.
 - Annotations whose box touches an area go, and form fields go with their values.
-- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments, signatures and structure tree, unless the plan keeps the information, bookmarks or attachments.
+- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments and signatures, unless the plan keeps the information, bookmarks or attachments.
+- The tags of a tagged file stay, without the elements whose content went, and without the alternative texts, replacement texts and titles of those that lost some of it.
 
 It does not hide the length of removed text, find words drawn as pictures or outlines, or remove the same words elsewhere: the caller marks them.
 

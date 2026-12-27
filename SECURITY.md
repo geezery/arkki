@@ -92,9 +92,14 @@ throw-away certificates.
   area touches is removed whole, as every inline image is. A path is cut at the area's edge. An annotation whose
   box touches an area is removed, and a form field goes with its value.
 - **The document-level items that could repeat removed words are absent**: XMP metadata, document information,
-  bookmarks, named destinations, attachments, signatures, the structure tree and document actions, unless the plan
+  bookmarks, named destinations, attachments, signatures and document actions, unless the plan
   keeps the information, the bookmarks or the attachments by name. A kept entry or bookmark that holds a marked text
   is still left out; kept attachments are not redacted.
+- **The tags of a tagged file stay for what stays.** An element whose content was all removed is left out. One that lost
+  some, or lies under an area, loses its alternative text, replacement text, expansion, title and table summary, and so
+  does every element around it. Entries Arkki does not know, ids and the file's own type and class names are not copied,
+  and a text that holds a marked one is left out anywhere. A description of a picture that no area touches is kept as
+  it is: when it tells what was removed elsewhere, mark that text.
 - **Nothing removed comes along through something else.** A page or form keeps only the resources its own content names,
   so a picture taken from one page does not stay in the file because another page shares its list of resources. A font
   whose text all went goes too, as does a tiling pattern painted over an area, and the file's identifier is made of what is left, not of

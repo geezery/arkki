@@ -11,6 +11,7 @@ column a number is in. PDF/UA-1 (ISO 14289-1) is the standard for such files.
 [What Arkki claims, and what is yours](#what-arkki-claims-and-what-is-yours) ·
 [What becomes what](#what-becomes-what) ·
 [What PDF/UA-1 refuses](#what-pdfua-1-refuses) ·
+[Files that are tagged already](#files-that-are-tagged-already) ·
 [What you draw by hand](#what-you-draw-by-hand) ·
 [Form fields](#form-fields) ·
 [In templates](#in-templates) ·
@@ -111,8 +112,40 @@ message names the page and the element, and says what to set:
 - encryption without `PdfPermissions.ExtractForAccessibility`
 - a page or a `PdfGraphic` from another file, which Arkki cannot vouch for
 
-Whether they are checked or not, a tagged document has new pages only, and its
-form fields cannot be flattened.
+The new form fields of a tagged document cannot be flattened, checked or not.
+
+## Files that are tagged already
+
+The tags of a file you open come along, whatever is done to it: `Open` and save,
+`Merge`, `ExtractPages`, `Split`, stamps, flattened fields, `PdfForm.Fill`,
+signatures and redaction. No setting is needed.
+
+- **Pages.** Only what belongs to the pages that are kept stays. Elements follow
+  their pages into a new order.
+- **Merging.** Each file becomes a part of one document, with its language. When a
+  file without tags is among them, the result says that its tags may not cover
+  everything (`/Suspects`).
+- **Stamps** are decoration, so a reader is not told "COPY" on every page. To add
+  something that is read, set `Tagged` before drawing and give it a tag:
+
+<!-- snippet: accessibility-opened -->
+```csharp
+PdfDocument doc = PdfDocument.Open(contract);
+doc.Tagged = true;                                   // what is drawn from here on is tagged too
+PdfFont font = doc.AddFont(regular);
+
+PdfCanvas canvas = doc.Pages[0].Canvas;
+canvas.Text(font, 10, 50, 700, "Approved on 27 December 2026", PdfTag.P);
+canvas.Text(font, 8, 50, 820, "COPY");               // decoration
+```
+
+- **Flattened fields** stay readable: the field's element holds the text it became.
+- **Redaction** removes the elements whose content went, and every alternative
+  text, replacement text and title of an element that lost something. The pages
+  that were not touched keep theirs.
+
+`Tagged` needs tags on every page: saving refuses a page from a file without them,
+since Arkki does not guess what its content is. `PdfUA1` takes new pages only.
 
 ## What you draw by hand
 

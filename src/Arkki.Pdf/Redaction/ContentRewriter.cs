@@ -55,6 +55,7 @@ internal sealed partial class ContentRewriter
         var tokens = new ContentTokenizer(content, _ctx.Reader.Options.MaxNestingDepth, NamedSpaceComponents);
         while (tokens.Next(out ContentOp op)) Operation(op);
         if (_path.Count > 0 || _pathOps.Count > 0) Changed = true; // a path never painted paints nothing
+        foreach (ContentWriter.Opening? open in _marked) Close(open);
     }
 
     /// <summary>
@@ -202,10 +203,11 @@ internal sealed partial class ContentRewriter
                 break;
             case "BDC":
                 // Named properties are marked used when the stream is written, and only if the sequence kept its content.
-                _marked.Add(_out?.Open((PdfName)o[0], o[1]));
+                _marked.Add(_out?.Open((PdfName)o[0], o[1], MarkOf(o[1])));
                 break;
             case "EMC":
                 if (_marked.Count == 0) { Changed = true; break; }
+                Close(_marked[^1]);
                 _marked.RemoveAt(_marked.Count - 1);
                 Emit(op);
                 break;
@@ -230,13 +232,36 @@ internal sealed partial class ContentRewriter
         foreach (ContentWriter.Opening? o in _marked) if (o is not null) o.Lost = true;
     }
 
+    /// <summary>Something that paints stays: every marked-content sequence around it has content.</summary>
+    private void Keeps()
+    {
+        Paints = true;
+        for (int i = _marked.Count - 1; i >= 0 && _marked[i] is not { Paints: true }; i--) if (_marked[i] is { } o) o.Paints = true;
+    }
+
+    /// <summary>True when something the stream paints stays.</summary>
+    public bool Paints { get; private set; }
+
+    /// <summary>What became of each numbered sequence, for the structure tree.</summary>
+    public Dictionary<int, (bool Lost, bool Paints)> Sequences { get; } = [];
+
+    private int? MarkOf(PdfValue properties) =>
+        (properties as PdfDict ?? (properties is PdfName n ? _res.Lookup("Properties", n.Encoded) as PdfDict : null))?.Get("MCID") is { } id && _ctx.Reader.Resolve(id) is PdfNumber mark ? mark.IntValue : null;
+
+    private void Close(ContentWriter.Opening? o)
+    {
+        if (o?.Mark is not { } mark) return;
+        var before = Sequences.GetValueOrDefault(mark);
+        Sequences[mark] = (before.Lost || o.Lost, before.Paints || o.Paints);
+    }
+
     /// <summary>In a check, anything still in an area fails the redaction.</summary>
     private void Violation(string what) => throw new RedactionCheckException($"{what} is still in a redacted area.");
 
     /// <summary>
     /// The properties a sequence opens with. One that lost content opens with none: its /ActualText, /Alt and /E
-    /// repeat the removed text, and any other entry could too, and what refers to its /MCID, the structure tree, is
-    /// not in the redacted file. An optional content group is left as it is: it says whether the content shows.
+    /// repeat the removed text, and any other entry could too. In a file with tags its number stays, unless nothing it
+    /// painted is left. An optional content group is left as it is: it says whether the content shows.
     /// </summary>
     private PdfValue Opening(ContentWriter.Opening o)
     {
@@ -246,7 +271,8 @@ internal sealed partial class ContentRewriter
             if (o.Properties is PdfName used) _res.Use("Properties", used.Encoded);
             return o.Properties;
         }
-        return new PdfDict([]);
+        return o.Mark is { } mark && (o.Paints || !o.Lost) && _ctx.Reader.Structure is not null
+            ? new PdfDict([new("MCID", new PdfNumber(mark.ToString(System.Globalization.CultureInfo.InvariantCulture)))]) : new PdfDict([]);
     }
 
     private bool IsPatternSpace(string name) =>

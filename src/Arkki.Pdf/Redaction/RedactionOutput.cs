@@ -28,6 +28,9 @@ internal sealed class RedactionOutput
     /// <summary>What every object of the source goes through on its way.</summary>
     public CopyFilter Filter { get; }
 
+    /// <summary>What becomes of the tagged content; null for a file without tags.</summary>
+    public RedactedTags? Tags { get; set; }
+
     /// <summary>Blanks images where areas cover them.</summary>
     public ImageBlanker Images { get; }
 
@@ -37,9 +40,9 @@ internal sealed class RedactionOutput
     /// <summary>
     /// Writes a stream with the entries of <paramref name="dict"/> and new data, coded with <paramref name="filter"/>
     /// (FlateDecode compresses it here; another names data already coded). The old /Length and /Filter never come
-    /// along; the caller leaves out what else does not fit the new data.
+    /// along; the caller leaves out what else does not fit the new data. <paramref name="structureKey"/> is its key in the parent tree.
     /// </summary>
-    public int WriteStream(PdfDict dict, byte[] data, string? filter)
+    public int WriteStream(PdfDict dict, byte[] data, string? filter, int? structureKey = null)
     {
         var b = new ByteBuf(128);
         b.Ascii("<<");
@@ -48,6 +51,7 @@ internal sealed class RedactionOutput
             if (e.Key is "Length" or "Filter" or "F" or "FFilter" or "FDecodeParms" or "DL") continue;
             b.Ascii(" /").Ascii(e.Key).Sp().Ascii(Map(e.Value));
         }
+        if (structureKey is { } key) b.Ascii(" /StructParents ").Int(key);
         byte[] stored = data;
         if (filter == "FlateDecode")
         {

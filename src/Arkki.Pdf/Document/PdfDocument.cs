@@ -306,5 +306,5 @@ public sealed partial class PdfDocument
 /// <summary>This document's resource entries (the bodies of /Font, /XObject and /ExtGState), for pages that merge them with their own.</summary>
 internal sealed record OwnResources(string Fonts, string XObjects, string States);
 
-/// <summary>What an imported page gets on top of its copy: its rotation, a stamp, and annotations made here.</summary>
-internal sealed record PageExtras(int Rotation, int OverlayContentId, OwnResources Resources, List<int> Annotations);
+/// <summary>What an imported page gets on top of its copy: its rotation, a stamp, annotations made here, and its key in the structure (-1 for none).</summary>
+internal sealed record PageExtras(int Rotation, int OverlayContentId, OwnResources Resources, List<int> Annotations, int StructureKey = -1);

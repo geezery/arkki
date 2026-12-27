@@ -16,8 +16,10 @@ public sealed partial class PdfCanvas
     private object? _marked;                // what the sequence being written belongs to; null when none is open
     private bool _silent;                   // drawing a glyph that a reader is told to read as something else
 
-    /// <summary>The element of each marked-content sequence of the page, by its number.</summary>
+    /// <summary>The element of each marked-content sequence drawn here. On a page of an opened file they are numbered after the page's own.</summary>
     internal List<StructureElement> Marks { get; } = [];
+
+    private int NextMark => _page.OwnMarks + Marks.Count;
 
     /// <summary>True when what is drawn now can be given a tag: the document is tagged and no artifact scope is open.</summary>
     internal bool TakesTags => _document.Tagged && _artifacts == 0;
@@ -206,8 +208,8 @@ public sealed partial class PdfCanvas
             _b.Ascii("/Artifact BMC\n");
             return;
         }
-        element.Kids.Add(new(null, _page, Marks.Count, null));
-        _b.Byte((byte)'/').Ascii(element.Type).Ascii(" << /MCID ").Int(Marks.Count).Ascii(" >> BDC\n");
+        element.Kids.Add(new(null, _page, NextMark, null));
+        _b.Byte((byte)'/').Ascii(element.Type).Ascii(" << /MCID ").Int(NextMark).Ascii(" >> BDC\n");
         Marks.Add(element);
     }
 
