@@ -12,6 +12,7 @@
 - [[Tables]]
 - [[Templates]]
 - [[Fonts Images Barcodes]]
+- [[Right-to-left text|Right-to-Left-Text]]
 - [[Forms]]
 - [[Accessibility]]
 - [[Cookbook]]

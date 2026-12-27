@@ -31,6 +31,10 @@ project uses [semantic versioning](https://semver.org/).
   Peppol BIS Billing 3.0, XRechnung 3.0 (UBL and CII) and Factur-X / ZUGFeRD 2, by the rules of EN 16931 and of each
   format. `InvoicePdf.Render` prints the invoice in Finnish, Swedish, English or German with its payment codes, and
   `InvoicePdf.Embed` puts the message inside a PDF/A-3 file. It depends on `Arkki.Pdf` only, and sends nothing.
+- Text from right to left: Arabic, Persian, Urdu and Hebrew, with joined letters, ligatures, vowel signs in their places
+  and mixed directions by the Unicode Bidirectional Algorithm, everywhere text is drawn or measured.
+  `FlowDocument.Direction`, `TextBlock.Direction` and `element.Direction(...)` turn paragraphs, tables, rows, lists, tab
+  stops and fields around; templates have `"direction"` and the element `directed`.
 
 ### Changed
 
@@ -42,6 +46,9 @@ project uses [semantic versioning](https://semver.org/).
   character map, names or encoding of the embedded font program (TrueType, CFF, Type 1), and from the predefined
   Unicode CMaps. Before, such a simple font was read as Latin-1, which could give wrong text, and other characters
   were left out without a word.
+- Hebrew and Arabic are read, and found by `SearchText`, in the order they are written in; before, their letters came in
+  the order they stand on the page. Such text is now drawn from right to left on the canvas too, by the direction of its
+  first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
 - A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
   `SearchText`, where it was a Latin-1 guess or missing.
 

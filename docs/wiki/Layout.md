@@ -277,6 +277,12 @@ var para = new TextBlock("Long terms of delivery …", body, HAlign.Justify) { M
 
 The default is 1: a paragraph splits after any line.
 
+### Arabic and Hebrew
+
+`Direction = TextDirection.RightToLeft` on the `FlowDocument` sets paragraphs,
+tables, rows and lists from right to left; see
+[[Right-to-left text|Right-to-Left-Text]].
+
 ### Kerning and ligatures
 
 A style can ask for the font's pair kerning ("AV", "To") and its standard

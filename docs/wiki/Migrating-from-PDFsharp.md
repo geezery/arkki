@@ -133,8 +133,8 @@ and also QR Code, Data Matrix, PDF417, EAN-13 and ITF-14
   `doc.Info.CreationDate` when you compare outputs.
 - **No platform code.** No GDI+, no `System.Drawing`, no font resolver to
   register per platform.
-- **Watch: text shaping.** Like PDFsharp's core, Arkki sets text left to
-  right without a shaping engine. Arabic, Hebrew and Indic text are not
+- **Text shaping.** Arabic and Hebrew are shaped and set from right to left,
+  see [[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not
   supported.
 - **Watch: fonts embed as subsets.** A form that people type into needs a
   font with the letters they will type; see `PdfForm.FieldFont` in [[Forms]].

@@ -46,6 +46,7 @@ CFF fonts, and space around any element. See
 | [[Tables]] | Columns sized to content, numbers on the decimal comma, groups of rows, totals carried forward |
 | [[Templates]] | A layout stored as JSON and filled with data, with themes and shared parts for many tenants |
 | [[Fonts Images Barcodes]] | Fonts and fallbacks, pictures fitted and cropped, vector graphics, six barcodes |
+| [[Right to Left Text]] | Arabic, Persian, Urdu and Hebrew |
 | [[Forms]] | Create, fill and flatten forms, in any language; fill a signed file |
 | [[Accessibility]] | Tagged PDF and PDF/UA-1: documents a screen reader can read |
 

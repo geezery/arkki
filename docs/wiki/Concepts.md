@@ -98,9 +98,10 @@ document embeds it. The same file gives the same document on every machine.
   what text looks like. It is a record: `body with { Bold = true }` makes a
   variant.
 
-Text is set left to right one character at a time, with optional kerning and
-standard ligatures. There is no shaping engine, so Arabic, Hebrew and Indic
-scripts are not supported. A character no font has is drawn as the font's
+Text is set one character at a time, with optional kerning and standard
+ligatures. Arabic and Hebrew run from right to left with their letters joined;
+see [[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not
+supported. A character no font has is drawn as the font's
 empty box; [[Diagnostics]] shows how to find such characters before a
 customer does.
 

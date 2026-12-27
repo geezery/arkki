@@ -133,9 +133,8 @@ default; see [[Layout]]. `PdfFont.Width` and `PdfCanvas.Text` never apply them.
 
 ### Scripts
 
-Text is set left to right, one character at a time: Latin, Greek and Cyrillic.
-Right-to-left and complex-script shaping (Arabic, Indic) are not included, and
-fallback families do not change that.
+Latin, Greek, Cyrillic, Arabic and Hebrew. For Arabic and Hebrew see
+[[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not shaped.
 
 ## Images
 

@@ -388,6 +388,9 @@ own: A4, margins of 20 mm on the left and 15 mm elsewhere.
 | `headerGap`, `footerGap` | The space below the header and above the footer |
 | `lastPageReserve` | Space kept free at the bottom of the last page |
 
+`"direction": "rightToLeft"` at the root, beside `"page"`, sets the whole
+document from right to left; see [[Right-to-left text|Right-to-Left-Text]].
+
 `"header"` and `"footer"` are elements, read again for each page. A page is at
 most 14 400 points on a side.
 
@@ -430,7 +433,8 @@ classes on [[Layout]].
 
 | `type` | Keys |
 |---|---|
-| `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language` |
+| `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language`, `direction` (`auto`, `leftToRight`, `rightToLeft`) |
+| `directed` | `child`, `direction` (`leftToRight`, `rightToLeft`): the child and all in it set in that direction |
 | `column` | `children`, `spacing` |
 | `row` | `cells` (each `{ "width", "content", "minWidth", "maxWidth" }`), `spacing`, `verticalAlign` |
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius`, `minHeight`, `verticalAlign` |

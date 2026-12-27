@@ -102,6 +102,9 @@ Text and layout:
 - `MinLinesAtBreak = 2` keeps a paragraph from leaving one line alone at the bottom or the top of a page.
 - Pair kerning and standard ligatures are in the style and off by default, because they change where lines
   break: `body with { Kerning = true, Ligatures = true }`. Ligated text still searches and copies as its letters.
+- Arabic and Hebrew: letters join and take their vowel signs, and `Direction = TextDirection.RightToLeft` turns the
+  paragraphs, tables, rows and lists of a document around. See
+  [Right-to-left text](https://github.com/geezery/arkki/wiki/Right-to-Left-Text).
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
 - Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
   cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
@@ -667,7 +670,7 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Right-to-left and complex-script shaping (Arabic, Indic), tagging the pages of an untagged PDF, and rendering pages to
+Shaping of Indic scripts, tagging the pages of an untagged PDF, and rendering pages to
 images. Of SVG: filters, blend modes, animation, text along a path and links to other files.
 
 ## Build and test

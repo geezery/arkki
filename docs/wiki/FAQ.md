@@ -16,6 +16,7 @@ Short answers, with a link to the page that says more.
 - [What it can do](#what-it-can-do)
   - [Can it convert HTML to PDF?](#can-it-convert-html-to-pdf)
   - [Can it redact?](#can-it-redact)
+  - [Does it do Arabic and Hebrew?](#does-it-do-arabic-and-hebrew)
   - [What is not included?](#what-is-not-included)
   - [Can I use a vector logo, or an SVG?](#can-i-use-a-vector-logo-or-an-svg)
   - [Can it make accessible documents (tagged PDF, PDF/UA)?](#can-it-make-accessible-documents-tagged-pdf-pdfua)
@@ -112,10 +113,13 @@ code is a JSON template; see [[Templates]].
 Yes: `PdfRedactor.Redact` removes text, images and drawings from marked areas of
 an existing file, not only from view. See [[Editing and Merging]].
 
+### Does it do Arabic and Hebrew?
+
+Yes, text and layout: see [[Right-to-left text|Right-to-Left-Text]].
+
 ### What is not included?
 
-Right-to-left and complex-script shaping (Arabic, Indic), tagging
-the pages of an untagged PDF, and rendering pages to images. In forms: push
+Shaping of Indic scripts, tagging the pages of an untagged PDF, and rendering pages to images. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS
 signatures, signature policies, and signing encrypted PDFs; the full list
 is on [[Encryption and Signing]]. Annotations other than links and form fields

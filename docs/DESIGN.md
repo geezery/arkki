@@ -47,12 +47,19 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   subset is a CID-keyed CFF whose charset is the identity, so a CID is a glyph id. Glyphs and
   subroutines that are not used are emptied and keep their numbers, so no charstring is rewritten. What cannot be
   followed with certainty is embedded whole.
-- **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
+- **Shaping.** Text that runs from left to right is not shaped unless asked: a style may ask for pair kerning (GPOS `kern`, else the
   `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
   script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
   applied against a space, so a word measures the same alone and in a line, and a justified line
   can be drawn word by word. A fallback family is chosen character by character. The canvas never
-  shapes: forms are measured with `PdfFont.Width`.
+  kerns: forms are measured with `PdfFont.Width`.
+- **Right to left.** `BidiText` is the Unicode Bidirectional Algorithm, `RightToLeftShaper` the forms of Arabic
+  letters, ligatures (GSUB) and the places of marks (GPOS). `BidiText.Needed` is the gate: text without such letters
+  never enters either, which keeps other documents as they were. `PdfFont.Show` writes whole operators, with
+  `/ActualText` where a glyph does not tell its letters. In the layout, `TextFragment` draws a line in stretches of one
+  direction (`LineLevels`), and `LayoutWalk` and the canvas carry the direction that `Directed` sets, by which each
+  container mirrors its own places when it draws; what is measured does not depend on it. The reader does the
+  reverse in `ReadingOrder`: runs are cut where the direction changes, and each line is put back in the order it is read.
 - **Images.** `PdfImage` is decoded and compressed once, then reused by every document. A PNG
   is stored in the smallest lossless form found: grey for grey RGB, an indexed palette for up to
   256 colours, and Flate with per-row PNG prediction only when that beats plain Flate. A JPEG's
@@ -224,7 +231,7 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
   Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize, NumberStyle   (Arkki.Pdf)
-  Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
+  Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf); Shaping/ for Arabic and Hebrew
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
   Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)
   Layout/        element tree and pagination                        (Arkki.Pdf.Layout)
