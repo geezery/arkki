@@ -119,6 +119,13 @@ internal static class PdfAUpdateTests
         Check("PDF/A: a fill in Helvetica goes through when it is allowed", Encoding.Latin1.GetString(allowed).Contains("/Helvetica"));
         Check("PDF/A: buttons can be filled without a font", PdfForm.Fill(form, f => f.SetChecked("agree", true)).Length > form.Length);
 
+        // A character that is no letter and has no glyph is drawn as the font's sign for a missing one, which PDF/A forbids.
+        Refuses("a fill with a control character the font has no glyph for", "no glyph", () => PdfForm.Fill(form, f => { f.FieldFont = TestData.Regular; f.SetValue("name", "A\u0001B"); }));
+        Refuses("a new field with such a character", "glyph", () => { var d = new PdfDocument { PdfA = PdfAProfile.A2b, Form = { FieldFont = TestData.Regular } }; d.AddPage().AddTextField("a", 1, 1, 90, 20, "A\u0001B"); d.ToArray(); });
+        // A font that was given and never drawn with is not added to the file.
+        byte[] ticked = PdfForm.Fill(form, f => { f.FieldFont = TestData.Regular; f.SetChecked("agree", true); });
+        Check("PDF/A: a fill of buttons adds no font", !Encoding.Latin1.GetString(ticked, form.Length, ticked.Length - form.Length).Contains("/FontFile"));
+
         // Part 1, and a file whose output intent is for CMYK: made from an Arkki file by changing what it says of itself.
         Refuses("an embedded subset in part 1", "CIDSet", () => PdfForm.Fill(Edited(form, "<pdfaid:part>2", "<pdfaid:part>1"), f => { f.FieldFont = TestData.Regular; f.SetValue("name", "Ada"); }));
         PdfReader r = PdfReader.Open(form);
@@ -128,6 +135,20 @@ internal static class PdfAUpdateTests
         Equal("grey and RGB are right with an RGB intent", 0, claim.Reasons.Count);
         claim.Colors("a cyan line", 4);
         Check("CMYK is not", claim.Reasons is [var only] && only.Contains("CMYK"));
+    }
+
+    /// <summary>
+    /// The file with a colour profile that says it is for CMYK. The profile is stored as it is, in one block of a zlib
+    /// stream, so four letters of its header are changed and the sum that ends the stream is counted again.
+    /// </summary>
+    private static byte[] WithIntentForCmyk(byte[] pdf)
+    {
+        byte[] copy = Edited(pdf, "mntrRGB XYZ ", "mntrCMYKXYZ ");
+        int start = copy.AsSpan().IndexOf("mntrCMYKXYZ "u8) - 12, length = copy[start] << 24 | copy[start + 1] << 16 | copy[start + 2] << 8 | copy[start + 3];
+        uint a = 1, b = 0;
+        foreach (byte x in copy.AsSpan(start, length)) { a = (a + x) % 65521; b = (b + a) % 65521; }
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(copy.AsSpan(start + length), b << 16 | a);
+        return copy;
     }
 
     /// <summary>The file with a text of the same length in the place of another.</summary>
@@ -147,6 +168,20 @@ internal static class PdfAUpdateTests
             { FieldName = "sign", Appearance = new PdfSignatureAppearance { Text = "請", Font = File.ReadAllBytes(FontFile) } }));
         Check("PDF/A: a signature in Helvetica goes through when it is allowed", PdfSignatureVerifier.Verify(PdfSigner.Sign(form, pki.Signer,
             new PdfSignatureOptions { FieldName = "sign", AllowBreakingPdfA = true })).Single().IsIntact);
+        // An output intent for CMYK: black text, which names no colour space, is as right there as with one for RGB.
+        var plain = new PdfDocument { PdfA = PdfAProfile.A2b, Compression = System.IO.Compression.CompressionLevel.NoCompression, Language = "en", Info = { Title = "Paper", CreationDate = TestData.Date } };
+        plain.AddPage();
+        byte[] forPrint = WithIntentForCmyk(plain.ToArray());
+        Equal("the file made for the test has an intent for CMYK", "PDF/A-2b", PdfAClaim.Read(PdfReader.Open(forPrint))?.Name);
+        var words = new PdfSignatureAppearance { X = 40, Y = 400, Width = 200, Height = 60, Font = File.ReadAllBytes(FontFile) };
+        string refused = "";
+        try { PdfSigner.Sign(forPrint, pki.Signer, new PdfSignatureOptions { FieldName = "New", Appearance = words }); }
+        catch (InvalidOperationException e) { refused = e.Message; }
+        Equal("PDF/A: a signature of black text is right with an intent for CMYK", "", refused);
+        Refuses("a signature with a picture in RGB under such an intent", "RGB", () => PdfSigner.Sign(forPrint, pki.Signer, new PdfSignatureOptions { FieldName = "New", Appearance = Look() }));
+        // Level u: every glyph stands for a character, in parts 2 and 3 as in part 1.
+        Refuses("a signature at level u with a glyph that stands for no character", "glyph", () => PdfSigner.Sign(Form(PdfAProfile.A3u), pki.Signer,
+            new PdfSignatureOptions { FieldName = "sign", Appearance = new PdfSignatureAppearance { Text = "A\uFEFFB", Font = File.ReadAllBytes(FontFile) } }));
         // Level a, signed before: the tags are no longer touched, and the new box would not be in them.
         byte[] tagged = PdfSigner.Sign(Form(PdfAProfile.A2a), pki.Signer, new PdfSignatureOptions { FieldName = "First" });
         Refuses("a new visible field in a signed file of level a", "tags", () => PdfSigner.Sign(tagged, pki.Signer, new PdfSignatureOptions { FieldName = "New", Appearance = Look() }));

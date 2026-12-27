@@ -107,6 +107,10 @@ internal sealed class DocumentSaver
             string text = string.Concat(shown);
             if (font.MissingCharacters(text) is { Count: > 0 } missing)
                 throw new InvalidOperationException($"{name} needs a glyph for every drawn character, and PdfForm.FieldFont has none for U+{missing[0].Value:X4} in the field '{field.Name}'.");
+            // A character that is no letter is not counted as missing, but one without a glyph is drawn as the sign for a missing one all the same.
+            foreach (char c in text)
+                if (char.IsControl(c) && c is not ('\n' or '\r') && !font.HasGlyph(c))
+                    throw new InvalidOperationException($"{name} needs a glyph for every drawn character, and PdfForm.FieldFont has none for U+{(int)c:X4} in the field '{field.Name}'.");
             if (PdfAWriter.Conformance(_doc.PdfA) != "B" && text.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0)
                 throw new InvalidOperationException($"{name} needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE in the field '{field.Name}' do not count as one.");
             if (font.IsCff && CffSubset(font, text) is null)

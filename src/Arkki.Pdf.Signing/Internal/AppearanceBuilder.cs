@@ -58,11 +58,15 @@ internal static class AppearanceBuilder
             byte[]? drawn = null;
             try { drawn = doc.ToArray(); }
             catch (InvalidOperationException e) when (claim is not null) { claim.Add("the signature's appearance is not allowed: " + e.Message); }
-            claim?.Colors("the signature's appearance", 3);
-            if (claim is { Part: 1 })
+            // The colours that were used: black text names none, a picture has its own, and what the caller drew may be any.
+            int colors = look.Draw is not null ? 3 : image is null || image.IsGray ? 1 : image.IsCmyk ? 4 : 3;
+            claim?.Colors("the signature's appearance", colors);
+            if (claim is not null)
             {
+                // A glyph for every character, and at levels u and a a character for every glyph, in every part.
                 foreach (PdfFont font in doc.AddedFonts) claim.Font("the signature's appearance", font);
-                if (doc.AddedImages.Any(i => i.HasSoftMask) || doc.Opacities.Any(o => o < 1)) claim.Add("the signature's appearance is partly transparent, which part 1 does not allow");
+                if (claim.Part == 1 && (doc.AddedImages.Any(i => i.HasSoftMask) || doc.Opacities.Any(o => o < 1) || doc.Graphics.Any(g => g.HasTransparency)))
+                    claim.Add("the signature's appearance is partly transparent, which part 1 does not allow");
             }
             if (drawn is not null)
             {

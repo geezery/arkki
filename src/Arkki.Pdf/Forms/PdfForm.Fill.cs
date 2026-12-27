@@ -83,7 +83,7 @@ public sealed partial class PdfForm
                     foreach (string? color in (string?[])[frame.Border, frame.Background])
                         if (color is not null) claim.Colors($"the frame of the field '{f.Name}'", color.Count(c => c == ' ') + 1);
         }
-        if (appearances.FieldFace is not null && appearances.FieldFont is { } font) claim.Font("the filled fields", font.Font);
+        if (appearances.DrawnFieldFont is { } font) claim.Font("the filled fields", font.Font);
     }
 
     /// <summary>Writes field appearances, and the fonts they use, as new objects of an incremental update.</summary>
@@ -99,6 +99,9 @@ public sealed partial class PdfForm
         public bool EmbedsAll => false;
 
         public AppearanceFont? FieldFont => FieldFace is null ? null : _fieldFont ??= new AppearanceFont(FieldFace, update.Reserve());
+
+        /// <summary>The font, when an appearance asked for it: asking here does not make one, which would then be written though nothing is drawn with it.</summary>
+        public AppearanceFont? DrawnFieldFont => _fieldFont;
 
         public void WriteFieldFont()
         {

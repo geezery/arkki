@@ -37,6 +37,7 @@ public sealed partial class PdfImage
     public int EncodedLength => _data.Length + (_mask?.Data.Length ?? 0);
 
     internal bool IsCmyk => _entries.StartsWith("/ColorSpace /DeviceCMYK", StringComparison.Ordinal);
+    internal bool IsGray => _entries.StartsWith("/ColorSpace /DeviceGray", StringComparison.Ordinal);
     internal bool HasSoftMask => _mask is not null;
 
     /// <summary>Loads a PNG or JPEG image.</summary>

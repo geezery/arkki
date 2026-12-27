@@ -109,6 +109,8 @@ internal sealed class PdfAClaim
     /// <summary>Notes what is wrong with a font embedded for <paramref name="what"/>, which has drawn all it will.</summary>
     public void Font(string what, PdfFont font)
     {
+        // A character that is no letter and has no glyph, such as a tab, is drawn as the font's sign for a missing one.
+        if (font.HasMissingGlyph) Add($"{font.Face.PostScriptName} has no glyph for a character of {what}");
         if (!font.IsUsed) return;
         if (Part == 1) Add($"{what} needs an embedded font subset with a list of its characters (CIDSet), which Arkki does not write");
         if (font.Face.IsCff && font.CffProgram(subset: true) is null) Add($"{font.Face.PostScriptName}, the font of {what}, cannot be subset");
