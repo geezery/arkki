@@ -84,7 +84,7 @@ internal static class ImageEncoder
     }
 
     /// <summary>Applies PNG row filters, choosing per row the one with the smallest sum of absolute residuals.</summary>
-    private static byte[] PngPredict(byte[] samples, int width, int height, int bpp)
+    internal static byte[] PngPredict(byte[] samples, int width, int height, int bpp)
     {
         int stride = width * bpp;
         var output = new byte[(stride + 1) * height];

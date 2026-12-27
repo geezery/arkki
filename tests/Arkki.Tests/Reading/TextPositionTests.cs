@@ -84,10 +84,13 @@ internal static class TextPositionTests
 
     private static void CropBoxAndRotation()
     {
-        // Helvetica without widths: every glyph counts as half the font size wide, here 5 points.
+        // Helvetica without widths has those of the standard font: Hello is 2278 thousandths wide.
         const string content = "BT /F1 10 Tf 100 700 Td (Hello) Tj ET";
         PdfTextRun plain = PdfReader.Open(OnePage("/MediaBox [0 0 600 800]", content)).ExtractTextRuns(0).Single();
-        Check("media box: x from the left, y from the top", Near(plain.X, 100) && Near(plain.Y + plain.Height, 100 + 2) && Near(plain.Width, 25), $"{plain.X} {plain.Y} {plain.Width} {plain.Height}");
+        Check("media box: x from the left, y from the top", Near(plain.X, 100) && Near(plain.Y + plain.Height, 100 + 2) && Near(plain.Width, 22.78), $"{plain.X} {plain.Y} {plain.Width} {plain.Height}");
+        // In a font nobody knows, every glyph counts as half the font size wide.
+        byte[] unknown = Build([Catalog, Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>", Stream("", content), Helvetica.Replace("Helvetica", "Oddity")]);
+        Check("a font without widths", Near(PdfReader.Open(unknown).ExtractTextRuns(0).Single().Width, 25));
 
         // A crop box that starts inside the sheet moves the origin, exactly as it does for the canvas.
         byte[] cropped = OnePage("/MediaBox [0 0 600 800] /CropBox [50 60 550 760]", content);
@@ -112,21 +115,21 @@ internal static class TextPositionTests
         // A scaled and moved coordinate system, restored afterwards.
         PdfReader scaled = PdfReader.Open(OnePage("/MediaBox [0 0 600 800]", "q 2 0 0 2 50 100 cm BT /F1 10 Tf 10 20 Td (Big) Tj ET Q BT /F1 10 Tf 10 20 Td (Small) Tj ET"));
         IReadOnlyList<PdfTextRun> two = scaled.ExtractTextRuns(0);
-        Check("cm: scale and move", Near(two[0].X, 70) && Near(two[0].FontSize, 20) && Near(two[0].Width, 30) && Near(two[0].Y + two[0].Height, 800 - 140 + 4), $"{two[0].X} {two[0].Y} {two[0].Width}");
+        Check("cm: scale and move", Near(two[0].X, 70) && Near(two[0].FontSize, 20) && Near(two[0].Width, 28.9) && Near(two[0].Y + two[0].Height, 800 - 140 + 4), $"{two[0].X} {two[0].Y} {two[0].Width}");
         Check("Q: restored", Near(two[1].X, 10) && Near(two[1].FontSize, 10));
 
         // Kerned pieces of one word are one run; a wide gap inside a line is a space.
         PdfReader kerned = PdfReader.Open(OnePage("/MediaBox [0 0 600 800]", "BT /F1 10 Tf 100 700 Td [(Sig) -20 (nature:)] TJ 0 -20 Td [(Hello) -400 (World)] TJ ET"));
         Equal("TJ: kerning keeps the word whole, a gap is a space", "Signature:|Hello World", string.Join("|", kerned.ExtractTextRuns(0).Select(r => r.Text)));
         PdfTextRun across = kerned.FindText(0, "gnat").Single();
-        Check("TJ: a found word spans the pieces", Near(across.X, 110) && Near(across.Width, 4 * 5 + 0.2), $"{across.X} {across.Width}");
-        Check("TJ: the kerning moves what follows", Near(kerned.FindText(0, "nature").Single().X, 115.2));
+        Check("TJ: a found word spans the pieces", Near(across.X, 108.89) && Near(across.Width, 19.46 + 0.2), $"{across.X} {across.Width}");
+        Check("TJ: the kerning moves what follows", Near(kerned.FindText(0, "nature").Single().X, 114.65));
 
         // Character and word spacing, horizontal scaling and rise move what follows.
         PdfReader spaced = PdfReader.Open(OnePage("/MediaBox [0 0 600 800]", "BT /F1 10 Tf 2 Tc 3 Tw 50 Tz 4 Ts 100 700 Td (a b) Tj ET"));
         PdfTextRun s = spaced.ExtractTextRuns(0).Single();
-        // Each glyph is 2.5 wide at half scale; the gaps add (2 + 3) / 2 after the space and 2 / 2 after a letter.
-        Check("Tc, Tw, Tz: advance", Near(s.Width, 2.5 + 1 + 2.5 + 2.5 + 2.5), $"{s.Width}");
+        // A letter is 2.78 wide at half scale and the space 1.39; the gaps add (2 + 3) / 2 after the space and 2 / 2 after a letter.
+        Check("Tc, Tw, Tz: advance", Near(s.Width, 2.78 + 1 + 1.39 + 2.5 + 2.78), $"{s.Width}");
         Check("Ts: rise lifts the box", Near(s.Y + s.Height, 100 + 2 - 4), $"{s.Y + s.Height}");
 
         // Text inside a form XObject, placed by the form's matrix; the form also tries to draw itself.

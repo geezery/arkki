@@ -50,6 +50,30 @@ internal sealed class EmbeddedTrueType
     /// <summary>The glyph a one-byte code shows in a font that has no encoding outside; 0 when the font does not say.</summary>
     public int GlyphOfCode(int code) => _symbolCodes.TryGetValue(code, out int g) || _macCodes.TryGetValue(code, out g) ? g : 0;
 
+    /// <summary>The glyph of a code in the Macintosh character map; 0 when there is none.</summary>
+    public int GlyphOfMacCode(int code) => _macCodes.GetValueOrDefault(code);
+
+    /// <summary>The glyph of a character in the Unicode character map; 0 when there is none.</summary>
+    public int GlyphOfCharacter(int character)
+    {
+        if (_byCharacter is null)
+        {
+            // Finished before others see it: two pages can be drawn at the same time.
+            var map = new Dictionary<int, int>();
+            Try(() => ReadCharacterMaps((platform, encoding) => (platform, encoding) is (0, _) or (3, 1) or (3, 10) ? (c, g) => map.TryAdd(c, g) : null));
+            _byCharacter = map;
+        }
+        return _byCharacter.GetValueOrDefault(character);
+    }
+
+    private Dictionary<int, int>? _byCharacter; // made when a page is drawn, which is when it is needed
+
+    /// <summary>The glyph with a name; 0 when there is none.</summary>
+    public int GlyphNamed(string name) => Math.Max(0, Array.IndexOf(_names, name));
+
+    /// <summary>The bytes of a table; empty when the font does not have it.</summary>
+    public ReadOnlyMemory<byte> Bytes(string tag) => _tables.TryGetValue(tag, out var t) ? _data.AsMemory(t.Offset, t.Length) : default;
+
     /// <summary>What a glyph stands for, by the Unicode character map and then by its name; null when neither tells.</summary>
     public string? TextOfGlyph(int glyph)
     {
@@ -57,9 +81,18 @@ internal sealed class EmbeddedTrueType
         return (uint)glyph < (uint)_names.Length && _names[glyph] is { } name ? GlyphNames.ToText(name) : null;
     }
 
-    private TableReader? Table(string tag) => _tables.TryGetValue(tag, out var t) ? new(_data, t.Offset, t.Length, tag) : null;
+    public TableReader? Table(string tag) => _tables.TryGetValue(tag, out var t) ? new(_data, t.Offset, t.Length, tag) : null;
 
-    private void ReadCharacterMaps()
+    private void ReadCharacterMaps() => ReadCharacterMaps((platform, encoding) => (platform, encoding) switch
+    {
+        // Microsoft's symbol map puts the codes in a private area, usually from U+F000.
+        (3, 0) => (c, g) => _symbolCodes.TryAdd(c & 0xFF, g),
+        (0, _) or (3, 1) or (3, 10) => TakeCharacter,
+        (1, 0) => (c, g) => { if (c < 256) _macCodes.TryAdd(c, g); },
+        _ => null,
+    });
+
+    private void ReadCharacterMaps(Func<int, int, Action<int, int>?> takers)
     {
         if (Table("cmap") is not { } t) return;
         int count = t.U16(2);
@@ -68,15 +101,7 @@ internal sealed class EmbeddedTrueType
             int platform = t.U16(4 + i * 8), encoding = t.U16(6 + i * 8);
             uint at = t.U32(8 + i * 8);
             if (at >= t.Length) continue;
-            Action<int, int>? take = (platform, encoding) switch
-            {
-                // Microsoft's symbol map puts the codes in a private area, usually from U+F000.
-                (3, 0) => (c, g) => _symbolCodes.TryAdd(c & 0xFF, g),
-                (0, _) or (3, 1) or (3, 10) => TakeCharacter,
-                (1, 0) => (c, g) => { if (c < 256) _macCodes.TryAdd(c, g); },
-                _ => null,
-            };
-            if (take is not null) ReadMap(t, (int)at, take);
+            if (takers(platform, encoding) is { } take) ReadMap(t, (int)at, take);
         }
     }
 

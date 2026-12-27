@@ -186,7 +186,13 @@ internal sealed class TextFonts(PdfReader reader)
 
         public int CodeBytes { get; } = codeBytes;
 
-        public double Width(int code) => widths.TryGetValue(code, out double w) ? w : defaultWidth;
+        /// <summary>True when the file gives the width of a code.</summary>
+        public bool HasWidth(int code) => widths.ContainsKey(code);
+
+        public double Width(int code) => widths.TryGetValue(code, out double w) ? w : StandardWidth(code) ?? defaultWidth;
+
+        /// <summary>The fonts every viewer has can be used without giving their widths.</summary>
+        private double? StandardWidth(int code) => widths.Count == 0 && CodeBytes == 1 && codes is not null ? Rendering.StandardFonts.Width(Name, ToText(code)) : null;
 
         /// <summary>The text of a code: empty when it draws no character, <see cref="Unknown"/> when the file does not tell which.</summary>
         public string ToText(int code)

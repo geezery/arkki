@@ -56,6 +56,14 @@ if (args is ["--redaction"])
     return Assert.Failed == 0 ? 0 : 1;
 }
 
+if (args is ["--rendering"])
+{
+    RenderTests.Run();
+    RenderSafetyTests.Run();
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
 // "--part 2/4" runs every fourth suite from the second, so that four processes together run them all once.
 (int part, int parts) = (1, 1);
 if (args is ["--part", var which] && (which.Split('/') is not [var p, var n] || !int.TryParse(p, out part) || !int.TryParse(n, out parts) || part < 1 || part > parts))
@@ -151,6 +159,8 @@ Action[] suites =
     () => TextExtractionTests.Run(),
     () => FontTextTests.Run(),
     () => FilterTests.Run(),
+    RenderTests.Run,
+    RenderSafetyTests.Run,
     () => TextPositionTests.Run(),
     () => TextSearchTests.Run(),
     () => FileSizeTests.Run(),
