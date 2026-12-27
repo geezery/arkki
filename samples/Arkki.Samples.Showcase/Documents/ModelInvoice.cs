@@ -68,6 +68,41 @@ internal static class ModelInvoice
         return document.ToArray();
     }
 
+    /// <summary>
+    /// A German firm bills a town: an authority in Germany takes XRechnung, and finds its own office by the Leitweg-ID that
+    /// the invoice has as the buyer's reference. The message is inside the printed invoice, as in Factur-X.
+    /// </summary>
+    public static byte[] BuildXRechnung()
+    {
+        var invoice = new Invoice
+        {
+            Number = "RE-2026-0412", IssueDate = new(2026, 12, 1), DueDate = new(2026, 12, 31), BuyerReference = "04011000-12345-03", OrderReference = "B-2026-771",
+            Period = new(new(2026, 11, 1), new(2026, 11, 30)), DeliveryDate = new(2026, 11, 28), PaymentReference = "RE-2026-0412", PaymentTerms = "Zahlbar innerhalb von 30 Tagen ohne Abzug",
+        };
+        invoice.Seller = new InvoiceParty
+        {
+            Name = "Lindenhof Garten- und Landschaftsbau GmbH", VatNumber = "DE123456789", CompanyId = new("HRB 20417"), LegalInformation = "Amtsgericht Bremen, Geschäftsführerin Jana Brandt",
+            ElectronicAddress = new("rechnung@lindenhof.example", "EM"), Address = new() { Street = "Am Deich 14", PostCode = "28199", Town = "Bremen", Country = "DE" },
+            Contact = new() { Name = "Jana Brandt", Phone = "+49 421 555 0140", Email = "rechnung@lindenhof.example" },
+        };
+        invoice.Buyer = new InvoiceParty
+        {
+            Name = "Freie Hansestadt Bremen, Umweltbetrieb", ElectronicAddress = new("04011000-12345-03", "0204"),
+            Address = new() { Street = "Willy-Brandt-Platz 7", PostCode = "28215", Town = "Bremen", Country = "DE" }, Contact = new() { Name = "Referat 31, Grünflächen" },
+        };
+        invoice.Accounts.Add(new("DE89 3704 0044 0532 0130 00", "COBADEFFXXX", "Lindenhof GmbH"));
+        invoice.Lines.Add(new() { Name = "Pflege der Parkanlage Bürgerpark", Description = "Rasen, Hecken und Wege, November 2026", Quantity = 86, Unit = "HUR", UnitPrice = 54, VatRate = 19 });
+        invoice.Lines.Add(new() { Name = "Winterlinde, Hochstamm 16-18", Description = "Geliefert und gepflanzt", Quantity = 12, Unit = "H87", UnitPrice = 289, VatRate = 19 });
+        invoice.Lines.Add(new() { Name = "Blumenzwiebeln, gemischt", Description = "Ermäßigter Steuersatz", Quantity = 40, Unit = "KGM", UnitPrice = 18.50m, VatRate = 7 });
+        if (InvoiceXml.Check(invoice, InvoiceFormat.XRechnungCii).FirstOrDefault(i => i.IsError) is { } error) throw new InvalidOperationException(error.ToString());
+        PdfDocument document = InvoicePdf.Render(invoice, new InvoicePdfOptions
+        {
+            Font = Faces.Sans, BoldFont = Faces.SansBold, Language = InvoiceLanguage.German, Accent = Color.FromHex("#3F6B2A"), Accessible = true, PdfA = PdfAProfile.A3a, PaymentCodes = true,
+        });
+        InvoicePdf.Embed(document, invoice, InvoiceFormat.XRechnungCii);
+        return document.ToArray();
+    }
+
     /// <summary>A Swedish credit note for a part of an earlier invoice, rounded to whole kronor.</summary>
     public static byte[] BuildCreditNote()
     {

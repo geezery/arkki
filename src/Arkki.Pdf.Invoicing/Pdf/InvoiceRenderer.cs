@@ -112,7 +112,7 @@ internal sealed class InvoiceRenderer
 
     private Element Sums()
     {
-        var vat = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(30), HAlign.Right), new TableColumn(Len.Mm(22), HAlign.Right)]) { HeaderRule = Line, CellPaddingY = 1.6 };
+        var vat = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Mm(36), HAlign.Right), new TableColumn(Len.Mm(22), HAlign.Right)]) { HeaderRule = Line, CellPaddingY = 1.6 };
         vat.SetHeader(_head, _w.VatCategory, _w.VatBase, _w.Vat);
         foreach (VatSubtotal t in _sums.VatBreakdown)
         {

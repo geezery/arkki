@@ -118,6 +118,13 @@ internal static class InvoicePdfTests
 
     private static void Texts()
     {
+        // The headings of the table of taxes stand on one line each, also the longest, which is the German one.
+        foreach (InvoiceLanguage language in Enum.GetValues<InvoiceLanguage>())
+        {
+            PdfReader printed = PdfReader.Open(InvoicePdf.Render(Invoices.Full(), Options(language)).ToArray());
+            string heading = language switch { InvoiceLanguage.Finnish => "Veron peruste", InvoiceLanguage.Swedish => "Underlag", InvoiceLanguage.English => "Taxable amount", _ => "Bemessungsgrundlage" };
+            Check($"{language}: the heading of the tax table is on one line", printed.FindText(0, heading).Count > 0, printed.ExtractText(0));
+        }
         foreach ((InvoiceLanguage language, string[] words) in new (InvoiceLanguage, string[])[]
         {
             (InvoiceLanguage.Finnish, ["Lasku", "23.12.2026", "RF18 5390 0754 7034", "FI21 1234 5600 0007 85", "Maksettavaa EUR", "315,45", "Kausialennus 5 %", "Mallitilaaja Oy Ab", "kpl"]),

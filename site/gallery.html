@@ -126,17 +126,17 @@ footer .right{margin-left:auto}
   <!-- The list is made from the catalog of the showcase: dotnet run (project tests/Arkki.Tests) with update-showcase. -->
   <div class="filter" id="filter" role="group" aria-label="Show documents that use" hidden>
 <!-- filter -->
-    <button type="button" aria-pressed="true" data-tag="">All <span>49</span></button>
-    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>45</span></button>
-    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>32</span></button>
-    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>16</span></button>
-    <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>15</span></button>
+    <button type="button" aria-pressed="true" data-tag="">All <span>50</span></button>
+    <button type="button" aria-pressed="false" data-tag="Accessible">Accessible <span>46</span></button>
+    <button type="button" aria-pressed="false" data-tag="Tables">Tables <span>33</span></button>
+    <button type="button" aria-pressed="false" data-tag="PDF/A">PDF/A <span>17</span></button>
+    <button type="button" aria-pressed="false" data-tag="Barcodes">Barcodes <span>16</span></button>
     <button type="button" aria-pressed="false" data-tag="Forms">Forms <span>15</span></button>
     <button type="button" aria-pressed="false" data-tag="Images">Images <span>13</span></button>
+    <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>11</span></button>
     <button type="button" aria-pressed="false" data-tag="Drawing">Drawing <span>11</span></button>
-    <button type="button" aria-pressed="false" data-tag="Attachments">Attachments <span>10</span></button>
+    <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>9</span></button>
     <button type="button" aria-pressed="false" data-tag="JSON template">JSON template <span>9</span></button>
-    <button type="button" aria-pressed="false" data-tag="E-invoice">E-invoice <span>8</span></button>
     <button type="button" aria-pressed="false" data-tag="Charts">Charts <span>7</span></button>
     <button type="button" aria-pressed="false" data-tag="Languages">Languages <span>7</span></button>
     <button type="button" aria-pressed="false" data-tag="Bookmarks">Bookmarks <span>6</span></button>
@@ -238,6 +238,13 @@ footer .right{margin-left:auto}
       <p>Made from one model with Arkki.Pdf.Invoicing: reverse charge, discounts, a payment on account. A Factur-X hybrid that is accessible and archival.</p>
       <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>SVG</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
       <div class="go"><a href="showcase/invoice-cross-border.pdf" aria-label="Open the PDF: Invoice, from Finland to Germany">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ModelInvoice.cs" aria-label="See the code: Invoice, from Finland to Germany">See the code</a></div>
+    </li>
+    <li id="invoice-xrechnung" data-tags="E-invoice|Tables|Barcodes|Attachments|Accessible|PDF/A">
+      <a class="sheet" href="showcase/invoice-xrechnung.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/invoice-xrechnung.jpg" alt="" loading="lazy"></a>
+      <h2><a href="showcase/invoice-xrechnung.pdf">Invoice to a German authority</a></h2>
+      <p>XRechnung 3.0 inside the printed invoice, in German: the Leitweg-ID of the office that pays, two rates of tax, a GiroCode. Accessible and archival.</p>
+      <ul class="tags" aria-label="Features"><li>E-invoice</li><li>Tables</li><li>Barcodes</li><li>Attachments</li><li>Accessible</li><li>PDF/A</li></ul>
+      <div class="go"><a href="showcase/invoice-xrechnung.pdf" aria-label="Open the PDF: Invoice to a German authority">Open the PDF</a><a href="https://github.com/geezery/arkki/blob/main/samples/Arkki.Samples.Showcase/Documents/ModelInvoice.cs" aria-label="See the code: Invoice to a German authority">See the code</a></div>
     </li>
     <li id="credit-note" data-tags="E-invoice|Tables|Images|Attachments|Accessible|PDF/A">
       <a class="sheet" href="showcase/credit-note.pdf" tabindex="-1" aria-hidden="true"><img src="showcase/preview/credit-note.jpg" alt="" loading="lazy"></a>
