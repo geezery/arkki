@@ -1,0 +1,194 @@
+using System.Text;
+using Arkki.Pdf.Fonts;
+using Arkki.Pdf.Reading;
+using static Arkki.Tests.Assert;
+
+namespace Arkki.Tests;
+
+/// <summary>
+/// Text in fonts without a /ToUnicode map, or with one that leaves characters out: it is read from the encoding, the
+/// glyph names and the font program, and what none of them tells is U+FFFD and in the read report, never a guess.
+/// </summary>
+internal static class FontTextTests
+{
+    public static void Run()
+    {
+        Encodings();
+        NamedGlyphs();
+        NameTables();
+        CompositeFonts();
+        EmbeddedSimpleFonts();
+        Unidentified();
+        DamagedPrograms();
+    }
+
+    private static PdfReader Open(string font, string codes, params string[] more) => PdfReader.Open(HandMadePdf.Build([HandMadePdf.Catalog, HandMadePdf.Pages(3),
+        $"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 << /Type /Font {font} >> >> >> /Contents 4 0 R >>",
+        HandMadePdf.Stream("", $"BT /F1 10 Tf <{codes}> Tj ET"), .. more]));
+
+    private static string Text(string font, string codes, params string[] more) => Open(font, codes, more).ExtractText(0);
+
+    private static string Hex(params int[] glyphs) => string.Concat(glyphs.Select(g => g.ToString("X4")));
+
+    private static byte[] FontFile(params string[] path) => File.ReadAllBytes(Path.Combine([TestData.Root, .. path]));
+
+    private static string Program(byte[] data, string entries = "") => HandMadePdf.Stream(entries, Encoding.Latin1.GetString(data));
+
+    private static void Encodings()
+    {
+        Equal("a Type 1 font without an encoding has the standard one", "’‘“”fiÆ—".Replace("fi", "\uFB01"), Text("/Subtype /Type1 /BaseFont /Helvetica", "2760AABAAEE1D0"));
+        Equal("WinAnsiEncoding", "€Š–ä-", Text("/Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding", "808A96E4AD"));
+        Equal("MacRomanEncoding", "ÄÖäö•", Text("/Subtype /TrueType /BaseFont /Arial /Encoding /MacRomanEncoding", "80858A9AA5"));
+        Equal("the Symbol font", "αβ≤∞", Text("/Subtype /Type1 /BaseFont /Symbol", "6162A3A5"));
+        Equal("the ZapfDingbats font", "✔✘❨❵", Text("/Subtype /Type1 /BaseFont /ZapfDingbats", "3438808D"));
+    }
+
+    private static void NamedGlyphs()
+    {
+        Equal("glyph names of an encoding's differences", "Äa€ffi😀ab", Text(
+            "/Subtype /Type1 /BaseFont /ABCDEF+Own /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [1 /Adieresis /a.sc /uni20AC /f_f_i 9 /u1F600] >>", "01020304096162"));
+        Equal("an escaped glyph name", "Ä", Text("/Subtype /Type1 /Encoding << /Differences [1 /Adi#65resis] >>", "01"));
+        Equal("a Type 3 font's glyph names", "AB", Text("/Subtype /Type3 /Encoding << /Differences [1 /A /B] >>", "0102"));
+        Equal("a /ToUnicode map comes first, and the encoding fills what it leaves out", "xB", Open(
+            "/Subtype /Type1 /ToUnicode 5 0 R /Encoding /WinAnsiEncoding", "4142", HandMadePdf.Stream("", "1 beginbfchar <41> <0078> endbfchar")).ExtractText(0));
+        foreach (string name in (string[])["g23", "uni12", "uniD800", "u110000", "uni20ac", "f_g23", "", new string('a', 1000)])
+            Check($"the name '{(name.Length > 20 ? "long" : name)}' tells no character", GlyphNames.ToText(name) is null);
+        Equal(".notdef draws no character", "", GlyphNames.ToText(".notdef"));
+    }
+
+    /// <summary>The lists of standard names, checked against fonts that state both the names and the characters of their glyphs.</summary>
+    private static void NameTables()
+    {
+        Equal("the CFF standard strings", 391, StandardGlyphNames.Cff.Length);
+        Equal("the Macintosh glyph order", 258, StandardGlyphNames.Macintosh.Length);
+        Check("a sample of the CFF strings is in its place", StandardGlyphNames.Cff[149] == "germandbls" && StandardGlyphNames.Cff[228] == "zcaron" && StandardGlyphNames.Cff[268] == "ffl"
+            && StandardGlyphNames.Cff[378] == "Ydieresissmall");
+
+        byte[] otf = FontFile("tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf");
+        Agree("SourceSans3-Regular.otf", otf);
+        foreach (string file in (string[])["LiberationSans-Regular.ttf", "IBMPlexSans-Regular.ttf", "IBMPlexSansCondensed-Regular.otf", "Spectral-Regular.ttf", "DMSerifDisplay-Regular.ttf"])
+            Agree(file, FontFile("samples", "fonts", file));
+
+        static void Agree(string file, byte[] data)
+        {
+            TrueTypeFont font = TrueTypeFont.Load(data);
+            // Without its character map only the names are left to say what a glyph is.
+            byte[] nameless = (byte[])data.Clone();
+            int at = nameless.AsSpan(0, 1000).IndexOf("cmap"u8);
+            nameless[at] = (byte)'x';
+            EmbeddedTrueType names = EmbeddedTrueType.TryRead(nameless, _ => true)!, map = EmbeddedTrueType.TryRead(data, _ => true)!;
+            var wrong = new List<string>();
+            int named = 0;
+            for (int c = 0x21; c < 0x180; c++)
+            {
+                if (font.GlyphIndex(c) is not (> 0 and int glyph) || c is >= 0x7F and <= 0xA0) continue;
+                if (c is 0xB2 or 0xB3 or 0xB9) continue; // Source Sans calls ² "two.sups", a variant of 2
+                string own = ((char)c).ToString();
+                if (map.TextOfGlyph(glyph) is not { } mapped || (mapped != own && font.GlyphIndex(mapped[0]) != glyph)) wrong.Add($"{own} maps to {map.TextOfGlyph(glyph)}");
+                if (names.TextOfGlyph(glyph) is not { } text) continue;
+                named++;
+                // One glyph can serve several characters, and is then named after one of them.
+                if (text != own && (text.Length != 1 || font.GlyphIndex(text[0]) != glyph)) wrong.Add($"{own} is named {text}");
+            }
+            Check($"{file}: names and character map agree", wrong.Count == 0 && named > 150, $"{named} named; {string.Join(", ", wrong.Take(8))}");
+        }
+    }
+
+    private static void CompositeFonts()
+    {
+        Equal("a predefined Unicode CMap", "Aあ😀", Text("/Subtype /Type0 /Encoding /UniJIS-UTF16-H", "00413042D83DDE00"));
+        Equal("a UTF-32 CMap", "A😀", Text("/Subtype /Type0 /Encoding /UniJIS-UTF32-H", "000000410001F600"));
+
+        TrueTypeFont liberation = TestData.Regular;
+        string glyphs = Hex("Äiti €".Select(c => liberation.GlyphIndex(c)).ToArray());
+        string file = Program(liberation.FileData.ToArray());
+        const string font = "/Subtype /Type0 /BaseFont /ABCDEF+LiberationSans /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType2 /FontDescriptor << /FontFile2 5 0 R >>";
+        Equal("glyph numbers of an embedded TrueType font", "Äiti €", Text($"{font} >>]", glyphs, file));
+
+        // CIDs 1 and 2 through a map to the glyphs of B and A.
+        string map = Program([0, 0, 0, (byte)liberation.GlyphIndex('B'), 0, (byte)liberation.GlyphIndex('A')]);
+        Equal("a map from CIDs to glyphs", "BA", Text($"{font} /CIDToGIDMap 6 0 R >>]", "00010002", file, map));
+
+        byte[] otf = FontFile("tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf");
+        TrueTypeFont source = TrueTypeFont.Load(otf);
+        Equal("glyph names of a bare CFF font", "Äß", Text("/Subtype /Type0 /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType0 /FontDescriptor << /FontFile3 5 0 R >> >>]",
+            Hex(source.GlyphIndex('Ä'), source.GlyphIndex('ß')), Program(Cff(otf), "/Subtype /CIDFontType0C")));
+    }
+
+    /// <summary>The 'CFF ' table of an OpenType font, which is what a PDF embeds by itself.</summary>
+    private static byte[] Cff(byte[] otf)
+    {
+        int record = otf.AsSpan(0, 1000).IndexOf("CFF "u8);
+        int Number(int at) => otf[at] << 24 | otf[at + 1] << 16 | otf[at + 2] << 8 | otf[at + 3];
+        return otf.AsSpan(Number(record + 8), Number(record + 12)).ToArray();
+    }
+
+    private static void EmbeddedSimpleFonts()
+    {
+        const string type1 = "/Subtype /Type1 /BaseFont /ABCDEF+Own /FontDescriptor << /Flags 4 /FontFile 5 0 R >>";
+        Equal("a Type 1 font's own encoding", "Äß", Text(type1, "0102", HandMadePdf.Stream("",
+            "%!PS-AdobeFont-1.0: Own\n/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 1 /Adieresis put\ndup 2/germandbls put\nreadonly def\ncurrentfile eexec\ndup 1 /B put")));
+        Equal("a Type 1 font that names the standard encoding", "A\uFB01", Text(type1, "41AE", HandMadePdf.Stream("", "/Encoding StandardEncoding def eexec")));
+        Equal("differences on top of the font's own encoding", "BÄ", Text(type1 + " /Encoding << /Differences [1 /B] >>", "0102", HandMadePdf.Stream("",
+            "/Encoding 256 array dup 1 /A put dup 2 /Adieresis put readonly def eexec")));
+        string cff = Program(Cff(FontFile("tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf")), "/Subtype /Type1C");
+        Equal("a CFF font's own encoding", "A’", Text("/Subtype /Type1 /FontDescriptor << /Flags 4 /FontFile3 5 0 R >>", "4127", cff));
+        Equal("a TrueType font's own codes", "AÄ", Text("/Subtype /TrueType /FontDescriptor << /Flags 4 /FontFile2 5 0 R >>", "4180", Program(TestData.Regular.FileData.ToArray())));
+    }
+
+    private static void Unidentified()
+    {
+        PdfReader named = Open("/Subtype /Type1 /BaseFont /ABCDEF+Secret /Encoding << /Differences [1 /g1 /g2 /A] >>", "01020103");
+        Equal("a character nothing identifies is U+FFFD", "\uFFFD\uFFFD\uFFFDA", named.ExtractText(0));
+        PdfReadReport report = named.GetReadReport();
+        Check("the read report names the font and counts the characters", !report.IsComplete && report.Issues is [{ Kind: PdfReadIssueKind.UnknownCharacters, PageIndex: 0, Count: 3, FontName: "Secret", Detail: null }]);
+        Equal("a finding in words", "page index 0: 3 unidentified character(s) in font Secret", report.Issues[0].ToString());
+
+        PdfReader composite = Open("/Subtype /Type0 /Encoding /Identity-H /DescendantFonts [<< /Subtype /CIDFontType2 >>]", "00010002");
+        Equal("glyph numbers of a font that is not in the file", "\uFFFD\uFFFD", composite.ExtractText(0));
+        Check("a font without a name", composite.GetReadReport(0).Issues is [{ FontName: null, Count: 2 }]);
+        Equal("a symbolic font whose program does not tell is not read as Latin letters", "\uFFFD",
+            Text("/Subtype /TrueType /FontDescriptor << /Flags 4 /FontFile2 5 0 R >>", "41", HandMadePdf.Stream("", "no font at all")));
+
+        PdfReader content = PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", HandMadePdf.Stream("/Filter /NoSuchDecode", "x")));
+        Check("content that cannot be decoded is reported", content.GetReadReport().Issues is [{ Kind: PdfReadIssueKind.UnreadableContent, Count: 1, FontName: null, Detail: { } why }] && why.Contains("NoSuchDecode"));
+
+        foreach (string file in (string[])["arkki-2pages", "ghostscript", "libreoffice", "objstm", "uncompressed", "quartz-links"])
+            Check($"{file}: everything is read", PdfReader.Open(TestData.Pdf(file)).GetReadReport().IsComplete, string.Join("; ", PdfReader.Open(TestData.Pdf(file)).GetReadReport().Issues));
+        Throws<ArgumentOutOfRangeException>("a report of a page that is not there", () => named.GetReadReport(1));
+    }
+
+    /// <summary>A damaged font program costs its characters, never the page.</summary>
+    private static void DamagedPrograms()
+    {
+        var random = new Random(14);
+        byte[] ttf = TestData.Regular.FileData.ToArray(), cff = Cff(FontFile("tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"));
+        string? problem = null;
+        for (int i = 0; i < 300 && problem is null; i++)
+        {
+            byte[] data = (byte[])(i % 2 == 0 ? ttf : cff).Clone();
+            if (i % 5 == 0) data = data[..random.Next(data.Length)];
+            // Most of the damage goes where the tables and their offsets are.
+            for (int k = 0; k < 12 && data.Length > 0; k++) data[random.Next(k < 8 ? Math.Min(data.Length, 3000) : data.Length)] = (byte)random.Next(256);
+            try { Read(data, i % 2 == 0); }
+            catch (Exception e) { problem = $"round {i}: {e.GetType().Name}: {e.Message}"; }
+        }
+        Check("damaged font programs are read past", problem is null, problem);
+
+        static void Read(byte[] data, bool trueType)
+        {
+            if (trueType)
+            {
+                EmbeddedTrueType? font = data.Length < 12 ? null : TryRead(data);
+                for (int g = 0; g < 300; g++) { font?.TextOfGlyph(g); font?.GlyphOfCode(g); }
+            }
+            else CffNames.TryRead(data);
+        }
+        static EmbeddedTrueType? TryRead(byte[] data)
+        {
+            try { return EmbeddedTrueType.TryRead(data, _ => true); }
+            catch (InvalidDataException) { return null; }
+        }
+    }
+}

@@ -66,6 +66,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count. What hangs off the pages has a reader class of its own beside it:
   form fields (`FormFieldReader`), annotations, page labels, destinations, outline, attachments, active content.
+- **What a character is.** `TextFonts` asks a font's /ToUnicode map first and `CodeText` for what it leaves out: the
+  encoding, the glyph names (`GlyphNames`, a 23 kB table of the Adobe Glyph List) and last the embedded font program
+  (`FontProgram`), which is decoded only when a code needs it. `EmbeddedTrueType` is not `TrueTypeFont`: a font in a PDF
+  may lack tables the public class rightly demands. A code nothing explains is U+FFFD and counted for
+  `GetReadReport`; there is no guess, because wrong text looks like right text.
 - **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
   guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
   over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what

@@ -1,7 +1,7 @@
 # Third-party notices
 
 Arkki is under the [Mozilla Public License 2.0](https://github.com/geezery/arkki/blob/main/LICENSE). `Arkki.Pdf`
-holds two pieces of data that others made. It has no other third-party code and no dependencies.
+holds three pieces of data that others made. It has no other third-party code and no dependencies.
 
 ## PDF417 codeword patterns: ZXing and Barcode4J
 
@@ -33,6 +33,45 @@ The Apache License 2.0 is at the end of this file.
 [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles/tree/bdd84663061bc4ae95ca70decff54f581e27f702)
 by Clinton Ingram, dedicated to the public domain under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Glyph names: Adobe Glyph List
+
+`src/Arkki.Pdf/Reading/glyph-names.bin` holds the names and characters of the
+[Adobe Glyph List 2.0](https://github.com/adobe-type-tools/agl-aglfn/blob/4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6/glyphlist.txt).
+**Changed:** the list is stored compressed, without its comments.
+
+> Copyright 2002-2019 Adobe (http://www.adobe.com/).
+>
+> Redistribution and use in source and binary forms, with or
+> without modification, are permitted provided that the
+> following conditions are met:
+>
+> Redistributions of source code must retain the above
+> copyright notice, this list of conditions and the following
+> disclaimer.
+>
+> Redistributions in binary form must reproduce the above
+> copyright notice, this list of conditions and the following
+> disclaimer in the documentation and/or other materials
+> provided with the distribution.
+>
+> Neither the name of Adobe nor the names of its contributors
+> may be used to endorse or promote products derived from this
+> software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+> CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+> INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+> DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+> CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+> SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+> NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+> LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+> HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+> CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+> OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+> SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Apache License 2.0
 

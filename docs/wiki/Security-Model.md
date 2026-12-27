@@ -267,6 +267,9 @@ words are absent unless kept, and nothing of an earlier revision is in the file.
 | Refuse a `plan.Text` when a page is coded so that it cannot be read | Find text whose font does not say which letters its glyphs are; text extraction does not find it either |
 | Read the new file back: interpret each page again, extract its text, search every marked text again | Say anything about what the rest of the page gives away by context |
 
+A text to redact is found only when its characters can be read. Where a font does not say what they are, mark the
+place by its area; `PdfReader.GetReadReport` tells whether a file has such text ([[Reading]]).
+
 Redaction is never an incremental update: an update keeps the old bytes, so the redacted file is always
 written new, and a signature can only be checked before redaction.
 

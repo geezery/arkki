@@ -17,6 +17,9 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfBox](#pdfbox-record-struct) | record struct | A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. |
 | [PdfDestination](#pdfdestination-class) | class | A place in the document that a link leads to, or that a name stands for: a page and where on it. |
 | [PdfPageBoxes](#pdfpageboxes-class) | class | The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. |
+| [PdfReadIssue](#pdfreadissue-class) | class | One thing on a page that could not be read. |
+| [PdfReadIssueKind](#pdfreadissuekind-enum) | enum | What a [`PdfReadIssue`](#pdfreadissue-class) is about. |
+| [PdfReadReport](#pdfreadreport-class) | class | What of a document's text could not be read. |
 | [PdfReader](#pdfreader-class) | class | Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). |
 | [PdfReaderOptions](#pdfreaderoptions-class) | class | How a file is opened: its password, and limits stricter than the reader's own, for a service that takes files from anywhere. |
 | [PdfRectangle](#pdfrectangle-record-struct) | record struct | A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. |
@@ -689,6 +692,111 @@ PdfBox ToCanvas(PdfRectangle rectangle)
 
 A rectangle of this page, such as [`PdfPageBoxes.TrimBox`](#trimbox), in the page's canvas coordinates. What lies outside the visible page gets coordinates below zero or beyond its size.
 
+## PdfReadIssue class
+
+```csharp
+public sealed class PdfReadIssue
+```
+
+One thing on a page that could not be read. See [`PdfReader.GetReadReport()`](#getreadreport).
+
+[All types](#types) · Members: [`Count`](#count), [`Detail`](#detail-1), [`FontName`](#fontname), [`Kind`](#kind-2), [`PageIndex`](#pageindex-3), [`ToString`](#tostring-3)
+
+### Properties
+
+#### `Count`
+
+```csharp
+required int Count { get; init; }
+```
+
+How many characters, or how many pieces of content.
+
+#### `Detail`
+
+```csharp
+string? Detail { get; init; }
+```
+
+Why content could not be decoded, in words; null for characters.
+
+#### `FontName`
+
+```csharp
+string? FontName { get; init; }
+```
+
+The font of the characters, without the letters that mark a subset; null for content, and when the font has no name.
+
+#### `Kind`
+
+```csharp
+required PdfReadIssueKind Kind { get; init; }
+```
+
+What could not be read.
+
+#### `PageIndex`
+
+```csharp
+required int PageIndex { get; init; }
+```
+
+The page, counted from zero.
+
+### Methods
+
+#### `ToString`
+
+```csharp
+override string ToString()
+```
+
+The finding in words, for a log.
+
+## PdfReadIssueKind enum
+
+```csharp
+public enum PdfReadIssueKind
+```
+
+What a [`PdfReadIssue`](#pdfreadissue-class) is about.
+
+| Value | Meaning |
+|---|---|
+| `UnknownCharacters` | Characters whose font does not say what they are. They are U+FFFD in the text. |
+| `UnreadableContent` | A part of the page's content that could not be decoded. Its text is missing. |
+
+[All types](#types)
+
+## PdfReadReport class
+
+```csharp
+public sealed class PdfReadReport
+```
+
+What of a document's text could not be read. Made by [`PdfReader.GetReadReport()`](#getreadreport). Look at it before you trust the text of a file from outside: a character that cannot be identified is U+FFFD in the text, never a guess.
+
+[All types](#types)
+
+### Properties
+
+#### `IsComplete`
+
+```csharp
+bool IsComplete { get; }
+```
+
+True when every character was identified and all content could be decoded. A picture of text is not text and is not reported.
+
+#### `Issues`
+
+```csharp
+IReadOnlyList<PdfReadIssue> Issues { get; }
+```
+
+Everything found, page by page.
+
 ## PdfReader class
 
 ```csharp
@@ -697,7 +805,7 @@ public sealed class PdfReader
 
 Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after [`PdfReader.Open(byte[], string)`](#open) apart from an internal object cache, so one reader is used by one thread at a time.
 
-[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetTextLines`](#gettextlines), [`Open`](#open), [`SearchText`](#searchtext)
+[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTextLines`](#gettextlines), [`Open`](#open), [`SearchText`](#searchtext)
 
 ### Properties
 
@@ -901,6 +1009,24 @@ The page's /Rotate, normalised to 0, 90, 180 or 270.
 ```
 
 Page size in points, as the page's crop box (falling back to its media box) gives it, before rotation.
+
+#### `GetReadReport`
+
+```csharp
+PdfReadReport GetReadReport()
+```
+
+What of the text of the whole document could not be read; see `PdfReader.GetReadReport(int)`.
+
+**Throws** `InvalidDataException`: A page holds more text than any real page does, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
+
+```csharp
+PdfReadReport GetReadReport(int pageIndex)
+```
+
+What of a page's text (zero-based) could not be read: characters whose font does not say what they are, which text extraction gives as U+FFFD, and content that could not be decoded.
+
+**Throws** `InvalidDataException`: The page holds more text than any real page does, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
 
 #### `GetTextLines`
 
@@ -1137,7 +1263,7 @@ public sealed class PdfTextLine
 
 A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. Made by [`PdfReader.GetTextLines`](#gettextlines).
 
-[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-3)
+[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-4)
 
 ### Properties
 
@@ -1183,7 +1309,7 @@ public sealed class PdfTextMatch
 
 A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext).
 
-[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-3), [`Text`](#text-1), [`ToString`](#tostring-4)
+[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-4), [`Text`](#text-1), [`ToString`](#tostring-5)
 
 ### Properties
 

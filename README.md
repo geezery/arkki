@@ -307,6 +307,13 @@ foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text
 string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
 ```
 
+A character no part of the file identifies is U+FFFD in the text, never a guess, and `GetReadReport` tells where:
+
+```csharp
+foreach (PdfReadIssue issue in reader.GetReadReport().Issues)
+    Console.WriteLine(issue);   // page index 0: 3 unidentified character(s) in font Oddity
+```
+
 `GetAnnotations` lists reviewers' comments, marked text and links:
 
 ```csharp

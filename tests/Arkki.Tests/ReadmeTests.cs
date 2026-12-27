@@ -159,6 +159,8 @@ internal static class ReadmeTests
         PdfReader read = PdfReader.Open(stamped);
         foreach (PdfAttachment a in read.GetAttachments()) _ = $"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes";
         foreach (PdfBookmarkInfo b in read.GetBookmarks()) _ = $"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it";
+        foreach (PdfReadIssue issue in read.GetReadReport().Issues) _ = issue.ToString();
+        Check("README: all text of the edited file is read", read.GetReadReport().IsComplete);
         var contract = new PdfDocument();
         contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
         byte[] contractPdf = contract.ToArray();

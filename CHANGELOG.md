@@ -5,6 +5,21 @@ project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `PdfReader.GetReadReport`: what of a document's text could not be read, as `PdfReadIssue`s: characters whose font does
+  not say what they are, with the font's name and their number, and content that could not be decoded.
+
+### Changed
+
+- Text extraction reads fonts without a ToUnicode map, or with one that leaves characters out: from the encoding and its
+  differences (Standard, WinAnsi, MacRoman, Symbol, ZapfDingbats), from glyph names by the Adobe Glyph List, from the
+  character map, names or encoding of the embedded font program (TrueType, CFF, Type 1), and from the predefined
+  Unicode CMaps. Before, such a simple font was read as Latin-1, which could give wrong text, and other characters
+  were left out without a word.
+- A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
+  `SearchText`, where it was a Latin-1 guess or missing.
+
 ## [1.3.1] - 2026-12-23
 
 Form fields and numbers in the layout and in JSON templates, smaller tagged documents, and a gallery of finished

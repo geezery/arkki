@@ -4,8 +4,8 @@ namespace Arkki.Pdf.Reading;
 
 /// <summary>
 /// Pulls the visible text out of a page, in content order: as plain text for tests and search, and as runs with
-/// their boxes on the page. Characters are mapped through each font's /ToUnicode CMap (or Latin-1 for simple fonts
-/// without one). In the plain text a new line starts when the baseline moves, and a space is inserted when text
+/// their boxes on the page. Characters are mapped through each font's /ToUnicode CMap, encoding and
+/// glyph names; one that nothing identifies is U+FFFD, and is counted for the read report. In the plain text a new line starts when the baseline moves, and a space is inserted when text
 /// jumps right on the same line, using the font widths to know where the previous text ended. Text inside form
 /// XObjects is read too. Type 3 fonts and vertical writing are not handled.
 /// </summary>
@@ -17,6 +17,12 @@ internal sealed class TextExtractor(PdfReader reader)
     private int _characters;
     private int _formPaintings;
     private TextRunBuilder? _runs;
+
+    /// <summary>How many characters of each font could not be identified, by the font's name.</summary>
+    public SortedDictionary<string, int> Unknown { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Why content was left out, for each stream that could not be decoded.</summary>
+    public List<string> Unreadable { get; } = [];
 
     public string Extract(ReaderPage page)
     {
@@ -60,7 +66,11 @@ internal sealed class TextExtractor(PdfReader reader)
     private byte[]? Decode(PdfStream stream)
     {
         try { return reader.Decode(stream); }
-        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e))
+        {
+            Unreadable.Add(e.Message);
+            return null;
+        }
     }
 
     // The interpreter's state. The text matrix and the line matrix belong to a text object; the rest is graphics
@@ -192,6 +202,7 @@ internal sealed class TextExtractor(PdfReader reader)
             int code = 0;
             for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
             string text = font.ToText(code);
+            if (text == TextFonts.FontInfo.Unknown) Unknown[font.Name] = Unknown.GetValueOrDefault(font.Name) + 1;
             if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
                 throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage
                     ? ReaderLimit.Exceeded($"A page has more than {reader.Options.MaxCharactersPerPage} characters of text", nameof(PdfReaderOptions.MaxCharactersPerPage))

@@ -1,17 +1,17 @@
-using System.Globalization;
 using System.Text;
 
 namespace Arkki.Pdf.Reading;
 
 /// <summary>
 /// What the text extractor needs to know of each font of a page: how many bytes make a character code, what text a
-/// code stands for (the font's /ToUnicode map, or Latin-1 for a simple font without one), how wide its glyph is, and
-/// how far the font's letters reach above and below the baseline.
+/// code stands for (the font's /ToUnicode map, and <see cref="CodeText"/> where that does not say), how wide its glyph
+/// is, and how far the font's letters reach above and below the baseline.
 /// </summary>
 internal sealed class TextFonts(PdfReader reader)
 {
     private readonly Dictionary<PdfDict, FontInfo> _fonts = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PdfStream, (Dictionary<int, string>? Map, int CodeBytes)> _maps = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PdfStream, FontProgram?> _programs = new(ReferenceEqualityComparer.Instance);
 
     // A few bytes can name a range of 65 536 codes, and thousands of fonts one map: this many characters and widths are
     // read for a page's fonts, and the rest are left out.
@@ -25,12 +25,12 @@ internal sealed class TextFonts(PdfReader reader)
         if (_fonts.TryGetValue(dict, out FontInfo? cached)) return cached;
         bool composite = dict.Get("Subtype") is PdfName { Encoded: "Type0" };
         Dictionary<int, string>? map = null;
-        int codeBytes = composite ? 2 : 1;
+        var codes = new CodeText(reader, dict, _programs, Keep);
+        int codeBytes = codes.CodeBytes > 0 ? codes.CodeBytes : 2;
         if (reader.Resolve(dict.Get("ToUnicode")) is PdfStream cmap)
         {
             // The map's codespace range counts only where nothing better says how long a code is: programs write a
             // two-byte range for simple fonts too, whose codes are always one byte.
-            bool known = !composite || reader.Resolve(dict.Get("Encoding")) is PdfName { Encoded: "Identity-H" or "Identity-V" };
             if (!_maps.TryGetValue(cmap, out var read))
             {
                 try { read = ParseCMap(reader.Decode(cmap)); }
@@ -38,7 +38,7 @@ internal sealed class TextFonts(PdfReader reader)
                 _maps[cmap] = read;
             }
             map = read.Map;
-            if (read.CodeBytes > 0 && !known) codeBytes = read.CodeBytes;
+            if (read.CodeBytes > 0 && codes.CodeBytes == 0) codeBytes = read.CodeBytes;
         }
 
         var widths = new Dictionary<int, double>();
@@ -68,7 +68,7 @@ internal sealed class TextFonts(PdfReader reader)
         if (!(ascent > 0 && ascent <= 2000)) ascent = 800;
         if (!(descent < 0 && descent >= -2000)) descent = -200;
 
-        var font = new FontInfo(codeBytes, map, widths, defaultWidth, ascent / 1000, descent / 1000);
+        var font = new FontInfo(CodeText.NameOf(reader, dict), codeBytes, map, codes, widths, defaultWidth, ascent / 1000, descent / 1000);
         _fonts[dict] = font;
         return font;
     }
@@ -168,9 +168,16 @@ internal sealed class TextFonts(PdfReader reader)
 
     private static string Utf16(byte[] bytes) => Encoding.BigEndianUnicode.GetString(bytes);
 
-    internal sealed class FontInfo(int codeBytes, Dictionary<int, string>? map, Dictionary<int, double> widths, double defaultWidth, double ascent, double descent)
+    internal sealed class FontInfo(string name, int codeBytes, Dictionary<int, string>? map, CodeText? codes, Dictionary<int, double> widths, double defaultWidth, double ascent, double descent)
     {
-        public static readonly FontInfo Fallback = new(1, null, [], 500, 0.8, -0.2);
+        /// <summary>What stands for a character the file does not identify: U+FFFD, the replacement character.</summary>
+        public const string Unknown = "\uFFFD";
+
+        /// <summary>For text in a font the page does not have: a viewer shows it in a font of its own, with the usual letters.</summary>
+        public static readonly FontInfo Fallback = new("", 1, null, null, [], 500, 0.8, -0.2);
+
+        /// <summary>The font's name, without the mark of a subset.</summary>
+        public string Name { get; } = name;
 
         /// <summary>How far the letters reach above the baseline, as a part of the font size.</summary>
         public double Ascent { get; } = ascent;
@@ -181,16 +188,12 @@ internal sealed class TextFonts(PdfReader reader)
 
         public double Width(int code) => widths.TryGetValue(code, out double w) ? w : defaultWidth;
 
+        /// <summary>The text of a code: empty when it draws no character, <see cref="Unknown"/> when the file does not tell which.</summary>
         public string ToText(int code)
         {
-            if (map is not null) return map.TryGetValue(code, out string? s) ? s : "";
-            if (CodeBytes != 1) return "";
-            // No /ToUnicode: a simple font in WinAnsi encoding. Latin-1 matches it except in 0x80–0x9F.
-            return code switch
-            {
-                0x80 => "€", 0x85 => "…", 0x91 => "‘", 0x92 => "’", 0x93 => "“", 0x94 => "”", 0x96 => "–", 0x97 => "—",
-                _ => ((char)code).ToString(CultureInfo.InvariantCulture),
-            };
+            // Some programs map what they do not know to U+0000, which says no more than leaving it out.
+            if (map is not null && map.TryGetValue(code, out string? s) && (s.Length == 0 || s[0] != '\0')) return s;
+            return (codes is null ? SimpleEncodings.WinAnsi[code & 0xFF] : codes.ToText(code)) ?? Unknown;
         }
     }
 }
