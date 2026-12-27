@@ -32,12 +32,33 @@ internal static class RightToLeftLayoutTests
     public static void Run()
     {
         Paragraphs();
+        ReadByOthers();
         Lines();
         Containers();
         Tables();
         Reports();
         Templates();
         BadArguments();
+    }
+
+    /// <summary>
+    /// The glyphs of a stretch from right to left stand in the file in the order they are drawn, from the left. A reader
+    /// has to turn them back to the order they are read in, as Arkki's own does; this asks one that Arkki did not write.
+    /// </summary>
+    private static void ReadByOthers()
+    {
+        const string Hebrew = "שלום עולם", Arabic = "مرحبا بالعالم";
+        foreach (bool tagged in (bool[])[false, true])
+        {
+            byte[] pdf = Make(s => new Column(new TextBlock(Hebrew, s), new TextBlock(Arabic, s), new TextBlock("Total 120 שקל", s)), tagged: tagged);
+            if (External.PopplerText(pdf) is not { } text) continue;
+            // Marks that only steer the direction are no part of the words.
+            string words = string.Concat(text.Where(c => c is not ('\u200E' or '\u200F' or '\u202A' or '\u202B' or '\u202C' or '\u2066' or '\u2067' or '\u2069')));
+            string name = tagged ? "tagged" : "plain";
+            Check($"poppler reads Hebrew in the order it is read in ({name})", words.Contains(Hebrew, StringComparison.Ordinal), text);
+            Check($"poppler reads Arabic in the order it is read in ({name})", words.Contains(Arabic, StringComparison.Ordinal), text);
+            Check($"poppler keeps the number and the Latin word as they are ({name})", words.Contains("120", StringComparison.Ordinal) && words.Contains("Total", StringComparison.Ordinal), text);
+        }
     }
 
     private static void Paragraphs()

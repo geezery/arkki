@@ -38,7 +38,6 @@ internal static class Payslip
     {
         var texts = new Texts(language);
         PdfDocument doc = Typeset.Document($"{texts["title"]} 2/2027, {employer}", employer, language);
-        doc.SubsetCffFonts = true;
         var type = new Typeset(doc);
         var resources = new TemplateResources { Theme = theme }
             .AddFont("sans", type.Sans).AddFont("condensed", type.Condensed).AddFont("display", type.Display)

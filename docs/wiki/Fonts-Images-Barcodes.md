@@ -46,12 +46,14 @@ double width = font.Width("Order 1187", 12);   // in points at 12 pt
 
 ### Subsets of .otf fonts
 
-A font with CFF outlines is written whole by default, several hundred
-kilobytes for a Latin font and megabytes for a Japanese one. `SubsetCffFonts`
-writes only the glyphs the document draws:
+A font with CFF outlines is written as a TrueType font is: only the glyphs the
+document draws. Whole, it is several hundred kilobytes for a Latin font and
+megabytes for a Japanese one; `SubsetCffFonts = false` writes it whole, for a
+file whose text someone will edit in another program. (Until 1.4.0 that was the
+default.)
 
 ```csharp
-var doc = new PdfDocument { SubsetCffFonts = true };
+var doc = new PdfDocument();                       // SubsetCffFonts is true
 PdfFont font = doc.AddFont(File.ReadAllBytes("SourceSans3-Regular.otf"));
 doc.AddPage().Canvas.Text(font, 12, 40, 60, "Order 1187");
 ```

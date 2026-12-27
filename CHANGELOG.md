@@ -71,6 +71,10 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
 - A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
   `SearchText`, where it was a Latin-1 guess or missing.
+- `PdfDocument.SubsetCffFonts` is true by default: an OpenType font with CFF outlines is embedded with only the glyphs
+  the document draws, as a TrueType font always was. A line of text in Source Sans 3 is a file of 9 kB where it was
+  203 kB. Set it to false for the whole font. This changes the bytes of every document that has such a font and set
+  nothing.
 - A PDF/UA-1 document refuses words, pictures and bar codes drawn on the canvas with no tag open and outside every
   artifact scope, with an `InvalidOperationException` that names the page and the text. Before, they were written as
   decoration without a word, so no screen reader said them and no validator could tell. Put them in `canvas.Tag(...)`,

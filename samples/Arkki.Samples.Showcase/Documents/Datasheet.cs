@@ -14,7 +14,7 @@ internal static class Datasheet
     public static byte[] Build()
     {
         PdfDocument doc = Typeset.Document("Flange DN 80, PN 40", "Rautio Engineering");
-        doc.SubsetCffFonts = true;
+        doc.SubsetCffFonts = true; // the default, said aloud: only the glyphs that are drawn go into the file
         var type = new Typeset(doc);
         (double width, double height) = PageSize.Landscape(PageSize.A3);
         PdfCanvas c = doc.AddPage(width, height).Canvas;

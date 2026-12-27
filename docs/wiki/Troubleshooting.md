@@ -126,8 +126,8 @@ Put soft hyphens (U+00AD) in the text, or plug in your language's rules with
 
 **An .otf font makes the file bigger than a .ttf.**
 TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with
-CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true` or
-make a PDF/A document, which always subsets.
+CFF outlines are subset as well since 1.4.0. One that is still embedded whole
+has `doc.SubsetCffFonts = false` set, or outlines that Arkki cannot read.
 
 **A tagged document is much bigger than an untagged one.**
 Every paragraph and table cell has a tag of its own. Set

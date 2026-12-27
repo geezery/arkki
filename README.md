@@ -215,9 +215,8 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 
 ## Fonts and images
 
-- TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
-  embedded whole unless you set `doc.SubsetCffFonts = true`, which embeds the glyphs used: one line in Source Sans 3
-  is then a file of 9 kB and not 203 kB. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
+- TrueType fonts are embedded as subsets of the glyphs used. So are OpenType fonts with CFF outlines (.otf): one line in Source
+  Sans 3 is a file of 9 kB, and 203 kB with `doc.SubsetCffFonts = false`, which embeds the whole font. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the

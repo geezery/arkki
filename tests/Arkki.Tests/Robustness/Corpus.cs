@@ -189,7 +189,9 @@ internal static class Corpus
             yield return ("1.2.2 PDF/A-3b", doc.ToArray());
         }
         {
-            var doc = new PdfDocument { Info = { CreationDate = Date, Title = "Corpus" } };
+            // Until 1.4.0 a CFF font was embedded whole unless a document asked for a subset. The owner turned that
+            // round (2026-12-28), so this document asks for the whole font, which is written byte for byte as it was.
+            var doc = new PdfDocument { SubsetCffFonts = false, Info = { CreationDate = Date, Title = "Corpus" } };
             PdfFont cff = doc.AddFont(TrueTypeFont.Load(File.ReadAllBytes(Path.Combine(root, "tests", "Arkki.Tests", "Data", "Fonts", "SourceSans3-Regular.otf"))));
             doc.AddPage(PageSize.A5).Canvas.Text(cff, 12, 40, 40, "The whole CFF font");
             yield return ("1.2.2 CFF font", doc.ToArray());

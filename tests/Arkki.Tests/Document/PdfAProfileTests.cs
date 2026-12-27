@@ -57,7 +57,7 @@ internal static class PdfAProfileTests
     private static void Switches()
     {
         var doc = new PdfDocument();
-        Check("a document is no archival file by default", doc is { PdfA: PdfAProfile.None, PdfA3b: false, SubsetCffFonts: false });
+        Check("a document is no archival file by default", doc is { PdfA: PdfAProfile.None, PdfA3b: false, SubsetCffFonts: true });
         doc.PdfA3b = true;
         Equal("PdfA3b is the profile A3b", PdfAProfile.A3b, doc.PdfA);
         doc.PdfA3b = false;

@@ -71,9 +71,9 @@ shrinks a PNG as it loads (about 710 pixels for 60 mm at 300 dpi). JPEGs are
 embedded as they are, never re-encoded: resize them before.
 
 **Subset your fonts.** TrueType fonts (.ttf) are embedded as subsets of the glyphs
-used, usually tens of kilobytes. OpenType fonts with CFF outlines (.otf) are
-embedded whole, often several hundred kilobytes, unless you set
-`PdfDocument.SubsetCffFonts` or make a PDF/A document.
+used, usually tens of kilobytes. So are OpenType fonts with CFF outlines (.otf); whole, one is
+often several hundred kilobytes, which is what `PdfDocument.SubsetCffFonts =
+false` embeds.
 
 **Compress the objects of a tagged document.** The tags of a tagged document
 are thousands of small objects, and by default objects are written as plain

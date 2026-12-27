@@ -92,13 +92,15 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    /// When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a
-    /// TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one
-    /// with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way.
-    /// PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since
+    /// When true (the default), an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document
+    /// draws, as a TrueType font always is. When false the whole font is embedded, which is several hundred kilobytes
+    /// for a Latin font and megabytes for one with Chinese, Japanese or Korean characters: set it for a file whose text
+    /// someone will edit in another program. A font whose outlines cannot be read is embedded whole either way. PDF/A
+    /// always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since
     /// viewers would draw wrong glyphs from the whole one.
     /// </summary>
-    public bool SubsetCffFonts { get; set; }
+    /// <remarks>Until 1.4.0 the default was false.</remarks>
+    public bool SubsetCffFonts { get; set; } = true;
 
     /// <summary>True when CFF fonts are subset: asked for, or because the document is archival.</summary>
     internal bool SubsetsCff => SubsetCffFonts || PdfA != PdfAProfile.None;

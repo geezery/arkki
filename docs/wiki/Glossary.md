@@ -107,7 +107,7 @@ signature covers the revisions up to its own.
 
 **Subset (font).** A font program cut down to the glyphs a document uses,
 which is what Arkki embeds for TrueType fonts, and for OpenType fonts with CFF
-outlines when `SubsetCffFonts` or PDF/A is set.
+outlines unless `SubsetCffFonts` is false.
 
 **Tagged PDF.** A PDF that also says what each mark on its pages is, such as a
 heading, a table cell or decoration, so that a screen reader can read it.
