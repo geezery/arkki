@@ -148,6 +148,9 @@ internal static class ReadAloudTests
         Check("tables: an amount names its column, its row and its group", Named(ten).Contains(Id(amount)) && Named(ten).Contains(Id(groupA)) && Named(ten).Length == 3 && !Named(ten).Contains(Id(groupB)), string.Join(' ', Named(ten)));
         Check("tables: the next group's rows name the next group", Named(seven).Contains(Id(groupB)) && !Named(seven).Contains(Id(groupA)), string.Join(' ', Named(seven)));
         Check("tables: a group's total is in the group", Named(total).Contains(Id(groupA)), string.Join(' ', Named(total)));
+        // Every cell of such a table names its headers, the empty ones that fill a short row too, and every header has a scope.
+        Check("tables: no cell is left without its headers", Of(d, "TD").All(c => Named(c).Length > 0), string.Join(" | ", Of(d, "TD").Where(c => Named(c).Length == 0).Select(Words)));
+        Check("tables: every header cell has a scope", heads.All(h => Attribute(d, h, "Scope") is not null));
         Check("tables: the ids can be looked up", (d.Reader.Resolve(d.Reader.Catalog!.Get("StructTreeRoot")) as PdfDict)?.Get("IDTree") is not null);
         // A table without groups is tagged as it always was: rows and columns say it all.
         PdfDocument plain = TaggedPdfTests.New(out TextStyle text);

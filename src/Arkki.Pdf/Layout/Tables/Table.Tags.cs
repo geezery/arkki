@@ -24,7 +24,8 @@ public sealed partial class Table
             if (named is not null && element.Headers is null && !element.IsNamed) Name(named, element, row, cell, body, groupHead, rowHead);
             if (element.Attributes is not null) return element;
             int rows = row.Row is { } index ? Math.Min(cell.Rows, _t._rows.Count - index) : 1;
-            string attributes = (row.IsHeader ? " /Scope /Column" : rowHead ? " /Scope /Row" : "")
+            // A group's header heads its own row by its place; the rows of its group name it as theirs.
+            string attributes = (row.IsHeader ? " /Scope /Column" : rowHead || groupHead ? " /Scope /Row" : "")
                 + (cell.Columns > 1 ? $" /ColSpan {cell.Columns}" : "") + (rows > 1 ? $" /RowSpan {rows}" : "");
             if (attributes.Length > 0) element.Attributes = "/O /Table" + attributes;
             return element;
@@ -81,6 +82,15 @@ public sealed partial class Table
             {
                 StructureElement empty = canvas.Enter("TD", IdentityOf(row, end, null), groups: true)!;
                 if (missing > 1) empty.Attributes = $"/O /Table /ColSpan {missing}";
+                // In a table whose cells name their headers, the empty one does too: a validator asks it of every cell.
+                if (empty.Headers is null && empty.Parent?.Parent?.State is Heads named)
+                {
+                    var headers = new List<StructureElement>();
+                    for (int c = end; c < _t.Columns.Count; c++)
+                        if (named.Columns.TryGetValue(c, out StructureElement? column) && !headers.Contains(column)) headers.Add(column);
+                    if (row.Row is { } inGroup && _t._rows[inGroup].Group is { } group && named.Groups.TryGetValue(group, out StructureElement? ofGroup)) headers.Add(ofGroup);
+                    empty.Headers = headers;
+                }
                 canvas.EndTag();
             }
             canvas.EndTag();
