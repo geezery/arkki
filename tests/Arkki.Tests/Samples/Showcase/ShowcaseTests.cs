@@ -95,10 +95,21 @@ internal static class ShowcaseTests
         if (!File.Exists(path)) { Check($"{name}: is in docs/showcase", false, Update); return; }
         byte[] committed = File.ReadAllBytes(path);
         Check($"{name}: the file in docs/showcase says the same", Says(PdfReader.Open(committed, item.Password ?? "")) == Says(built), Update);
-        Check($"{name}: has a picture", File.Exists(Path.Combine(Folder, "preview", item.Name + ".jpg")), Update);
+        string preview = Path.Combine(Folder, "preview", item.Name + ".jpg");
+        Check($"{name}: has a picture", File.Exists(preview), Update);
+        // Drawn from the committed file, because a signed one is another file each time it is made.
+        if (File.Exists(preview)) Check($"{name}: its picture is the one Arkki draws", File.ReadAllBytes(preview).AsSpan().SequenceEqual(Picture(committed, item)), Update);
         // The same code gives the same bytes on one kind of machine. Deflate itself packs a little differently on another processor.
         if (item.Reproducible && OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64)
             Check($"{name}: the file in docs/showcase is the one the code makes", committed.AsSpan().SequenceEqual(pdf), Update);
+    }
+
+    // The first page as the gallery shows it. Everything on it is drawn: a document of Arkki's own has nothing to report.
+    private static byte[] Picture(byte[] pdf, ShowcaseItem item)
+    {
+        PdfPageImage page = PdfReader.Open(pdf, item.Password ?? "").RenderPage(0, new PdfRenderOptions { Width = 720 });
+        Check($"showcase {item.Name}: all of its first page is drawn", page.IsComplete, string.Join("; ", page.Issues));
+        return page.ToJpeg(82);
     }
 
     // What the pages say and where: the texts, and the boxes of fields and links, to a tenth of a point.
@@ -138,14 +149,15 @@ internal static class ShowcaseTests
         Directory.CreateDirectory(Path.Combine(Folder, "preview"));
         foreach (ShowcaseItem item in ShowcaseCatalog.Items)
         {
-            string path = Path.Combine(Folder, item.Name + ".pdf"), picture = Path.Combine(Folder, "preview", item.Name);
+            string path = Path.Combine(Folder, item.Name + ".pdf"), picture = Path.Combine(Folder, "preview", item.Name + ".jpg");
             byte[] pdf = item.Build();
             string password = item.Password ?? "";
             bool same = File.Exists(path) && (File.ReadAllBytes(path) is var old && old.AsSpan().SequenceEqual(pdf) || !item.Reproducible && Says(PdfReader.Open(old, password)) == Says(PdfReader.Open(pdf, password)));
-            if (same && File.Exists(picture + ".jpg")) continue;
             if (!same) File.WriteAllBytes(path, pdf);
-            var drawn = External.Run("pdftoppm", pdf, "-jpeg", "-jpegopt", "quality=82", "-singlefile", "-scale-to-x", "720", "-scale-to-y", "-1", "-upw", password, "{file}", picture);
-            Console.WriteLine($"{item.Name}: {pdf.Length / 1024} kB{(drawn is { Exit: 0 } ? "" : ", no picture: pdftoppm did not draw it")}");
+            byte[] drawn = Picture(File.ReadAllBytes(path), item);
+            if (same && File.Exists(picture) && File.ReadAllBytes(picture).AsSpan().SequenceEqual(drawn)) continue;
+            File.WriteAllBytes(picture, drawn);
+            Console.WriteLine($"{item.Name}: {pdf.Length / 1024} kB, its picture {drawn.Length / 1024} kB");
         }
         File.WriteAllText(PagePath, Gallery.Html(Text(PagePath)));
         File.WriteAllText(Path.Combine(Folder, "README.md"), Gallery.Markdown());
