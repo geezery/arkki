@@ -28,6 +28,7 @@ Read before changing behaviour: `CONTRIBUTING.md` (house rules), `docs/DESIGN.md
 |---|---|
 | `dotnet build Arkki.slnx -c Release -warnaserror` | Build everything; warnings fail, including missing XML documentation on public members. |
 | `dotnet run -c Release --project tests/Arkki.Tests` | Run every test; exits non-zero when one fails and prints `N passed, 0 failed, M external checks skipped`. |
+| `Arkki.Tests.exe --part 1/6` … `--part 6/6` | Run the tests in parts, side by side, from `tests/Arkki.Tests/bin/Release/net10.0` after a build. `ARKKI_TEST_TIMES=1` prints the suites that take over a second. |
 | `dotnet pack src/Arkki.Pdf -c Release -o artifacts` | Pack a package (also `src/Arkki.Pdf.Signing`). |
 | `ARKKI_FUZZ_ITERATIONS`, `ARKKI_FUZZ_SEED` | Environment variables that widen the fuzz run. |
 
