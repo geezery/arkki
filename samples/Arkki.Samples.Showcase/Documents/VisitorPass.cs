@@ -60,8 +60,8 @@ internal static class VisitorPass
         doc.Form.SetValues("areas", ["Office"]);
         c.SetFillColor(Muted);
         c.Text(type.Sans.Bold, 7, middle + 6, 104, "BADGE", PdfTag.P);
-        Mark(middle + 6, 110, "Escorted", "Kind of badge", (x, y) => page.AddRadioButton("badge", "escorted", x, y, 11, selected: true));
-        Mark(middle + 6, 127, "On their own", "Kind of badge", (x, y) => page.AddRadioButton("badge", "free", x, y, 11));
+        Mark(middle + 6, 110, "Escorted", "Kind of badge", (x, y) => page.AddRadioButton("badge", "escorted", x, y, 11, "Escorted", selected: true));
+        Mark(middle + 6, 127, "On their own", "Kind of badge", (x, y) => page.AddRadioButton("badge", "free", x, y, 11, "On their own"));
         Mark(middle + 6, 148, "Has seen the safety film", "Tick when the visitor has seen the safety film", (x, y) => page.AddCheckBox("film", x, y, 11));
         c.SetStrokeColor(Sun);
         c.Artifact(() => c.Line(Left, 184, right, 184));

@@ -267,6 +267,9 @@ Console.WriteLine(string.Join(", ", plan.Options));  // basic, pro, enterprise
 - A button's value is a plain name: ASCII letters, digits, `.`, `_` and `-`,
   and not `Off`. It is the value the form holds, not a label; draw the label
   next to the button yourself, or use a `RadioButtonField`.
+- `label: "Basic"` after the size names a button for a screen reader, which says
+  it after the group's `Description`. The words are not drawn, and they are
+  written in a tagged document only (see [[Accessibility]]).
 - A value appears once in a group.
 - `readOnly: true` on any button locks the whole group.
 

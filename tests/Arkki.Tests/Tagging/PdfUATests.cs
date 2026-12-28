@@ -98,8 +98,8 @@ internal static class PdfUATests
         page.AddTextField("customer.name", 80, 48, 150, 16, "Maija Meikäläinen").Description = "Your name";
         c.EndTag();
         page.AddCheckBox("terms", 20, 80, 12, isChecked: true).Description = "I accept the terms";
-        page.AddRadioButton("size", "small", 20, 100, 12, selected: true).Description = "Size";
-        page.AddRadioButton("size", "large", 40, 100, 12);
+        page.AddRadioButton("size", "small", 20, 100, 12, "Small", selected: true).Description = "Size";
+        page.AddRadioButton("size", "large", 40, 100, 12, "Large");
         page.AddComboBox("colour", 20, 120, 100, 16, ["Red", "Blue"], "Red").Description = "Colour";
         page.AddListBox("extras", 20, 145, 100, 40, ["Bow", "Card"], "Card").Description = "Extras";
         page.AddSignatureField("signature", 20, 200, 150, 40).Description = "Your signature";
@@ -113,7 +113,7 @@ internal static class PdfUATests
         byte[] pdf = doc.ToArray();
         var dump = new StructureDump(pdf);
         Equal("a tagged form: the structure and the pages agree", "", string.Join("; ", dump.Problems));
-        Equal("a tagged form: a field is in the open tag, or after the page", "H1'Order form' P'Name'(Form@Widget) P'Thank you' Form@Widget Form@Widget Form@Widget Form@Widget Form@Widget Form@Widget", dump.Text);
+        Equal("a tagged form: a field is in the open tag, or after the page", "H1'Order form' P'Name'(Form@Widget) P'Thank you' Form@Widget Form@Widget[Alt Small] Form@Widget[Alt Large] Form@Widget Form@Widget Form@Widget", dump.Text);
         string raw = Encoding.Latin1.GetString(pdf);
         Check("a tagged form with a font of its own names no font that is not embedded", !raw.Contains("Helv") && !raw.Contains("ZaDb"));
         Dictionary<string, PdfFormField> read = PdfDocument.Open(pdf).Form.Fields.ToDictionary(f => f.Name);

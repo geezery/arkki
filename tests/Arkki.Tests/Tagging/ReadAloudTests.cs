@@ -95,6 +95,24 @@ internal static class ReadAloudTests
         StructureDump d = TaggedPdfTests.Read("radio buttons", doc);
         Equal("radio buttons: each is named by its label", "By post|I fetch it myself", string.Join('|', Of(d, "Form").Select(f => Text(d, f, "Alt"))));
         Equal("radio buttons: the group keeps its question", "How it is sent", d.Reader.GetFormFields().Single().Description);
+
+        // Placed by hand, a button is given its name; one without a name has none, as before.
+        PdfDocument Placed(bool tagged)
+        {
+            PdfDocument own = tagged ? TaggedPdfTests.New(out _) : new PdfDocument();
+            PdfPage page = own.AddPage(300, 200);
+            page.AddRadioButton("way", "post", 40, 40, 12, "By post", selected: true).Description = "How it is sent";
+            page.AddRadioButton("way", "self", 40, 60, 12, label: "I fetch it myself");
+            page.AddRadioButton("way", "other", 40, 80, 12);
+            return own;
+        }
+        StructureDump placed = TaggedPdfTests.Read("radio buttons by hand", Placed(tagged: true));
+        Equal("radio buttons by hand: each is named by the words given", "By post|I fetch it myself|", string.Join('|', Of(placed, "Form").Select(f => Text(placed, f, "Alt"))));
+        PdfFormField group = placed.Reader.GetFormFields().Single();
+        Check("radio buttons by hand: the group is as it was", group.Description == "How it is sent" && group.Value == "post" && string.Join(',', group.Options) == "post,self,other");
+        // A document without tags has nowhere to say the name: it is the same file with or without it.
+        byte[] plain = Placed(tagged: false).ToArray();
+        Check("radio buttons by hand: without tags the name is not written", !System.Text.Encoding.Latin1.GetString(plain).Contains("/Alt") && PdfReader.Open(plain).GetFormFields().Single().Options.Count == 3);
     }
 
     /// <summary>The headings become bookmarks, each under the heading above it, at the page where it stands.</summary>

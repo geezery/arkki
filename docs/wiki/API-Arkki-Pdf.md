@@ -21,7 +21,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfFieldKind](#pdffieldkind-enum) | enum | The kind of a form field. |
 | [PdfFont](#pdffont-class) | class | A font as used by one document. |
 | [PdfFontUsage](#pdffontusage-class) | class | What one font of a document has drawn so far: the characters, the glyphs that will be embedded, and the characters it had no glyph for. |
-| [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
+| [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
 | [PdfFormField](#pdfformfield-class) | class | A form field (AcroForm) by its fully qualified name, such as "customer.name". |
 | [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
 | [PdfHeaderScope](#pdfheaderscope-enum) | enum | What a header cell of a table heads. |
@@ -1720,7 +1720,7 @@ The font's name and what it drew, for logs.
 public sealed class PdfForm
 ```
 
-The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). Filling a field gives it a new appearance, so it shows the value in every viewer.
+The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). Filling a field gives it a new appearance, so it shows the value in every viewer.
 
 [`PdfForm.Flatten()`](#flatten) turns filled fields into ordinary page content. [`PdfForm.Fill`](#fill-1) fills a file that is signed without breaking its signatures.
 
@@ -2381,6 +2381,20 @@ PdfFormField AddRadioButton(
 ```
 
 Adds a radio button of `size` points square to the group `group`; the first button of a name creates the group, and its buttons can lie on any pages of the document. Choosing a button gives the group that button's `value`, which is a plain name: ASCII letters, digits, '.', '_' and '-', not "Off", and not one the group already has. `selected` chooses this button; `readOnly` locks the whole group.
+
+```csharp
+PdfFormField AddRadioButton(
+    string group,
+    string value,
+    double x,
+    double y,
+    double size,
+    string label,
+    bool selected = false,
+    bool readOnly = false)
+```
+
+Adds a radio button as `PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)` does, with a name of its own: `label` is what a screen reader says for this button, after the group's [`PdfFormField.Description`](#description-1), which is the question all its buttons answer. Give the words that stand beside the button. They are not drawn here, and they are written in a tagged document only ([`PdfDocument.Tagged`](#tagged)): elsewhere a button has nothing but its `value`.
 
 #### `AddSignatureField`
 

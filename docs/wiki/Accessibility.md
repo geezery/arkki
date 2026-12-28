@@ -121,6 +121,12 @@ page has of each is read before what the next page has: a paragraph cut by the
 break is whole where it began, but two long columns side by side are read page
 by page.
 
+The buttons of a radio group share the group's `Description`, the question they
+answer, so each needs a name of its own as well. A `RadioButtonField` takes it
+from its `Label`; a button placed by hand is given it:
+`page.AddRadioButton("plan", "basic", x, y, 12, label: "Basic")`. The words are
+not drawn there, so give the ones that stand beside the button.
+
 A field that must be filled is marked with `Required` (see [[Forms]]): a reader
 says so with its name. A check box or radio button that was flattened is no
 field any more, only a tick or nothing: its element has the character for a
@@ -297,6 +303,4 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
 - a tag for a signature field that is first made when signing a file that is
   signed already (make it with `AddSignatureField`)
 - header cells named by id for irregular tables, other than those with groups
-- a name of its own for a radio button placed by hand with `AddRadioButton`; a
-  `RadioButtonField` of the layout is named by its label
 - PDF/UA-2

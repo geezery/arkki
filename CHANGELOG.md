@@ -45,6 +45,8 @@ document that uses none of this is written byte for byte as by 1.3.1; what chang
   `Tag(tag, options, draw)`): a language, a text in place of the content, the scope and spans of a table's cells; and the
   tags `Note`, `Reference`, `BlockQuote`, `Quote`, `Code`, `Formula`, `TOC`, `TOCI`, `Part` and `Art`. Templates have
   the keys for all of them.
+- `PdfPage.AddRadioButton` takes a `label`: the name a screen reader says for a button placed by hand, after the
+  group's description. It is written in a tagged document; the words are not drawn.
 - `PdfFormField.Required`, `Required` on the form fields of the layout and `"required"` in templates: a field that
   must be filled, which a screen reader says with the field's name.
 - `PdfReader.RenderPage`: a page of any ordinary PDF as a picture, as PNG, JPEG or pixels, the same on every machine.

@@ -517,7 +517,8 @@ byte[] filled = PdfForm.Fill(certifiedContract, form =>
 
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read, filled and created; empty
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
-with the same group name form one field, on one page or several. A created field draws its own thin border, and
+with the same group name form one field, on one page or several; a `label:` names a button for a screen
+reader. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
 Western European characters, unless `doc.Form.FieldFont` (or `form.FieldFont` in a fill) names a TrueType font:
 then values in any language the font covers. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.

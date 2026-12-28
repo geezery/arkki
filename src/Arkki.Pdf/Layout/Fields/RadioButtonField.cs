@@ -38,5 +38,7 @@ public sealed class RadioButtonField(string group, string value, bool selected =
 
     internal override void Fill(PdfCanvas canvas, double x, double y, double width) => canvas.FillEllipse(x + 0.5, y + 0.5, Math.Max(0, Size - 1), Math.Max(0, Size - 1));
 
-    internal override PdfFormField Make(PdfPage page, double x, double y, double width) => page.AddRadioButton(Name, Value, x, y, Size, Selected, ReadOnly);
+    // The buttons of a group share the group's description: each is told apart by its own label.
+    internal override PdfFormField Make(PdfPage page, double x, double y, double width) =>
+        page.AddRadio(Name, Value, x, y, Size, Label?.Text is { Length: > 0 } own ? own.ReplaceLineEndings(" ") : null, Selected, ReadOnly);
 }
