@@ -165,6 +165,12 @@ internal static class ReadmeTests
         PdfPageImage small = read.RenderPage(0, new PdfRenderOptions { Width = 300 });
         foreach (PdfRenderIssue issue in small.Issues) _ = issue.ToString();
         Check("README: a page is drawn", read.RenderPage(0).ToPng().Length > 0 && small.ToJpeg().Length > 0 && small.IsComplete);
+        PdfImageDifference difference = PdfReader.Open(pdf).RenderPage(0).Compare(read.RenderPage(0));
+        if (!difference.IsSame) _ = difference.ToString();
+        foreach (PdfBox area in difference.Areas) _ = read.ExtractText(0, area);
+        Check("README: the stamped page differs from the one it was made of", !difference.IsSame && difference.Areas.Count > 0, difference.ToString());
+        foreach (PdfTagIssue issue in PdfReader.Open(pdf).GetTagReport().Issues) _ = issue.ToString();
+        Check("README: a file without tags says so", PdfReader.Open(pdf).GetTagReport().Issues is [{ Kind: PdfTagIssueKind.NotTagged }]);
         var contract = new PdfDocument();
         contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
         byte[] contractPdf = contract.ToArray();
