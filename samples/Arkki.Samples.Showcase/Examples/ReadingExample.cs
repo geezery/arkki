@@ -32,6 +32,9 @@ public static class ReadingExample
         var o = new StringBuilder();
         Line(o, $"PDF {reader.Version}, {reader.PageCount} pages, language {reader.Language ?? "not said"}, {(reader.IsEncrypted ? $"encrypted, allowed: {reader.Permissions}" : "not encrypted")}");
         Line(o, $"\"{reader.Info.Title}\" by {reader.Info.Author}, made with {reader.Info.Creator}, {reader.Info.Producer}, changed {reader.Info.ModificationDate?.ToString("u", CultureInfo.InvariantCulture) ?? "never"}");
+        // The XMP packet is where a file claims its standards; a program that wants one of them looks for its mark there.
+        byte[] xmp = reader.GetXmpMetadata() ?? [];
+        Line(o, $"XMP metadata of {xmp.Length} bytes{(Encoding.UTF8.GetString(xmp).Contains("pdfaid:part", StringComparison.Ordinal) ? ", which claims PDF/A" : "")}");
         for (int i = 0; i < reader.PageCount; i++) Page(o, reader, i);
         foreach (PdfBookmarkInfo b in reader.GetBookmarks()) Bookmark(o, b, 0);
         foreach (PdfDestination d in reader.GetNamedDestinations()) Line(o, $"destination {d.Name}: page {d.PageIndex + 1}, {d.Left} from the left, {d.Top} from the top");
