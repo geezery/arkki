@@ -56,7 +56,7 @@ becomes a pre-release on GitHub and a prerelease package on nuget.org.
 
 ## The API check
 
-`dotnet pack` compares the public API of both packages with the baseline release, which it downloads
+`dotnet pack` compares the public API of the three packages with the baseline release, which it downloads
 from nuget.org (the .NET SDK's package validation). A public member that went away, was renamed or
 changed its signature fails the pack in CI and in the release workflow, so a break cannot ship in a
 minor or patch version by accident. New members pass.
