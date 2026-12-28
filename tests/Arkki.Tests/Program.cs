@@ -84,6 +84,7 @@ if (args is ["--invoicing"])
     InvoiceSumsTests.Run();
     InvoiceConversionTests.Run();
     InvoicePdfTests.Run();
+    HybridInvoiceTests.Run();
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -217,6 +218,7 @@ Action[] suites =
     InvoiceSumsTests.Run,
     InvoiceConversionTests.Run,
     () => InvoicePdfTests.Run(),
+    HybridInvoiceTests.Run,
 
     // The report sample
     () => ReportSampleTests.Run(),

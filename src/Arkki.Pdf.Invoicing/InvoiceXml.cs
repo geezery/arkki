@@ -6,9 +6,6 @@ namespace Arkki.Pdf.Invoicing;
 /// <summary>Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.</summary>
 public static class InvoiceXml
 {
-    /// <summary>The names under which a hybrid invoice carries its XML.</summary>
-    private static readonly string[] Embedded = ["factur-x.xml", "xrechnung.xml", "zugferd-invoice.xml"];
-
     /// <summary>
     /// Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the
     /// format's own rules, and the check digits of account numbers. An empty list means that nothing was found. It is not the
@@ -49,7 +46,13 @@ public static class InvoiceXml
     public static InvoiceMessage Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        byte[] xml = file.AsSpan(0, Math.Min(file.Length, 1024)).IndexOf("%PDF-"u8) >= 0 ? Inside(file) : file;
+        return ReadMessage(file, embedded: false);
+    }
+
+    /// <summary>Reads a message; one that was taken out of a PDF is never looked into as a PDF again.</summary>
+    internal static InvoiceMessage ReadMessage(byte[] file, bool embedded)
+    {
+        byte[] xml = !embedded && file.AsSpan(0, Math.Min(file.Length, 1024)).IndexOf("%PDF-"u8) >= 0 ? Inside(file) : file;
         XmlIn root = XmlIn.Parse(xml);
         try
         {
@@ -74,7 +77,7 @@ public static class InvoiceXml
     private static byte[] Inside(byte[] pdf)
     {
         IReadOnlyList<PdfAttachment> attachments = PdfReader.Open(pdf).GetAttachments();
-        return Embedded.Select(name => attachments.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(a => a is not null)?.Data
+        return HybridCheck.Names.Select(name => attachments.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(a => a is not null)?.Data
             ?? throw new InvalidDataException("The PDF has no e-invoice inside; it is a picture of an invoice for people to read.");
     }
 

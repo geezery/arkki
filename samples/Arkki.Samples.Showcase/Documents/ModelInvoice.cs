@@ -35,7 +35,7 @@ internal static class ModelInvoice
             BuyerReference = "Projekt Nordhafen / K. Vogt", OrderReference = "NH-4471", SalesOrderReference = "SO-0092", ContractReference = "FA-2025-11", ProjectReference = "Nordhafen", AccountingReference = "6300",
             Period = new(new(2026, 11, 1), new(2026, 11, 30)), DeliveryDate = new(2026, 11, 26), TaxPointDate = new(2026, 11, 30),
             DeliveryName = "Site office", DeliveryAddress = new() { Street = "Kaistraße 7", Street2 = "Gate 3", Street3 = "Pier B", PostCode = "24159", Town = "Kiel", Region = "Schleswig-Holstein", Country = "DE" },
-            PaymentReference = "RF18 5390 0754 7034", PaymentMeans = "58", PaymentTerms = "30 days net", LateInterestPercent = 9.5m, Prepaid = 1500m, Rounding = 0m,
+            PaymentReference = "RF18 5390 0754 7034", PaymentMeans = "58", PaymentTerms = "30 days net, interest on late payment 9.5 %", LateInterestPercent = 9.5m, Prepaid = 1500m, Rounding = 0m,
         };
         invoice.Seller = Seller();
         invoice.Buyer = new InvoiceParty { Name = "Nordhafen Bau GmbH", VatNumber = "DE123456789", ElectronicAddress = new("DE123456789", "9930"), Address = new() { Street = "Hafenallee 21", PostCode = "24103", Town = "Kiel", Country = "DE" }, Contact = new InvoiceContact { Name = "Katrin Vogt" } };
@@ -145,6 +145,16 @@ internal static class ModelInvoice
         invoice.Lines[0].NetAmount = 6000;
         invoice.Totals = invoice.CalculateTotals() with { Gross = 1 };
         foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) o.Append(CultureInfo.InvariantCulture, $"  {issue.Term ?? "no term"}, {issue.Path ?? "the invoice"}: {issue}\n");
+
+        // A hybrid invoice that came in: do its pages, its metadata and the XML inside say the same? Here the pages are
+        // those of the invoice above, and the XML is of one with another number and a row more.
+        Invoice other = Invoice();
+        other.Number += "-B";
+        other.Lines.Add(new() { Name = "Rahti", UnitPrice = 45, VatCategory = other.Lines[0].VatCategory, VatRate = other.Lines[0].VatRate });
+        PdfDocument pages = InvoicePdf.Render(Invoice(), new InvoicePdfOptions { Font = Faces.Sans, BoldFont = Faces.SansBold, Language = InvoiceLanguage.English });
+        InvoicePdf.Embed(pages, other);
+        o.Append(CultureInfo.InvariantCulture, $"A hybrid whose halves agree has {InvoicePdf.Check(BuildInvoice()).Count} findings, and one with the XML of another invoice:\n");
+        foreach (InvoiceIssue issue in InvoicePdf.Check(pages.ToArray())) o.Append(CultureInfo.InvariantCulture, $"  {issue.Path}: {issue}\n");
         return o.ToString();
     }
 }
