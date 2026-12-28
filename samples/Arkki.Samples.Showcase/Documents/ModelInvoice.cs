@@ -139,11 +139,12 @@ internal static class ModelInvoice
             foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, format)) o.Append(CultureInfo.InvariantCulture, $"  {(issue.IsError ? "error" : "warning")} {issue.Rule}: {issue.Message}\n");
         }
 
-        // The sums before anything is written, and what is said of a message whose sums are wrong.
+        // The sums before anything is written, and what is said of a message whose sums are wrong: the rule, the term of
+        // EN 16931 it is about, and the member of the invoice to look at.
         o.Append(CultureInfo.InvariantCulture, $"The first line is {invoice.Lines[0].CalculateNet()}, and the invoice {invoice.CalculateTotals().Payable}.\n");
         invoice.Lines[0].NetAmount = 6000;
         invoice.Totals = invoice.CalculateTotals() with { Gross = 1 };
-        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) o.Append(CultureInfo.InvariantCulture, $"  {issue}\n");
+        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) o.Append(CultureInfo.InvariantCulture, $"  {issue.Term ?? "no term"}, {issue.Path ?? "the invoice"}: {issue}\n");
         return o.ToString();
     }
 }

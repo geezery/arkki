@@ -304,7 +304,10 @@ internal static class InvoiceXmlTests
                 try
                 {
                     Invoice read = InvoiceXml.Read(Encoding.UTF8.GetBytes(root.ToString())).Invoice;
-                    foreach (InvoiceFormat other in Formats) InvoiceXml.Check(read, other);
+                    // Whatever is found in what is left of the invoice is found at a place the invoice has.
+                    foreach (InvoiceFormat other in Formats)
+                        foreach (InvoiceIssue issue in InvoiceXml.Check(read, other))
+                            if (InvoiceRulesTests.Misplaced(read, issue) is { } why) wrong ??= $"{leaf.Name.LocalName}: {issue.Rule} at {issue.Path}: {why}";
                 }
                 catch (Exception e) when (e is InvalidDataException or NotSupportedException) { }
                 catch (Exception e) { wrong = $"{leaf.Name.LocalName}: {e}"; }
