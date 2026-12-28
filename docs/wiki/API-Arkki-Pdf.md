@@ -1234,7 +1234,7 @@ Title, author and the other metadata written to the file.
 string? Language { get; set; }
 ```
 
-Natural language of the document as a BCP 47 tag, e.g. "fi-FI".
+Natural language of the document as a BCP 47 tag, e.g. "fi-FI". A font may draw some letters, digits or signs otherwise for one language written from right to left, as the four, six and seven of Urdu ("ur"), and does so for text that is measured and drawn after that language is set here.
 
 #### `Outline`
 

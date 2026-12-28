@@ -991,7 +991,7 @@ public sealed class PdfReader
 
 Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after [`PdfReader.Open(byte[], string)`](#open) apart from an internal object cache, so one reader is used by one thread at a time.
 
-[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTagReport`](#gettagreport), [`GetTextLines`](#gettextlines), [`Open`](#open), [`RenderPage`](#renderpage), [`SearchText`](#searchtext)
+[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTagReport`](#gettagreport), [`GetTextLines`](#gettextlines), [`GetXmpMetadata`](#getxmpmetadata), [`Open`](#open), [`RenderPage`](#renderpage), [`SearchText`](#searchtext)
 
 ### Properties
 
@@ -1237,6 +1237,20 @@ The text of a page (zero-based) as lines in reading order, from top to bottom, w
 Columns are not told apart: two columns of prose side by side give lines that run across both, as a label and its amount on an invoice should. To read one column, ask for its part of the page with [`PdfReader.ExtractText(int, PdfBox)`](#extracttext), or take [`PdfTextLine.Runs`](#runs), whose boxes tell the columns apart. Text written in another direction than most of the page, such as a watermark, comes last.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or is damaged.
+
+#### `GetXmpMetadata`
+
+```csharp
+byte[]? GetXmpMetadata()
+```
+
+The document's XMP metadata as the file has it: the XML packet in which a file says, among other things, which standards it claims to follow (PDF/A, PDF/UA, Factur-X). The bytes are the file's own and are not looked at, so read them as XML from a stranger: without a document type, and with a limit on the nesting.
+
+**Returns:** The packet, usually UTF-8; null when the document has none.
+
+**Throws** `InvalidDataException`: The metadata is damaged, or decodes past the reader's limits.
+
+**Throws** `NotSupportedException`: The metadata is stored with a filter Arkki does not decode.
 
 #### `Open`
 

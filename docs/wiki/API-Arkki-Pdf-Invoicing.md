@@ -36,7 +36,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 public sealed class Invoice
 ```
 
-An invoice or a credit note, apart from any message format: what EN 16931, the European standard, says an invoice holds. Fill it in, check it with [`InvoiceXml.Check`](#check), and write it with [`InvoiceXml.Write`](#write) or [`InvoicePdf.Render`](#render).
+An invoice or a credit note, apart from any message format: what EN 16931, the European standard, says an invoice holds. Fill it in, check it with [`InvoiceXml.Check`](#check-1), and write it with [`InvoiceXml.Write`](#write) or [`InvoicePdf.Render`](#render).
 
 [All types](#types) · Members: [`AccountingReference`](#accountingreference), [`Accounts`](#accounts), [`Allowances`](#allowances), [`Attachments`](#attachments), [`Buyer`](#buyer), [`BuyerReference`](#buyerreference), [`ContractReference`](#contractreference), [`Currency`](#currency), [`DeliveryAddress`](#deliveryaddress), [`DeliveryDate`](#deliverydate), [`DeliveryName`](#deliveryname), [`DueDate`](#duedate), [`IssueDate`](#issuedate), [`LateInterestPercent`](#lateinterestpercent), [`Lines`](#lines), [`Notes`](#notes), [`Number`](#number), [`OrderReference`](#orderreference), [`PaymentMeans`](#paymentmeans), [`PaymentReference`](#paymentreference), [`PaymentTerms`](#paymentterms), [`Period`](#period), [`PrecedingInvoices`](#precedinginvoices), [`Prepaid`](#prepaid), [`ProjectReference`](#projectreference), [`Rounding`](#rounding), [`SalesOrderReference`](#salesorderreference), [`Seller`](#seller), [`TaxPointDate`](#taxpointdate), [`Totals`](#totals), [`Type`](#type), [`VatExemptions`](#vatexemptions), [`CalculateTotals`](#calculatetotals)
 
@@ -284,7 +284,7 @@ The day the tax falls due, when it is not the date of the invoice.
 InvoiceTotals? Totals { get; set; }
 ```
 
-The sums. Null (the default) calculates them; a message that was read has the ones it said, which [`InvoiceXml.Check`](#check) compares with the rows.
+The sums. Null (the default) calculates them; a message that was read has the ones it said, which [`InvoiceXml.Check`](#check-1) compares with the rows.
 
 #### `Type`
 
@@ -672,7 +672,7 @@ public sealed record InvoiceIssue
 
 Something wrong with an invoice, or something to know, for one message format.
 
-[All types](#types) · Members: [`IsError`](#iserror), [`Message`](#message), [`Rule`](#rule), [`ToString`](#tostring)
+[All types](#types) · Members: [`IsError`](#iserror), [`Message`](#message), [`Path`](#path), [`Rule`](#rule), [`Term`](#term), [`ToString`](#tostring)
 
 ### Constructors
 
@@ -702,6 +702,14 @@ string Message { get; init; }
 
 What is wrong and where.
 
+#### `Path`
+
+```csharp
+string? Path { get; init; }
+```
+
+The member of the [`Invoice`](#invoice-class) to look at, written as in C# with indexes from zero: `Lines[2].UnitPrice`, `Seller.VatNumber`, `Totals.VatBreakdown[0].Tax`. It is where the finding shows, and the cause may be in what that value is compared with. Null when the finding is about the invoice as a whole.
+
 #### `Rule`
 
 ```csharp
@@ -709,6 +717,14 @@ string Rule { get; init; }
 ```
 
 The rule by its name in the standard, such as BR-CO-10 of EN 16931, PEPPOL-EN16931-R003, BR-DE-15 of XRechnung, or one of Arkki's own that begins with ARKKI.
+
+#### `Term`
+
+```csharp
+string? Term { get; init; }
+```
+
+The business term or group of EN 16931 that the finding is about, such as BT-112 (the total with tax) or BG-25 (a line): the name under which the standard, the formats' own guides and a receiver's validator know the same place. Null when the finding is about no single term.
 
 ### Methods
 
@@ -1065,6 +1081,26 @@ Makes a PDF of an invoice, for people to read, and puts the message for programs
 
 ### Methods
 
+#### `Check`
+
+```csharp
+static IReadOnlyList<InvoiceIssue> Check(byte[] pdf)
+```
+
+Says where the halves of a hybrid invoice (Factur-X, ZUGFeRD 2) do not agree. Errors are what a receiver's program stumbles on: no invoice inside or one under another name than the standard's, an attachment that does not say what it is to the document, a file that does not claim to be PDF/A-3, and metadata that lacks the four properties of a hybrid invoice or says another file name or profile than the XML has. Warnings are what the XML says and the text of the pages does not show: the number of the invoice, the amount to pay however its thousands and decimals are written, and an account to pay to. An empty list means that nothing was found. Whether the invoice itself is right is another question: give what [`InvoiceXml.Read`](#read) finds in the file to [`InvoiceXml.Check`](#check-1). Each finding is one of Arkki's own rules, named `ARKKI-HYBRID-…`.
+
+- `pdf`: The bytes of the PDF.
+
+**Returns:** The errors and the warnings.
+
+**Throws** `ArgumentNullException`: `pdf` is null.
+
+**Throws** `InvalidDataException`: The file is not a PDF, or it is broken.
+
+**Throws** `NotSupportedException`: The pages are stored in a way Arkki does not read.
+
+**Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The PDF needs a password.
+
 #### `Embed`
 
 ```csharp
@@ -1084,7 +1120,7 @@ Makes a PDF of an invoice a hybrid one: attaches the same invoice as XML, marks 
 
 **Throws** `ArgumentOutOfRangeException`: `format` is not one that goes inside a PDF.
 
-**Throws** `InvalidOperationException`: [`InvoiceXml.Check`](#check) finds errors in the invoice.
+**Throws** `InvalidOperationException`: [`InvoiceXml.Check`](#check-1) finds errors in the invoice.
 
 #### `Render`
 
@@ -1366,7 +1402,7 @@ public static class InvoiceXml
 
 Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.
 
-[All types](#types)
+[All types](#types) · Members: [`Check`](#check-1), [`Read`](#read), [`SpecificationOf`](#specificationof), [`Write`](#write)
 
 ### Methods
 
@@ -1393,7 +1429,7 @@ Says what is wrong with an invoice for a format: the rules of EN 16931 on what m
 static InvoiceMessage Read(byte[] file)
 ```
 
-Reads an invoice from a message in any of the formats, or from a PDF that has one inside (Factur-X, ZUGFeRD 2). Reading does not judge: [`InvoiceXml.Check`](#check) says whether the sums are right, and [`InvoiceMessage.NotRead`](#notread) what was left out.
+Reads an invoice from a message in any of the formats, or from a PDF that has one inside (Factur-X, ZUGFeRD 2). Reading does not judge: [`InvoiceXml.Check`](#check-1) says whether the sums are right, and [`InvoiceMessage.NotRead`](#notread) what was left out.
 
 - `file`: The bytes of the XML or the PDF.
 
@@ -1406,6 +1442,20 @@ Reads an invoice from a message in any of the formats, or from a PDF that has on
 **Throws** `NotSupportedException`: The message is of a kind that is not read, such as ZUGFeRD 1.0 or a reminder.
 
 **Throws** [`PdfPasswordException`](API-Arkki-Pdf#pdfpasswordexception-class): The PDF needs a password. Open it with [`PdfReader`](API-Arkki-Pdf-Reading#pdfreader-class) and give its attachment here.
+
+#### `SpecificationOf`
+
+```csharp
+static string SpecificationOf(InvoiceFormat format)
+```
+
+What a message of a format says that it follows, as [`InvoiceXml.Write`](#write) writes it and as the rules of [`InvoiceXml.Check`](#check-1) are for: the identifier of Peppol BIS Billing 3.0 or of XRechnung 3.0, that of EN 16931 for Factur-X, and the version 3.0 for Finvoice. A message that was read tells its own in [`InvoiceMessage.Specification`](#specification); where the two differ, the message is of another release, and may be right by rules that are not the ones checked here.
+
+- `format`: The format.
+
+**Returns:** The identifier, such as `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0`.
+
+**Throws** `ArgumentOutOfRangeException`: `format` is not one of the formats.
 
 #### `Write`
 
@@ -1424,7 +1474,7 @@ Writes an invoice as a message, in UTF-8.
 
 **Throws** `ArgumentOutOfRangeException`: `format` is not one of the formats.
 
-**Throws** `InvalidOperationException`: [`InvoiceXml.Check`](#check) finds errors; the message lists them.
+**Throws** `InvalidOperationException`: [`InvoiceXml.Check`](#check-1) finds errors; the message lists them.
 
 ## VatCategory enum
 
