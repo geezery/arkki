@@ -19,7 +19,7 @@ public sealed partial class PdfFont
     private double WidthOfShaped(ReadOnlySpan<char> text, double size, bool kerning, bool ligatures)
     {
         long units = 0;
-        foreach (ShapedGlyph g in GlyphShaper.Shape(Face, text, kerning, ligatures)) units += Face.Advance(g.Glyph) + g.Kern;
+        foreach (ShapedGlyph g in GlyphShaper.Shape(Face, text, kerning, ligatures, LocalForms())) units += Face.Advance(g.Glyph) + g.Kern;
         return units * _scale * size;
     }
 
@@ -30,7 +30,7 @@ public sealed partial class PdfFont
     /// </summary>
     internal void EncodeShaped(ReadOnlySpan<char> text, bool kerning, bool ligatures, ByteBuf b)
     {
-        List<ShapedGlyph> glyphs = GlyphShaper.Shape(Face, text, kerning, ligatures);
+        List<ShapedGlyph> glyphs = GlyphShaper.Shape(Face, text, kerning, ligatures, LocalForms());
         bool kerned = false;
         for (int i = 0; i + 1 < glyphs.Count; i++) kerned |= glyphs[i].Kern != 0;
         b.Ascii(kerned ? "[<" : "<");

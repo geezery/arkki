@@ -201,7 +201,7 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         if (properties is PdfName name) properties = (reader.Resolve(_resources?.Get("Properties")) as PdfDict)?.Get(name.Encoded) ?? properties;
         return (reader.Resolve(properties) as PdfDict)?.Get("ActualText") is { } value && reader.Resolve(value) is PdfString s
-            && Internal.PdfSerializer.DecodeText(s.Bytes) is var text && Fonts.BidiText.Needed(text) ? text : null;
+            && Internal.PdfSerializer.DecodeText(s.Bytes) is var text && (Fonts.BidiText.Needed(text) || ReadingOrder.IsRightToLeftMark(text)) ? text : null;
     }
 
     private string? _actual;

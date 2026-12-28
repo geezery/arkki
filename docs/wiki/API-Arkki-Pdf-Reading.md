@@ -16,6 +16,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfBookmarkInfo](#pdfbookmarkinfo-class) | class | A bookmark of a read document's outline: its title, the page it opens, and the bookmarks under it. |
 | [PdfBox](#pdfbox-record-struct) | record struct | A rectangle on a page, in the coordinates the page's canvas draws in: points from the top-left corner of the visible page (its crop box), y down, before the page's rotation. |
 | [PdfDestination](#pdfdestination-class) | class | A place in the document that a link leads to, or that a name stands for: a page and where on it. |
+| [PdfImageDifference](#pdfimagedifference-class) | class | What differs between two pictures of a page, made by [`PdfPageImage.Compare`](#compare). |
 | [PdfPageBoxes](#pdfpageboxes-class) | class | The boxes of a page, which say what each part of a sheet is for: a printer cuts at the trim box, a viewer shows the crop box. |
 | [PdfPageImage](#pdfpageimage-class) | class | A page as a picture, made by [`PdfReader.RenderPage`](#renderpage). |
 | [PdfReadIssue](#pdfreadissue-class) | class | One thing on a page that could not be read. |
@@ -27,6 +28,9 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfRenderIssue](#pdfrenderissue-class) | class | One thing that is not in a page's picture as the file has it. |
 | [PdfRenderIssueKind](#pdfrenderissuekind-enum) | enum | What a [`PdfRenderIssue`](#pdfrenderissue-class) is about. |
 | [PdfRenderOptions](#pdfrenderoptions-class) | class | How [`PdfReader.RenderPage`](#renderpage) draws a page. |
+| [PdfTagIssue](#pdftagissue-class) | class | One thing wrong with the tags of a file. |
+| [PdfTagIssueKind](#pdftagissuekind-enum) | enum | What a [`PdfTagIssue`](#pdftagissue-class) is about. |
+| [PdfTagReport](#pdftagreport-class) | class | What a program can find wrong with the tags of a file, the structure a screen reader reads it by. |
 | [PdfTextLine](#pdftextline-class) | class | A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. |
 | [PdfTextMatch](#pdftextmatch-class) | class | A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext). |
 | [PdfTextRun](#pdftextrun-class) | class | A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. |
@@ -626,6 +630,76 @@ override string ToString()
 
 The name and the page, for debugging.
 
+## PdfImageDifference class
+
+```csharp
+public sealed class PdfImageDifference
+```
+
+What differs between two pictures of a page, made by [`PdfPageImage.Compare`](#compare).
+
+[All types](#types) · Members: [`Areas`](#areas), [`DifferentPixels`](#differentpixels), [`Height`](#height-1), [`IsSame`](#issame), [`Width`](#width-1), [`ToPng`](#topng), [`ToString`](#tostring-3)
+
+### Properties
+
+#### `Areas`
+
+```csharp
+IReadOnlyList<PdfBox> Areas { get; }
+```
+
+Where the pictures differ: a box around each group of differing pixels that lie close together, so that a changed word is one box and not one for each letter. The boxes are in the coordinates of the first picture's page, as [`PdfReader.ExtractText(int, PdfBox)`](#extracttext) takes them, from the top of the page down.
+
+#### `DifferentPixels`
+
+```csharp
+int DifferentPixels { get; }
+```
+
+How many pixels are not the same in both pictures. A pixel that only one of them has is counted.
+
+#### `Height`
+
+```csharp
+int Height { get; }
+```
+
+The height that was compared, in pixels: that of the higher picture.
+
+#### `IsSame`
+
+```csharp
+bool IsSame { get; }
+```
+
+True when the pictures are of one size and no pixel differs.
+
+#### `Width`
+
+```csharp
+int Width { get; }
+```
+
+The width that was compared, in pixels: that of the wider picture.
+
+### Methods
+
+#### `ToPng`
+
+```csharp
+byte[] ToPng()
+```
+
+The first picture in pale grey with every differing pixel in red, as a PNG file: something to look at when a test fails.
+
+#### `ToString`
+
+```csharp
+override string ToString()
+```
+
+The number of differing pixels and of areas on one line.
+
 ## PdfPageBoxes class
 
 ```csharp
@@ -704,7 +778,7 @@ public sealed class PdfPageImage
 
 A page as a picture, made by [`PdfReader.RenderPage`](#renderpage).
 
-[All types](#types) · Members: [`Dpi`](#dpi), [`Height`](#height-1), [`IsComplete`](#iscomplete-1), [`Issues`](#issues), [`Pixels`](#pixels), [`Width`](#width-1), [`ToJpeg`](#tojpeg), [`ToPng`](#topng)
+[All types](#types) · Members: [`Dpi`](#dpi), [`Height`](#height-2), [`IsComplete`](#iscomplete-1), [`Issues`](#issues), [`Pixels`](#pixels), [`Width`](#width-2), [`Compare`](#compare), [`ToJpeg`](#tojpeg), [`ToPng`](#topng-1)
 
 ### Properties
 
@@ -758,6 +832,23 @@ The width in pixels.
 
 ### Methods
 
+#### `Compare`
+
+```csharp
+PdfImageDifference Compare(PdfPageImage other, int tolerance = 0)
+```
+
+Compares the picture with another, pixel by pixel: one of the same page made by an earlier version of a program, or of another file. It answers the question of a test that holds a document's looks, "did anything move?", and says where. Pictures of different sizes can be compared: what only one of them has counts as different.
+
+- `other`: The picture to compare with, at the same resolution.
+- `tolerance`: How far a pixel's red, green, blue or opacity may be from the other's, from 0 to 255, and still be the same. 0 unless set: Arkki draws the same pixels on every machine, so its own pictures need none. A picture that went through JPEG needs some.
+
+**Returns:** How many pixels differ and where on the page they are.
+
+**Throws** `ArgumentNullException`: `other` is null.
+
+**Throws** `ArgumentOutOfRangeException`: `tolerance` is not from 0 to 255.
+
 #### `ToJpeg`
 
 ```csharp
@@ -786,7 +877,7 @@ public sealed class PdfReadIssue
 
 One thing on a page that could not be read. See [`PdfReader.GetReadReport()`](#getreadreport).
 
-[All types](#types) · Members: [`Count`](#count), [`Detail`](#detail-1), [`FontName`](#fontname), [`Kind`](#kind-2), [`PageIndex`](#pageindex-3), [`ToString`](#tostring-3)
+[All types](#types) · Members: [`Count`](#count), [`Detail`](#detail-1), [`FontName`](#fontname), [`Kind`](#kind-2), [`PageIndex`](#pageindex-3), [`ToString`](#tostring-4)
 
 ### Properties
 
@@ -900,7 +991,7 @@ public sealed class PdfReader
 
 Reads an existing PDF file so that its pages can be imported into a [`PdfDocument`](API-Arkki-Pdf#pdfdocument-class). Supports cross-reference tables and streams, object streams, incremental updates, and rebuilds a damaged cross-reference by scanning the file. Encrypted files open with their user or owner password. A reader is immutable after [`PdfReader.Open(byte[], string)`](#open) apart from an internal object cache, so one reader is used by one thread at a time.
 
-[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTextLines`](#gettextlines), [`Open`](#open), [`RenderPage`](#renderpage), [`SearchText`](#searchtext)
+[All types](#types) · Members: [`Info`](#info), [`IsEncrypted`](#isencrypted), [`Language`](#language), [`PageCount`](#pagecount), [`Permissions`](#permissions), [`Version`](#version), [`ExtractText`](#extracttext), [`ExtractTextRuns`](#extracttextruns), [`FindText`](#findtext), [`GetActiveContent`](#getactivecontent), [`GetAnnotations`](#getannotations), [`GetAttachments`](#getattachments), [`GetBookmarks`](#getbookmarks), [`GetFormFields`](#getformfields), [`GetNamedDestinations`](#getnameddestinations), [`GetPageBoxes`](#getpageboxes), [`GetPageLabels`](#getpagelabels), [`GetPageRotation`](#getpagerotation), [`GetPageSize`](#getpagesize), [`GetReadReport`](#getreadreport), [`GetTagReport`](#gettagreport), [`GetTextLines`](#gettextlines), [`GetXmpMetadata`](#getxmpmetadata), [`Open`](#open), [`RenderPage`](#renderpage), [`SearchText`](#searchtext)
 
 ### Properties
 
@@ -1123,6 +1214,18 @@ What of a page (zero-based) could not be read: characters whose font does not sa
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class).
 
+#### `GetTagReport`
+
+```csharp
+PdfTagReport GetTagReport()
+```
+
+Looks at the tags of the file, the structure a screen reader reads it by, and lists what a program can find wrong with them: content that is not tagged, pictures without a description, headings that skip a level, tables, lists and annotations put together wrongly, tags that do not lead to their content, a missing title or language. These are among the things PDF/UA-1 asks for, but the report is not a proof of that standard: it does not look at fonts or colours, and it cannot tell whether the tags say the right things.
+
+**Returns:** The findings; for a file without tags, one that says so.
+
+**Throws** `InvalidDataException`: The file goes over a limit of [`PdfReaderOptions`](#pdfreaderoptions-class), or its tags ask for more work than those of any real file.
+
 #### `GetTextLines`
 
 ```csharp
@@ -1134,6 +1237,20 @@ The text of a page (zero-based) as lines in reading order, from top to bottom, w
 Columns are not told apart: two columns of prose side by side give lines that run across both, as a label and its amount on an invoice should. To read one column, ask for its part of the page with [`PdfReader.ExtractText(int, PdfBox)`](#extracttext), or take [`PdfTextLine.Runs`](#runs), whose boxes tell the columns apart. Text written in another direction than most of the page, such as a watermark, comes last.
 
 **Throws** `InvalidDataException`: The page holds more text than any real page does, or is damaged.
+
+#### `GetXmpMetadata`
+
+```csharp
+byte[]? GetXmpMetadata()
+```
+
+The document's XMP metadata as the file has it: the XML packet in which a file says, among other things, which standards it claims to follow (PDF/A, PDF/UA, Factur-X). The bytes are the file's own and are not looked at, so read them as XML from a stranger: without a document type, and with a limit on the nesting.
+
+**Returns:** The packet, usually UTF-8; null when the document has none.
+
+**Throws** `InvalidDataException`: The metadata is damaged, or decodes past the reader's limits.
+
+**Throws** `NotSupportedException`: The metadata is stored with a filter Arkki does not decode.
 
 #### `Open`
 
@@ -1308,7 +1425,7 @@ public readonly record struct PdfRectangle
 
 A rectangle in PDF user space, the coordinates a file itself uses: points with y up, from an origin the page's media box places, usually its bottom-left corner. [`PdfPageBoxes.ToCanvas`](#tocanvas) converts it to the canvas's coordinates.
 
-[All types](#types) · Members: [`Bottom`](#bottom-1), [`Height`](#height-2), [`Left`](#left-1), [`Right`](#right-1), [`Top`](#top-2), [`Width`](#width-2)
+[All types](#types) · Members: [`Bottom`](#bottom-1), [`Height`](#height-3), [`Left`](#left-1), [`Right`](#right-1), [`Top`](#top-2), [`Width`](#width-3)
 
 ### Constructors
 
@@ -1379,7 +1496,7 @@ public sealed class PdfRenderIssue
 
 One thing that is not in a page's picture as the file has it. See [`PdfPageImage.Issues`](#issues).
 
-[All types](#types) · Members: [`Count`](#count-1), [`Detail`](#detail-2), [`FontName`](#fontname-1), [`Kind`](#kind-3), [`ToString`](#tostring-4)
+[All types](#types) · Members: [`Count`](#count-1), [`Detail`](#detail-2), [`FontName`](#fontname-1), [`Kind`](#kind-3), [`ToString`](#tostring-5)
 
 ### Properties
 
@@ -1451,7 +1568,7 @@ public sealed class PdfRenderOptions
 
 How [`PdfReader.RenderPage`](#renderpage) draws a page. Options that set nothing give the whole page on white at 96 pixels to the inch, the size it has on a screen.
 
-[All types](#types) · Members: [`Annotations`](#annotations), [`Area`](#area), [`Background`](#background), [`Dpi`](#dpi-1), [`FindFont`](#findfont), [`MaxPixels`](#maxpixels), [`Width`](#width-3)
+[All types](#types) · Members: [`Annotations`](#annotations), [`Area`](#area), [`Background`](#background), [`Dpi`](#dpi-1), [`FindFont`](#findfont), [`MaxPixels`](#maxpixels), [`Width`](#width-4)
 
 ### Properties
 
@@ -1485,7 +1602,7 @@ The colour of the paper; white unless set, and null for a picture that is transp
 double Dpi { get; init; }
 ```
 
-How many pixels an inch of the page takes, from 1 to 4800: 96 for a screen, 150 to 300 for printing or for reading text from the picture. Not used when [`PdfRenderOptions.Width`](#width-3) is set.
+How many pixels an inch of the page takes, from 1 to 4800: 96 for a screen, 150 to 300 for printing or for reading text from the picture. Not used when [`PdfRenderOptions.Width`](#width-4) is set.
 
 #### `FindFont`
 
@@ -1511,6 +1628,155 @@ int? Width { get; init; }
 
 The picture's width in pixels, for a thumbnail or a place on a web page; the height follows from the page. Null to use [`PdfRenderOptions.Dpi`](#dpi-1).
 
+## PdfTagIssue class
+
+```csharp
+public sealed class PdfTagIssue
+```
+
+One thing wrong with the tags of a file. See [`PdfReader.GetTagReport`](#gettagreport).
+
+[All types](#types) · Members: [`Count`](#count-2), [`Detail`](#detail-3), [`Element`](#element), [`Kind`](#kind-4), [`PageIndex`](#pageindex-4), [`ToString`](#tostring-6)
+
+### Properties
+
+#### `Count`
+
+```csharp
+required int Count { get; init; }
+```
+
+How many: pieces of content, annotations, or elements when one finding stands for several.
+
+#### `Detail`
+
+```csharp
+string? Detail { get; init; }
+```
+
+More about the finding in words, such as the tag that is not known or the name of the field; null when there is no more to say.
+
+#### `Element`
+
+```csharp
+string? Element { get; init; }
+```
+
+The element, as the way to it from the top of the tree, such as `Document > Table[2] > TR[1] > TH[3]`: each tag as the file writes it, with its number among the elements of that tag under the same parent when there are several. Null for what is not about one element.
+
+#### `Kind`
+
+```csharp
+required PdfTagIssueKind Kind { get; init; }
+```
+
+What is wrong.
+
+#### `PageIndex`
+
+```csharp
+int? PageIndex { get; init; }
+```
+
+The page, counted from zero; null for what is about the whole document, and for an element that has nothing on a page.
+
+### Methods
+
+#### `ToString`
+
+```csharp
+override string ToString()
+```
+
+The finding in words, for a log.
+
+## PdfTagIssueKind enum
+
+```csharp
+public enum PdfTagIssueKind
+```
+
+What a [`PdfTagIssue`](#pdftagissue-class) is about. Each is something a program can tell; whether the tags say the right things takes a person.
+
+| Value | Meaning |
+|---|---|
+| `NotTagged` | The file has no tags, or tags that hold nothing of its pages. Nothing else is looked at. |
+| `NotMarkedAsTagged` | The file has tags but does not say that it is a tagged PDF (`/MarkInfo /Marked`), so a reader may not use them. |
+| `Suspect` | The file says that its tags may be wrong or may not cover everything (`/Suspects`), as one merged with an untagged file does. |
+| `NoTitle` | The document has no title, in its information or its metadata. A screen reader says the title first. |
+| `TitleNotShown` | The document does not ask for its title to be shown in the window (`/DisplayDocTitle`), so the file's name is shown. |
+| `NoLanguage` | The language of some text is not said: neither the document nor the element or one above it gives one, or what is given is not a language tag. |
+| `UnknownTag` | A tag that is not one of the standard and that the file's role map does not lead to one. A reader cannot know what it is. |
+| `FigureWithoutDescription` | A picture or a formula with no words in its place (`/Alt` or `/ActualText`). |
+| `HeadingLevelSkipped` | A heading whose level skips one, such as 3 after 1, or a first heading that is not of level 1. |
+| `TableStructure` | A part of a table in the wrong place: a row outside a table, a cell outside a row, or something else straight inside a table or a row. |
+| `HeaderCellWithoutScope` | A header cell that does not say whether it heads its row or its column, in a table whose cells do not name their headers either. |
+| `ListStructure` | A part of a list in the wrong place: an item outside a list, or something else straight inside a list or an item. |
+| `ContentNotTagged` | Content of a page that is neither tagged nor marked as decoration. A screen reader passes it by, or reads it at a place of its own choosing. |
+| `ArtifactNesting` | Decoration marked inside tagged content, or tagged content inside decoration. |
+| `ContentWithoutElement` | Content that is marked for the tags, with a number, but that no element holds. |
+| `ElementWithoutContent` | An element that holds marked content its page does not have. |
+| `ParentTreeMismatch` | The table that leads from a page's content back to its elements (`/ParentTree`) is missing, or names another element than the one that holds the content. |
+| `AnnotationNotTagged` | A link, a form field or another annotation that is shown and that no element holds. |
+| `AnnotationInWrongTag` | A link that is not in a Link element, a form field not in a Form element, or another annotation not in an Annot element. |
+| `AnnotationWithoutDescription` | A form field without a name to say (`/TU`), a link without a description (`/Contents`), or another annotation with neither a description nor an alternative text on its element. |
+| `TabOrderNotByStructure` | A page with annotations that does not ask for them to be gone through in the order of the tags (`/Tabs /S`). |
+| `ContentNotRead` | A page's content could not be decoded, so what is tagged on it could not be looked at. |
+
+[All types](#types)
+
+## PdfTagReport class
+
+```csharp
+public sealed class PdfTagReport
+```
+
+What a program can find wrong with the tags of a file, the structure a screen reader reads it by. Made by [`PdfReader.GetTagReport`](#gettagreport). An empty report does not make a document accessible: whether a description says what its picture shows, and whether the order of the tags is the order a person would read in, takes a person to say.
+
+[All types](#types) · Members: [`IsClean`](#isclean), [`IsComplete`](#iscomplete-3), [`IsTagged`](#istagged), [`Issues`](#issues-2), [`PdfUAPart`](#pdfuapart)
+
+### Properties
+
+#### `IsClean`
+
+```csharp
+bool IsClean { get; }
+```
+
+True when the file is tagged, all of it could be looked at and nothing was found.
+
+#### `IsComplete`
+
+```csharp
+bool IsComplete { get; }
+```
+
+True when all of the file could be looked at; false when a page's content could not be decoded, so more may be wrong than is listed.
+
+#### `IsTagged`
+
+```csharp
+bool IsTagged { get; }
+```
+
+True when the file has tags that hold something of its pages.
+
+#### `Issues`
+
+```csharp
+IReadOnlyList<PdfTagIssue> Issues { get; }
+```
+
+Everything found: first what is about the whole document, then the elements in the order of the tags, then the pages.
+
+#### `PdfUAPart`
+
+```csharp
+int? PdfUAPart { get; }
+```
+
+The part of PDF/UA the file's metadata says it follows, such as 1; null when it makes no such claim. The claim is the file's own and is not proven by an empty report.
+
 ## PdfTextLine class
 
 ```csharp
@@ -1519,7 +1785,7 @@ public sealed class PdfTextLine
 
 A line of text on a page: the runs that stand on one baseline, from left to right as the text reads. Made by [`PdfReader.GetTextLines`](#gettextlines).
 
-[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-5)
+[All types](#types) · Members: [`Box`](#box), [`Runs`](#runs), [`Text`](#text), [`ToString`](#tostring-7)
 
 ### Properties
 
@@ -1565,7 +1831,7 @@ public sealed class PdfTextMatch
 
 A place where searched text was found: see [`PdfReader.SearchText(string, PdfTextSearchOptions)`](#searchtext).
 
-[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-4), [`Text`](#text-1), [`ToString`](#tostring-6)
+[All types](#types) · Members: [`Boxes`](#boxes-1), [`PageIndex`](#pageindex-5), [`Text`](#text-1), [`ToString`](#tostring-8)
 
 ### Properties
 
@@ -1611,7 +1877,7 @@ public sealed class PdfTextRun
 
 A piece of text on a page and the box it covers: letters drawn one after another on one line, in one size. The box is in the coordinates the page's canvas draws in: the origin at the top-left corner of the visible page (its crop box), y down, in points, before the page's rotation. So a box can be handed straight to [`PdfCanvas`](API-Arkki-Pdf#pdfcanvas-class) or to a method such as [`PdfPage.AddSignatureField`](API-Arkki-Pdf#addsignaturefield) on the same page.
 
-[All types](#types) · Members: [`FontSize`](#fontsize), [`Height`](#height-3), [`Text`](#text-2), [`Width`](#width-4), [`X`](#x-1), [`Y`](#y-1)
+[All types](#types) · Members: [`FontSize`](#fontsize), [`Height`](#height-4), [`Text`](#text-2), [`Width`](#width-5), [`X`](#x-1), [`Y`](#y-1)
 
 ### Properties
 

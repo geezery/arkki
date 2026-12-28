@@ -52,6 +52,32 @@ internal static class ReadingOrder
         int Start(int g) => g >= count ? run.Text.Length : starts?[g] ?? g;
         var kinds = new Kind[count];
         for (int g = 0; g < count; g++) kinds[g] = KindOf(run.Text[Start(g)..Start(g + 1)]);
+        // A plus or a minus seen right before a number is its sign. Text from right to left sets a sign of its own at the
+        // number's other side, so one that stands here was written with the number in a stretch that runs to the right.
+        for (int g = 0; g + 1 < count; g++)
+            if (kinds[g] == Kind.Neutral && kinds[g + 1] == Kind.Number && (g == 0 || kinds[g - 1] != Kind.Number)
+                && Start(g + 1) - Start(g) == 1 && UnicodeRanges.BidiClassOf(run.Text[Start(g)]) == BidiClass.ES) kinds[g] = Kind.Number;
+        // A pair of brackets around words that run to the right, or around a number, is a part of them, "Model (new)" as
+        // much as "Model new": the bracket at the end would else be taken for punctuation of the line and set at its other side.
+        List<(int Closing, int Glyph)>? open = null;
+        int[] toRight = new int[count + 1], toLeft = new int[count + 1], numbers = new int[count + 1];
+        for (int g = 0; g < count; g++)
+        {
+            (toRight[g + 1], toLeft[g + 1], numbers[g + 1]) = (toRight[g] + (kinds[g] == Kind.ToRight ? 1 : 0), toLeft[g] + (kinds[g] == Kind.ToLeft ? 1 : 0), numbers[g] + (kinds[g] == Kind.Number ? 1 : 0));
+            if (kinds[g] != Kind.Neutral || Start(g + 1) - Start(g) != 1) continue;
+            char c = run.Text[Start(g)];
+            if (UnicodeRanges.ClosingOf(c) is not 0 and int closing) (open ??= []).Add((closing, g));
+            else if (open is not null && UnicodeRanges.IsClosing(c))
+                for (int k = open.Count - 1; k >= Math.Max(0, open.Count - 64); k--)
+                {
+                    if (open[k].Closing != c) continue;
+                    int from = open[k].Glyph;
+                    if (toLeft[g] == toLeft[from] && (toRight[g] > toRight[from] || numbers[g] > numbers[from]))
+                        kinds[from] = kinds[g] = toRight[g] > toRight[from] ? Kind.ToRight : Kind.Number;
+                    open.RemoveRange(k, open.Count - k);
+                    break;
+                }
+        }
         // What stands between two of a kind is of that kind: the spaces of a sentence, the point of an amount.
         int floor = 0, top = -1; // the stretch that the walk back below has made to run to the right already
         for (int g = 0, last = -1; g < count; g++)
@@ -110,49 +136,142 @@ internal static class ReadingOrder
     /// <summary>
     /// The order in which runs seen side by side are read, each with whether a space or a tab is seen before it, and the
     /// level of each run; null when that is from left to right. <paramref name="between"/> gives what lies between a run and
-    /// the one before it: a space, a tab or nothing.
+    /// the one before it: a space, a tab or nothing, and <paramref name="turned"/> says which runs have their text in the
+    /// order it is read (<see cref="PdfTextRun.Turned"/>); the others have it as it is seen.
     /// </summary>
-    public static (List<(int Index, bool Space)> Order, byte[] Levels)? Of(IReadOnlyList<string> runs, Func<int, char?> between, bool leansLeft)
+    public static (List<(int Index, bool Space)> Order, byte[] Levels)? Of(IReadOnlyList<string> runs, Func<int, char?> between, bool leansLeft, Func<int, bool>? turned = null)
     {
         if (!runs.Any(r => BidiText.Needed(r))) return null;
-        var line = new StringBuilder(runs.Count);
-        var places = new int[runs.Count];
-        var pieces = new List<int>(2 * runs.Count); // the run each character of the line stands for, -1 for a gap
+        int count = runs.Count;
+        var kinds = new Kind[count];
         bool toLeft = false, toRight = false;
-        Kind before = Kind.Neutral;
-        for (int i = 0; i < runs.Count; i++)
+        int first = -1, last = -1; // the outermost runs of letters
+        for (int i = 0; i < count; i++)
         {
-            Kind kind = KindOf(runs[i]);
-            if (i > 0 && between(i) is { } gap)
+            Kind kind = kinds[i] = KindOf(runs[i]);
+            toLeft |= kind == Kind.ToLeft;
+            toRight |= kind == Kind.ToRight;
+            if (kind is Kind.ToLeft or Kind.ToRight) (first, last) = (first < 0 ? i : first, i);
+        }
+        // Where the sentence ends tells which way it runs; without a sign of that its letters do, or those of the page.
+        // A line with words from right to left at both its ends runs that way whatever is between them: a long address
+        // of a web page in an Arabic sentence does not turn the sentence around.
+        // A run that has been turned to the order it is read in has its last character at the left.
+        bool leftTurned = turned?.Invoke(0) ?? false, rightTurned = turned?.Invoke(count - 1) ?? false;
+        bool endsAtLeft = Ends(leftTurned ? runs[0][^1] : runs[0][0]), endsAtRight = Ends(rightTurned ? runs[^1][0] : runs[^1][^1]);
+        bool outside = first >= 0 && first != last && kinds[first] == Kind.ToLeft && kinds[last] == Kind.ToLeft;
+        int level = endsAtLeft != endsAtRight ? endsAtLeft ? 1 : 0 : toLeft && (leansLeft || !toRight || outside) ? 1 : 0;
+
+        // The rules that give text its directions are applied to the line as nearly as it was written as can be told:
+        // a line that runs to the left is gone through from its right end. Its words are then in their order, and only
+        // what runs to the right inside it, an English name of several words, stands backwards, to be turned below.
+        // The rules are not the same in both directions: a number is set by the letters before it, and a pair of
+        // brackets by what is before the pair.
+        bool fromRight = level == 1;
+        var line = new StringBuilder(count);
+        var places = new int[count];
+        var pieces = new List<int>(2 * count); // the run each character of the line stands for, -1 for a gap
+        var open = new List<char>();
+        for (int k = 0; k < count; k++)
+        {
+            int i = fromRight ? count - 1 - k : k;
+            Kind kind = kinds[i];
+            if (k > 0 && between(fromRight ? i + 1 : i) is { } gap)
             {
                 // Digits a space apart are the groups of one number, 1 250.00 or +358 9 555, which a no-break space keeps together.
-                line.Append(gap == ' ' && kind == Kind.Number && before == Kind.Number ? '\u00A0' : gap);
+                line.Append(gap == ' ' && kind == Kind.Number && kinds[fromRight ? i + 1 : i - 1] == Kind.Number ? '\u00A0' : gap);
                 pieces.Add(-1);
             }
             places[i] = line.Length;
+            if (kind == Kind.Neutral)
+            {
+                // Punctuation stands for itself, sign by sign as it is seen: a bracket among other signs still finds its pair.
+                string signs = runs[i];
+                bool backwards = fromRight != (turned?.Invoke(i) ?? false);
+                for (int c = 0; c < signs.Length; c++)
+                {
+                    char sign = signs[backwards ? signs.Length - 1 - c : c];
+                    pieces.Add(i);
+                    line.Append(char.IsSurrogate(sign) ? ' ' : Bracket(sign, open));
+                }
+                continue;
+            }
             pieces.Add(i);
-            before = kind;
-            toLeft |= kind == Kind.ToLeft;
-            toRight |= kind == Kind.ToRight;
-            // One character of its kind stands for the whole run.
-            line.Append(kind switch { Kind.ToLeft => 'א', Kind.ToRight => 'a', Kind.Number => '1', _ => char.IsSurrogate(runs[i][0]) ? ' ' : runs[i][0] });
+            // One character of its kind stands for a whole run of letters or digits.
+            line.Append(kind switch
+            {
+                Kind.ToLeft => IsArabic(runs[i]) ? 'ا' : 'א',
+                Kind.ToRight => 'a',
+                _ => NumberFor(runs, kinds, i, between, fromRight),
+            });
         }
-        // Where the sentence ends tells which way it runs; without a sign of that its letters do, or those of the page.
-        bool endsAtLeft = Ends(runs[0][0]), endsAtRight = Ends(runs[^1][^1]);
-        int level = endsAtLeft != endsAtRight ? endsAtLeft ? 1 : 0 : toLeft && (leansLeft || !toRight) ? 1 : 0;
         byte[] all = BidiText.Levels(line.ToString(), level);
-        var levels = new byte[runs.Count];
+        var levels = new byte[count];
         for (int i = 0; i < levels.Length; i++) levels[i] = all[places[i]];
-        // Putting text in the order it is seen turns stretches around by their levels, and doing it again turns them back.
-        var order = new List<(int, bool)>(runs.Count);
+        // Putting text in the order it is seen turns stretches around by their levels. Of a line gone through from the
+        // left that gives the order it is read in, for doing it twice turns everything back; of one gone through from the
+        // right it gives the order it is seen in, from the left, and that backwards has only the inner stretches turned.
+        int[] seen = BidiText.VisualOrder([.. all]);
+        if (fromRight) Array.Reverse(seen);
+        var order = new List<(int, bool)>(count);
+        var done = new bool[count];
         bool space = false;
-        foreach (int at in BidiText.VisualOrder([.. all]))
+        foreach (int at in seen)
         {
             if (pieces[at] < 0) { space = true; continue; }
+            if (done[pieces[at]]) continue; // a run of several signs is read where its first one is
+            done[pieces[at]] = true;
             order.Add((pieces[at], space && order.Count > 0));
             space = false;
         }
         return (order, levels);
+    }
+
+    /// <summary>
+    /// A bracket as the rules need it: the one that opens for the first of a pair and the one that closes for the second.
+    /// On the page a pair is seen as ( and ) from the left, whichever way its text runs, and a run that has been turned to
+    /// the order it is read in has them the other way round; the first one met tells which.
+    /// </summary>
+    private static char Bracket(char c, List<char> open)
+    {
+        int other = UnicodeRanges.MirrorOf(c);
+        if (other == c || other > 0xFFFF || UnicodeRanges.ClosingOf(c) == 0 && !UnicodeRanges.IsClosing(c)) return c;
+        bool closes = open.Count > 0 && open[^1] == other;
+        if (closes) open.RemoveAt(open.Count - 1);
+        else open.Add(c);
+        return UnicodeRanges.IsClosing(c) == closes ? c : (char)other;
+    }
+
+    private static bool IsArabic(string text)
+    {
+        foreach (Rune r in text.EnumerateRunes()) if (UnicodeRanges.BidiClassOf(r.Value) == BidiClass.AL) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The character that stands for a number. One in Arabic digits is set as Arabic numbers are, and so is one in other
+    /// digits that follows Arabic letters: its signs do not stay with it as those of a number in a Hebrew or an English
+    /// sentence do, so that 15% after an Arabic word is seen as %15 and 10-20 as 20-10. A number seen right beside a word
+    /// that runs to the right is read with it as it stands, "Model 15" and "12 kg": the first is how such a name is
+    /// written, and the second is seen that way only when its writer saw to it. In a line gone through from the right the
+    /// letters a number follows come before it, and the rules see them; in one gone through from the left they are
+    /// looked for here.
+    /// </summary>
+    private static char NumberFor(IReadOnlyList<string> runs, Kind[] kinds, int at, Func<int, char?> between, bool fromRight)
+    {
+        const char European = '1', Arabic = '\u0661', Letter = 'a';
+        foreach (Rune r in runs[at].EnumerateRunes()) if (UnicodeRanges.BidiClassOf(r.Value) == BidiClass.AN) return Arabic;
+        if (fromRight)
+            return at > 0 && kinds[at - 1] == Kind.ToRight && between(at) is null or ' '
+                || at + 1 < runs.Count && kinds[at + 1] == Kind.ToRight && between(at + 1) is null or ' ' ? Letter : European;
+        for (int i = at - 1; i >= 0; i--)
+        {
+            if (kinds[i] == Kind.ToRight) return European;
+            if (kinds[i] == Kind.ToLeft) break;
+        }
+        for (int i = at + 1; i < runs.Count; i++)
+            if (kinds[i] is Kind.ToLeft or Kind.ToRight) return kinds[i] == Kind.ToLeft && IsArabic(runs[i]) ? Arabic : European;
+        return European;
     }
 
     private static bool Ends(char c) => c is '.' or ',' or ':' or ';' or '!' or '?' or '\u060C' or '\u061B' or '\u061F' or '\u06D4';
@@ -165,7 +284,7 @@ internal static class ReadingOrder
     {
         if (!line.Exists(r => BidiText.Needed(r.Run.Text))) return line;
         List<TextLines.Placed> cut = [.. line.SelectMany(r => BidiText.Needed(r.Run.Text) ? [r] : Split(r.Run).Select(s => place(s, r.Order)))];
-        if (Of([.. cut.Select(r => r.Run.Text)], i => between(cut[i - 1], cut[i]), leansLeft) is not var (_, levels)) return cut;
+        if (Of([.. cut.Select(r => r.Run.Text)], i => between(cut[i - 1], cut[i]), leansLeft, i => cut[i].Run.Turned) is not var (_, levels)) return cut;
         for (int i = 0; i < cut.Count; i++)
             if ((levels[i] & 1) == 1 && KindOf(cut[i].Run.Text) == Kind.Neutral)
                 cut[i] = cut[i] with { Run = cut[i].Run.Reversed(Characters(cut[i].Run.Text)) };

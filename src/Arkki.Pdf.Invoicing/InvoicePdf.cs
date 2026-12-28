@@ -1,3 +1,5 @@
+using Arkki.Pdf.Reading;
+
 namespace Arkki.Pdf.Invoicing;
 
 /// <summary>Makes a PDF of an invoice, for people to read, and puts the message for programs inside it (Factur-X, ZUGFeRD).</summary>
@@ -46,5 +48,26 @@ public static class InvoicePdf
             .Set("DocumentFileName", name, "The name of the embedded XML document")
             .Set("Version", format == InvoiceFormat.FacturX ? "1.0" : "3.0", "The actual version of the standard applying to the embedded XML document")
             .Set("ConformanceLevel", format == InvoiceFormat.FacturX ? "EN 16931" : "XRECHNUNG", "The conformance level of the embedded XML document");
+    }
+
+    /// <summary>
+    /// Says where the halves of a hybrid invoice (Factur-X, ZUGFeRD 2) do not agree. Errors are what a receiver's program stumbles on:
+    /// no invoice inside or one under another name than the standard's, an attachment that does not say what it is to the document,
+    /// a file that does not claim to be PDF/A-3, and metadata that lacks the four properties of a hybrid invoice or says another file
+    /// name or profile than the XML has. Warnings are what the XML says and the text of the pages does not show: the number of the
+    /// invoice, the amount to pay however its thousands and decimals are written, and an account to pay to. An empty list means that
+    /// nothing was found. Whether the invoice itself is right is another question: give what <see cref="InvoiceXml.Read"/> finds in
+    /// the file to <see cref="InvoiceXml.Check"/>. Each finding is one of Arkki's own rules, named <c>ARKKI-HYBRID-…</c>.
+    /// </summary>
+    /// <param name="pdf">The bytes of the PDF.</param>
+    /// <returns>The errors and the warnings.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="pdf"/> is null.</exception>
+    /// <exception cref="InvalidDataException">The file is not a PDF, or it is broken.</exception>
+    /// <exception cref="NotSupportedException">The pages are stored in a way Arkki does not read.</exception>
+    /// <exception cref="PdfPasswordException">The PDF needs a password.</exception>
+    public static IReadOnlyList<InvoiceIssue> Check(byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        return HybridCheck.Check(pdf);
     }
 }

@@ -165,6 +165,12 @@ internal static class ReadmeTests
         PdfPageImage small = read.RenderPage(0, new PdfRenderOptions { Width = 300 });
         foreach (PdfRenderIssue issue in small.Issues) _ = issue.ToString();
         Check("README: a page is drawn", read.RenderPage(0).ToPng().Length > 0 && small.ToJpeg().Length > 0 && small.IsComplete);
+        PdfImageDifference difference = PdfReader.Open(pdf).RenderPage(0).Compare(read.RenderPage(0));
+        if (!difference.IsSame) _ = difference.ToString();
+        foreach (PdfBox area in difference.Areas) _ = read.ExtractText(0, area);
+        Check("README: the stamped page differs from the one it was made of", !difference.IsSame && difference.Areas.Count > 0, difference.ToString());
+        foreach (PdfTagIssue issue in PdfReader.Open(pdf).GetTagReport().Issues) _ = issue.ToString();
+        Check("README: a file without tags says so", PdfReader.Open(pdf).GetTagReport().Issues is [{ Kind: PdfTagIssueKind.NotTagged }]);
         var contract = new PdfDocument();
         contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
         byte[] contractPdf = contract.ToArray();
@@ -214,7 +220,7 @@ internal static class ReadmeTests
         };
         invoice.Accounts.Add(new("FI21 1234 5600 0007 85"));
         invoice.Lines.Add(new() { Name = "Machining", Quantity = 3.5m, Unit = "HUR", UnitPrice = 86, VatRate = 25.5m });
-        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) Check("README: nothing wrong with the invoice", false, issue.ToString());
+        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) Check("README: nothing wrong with the invoice", false, $"{issue} ({issue.Term}, {issue.Path})");
         byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
         Equal("README: the same invoice as Finvoice", 377.76m, InvoiceXml.Read(InvoiceXml.Write(invoice, InvoiceFormat.Finvoice)).Invoice.Totals?.Payable);
         PdfDocument invoicePdf = InvoicePdf.Render(invoice, new InvoicePdfOptions { Font = TestData.Regular, BoldFont = TestData.Bold });

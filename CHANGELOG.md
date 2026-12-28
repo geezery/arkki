@@ -3,6 +3,92 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-28
+
+Checks: the tags of any file, two pictures of a page, an e-invoice with the place of each finding, and a hybrid invoice
+whose two halves must agree. Arabic and Hebrew are shaped and read back right in more cases. Everything new is asked
+for: a document is written byte for byte as by 1.4.0, apart from what is listed under Changed and Fixed, and the public
+API only grew.
+
+### Added
+
+- `PdfReader.GetTagReport`: what a program can find wrong with the tags of a file, one of your own or one you received,
+  as `PdfTagIssue`s with a `Kind`, the page and the way to the element (`Document > Table[2] > TR[1] > TH[3]`). It finds
+  content that is neither tagged nor decoration, pictures and formulas without a description, headings that skip a
+  level, rows, cells and list items in the wrong place, header cells without a scope, tags the role map does not
+  explain, links, fields and notes outside the tags or without a description, tags and a parent tree that do not lead
+  to their content, and a missing title or language. `PdfTagReport.PdfUAPart` is what the file claims. What Arkki writes
+  as PDF/UA-1 comes out clean. It is not a validator of that standard: fonts and contrast are not looked at, and
+  whether the tags say the right things takes a person.
+- `PdfPageImage.Compare`: two pictures of a page compared, for a test that holds what a document looks like, or a
+  check that what came back is what was sent. `PdfImageDifference` has the number of pixels that differ, the `Areas`
+  where they are, in the page's coordinates so that `ExtractText(page, area)` gives the words that changed, and
+  `ToPng`, the first picture with the differences in red. A `tolerance` forgives small differences of colour.
+- `InvoiceIssue.Term` and `InvoiceIssue.Path`: a finding of `InvoiceXml.Check` says where it is. `Term` is the business
+  term or group of EN 16931 that the rule names, such as BT-112; `Path` is the member of the `Invoice` to look at, such
+  as `Lines[2].UnitPrice` or `Totals.VatBreakdown[0].Tax`. Every rule of the standard, of Peppol and of XRechnung gives
+  both; Arkki's own and those of the Finvoice writer give the path where there is one.
+- `InvoicePdf.Check`: where the halves of a hybrid invoice (Factur-X, ZUGFeRD 2) do not agree. Errors for the file: no
+  invoice inside or one under another name, an attachment that does not say what it is, no claim of PDF/A-3, metadata
+  without the four properties or naming another file or profile than the XML. Warnings for what the XML says and the
+  text of the pages does not show: the number, the amount to pay however its thousands and decimals are written, and
+  an account.
+- `InvoiceXml.SpecificationOf`: what a message of a format says it follows. A message of another release, which is
+  still read, is told apart by comparing it with `InvoiceMessage.Specification`.
+- `PdfReader.GetXmpMetadata`: the XMP packet of a file, where it claims its standards.
+- `InvoiceXml.Check` refuses a direct debit in Peppol (PEPPOL-EN16931-R061): the model has no place for the mandate,
+  and the message went out for the receiver to refuse.
+
+### Changed
+
+- `PdfDocument.Language` chooses a font's forms for a language written from right to left (ar, fa, ur, sd, ks, ps, ku,
+  ug, ms, pa, he, yi), when the font has them: with `"ur"`, Amiri and IBM Plex Sans Arabic draw the Urdu shapes of ۴, ۶
+  and ۷, and with `"he"`, IBM Plex Sans Hebrew draws its Hebrew sheqel sign. Set the language before text is measured.
+  A document without a language, with another language, or with a font that has nothing for it is written byte for
+  byte as before.
+- `ExtractTextRuns` may cut the runs of a line with Hebrew or Arabic at other places: a pair of brackets stays with its
+  Latin words, and a sign with its number.
+- `InvoiceXml.Check` names the rule of the very amount. An amount with more than two decimals was told by the rule of
+  another amount; each now has its own (BR-DEC-01 to BR-DEC-28). The rate and the registration of a kind of tax on a
+  discount or a charge of the invoice were told by the rule of a line (BR-S-05, BR-S-02); they are now BR-S-06 and -03
+  for a discount and BR-S-07 and -04 for a charge, and the same in every category. Code that looks for a rule by its
+  name may need the new one.
+
+### Fixed
+
+The first five change the bytes of documents that have such text, and of no other.
+
+- Hebrew with vowel signs: a dagesh or the dot of shin that follows a vowel sign, which is the order Unicode normalizes
+  to, was shaped where it was typed. In fonts that place them only next to the letter, such as Liberation Sans, the
+  dagesh was drawn beside its letter and the dot at the wrong end of the shin, which reads as sin. Marks are now put
+  in the order fonts are made for before they are shaped.
+- Arabic: a shadda typed after two vowel signs, a hamza typed after a vowel, and a madda over another mark were shaped
+  where they were typed. They now go where Unicode Technical Report 53 puts them.
+- A letter whose marks were typed in Unicode's order, fatha then shadda, was read back with the two the other way
+  round, so `SearchText` did not find the word. Such a letter is now told with its marks in the order they were typed.
+- A zero-width joiner between two Arabic letters was passed over by the font's rules, so lam, joiner, alef became the
+  lam-alef the joiner asks not to make. They are now two joined letters.
+- A mark on a letter that a font divides into two glyphs, as Amiri does a lam before a keheh, hung from the second
+  glyph. It now hangs from the first unless the font has a place for it on the second.
+- `ExtractText`, `GetTextLines` and `SearchText`: a number after Arabic letters was read with its signs on the wrong
+  side: `15%` as `%15`, `10-20` as `20-10`, `2026-12-28` as `28-12-2026`. They are read as written.
+- A line from right to left whose first word ends in `!`, `.`, `:` or the like and has a Latin word after it was read
+  from left to right.
+- A long web or e-mail address in an Arabic or Hebrew sentence turned the sentence around on a page with little other
+  text.
+- Brackets beside other punctuation, a pair of brackets around Latin words or a number at the end of a Latin phrase,
+  and a plus or minus before a number written between U+2066 and U+2069 were read at the wrong side.
+- An `/ActualText` of marks alone was passed over when a file was read.
+- The amount of an invoice line was compared with its quantity and price after they were rounded, which let through an
+  amount two and a half cents off that Peppol refuses. It is now compared before rounding (PEPPOL-EN16931-R120,
+  ARKKI-LINE-NET).
+- Interest on late payment went missing without a word outside Finvoice whenever the invoice had any payment terms.
+  The warning ARKKI-LATE-INTEREST now stays until the terms have the number.
+- A reason for no tax that no message carries was dropped without a word: one for a kind of tax with a rate, for a kind
+  that is not on the invoice, or a second for one kind. It is now the warning ARKKI-EXEMPTION.
+- Finvoice names a link with one text, and the identifier of an attachment that also has a description was dropped
+  without a word. It is now the warning ARKKI-FINVOICE-ATTACHMENT.
+
 ## [1.4.0] - 2026-12-28
 
 Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
@@ -676,6 +762,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.4.1]: https://github.com/geezery/arkki/releases/tag/v1.4.1
 [1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0

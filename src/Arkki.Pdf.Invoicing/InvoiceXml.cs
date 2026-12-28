@@ -6,9 +6,6 @@ namespace Arkki.Pdf.Invoicing;
 /// <summary>Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.</summary>
 public static class InvoiceXml
 {
-    /// <summary>The names under which a hybrid invoice carries its XML.</summary>
-    private static readonly string[] Embedded = ["factur-x.xml", "xrechnung.xml", "zugferd-invoice.xml"];
-
     /// <summary>
     /// Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the
     /// format's own rules, and the check digits of account numbers. An empty list means that nothing was found. It is not the
@@ -20,6 +17,18 @@ public static class InvoiceXml
     /// <exception cref="ArgumentNullException"><paramref name="invoice"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
     public static IReadOnlyList<InvoiceIssue> Check(Invoice invoice, InvoiceFormat format) => Build(invoice, format).Issues;
+
+    /// <summary>
+    /// What a message of a format says that it follows, as <see cref="Write"/> writes it and as the rules of <see cref="Check"/> are
+    /// for: the identifier of Peppol BIS Billing 3.0 or of XRechnung 3.0, that of EN 16931 for Factur-X, and the version 3.0 for
+    /// Finvoice. A message that was read tells its own in <see cref="InvoiceMessage.Specification"/>; where the two differ, the
+    /// message is of another release, and may be right by rules that are not the ones checked here.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <returns>The identifier, such as <c>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</c>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
+    public static string SpecificationOf(InvoiceFormat format) => !Enum.IsDefined(format) ? throw new ArgumentOutOfRangeException(nameof(format), format, "Not an invoice format.")
+        : format == InvoiceFormat.Finvoice ? FinvoiceWriter.Version : Specifications.Of(format);
 
     /// <summary>Writes an invoice as a message, in UTF-8.</summary>
     /// <param name="invoice">The invoice.</param>
@@ -49,7 +58,13 @@ public static class InvoiceXml
     public static InvoiceMessage Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        byte[] xml = file.AsSpan(0, Math.Min(file.Length, 1024)).IndexOf("%PDF-"u8) >= 0 ? Inside(file) : file;
+        return ReadMessage(file, embedded: false);
+    }
+
+    /// <summary>Reads a message; one that was taken out of a PDF is never looked into as a PDF again.</summary>
+    internal static InvoiceMessage ReadMessage(byte[] file, bool embedded)
+    {
+        byte[] xml = !embedded && file.AsSpan(0, Math.Min(file.Length, 1024)).IndexOf("%PDF-"u8) >= 0 ? Inside(file) : file;
         XmlIn root = XmlIn.Parse(xml);
         try
         {
@@ -74,7 +89,7 @@ public static class InvoiceXml
     private static byte[] Inside(byte[] pdf)
     {
         IReadOnlyList<PdfAttachment> attachments = PdfReader.Open(pdf).GetAttachments();
-        return Embedded.Select(name => attachments.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(a => a is not null)?.Data
+        return HybridCheck.Names.Select(name => attachments.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(a => a is not null)?.Data
             ?? throw new InvalidDataException("The PDF has no e-invoice inside; it is a picture of an invoice for people to read.");
     }
 

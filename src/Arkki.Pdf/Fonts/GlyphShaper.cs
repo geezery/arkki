@@ -23,7 +23,8 @@ internal struct ShapedGlyph
 /// </summary>
 internal static class GlyphShaper
 {
-    public static List<ShapedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, bool kerning, bool ligatures)
+    /// <summary><paramref name="local"/> has the glyphs a language draws in place of the font's usual ones, when it has any.</summary>
+    public static List<ShapedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, bool kerning, bool ligatures, IReadOnlyDictionary<int, int>? local = null)
     {
         var glyphs = new List<ShapedGlyph>(text.Length);
         int at = 0;
@@ -31,7 +32,9 @@ internal static class GlyphShaper
         {
             // A lone surrogate is read as one replacement character but still takes one unit of the text.
             int length = r.Value == 0xFFFD ? 1 : r.Utf16SequenceLength;
-            glyphs.Add(new ShapedGlyph { Glyph = face.GlyphIndex(r.Value), CodePoint = r.Value, Start = at, Length = length, Characters = 1 });
+            int glyph = face.GlyphIndex(r.Value);
+            if (local is not null && local.TryGetValue(glyph, out int own)) glyph = own;
+            glyphs.Add(new ShapedGlyph { Glyph = glyph, CodePoint = r.Value, Start = at, Length = length, Characters = 1 });
             at += length;
         }
         uint script = OpenTypeLayout.ScriptOf(text);

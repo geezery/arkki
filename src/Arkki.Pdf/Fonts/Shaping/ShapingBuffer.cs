@@ -12,6 +12,10 @@ internal struct ShapingGlyph
     public JoiningForm Form;
     /// <summary>Tells a ligature and the marks on its parts from others; the part a mark is on, from 1, and for a ligature how many it has.</summary>
     public int LigatureId, LigaturePart, LigatureParts;
+    /// <summary>For a Hebrew or Arabic mark, where it stands among the marks of its letter: lower numbers first. 0 for every other glyph.</summary>
+    public int Order;
+    /// <summary>For a glyph that one glyph was divided into, which of them it is, from 0; 0 for every other glyph.</summary>
+    public int Sequence;
     public int Advance, OffsetX, OffsetY;
     /// <summary>How far along the text stands the glyph this one hangs from; 0 for none.</summary>
     public int Attached;
@@ -27,13 +31,19 @@ internal enum JoiningForm : byte { None, Isolated, Final, Medial, Initial }
 internal sealed class ShapingBuffer(GlyphClasses classes)
 {
     public const int LongestMatch = 64;
-    private const int ZeroWidthJoiner = 0x200D;
+    private const int ZeroWidthNonJoiner = 0x200C, ZeroWidthJoiner = 0x200D;
 
     public List<ShapingGlyph> Glyphs { get; } = [];
     public GlyphClasses Classes => classes;
 
     /// <summary>What is left of the work shaping may take: rules of a hostile font could call each other almost without end.</summary>
     public int Budget;
+
+    /// <summary>
+    /// True for Arabic, where a joiner between two letters keeps them from becoming one glyph: lam, a joiner and alef are
+    /// two joined letters and no ligature. In other scripts a joiner is passed over wherever it stands.
+    /// </summary>
+    public bool JoinersPart;
 
     private int _ligatures;
     public int NextLigature() => ++_ligatures;
@@ -51,8 +61,8 @@ internal sealed class ShapingBuffer(GlyphClasses classes)
     public bool Skips(ShapingTable.Lookup lookup, int i)
     {
         ShapingGlyph g = Glyphs[i];
-        // A joiner has done its work when the letters' forms were chosen, and stands between no two of them.
-        if (g.CodePoint == ZeroWidthJoiner) return true;
+        // A joiner has done its work when the letters' forms were chosen.
+        if (g.CodePoint == ZeroWidthJoiner && !JoinersPart) return true;
         int flags = lookup.Flags;
         if ((flags & 0xFF1E) == 0) return false;
         switch (g.Class)
@@ -98,7 +108,12 @@ internal sealed class ShapingBuffer(GlyphClasses classes)
     public bool Around(ShapingTable.Lookup lookup, int from, int step, int count, Func<int, int, bool> matches)
     {
         for (int k = 0, at = from; k < count; k++)
-            if ((at = step > 0 ? Next(lookup, at) : Previous(lookup, at)) < 0 || !matches(k, Glyphs[at].Glyph)) return false;
+        {
+            at = step > 0 ? Next(lookup, at) : Previous(lookup, at);
+            // A joiner or non-joiner is not part of what stands around a glyph, unless the rule names it.
+            while (at >= 0 && Glyphs[at].CodePoint is ZeroWidthJoiner or ZeroWidthNonJoiner && !matches(k, Glyphs[at].Glyph)) at = step > 0 ? Next(lookup, at) : Previous(lookup, at);
+            if (at < 0 || !matches(k, Glyphs[at].Glyph)) return false;
+        }
         return true;
     }
 

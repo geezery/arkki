@@ -62,6 +62,11 @@ internal static class XmpTests
         empty.AddXmpSchema("http://example.com/ns/empty/", "empty");
         Check("no properties, no packet", Packet(empty.ToArray()) is null);
 
+        // A reader hands the packet out as the file has it, and null for a file that has none.
+        Check("the reader gives the packet", PdfReader.Open(pdf).GetXmpMetadata() is { } read && read.AsSpan().SequenceEqual(RawPacket(pdf)) && Encoding.UTF8.GetString(read).Contains("<ord:Status>open</ord:Status>"));
+        Check("the reader gives the packet of a locked file as it was written", Encoding.UTF8.GetString(PdfReader.Open(lockedPdf, "avain").GetXmpMetadata()!).Contains("<ord:Status>open</ord:Status>"));
+        Check("the reader gives no packet where there is none", PdfReader.Open(empty.ToArray()).GetXmpMetadata() is null);
+
         var doc = new PdfDocument();
         PdfXmpSchema ord = doc.AddXmpSchema("http://example.com/ns/orders/1.0/", "ord");
         Equal("the document lists its schemas", ("ord", 0), (doc.XmpSchemas.Single().Prefix, ord.Properties.Count));

@@ -26,6 +26,15 @@ these questions in code, before the document leaves.
 | Is a table, a row or a number wider than its room? | `PageReport.Overflows` of that report |
 | Is a template valid before it is saved? | `DocumentTemplate.Validate(resources)` |
 | Is a received PDF safe to open? | `PdfReader`'s active content report, see [[Reading]] |
+| Could all the text of a received PDF be read? | `PdfReader.GetReadReport()`, see [[Reading]] |
+| Is anything missing from the picture of a page? | `PdfPageImage.Issues`, see [[Pages as Pictures]] |
+| Does a page look as it did last time? | `PdfPageImage.Compare(other)`, see [[Pages as Pictures]] |
+| Are the tags of a file sound for a screen reader? | `PdfReader.GetTagReport()`, see [[Accessibility]] |
+| Will a receiver take this e-invoice? | `InvoiceXml.Check(invoice, format)`, see [[E-Invoices]] |
+
+Every report is built the same way: a list of findings, each with a `Kind` (or
+the name of a rule), where it is, a `Count` when it stands for several, and a
+`ToString` that is one line for a log. None of them throws for what it finds.
 
 The examples take a document `doc`, a `FontFamily` named `fonts`, a
 `TrueTypeFont` named `regular` and a `FlowDocument` named `flow` as given.
@@ -217,3 +226,7 @@ Assert.Equal(1, m.PageCount);                     // a short invoice stays on on
 Assert.True(m.LastPageFree >= Unit.Mm(100));      // with room for the payment slip
 Assert.Empty(doc.FontUsage.SelectMany(u => u.MissingCharacters));
 ```
+
+To hold what a document looks like, keep a file you have approved and compare
+its pages with the ones made now: [[Pages as Pictures]] has `Compare`, which
+says how many pixels differ and where.

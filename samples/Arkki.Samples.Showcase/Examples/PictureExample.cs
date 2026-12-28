@@ -47,6 +47,38 @@ public static class PictureExample
         return o.ToString();
     }
 
+    /// <summary>
+    /// Says what looks different between two versions of a document, page by page: where on the page, and the words that
+    /// stand there in each. A test that holds the looks of an invoice does the same and fails when the answer is not empty;
+    /// <paramref name="pictures"/> gets a picture of each page that differs, with the differences in red, to look at.
+    /// </summary>
+    public static string Changes(byte[] before, byte[] after, IDictionary<int, byte[]>? pictures = null)
+    {
+        PdfReader old = PdfReader.Open(before), now = PdfReader.Open(after);
+        var o = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+        if (old.PageCount != now.PageCount) o.WriteLine($"{old.PageCount} pages became {now.PageCount}");
+        for (int i = 0; i < Math.Min(old.PageCount, now.PageCount); i++)
+        {
+            PdfImageDifference difference = old.RenderPage(i).Compare(now.RenderPage(i));
+            if (difference.IsSame) continue;
+            o.WriteLine($"page {i + 1}: {100.0 * difference.DifferentPixels / ((long)difference.Width * difference.Height):0.00} % of the picture differs, in {difference.Areas.Count} places");
+            foreach (PdfBox area in difference.Areas)
+            {
+                // The whole lines the difference touches, since one changed digit says little by itself.
+                var lines = new PdfBox(0, area.Y - 2, old.GetPageSize(i).Width, area.Height + 4);
+                o.WriteLine($"  {area.X:0}, {area.Y:0}: \"{Words(old.ExtractText(i, lines))}\" is now \"{Words(now.ExtractText(i, lines))}\"");
+            }
+            pictures?.Add(i, difference.ToPng());
+        }
+        return o.ToString();
+    }
+
+    private static string Words(string text)
+    {
+        string words = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return words.Length > 60 ? words[..60] + "…" : words;
+    }
+
     private static double Ink(PdfPageImage picture)
     {
         int drawn = 0;

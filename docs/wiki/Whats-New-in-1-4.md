@@ -49,6 +49,24 @@ nothing. See [[E-Invoices]].
 
 See [[Reading]], [[Accessibility]], [[Forms]] and [[Editing and Merging]].
 
+## 1.4.1: checks
+
+The first patch adds ways to check a file, and repairs what a closer look at right-to-left text and at the sums of
+invoices found.
+
+| New | What it does |
+|---|---|
+| `PdfReader.GetTagReport` | What a program can find wrong with the tags of any file: untagged content, pictures without a description, skipped heading levels, tables, lists and links put together wrongly, tags that lead nowhere. See [[Accessibility]] |
+| `PdfPageImage.Compare` | Two pictures of a page compared, with the places that differ: a test that holds what a document looks like. See [[Pages as Pictures]] |
+| `InvoiceIssue.Term` and `Path` | A finding of `InvoiceXml.Check` says where it is: the term of EN 16931 and the member of the `Invoice` |
+| `InvoicePdf.Check` | Where the PDF and the XML of a hybrid invoice do not agree. See [[E-Invoices]] |
+| `PdfReader.GetXmpMetadata` | The XMP packet of a file, where it claims its standards |
+
+Hebrew and Arabic marks are shaped in the order fonts are made for, a document's `Language` chooses a font's forms for
+Urdu and the like, and numbers, dates and addresses in lines from right to left are read back as they were written.
+See [[Right-to-left text|Right-to-Left-Text]]. `InvoiceXml.Check` names some rules more exactly than 1.4.0 did; the
+changelog lists them.
+
 ## Upgrading from 1.3
 
 Update the packages. Code compiled against 1.3 keeps working. Four things

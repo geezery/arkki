@@ -18,6 +18,8 @@ public static class ExampleCatalog
         ("Pages in another order", () => ReadingExample.Examine(PagesExample.Rearrange(Agreement.Build(), Certificate.Build()))),
         ("Pages as pictures", () => PictureExample.Look(AnnualReport.Build(), new Dictionary<string, byte[]>())),
         ("A thumbnail and a letterhead", () => $"{PictureExample.Thumbnail(LabReport.Build(), 160)?.Length > 0}, {PictureExample.Letterhead(LabReport.Build(), 120).Length > 0}\n"),
+        ("What changed between two versions", () => PictureExample.Changes(LabReport.Build(), LabReport.BuildRedacted())),
+        ("The tags of a file, checked", () => ReadingExample.Tags(BoardPack.Build()) + ReadingExample.Tags(LabReport.Build()) + ReadingExample.Tags(Catalogue.Build())),
         ("What a document holds", () => PagesExample.Contents(AnnualReport.Document())),
         ("What a hybrid invoice adds", () => PagesExample.Contents(CountryInvoice.GermanDocument())),
         ("What a redaction removed", () => PagesExample.RedactionReport(LabReport.Build(), "Eero Nieminen", "131052-308T")),

@@ -10,6 +10,9 @@ public sealed partial class PdfFont
 {
     private const int MostShapes = 4096;
     private readonly Dictionary<string, Shape> _shapes = new(StringComparer.Ordinal);
+    private string? _shapedIn; // the document's language when it was last looked at
+    private uint _language;
+    private IReadOnlyDictionary<int, int>? _local;
 
     private sealed record Shape(List<PlacedGlyph> Glyphs, long Advance);
 
@@ -59,9 +62,33 @@ public sealed partial class PdfFont
     private double WidthOfPlain(ReadOnlySpan<char> text, double size, bool kerning, bool ligatures)
     {
         if (kerning || ligatures) return WidthOfShaped(text, size, kerning, ligatures);
+        IReadOnlyDictionary<int, int>? local = LocalForms();
         long units = 0;
-        foreach (Rune r in text.EnumerateRunes()) units += Face.Advance(Face.GlyphIndex(r.Value));
+        foreach (Rune r in text.EnumerateRunes()) units += Face.Advance(GlyphOf(r.Value, local));
         return units * _scale * size;
+    }
+
+    /// <summary>
+    /// The glyphs the document's language draws in place of the font's usual ones; null, as nearly always, when there
+    /// are none. A font may keep forms for one language, as for the digits of Urdu, and the document says which it is
+    /// written in. The language may be set at any time, so it is looked at whenever text is measured or drawn.
+    /// </summary>
+    private IReadOnlyDictionary<int, int>? LocalForms()
+    {
+        string? language = _document?.Language;
+        if (ReferenceEquals(language, _shapedIn)) return _local;
+        _shapedIn = language;
+        if (OpenTypeLayout.LanguageSystem(language) is var system && system == _language) return _local;
+        _language = system;
+        _shapes.Clear();
+        return _local = Face.LocalForms(system);
+    }
+
+    /// <summary>The glyph of a character: the font's, or the one the language has for it.</summary>
+    private int GlyphOf(int codePoint, IReadOnlyDictionary<int, int>? local)
+    {
+        int glyph = Face.GlyphIndex(codePoint);
+        return local is not null && local.TryGetValue(glyph, out int own) ? own : glyph;
     }
 
     private double WidthOfMixed(ReadOnlySpan<char> text, double size, bool kerning, bool ligatures)
@@ -100,10 +127,11 @@ public sealed partial class PdfFont
 
     private Shape ShapeOf(ReadOnlySpan<char> text)
     {
+        LocalForms();
         // Layout measures each word several times before it draws it.
         var lookup = _shapes.GetAlternateLookup<ReadOnlySpan<char>>();
         if (lookup.TryGetValue(text, out Shape? known)) return known;
-        List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(Face, text);
+        List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(Face, text, _language);
         long advance = 0;
         foreach (PlacedGlyph g in glyphs) advance += g.Advance;
         var shape = new Shape(glyphs, advance);

@@ -32,6 +32,9 @@ public static class ReadingExample
         var o = new StringBuilder();
         Line(o, $"PDF {reader.Version}, {reader.PageCount} pages, language {reader.Language ?? "not said"}, {(reader.IsEncrypted ? $"encrypted, allowed: {reader.Permissions}" : "not encrypted")}");
         Line(o, $"\"{reader.Info.Title}\" by {reader.Info.Author}, made with {reader.Info.Creator}, {reader.Info.Producer}, changed {reader.Info.ModificationDate?.ToString("u", CultureInfo.InvariantCulture) ?? "never"}");
+        // The XMP packet is where a file claims its standards; a program that wants one of them looks for its mark there.
+        byte[] xmp = reader.GetXmpMetadata() ?? [];
+        Line(o, $"XMP metadata of {xmp.Length} bytes{(Encoding.UTF8.GetString(xmp).Contains("pdfaid:part", StringComparison.Ordinal) ? ", which claims PDF/A" : "")}");
         for (int i = 0; i < reader.PageCount; i++) Page(o, reader, i);
         foreach (PdfBookmarkInfo b in reader.GetBookmarks()) Bookmark(o, b, 0);
         foreach (PdfDestination d in reader.GetNamedDestinations()) Line(o, $"destination {d.Name}: page {d.PageIndex + 1}, {d.Left} from the left, {d.Top} from the top");
@@ -134,6 +137,32 @@ public static class ReadingExample
         foreach (PdfReadIssue i in report.Issues)
             Line(o, $"  page {i.PageIndex + 1}: {i.Count} {i.Kind switch { PdfReadIssueKind.UnknownCharacters => $"characters of {i.FontName} are not known", PdfReadIssueKind.UnreadableImage => $"pictures not read: {i.Detail}", _ => $"parts left out: {i.Detail}" }}");
     }
+
+    /// <summary>
+    /// What a program can find wrong with the tags of a file, the structure a screen reader reads it by: for a file about to
+    /// be published, and for one that arrives. What is found comes with its page and the way to the element, and with what
+    /// to do about it.
+    /// </summary>
+    public static string Tags(byte[] pdf)
+    {
+        PdfTagReport report = PdfReader.Open(pdf).GetTagReport();
+        var o = new StringBuilder();
+        Line(o, $"{(report.IsTagged ? "tagged" : "not tagged")}, {(report.PdfUAPart is { } part ? $"says it follows PDF/UA-{part}" : "claims no standard")}, {(report.IsClean ? "nothing found" : $"{report.Issues.Count} findings")}{(report.IsComplete ? "" : ", and not all of it could be looked at")}");
+        foreach (PdfTagIssue i in report.Issues)
+            Line(o, $"  {(i.PageIndex is { } page ? $"page {page + 1}: " : "")}{i.Kind}{(i.Count > 1 ? $" x {i.Count}" : "")}{(i.Element is null ? "" : $" at {i.Element}")}{(i.Detail is null ? "" : $" ({i.Detail})")}: {Remedy(i.Kind)}");
+        return o.ToString();
+    }
+
+    private static string Remedy(PdfTagIssueKind kind) => kind switch
+    {
+        PdfTagIssueKind.NotTagged => "make the document again with tags; they cannot be added to a file afterwards",
+        PdfTagIssueKind.ContentNotTagged => "draw it inside a tag, or as an artifact when it is decoration",
+        PdfTagIssueKind.FigureWithoutDescription => "say in words what the picture shows",
+        PdfTagIssueKind.NoTitle or PdfTagIssueKind.TitleNotShown or PdfTagIssueKind.NoLanguage => "set the title and the language of the document",
+        PdfTagIssueKind.Suspect => "a part of the file came from one without tags: read it through with a screen reader",
+        PdfTagIssueKind.AnnotationNotTagged or PdfTagIssueKind.AnnotationWithoutDescription or PdfTagIssueKind.TabOrderNotByStructure => "make the links and fields in a tagged document, with descriptions",
+        _ => "have the program that made the file put it right",
+    };
 
     private static string Size(PdfRectangle r) => string.Create(CultureInfo.InvariantCulture, $"{r.Width:0} x {r.Height:0}");
 

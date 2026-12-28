@@ -338,6 +338,18 @@ foreach (PdfRenderIssue issue in small.Issues)
 A font the file only names is replaced by letters that come with Arkki, or by the font your `FindFont` gives. See
 [Pages as pictures](https://github.com/geezery/arkki/wiki/Pages-as-Pictures).
 
+`Compare` tells whether a page looks as it did and where it does not, for a test that holds the looks of a document or
+a check that what came back is what was sent. The places are in the page's coordinates, so `ExtractText` gives the
+words that changed:
+
+```csharp
+PdfImageDifference difference = PdfReader.Open(approved).RenderPage(0).Compare(reader.RenderPage(0));
+if (!difference.IsSame)
+    Console.WriteLine(difference);   // 403 of 891662 pixels differ, in 1 area.
+foreach (PdfBox area in difference.Areas)
+    Console.WriteLine(reader.ExtractText(0, area));
+```
+
 `GetAnnotations` lists reviewers' comments, marked text and links:
 
 ```csharp
@@ -419,6 +431,16 @@ new FlowDocument
 `doc.Tagged` writes the same structure without the checks, `PdfAProfile.A2a` and `A3a` are PDF/A with it, and
 `PdfCanvas.Tag` tags what you draw by hand. The form of the file is Arkki's and its meaning is the author's: more
 in the wiki, [Accessibility](https://github.com/geezery/arkki/wiki/Accessibility).
+
+`GetTagReport` checks the tags of any file, one you made or one you received, for what a program can tell: content
+that is not tagged, pictures without a description, headings that skip a level, tables, lists and links put together
+wrongly, tags that do not lead to their content, a missing title or language.
+
+```csharp
+// page index 2: no words in place of a picture or a formula, at Document > Figure
+foreach (PdfTagIssue issue in PdfReader.Open(received).GetTagReport().Issues)
+    Console.WriteLine(issue);
+```
 
 Tags make a long document much bigger. `doc.CompressObjects = true` compresses them, and the other objects of any
 document, in object streams (PDF 1.5): a tagged table of 5 000 rows is then 0.6 MB and not 3.9.
@@ -631,7 +653,7 @@ invoice.Lines.Add(new()
 });
 
 foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis))
-    Console.WriteLine(issue);                // the rule, and what is wrong
+    Console.WriteLine($"{issue} ({issue.Term}, {issue.Path})");   // the rule, what is wrong, and where
 byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
 byte[] finvoice = InvoiceXml.Write(invoice, InvoiceFormat.Finvoice);
 

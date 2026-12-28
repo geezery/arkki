@@ -1,6 +1,7 @@
 using Arkki.Pdf;
 using Arkki.Pdf.Fonts;
 using Arkki.Pdf.Layout;
+using Arkki.Pdf.Reading;
 using static Arkki.Tests.Assert;
 
 namespace Arkki.Tests;
@@ -14,6 +15,29 @@ internal static partial class Recipes
         AccessibilityCanvas();
         AccessibilityForm();
         AccessibilityOpened();
+        AccessibilityReport();
+    }
+
+    private static void AccessibilityReport()
+    {
+        // A tagged page and one without tags, merged: the second is what the report finds.
+        var tagged = new PdfDocument { Tagged = true, Language = "en", Info = { Title = "Contract", CreationDate = TestData.Date } };
+        tagged.AddPage().Canvas.Text(tagged.AddFont(TestData.Regular), 16, 50, 50, "Contract", PdfTag.H1);
+        var plain = new PdfDocument { Info = { CreationDate = TestData.Date } };
+        plain.AddPage().Canvas.Text(plain.AddFont(TestData.Regular), 10, 50, 50, "An appendix from somewhere else");
+        byte[] received = PdfDocument.Merge([tagged.ToArray(), plain.ToArray()]).ToArray();
+        using var printed = new Printed();
+        #region accessibility-report
+        PdfTagReport report = PdfReader.Open(received).GetTagReport();
+        if (!report.IsTagged)
+            Console.WriteLine("No tags: a screen reader gets the text in the order it was drawn.");
+        // "page index 1: content that is neither tagged nor decoration: 1 of text"
+        foreach (PdfTagIssue issue in report.Issues)
+            Console.WriteLine(issue);
+        if (report.IsClean)
+            Console.WriteLine("Nothing found. Now have a person listen to it.");
+        #endregion
+        Check("wiki: the tags of a file checked", printed.Text.Contains("page index 1: content that is neither tagged nor decoration: 1 of text\n") && !printed.Text.Contains("Nothing found"), printed.Text);
     }
 
     private static string Structure(string name, PdfDocument doc)

@@ -2,16 +2,18 @@ namespace Arkki.Pdf.Fonts;
 
 /// <summary>
 /// What right-to-left text needs to know of characters, from the Unicode Character Database, version 16: the classes of
-/// the bidirectional algorithm, mirrored characters, paired brackets, and how letters join. .NET has the first of these
-/// but keeps it to itself. Written as runs: how far the next run starts from the last, in hex, and what it is.
+/// the bidirectional algorithm, mirrored characters, paired brackets, how letters join, and the combining classes of
+/// Hebrew and Arabic marks. .NET has the first of these but keeps it to itself. Written as runs: how far the next run
+/// starts from the last, in hex, and what it is.
 /// </summary>
 internal static class UnicodeRanges
 {
     /// <summary>One letter for each class, in the order of <see cref="BidiClass"/>.</summary>
     private const string Classes = "LRAESTNCMBPGWOefgh<lrs>";
 
-    private static readonly (int[] Starts, byte[] Values) Bidi = Runs(BidiRuns, c => (byte)Classes.IndexOf(c));
-    private static readonly (int[] Starts, byte[] Values) Joins = Runs(JoiningRuns, c => (byte)c);
+    private static readonly (int[] Starts, byte[] Values) Bidi = Runs(BidiRuns, v => (byte)Classes.IndexOf(v[0]));
+    private static readonly (int[] Starts, byte[] Values) Joins = Runs(JoiningRuns, v => (byte)v[0]);
+    private static readonly (int[] Starts, byte[] Values) Combining = Runs(CombiningRuns, v => Convert.ToByte(v, 16));
     private static readonly Dictionary<int, int> Mirrors = Pairs(MirrorPairs, both: true), Brackets = Pairs(BracketPairs, both: false);
     private static readonly HashSet<int> Closing = [.. Brackets.Values];
 
@@ -24,6 +26,12 @@ internal static class UnicodeRanges
             or System.Globalization.UnicodeCategory.EnclosingMark or System.Globalization.UnicodeCategory.Format && codePoint is not (0x200C or 0x2066 or 0x2067 or 0x2068 or 0x2069 or 0x202F
                 // Signs that stand in the line among Arabic letters, such as the end of an ayah: the letters do not join across them.
                 or >= 0x600 and <= 0x605 or 0x6DD or 0x8E2 or 0x890 or 0x891) ? 'T' : 'U';
+
+    /// <summary>
+    /// The canonical combining class of a mark of the Hebrew, Arabic and neighbouring blocks (U+0591 to U+08FF, U+FB1E):
+    /// the number by which Unicode orders the marks on one letter. 0 for a letter, and for the marks of other scripts.
+    /// </summary>
+    public static int CombiningClassOf(int codePoint) => Find(Combining, codePoint);
 
     /// <summary>The character that looks as this one does in a mirror, such as ')' for '('; the character itself when it has none.</summary>
     public static int MirrorOf(int codePoint) => Mirrors.GetValueOrDefault(codePoint, codePoint);
@@ -39,7 +47,7 @@ internal static class UnicodeRanges
         return runs.Values[at >= 0 ? at : ~at - 1];
     }
 
-    private static (int[], byte[]) Runs(string text, Func<char, byte> value)
+    private static (int[], byte[]) Runs(string text, Func<string, byte> value)
     {
         string[] parts = text.Split(' ');
         var starts = new int[parts.Length];
@@ -47,8 +55,9 @@ internal static class UnicodeRanges
         int at = 0;
         for (int i = 0; i < parts.Length; i++)
         {
-            starts[i] = at += Convert.ToInt32(parts[i][..^2], 16);
-            values[i] = value(parts[i][^1]);
+            int point = parts[i].IndexOf('.');
+            starts[i] = at += Convert.ToInt32(parts[i][..point], 16);
+            values[i] = value(parts[i][(point + 1)..]);
         }
         return (starts, values);
     }
@@ -117,6 +126,13 @@ internal static class UnicodeRanges
         "2.U 2.L 1.R 5.D 4.L 1.D 5.R 1.D 3.R 1.U 2.R 1.U 6.D 4.R 1.U 90.D 1.R 1.D 1.R 3.D 3.R 1.D 2.R 1.D 1.R 2.D 1.R 1.U 17.R 4.D 2.U 151.L 1.D 21.R " +
         "1.D 1.U 19E.R 1.D 2.U 6B.D 3.R 1.D 11.U C.D 3.R 1.U 1B.D 4.R 2.D C.U 2E.D 1.U 1.D 2.R 3.U 1.D 1.R 2.D 2.R 1.D 2.U 1.D 1.R 2.D 1.U 4.R 1.D " +
         "1.L 1.U D934.D 44.U 7.T 1.U";
+
+    private const string CombiningRuns =
+        "0.0 591.DC 1.E6 4.DC 1.E6 3.DE 1.DC 1.E6 6.DC 6.E6 2.DC 1.E6 2.DE 1.E4 1.E6 1.A 1.B 1.C 1.D 1.E 1.F 1.10 1.11 1.12 1.13 2.14 1.15 1.16 " +
+        "1.0 1.17 1.0 1.18 1.19 1.0 1.E6 1.DC 1.0 1.12 1.0 48.E6 8.1E 1.1F 1.20 1.0 30.1B 1.1C 1.1D 1.1E 1.1F 1.20 1.21 1.22 1.E6 2.DC 2.E6 5.DC " +
+        "1.E6 2.DC 1.0 10.23 1.0 65.E6 7.0 2.E6 4.DC 1.E6 1.0 2.E6 2.0 1.DC 1.E6 2.DC 1.0 23.24 1.0 1E.E6 1.DC 1.E6 2.DC 1.E6 2.DC 3.E6 1.DC 2.E6 " +
+        "1.DC 1.E6 3.DC 1.E6 1.DC 1.E6 1.DC 1.E6 1.DC 1.E6 2.0 A0.E6 7.DC 1.E6 1.0 9.DC 1.0 18.E6 4.0 1.E6 9.0 1.E6 3.0 1.E6 5.0 2B.DC 3.0 3B.E6 " +
+        "2.DC 3.E6 4.0 2A.E6 5.DC 5.E6 E.0 1.DC 1.E6 2.DC 1.E6 2.DC 1.E6 3.DC 3.1B 1.1C 1.1D 1.E6 3.DC 1.E6 2.DC 2.E6 F223.1A 1.0";
 
     private const string MirrorPairs =
         "28+1 14+2 1F+2 20+2 30+10 E8F+1 2+1 75F+1 99E+1 C+1 38+1 10+1 17B+3 1+3 1+3 B+7E0 A+9DF 1+783 1+77A 1+77E 2+8CA 18+1 7+8A 2+7 D+1 2+1 10+1 " +

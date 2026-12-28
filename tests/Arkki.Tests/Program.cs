@@ -60,6 +60,31 @@ if (args is ["--rendering"])
 {
     RenderTests.Run();
     RenderSafetyTests.Run();
+    RenderCompareTests.Run();
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
+if (args is ["--tags"])
+{
+    TaggedPdfTests.Run();
+    CanvasTagTests.Run();
+    PdfUATests.Run();
+    KeptTagsTests.Run();
+    ReadAloudTests.Run();
+    TagReportTests.Run();
+    Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
+    return Assert.Failed == 0 ? 0 : 1;
+}
+
+if (args is ["--invoicing"])
+{
+    InvoiceXmlTests.Run();
+    InvoiceRulesTests.Run();
+    InvoiceSumsTests.Run();
+    InvoiceConversionTests.Run();
+    InvoicePdfTests.Run();
+    HybridInvoiceTests.Run();
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -147,6 +172,7 @@ Action[] suites =
     () => CanvasTagTests.Run(),
     () => PdfUATests.Run(),
     KeptTagsTests.Run,
+    TagReportTests.Run,
     ReadAloudTests.Run,
     SvgTests.Run,
     () => PdfReaderTests.Run(),
@@ -163,6 +189,7 @@ Action[] suites =
     () => FilterTests.Run(),
     RenderTests.Run,
     RenderSafetyTests.Run,
+    RenderCompareTests.Run,
     () => TextPositionTests.Run(),
     () => TextSearchTests.Run(),
     () => FileSizeTests.Run(),
@@ -188,7 +215,10 @@ Action[] suites =
     () => FacturXTests.Run(),
     InvoiceXmlTests.Run,
     InvoiceRulesTests.Run,
+    InvoiceSumsTests.Run,
+    InvoiceConversionTests.Run,
     () => InvoicePdfTests.Run(),
+    HybridInvoiceTests.Run,
 
     // The report sample
     () => ReportSampleTests.Run(),

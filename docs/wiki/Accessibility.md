@@ -287,8 +287,52 @@ The switches stay in code, on the `PdfDocument` the template is rendered to.
 
 ## Check the result
 
-- [veraPDF](https://verapdf.org) checks what a machine can. Arkki's own tests
-  run it on an invoice, a report and a form.
+`PdfReader.GetTagReport` looks at the tags of any file, one of your own or one
+that someone sent, and lists what a program can find wrong with them:
+
+<!-- snippet: accessibility-report -->
+```csharp
+PdfTagReport report = PdfReader.Open(received).GetTagReport();
+if (!report.IsTagged)
+    Console.WriteLine("No tags: a screen reader gets the text in the order it was drawn.");
+// "page index 1: content that is neither tagged nor decoration: 1 of text"
+foreach (PdfTagIssue issue in report.Issues)
+    Console.WriteLine(issue);
+if (report.IsClean)
+    Console.WriteLine("Nothing found. Now have a person listen to it.");
+```
+
+Each finding has a `Kind`, the page, the way to the element from the top of the
+tree (`Document > Table[2] > TR[1] > TH[3]`) and a `Count` when it stands for
+several.
+
+| Kinds | What was found |
+|---|---|
+| `NotTagged`, `NotMarkedAsTagged`, `Suspect` | No tags, tags the file does not vouch for, or tags it says may be wrong (as after a merge with an untagged file) |
+| `NoTitle`, `TitleNotShown`, `NoLanguage` | The document does not say its title or language |
+| `ContentNotTagged`, `ArtifactNesting` | Text, pictures or shapes that are neither tagged nor marked as decoration |
+| `FigureWithoutDescription` | A picture or a formula with no words in its place |
+| `HeadingLevelSkipped` | Level 3 after level 1, or a first heading that is not level 1 |
+| `TableStructure`, `HeaderCellWithoutScope`, `ListStructure` | Rows, cells and list items in the wrong place, and header cells that do not say what they head |
+| `UnknownTag` | A tag of the file's own that its role map does not explain |
+| `AnnotationNotTagged`, `AnnotationInWrongTag`, `AnnotationWithoutDescription`, `TabOrderNotByStructure` | Links, form fields and notes outside the tags, without a description, or not gone through in the order of the tags |
+| `ContentWithoutElement`, `ElementWithoutContent`, `ParentTreeMismatch` | Tags that do not lead to their content, or content that does not lead back: a broken file |
+| `ContentNotRead` | A page could not be decoded; `IsComplete` is then false |
+
+These are among the things PDF/UA-1 asks for, and what Arkki writes with
+`PdfUA1` comes out clean. The report is not a proof of the standard, though:
+
+- It does not look at fonts (whether each is embedded and maps to Unicode) or
+  at colours and contrast.
+- It cannot tell whether the tags say the right things: whether a description
+  describes its picture, whether a heading is a heading, and whether the order
+  of the tags is the order a person would read in. That takes a person.
+- `PdfUAPart` is what the file claims in its metadata, not what was proven.
+
+For the rest:
+
+- [veraPDF](https://verapdf.org) checks every clause of the standard that a
+  machine can. Arkki's own tests run it on an invoice, a report and a form.
 - PAC, the PDF Accessibility Checker, shows the document as a screen reader
   meets it.
 
@@ -298,8 +342,9 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
 
 ## Not included
 
-- tagging the pages of an untagged file, and an API that reads the tags of a
-  file
+- tagging the pages of an untagged file, changing the order of a file's tags,
+  and an API that hands out the tags of a file (`GetTagReport` says what is
+  wrong with them)
 - a tag for a signature field that is first made when signing a file that is
   signed already (make it with `AddSignatureField`)
 - header cells named by id for irregular tables, other than those with groups

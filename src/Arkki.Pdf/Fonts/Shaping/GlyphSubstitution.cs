@@ -64,7 +64,9 @@ internal sealed class GlyphSubstitution(ShapingTable table, ShapingBuffer buffer
         if (buffer.Glyphs.Count + count > _most) { buffer.Budget = 0; return false; }
         if (count == 0) { buffer.Glyphs.RemoveAt(i); next = i; return true; }
         ShapingGlyph first = buffer.Glyphs[i];
-        for (int k = 1; k < count; k++) buffer.Glyphs.Insert(i + k, first);
+        // The glyphs remember that they were one, unless they are part of a ligature, which already says where its marks go.
+        for (int k = 1; k < count; k++) buffer.Glyphs.Insert(i + k, first with { Sequence = first.LigatureId == 0 ? k : first.Sequence });
+        if (first.LigatureId == 0) buffer.Glyphs[i] = first with { Sequence = 0 };
         for (int k = 0; k < count; k++) buffer.SetGlyph(i + k, _t.U16(sequence + 2 + k * 2), first.Class == 2 ? 1 : 0);
         next = i + count;
         return true;
@@ -95,6 +97,7 @@ internal sealed class GlyphSubstitution(ShapingTable table, ShapingBuffer buffer
         bool marks = true;
         foreach (int p in places) marks &= glyphs[p].Class == 3;
         ShapingGlyph whole = glyphs[first];
+        whole.Sequence = 0;
         if (places.Length > 1)
         {
             int id = marks ? whole.LigatureId : buffer.NextLigature(), before = 0, lastId = 0;
