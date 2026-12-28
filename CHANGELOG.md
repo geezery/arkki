@@ -3,7 +3,7 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [1.4.0] - 2026-12-27
+## [1.4.0] - 2026-12-28
 
 Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
 further, and keep their tags and their PDF/A conformance when they are changed. The public API only grew, and a new
