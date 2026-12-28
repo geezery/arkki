@@ -125,7 +125,7 @@ internal sealed class TextLines
     /// </summary>
     public static IEnumerable<(int Index, bool Space)> InReadingOrder(Line line, int from, int to)
     {
-        if (ReadingOrder.Of([.. Enumerable.Range(from, to - from).Select(i => line.Runs[i].Run.Text)], i => Between(line.Runs[from + i - 1], line.Runs[from + i]), line.LeansLeft) is not var (order, _))
+        if (ReadingOrder.Of([.. Enumerable.Range(from, to - from).Select(i => line.Runs[i].Run.Text)], i => Between(line.Runs[from + i - 1], line.Runs[from + i]), line.LeansLeft, i => line.Runs[from + i].Run.Turned) is not var (order, _))
         {
             for (int i = from; i < to; i++) yield return (i, i > from && SpaceBefore(line, i));
             yield break;

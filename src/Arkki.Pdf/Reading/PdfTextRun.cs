@@ -66,6 +66,9 @@ public sealed class PdfTextRun
         return new(text.ToString(), [.. points], _ascentX, _ascentY, _descentX, _descentY, FontSize, Direction);
     }
 
+    /// <summary>True for a run that <see cref="Reversed"/> made: its text is in the order it is read, and its brackets are those that were written.</summary>
+    internal bool Turned => _along is not null;
+
     internal PdfBox Box => new(X, Y, Width, Height);
 
     /// <summary>

@@ -34,6 +34,7 @@ internal static class RightToLeftLayoutTests
         Paragraphs();
         ReadByOthers();
         Lines();
+        Mixed();
         Containers();
         Tables();
         Reports();
@@ -115,6 +116,60 @@ internal static class RightToLeftLayoutTests
         // Bold in the middle, and a fallback font: the pieces take their places.
         PdfReader pieces = Read(s => new TextBlock([new TextSpan("אחת ", s), new TextSpan("שתיים ", s with { Bold = true, Kerning = true }), new TextSpan("مرحبا ", s with { Underline = true }), new TextSpan("ארבע", s)]));
         Equal("several styles and fonts", "אחת שתיים مرحبا ארבע", pieces.ExtractText(0));
+    }
+
+    /// <summary>
+    /// Sentences with what business documents have in them: product codes, amounts, percentages, dates, addresses. Each
+    /// is set as the Unicode Bidirectional Algorithm says, which python-bidi was asked about when the test was written,
+    /// and is read back as it was written.
+    /// </summary>
+    private static void Mixed()
+    {
+        // Each with some of its pieces as they are seen from the left.
+        (string Text, string[] Seen)[] sentences =
+        [
+            ("المنتج ABC-123/45 متوفر في المخزون", ["المخزون", "متوفر", "ABC-123/45", "المنتج"]),
+            ("رقم القطعة X200 Pro (نسخة 2.1) متوفر", ["متوفر", "2.1", "نسخة", "X200 Pro", "القطعة"]),
+            // After Arabic letters a number is an Arabic number, whatever its digits: its signs stand at its other side.
+            ("الخصم 15% على الطلب", ["على", "%", "15", "الخصم"]),
+            ("الخصم ١٥٪ على الطلب", ["على", "٪", "١٥", "الخصم"]),
+            ("المبلغ $1,250.00 مستحق", ["مستحق", "1,250.00", "$", "المبلغ"]),
+            ("درجة الحرارة -5 إلى +10", ["10", "+", "إلى", "5", "-", "الحرارة"]),
+            ("الصفحات 10-20 من الكتاب", ["من", "20", "10", "الصفحات"]),
+            ("التاريخ 2026-12-28 والوقت 14:30", ["14:30", "والوقت", "28", "12", "2026", "التاريخ"]),
+            ("التاريخ 28/12/2026 مساء", ["مساء", "28/12/2026", "التاريخ"]),
+            ("قیمت ۱۲٬۳۴۵٫۶۷ ریال است", ["است", "ریال", "۱۲٬۳۴۵٫۶۷", "قیمت"]),
+            ("یہ اردو ہے، قیمت ۴۵۶۷ روپے", ["روپے", "۴۵۶۷", "قیمت", "اردو"]),
+            ("البريد name@example.com للتواصل", ["للتواصل", "name@example.com", "البريد"]),
+            ("الموقع https://example.com/path?q=1 للمزيد", ["للمزيد", "https://example.com/path?q=1", "الموقع"]),
+            ("الطلب رقم (PO-2026/0042) تم شحنه.", ["شحنه", "PO-2026/0042", "رقم", "الطلب"]),
+            ("نموذج C++ و C# و .NET", ["NET", "C#", "C++", "نموذج"]),
+            // In Hebrew a number keeps its signs, and its digits their order.
+            ("המוצר ABC-123/45 נמצא במלאי", ["במלאי", "נמצא", "ABC-123/45", "המוצר"]),
+            ("התאריך 28.12.2026 בשעה 14:30", ["14:30", "בשעה", "28.12.2026", "התאריך"]),
+            ("סה\"כ לתשלום: 1,234.50 ₪", ["₪", "1,234.50", "לתשלום"]),
+            ("מחיר: ₪1,234.50 כולל מע\"מ 17%", ["17%", "כולל", "₪1,234.50", "מחיר"]),
+            ("שלום! ABC חדש", ["חדש", "ABC", "שלום"]),
+            ("חדש, (R2). X200, מחיר", ["מחיר", "X200", "R2", "חדש"]),
+            ("דגם Max (item) חדש", ["חדש", "Max (item)", "דגם"]),
+            ("קוד A-1/B-2, (12); מחיר", ["מחיר", "A-1/B-2, (12)", "קוד"]),
+            // What is put between U+2066 and U+2069 is set by itself, from left to right.
+            ("טלפון \u2066+358 40 123 4567\u2069 בעבודה", ["בעבודה", "+358 40 123 4567", "טלפון"]),
+        ];
+        foreach ((string text, string[] seen) in sentences)
+        {
+            PdfReader reader = Read(s => new TextBlock(text, s));
+            string written = string.Concat(text.Where(c => c is not ('\u2066' or '\u2069')));
+            Equal($"'{written}' is read back as it was written", written, reader.ExtractText(0));
+            double[] at = [.. seen.Select(piece => Box(reader, piece).X)];
+            Check($"'{written}' is set as the algorithm says", at.Zip(at.Skip(1)).All(pair => pair.First < pair.Second), string.Join(' ', at.Select(x => Math.Round(x))));
+            Equal($"'{written}' is found", 1, reader.SearchText(written).Count);
+        }
+
+        // The same holds in a paragraph of several lines, whichever way it is aligned: every line is a part of one paragraph.
+        string paragraph = string.Join(' ', sentences.Take(9).Select(s => s.Text));
+        foreach (HAlign align in new[] { HAlign.Left, HAlign.Justify })
+            Equal($"sentences in one paragraph ({align})", paragraph, Read(s => new TextBlock(paragraph, s, align)).ExtractText(0).Replace('\n', ' '));
     }
 
     private static void Containers()

@@ -38,6 +38,64 @@ internal static class FontTextTests
             HandMadePdf.Stream("", "BT /H 10 Tf 10 50 Td <C8C9> Tj /E 10 Tf 20 0 Td <41> Tj /H 10 Tf 20 0 Td <C8C9> Tj ET"),
             HandMadePdf.Stream("", "1 beginbfchar <41> <D83DDC4D> endbfchar"))).ExtractText(0);
         Check("a sign outside the first plane stays whole between Hebrew words", page.Contains("\U0001F44D", StringComparison.Ordinal) && !page.Replace("\U0001F44D", "", StringComparison.Ordinal).Any(char.IsSurrogate), string.Join(" ", page.Select(c => ((int)c).ToString("X4"))));
+
+        // A vowel sign and a dagesh drawn in one order and told in another: what a sequence says is taken, also when it is marks alone.
+        string told = PdfReader.Open(HandMadePdf.Build(HandMadePdf.Catalog, HandMadePdf.Pages(3),
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /H << /Type /Font /Subtype /Type1 /BaseFont /Own /FirstChar 200 /LastChar 202 /Widths [600 0 0] "
+            + "/Encoding << /BaseEncoding /WinAnsiEncoding /Differences [200 /uni05D1 /uni05B8 /uni05BC] >> >> >> >> /Contents 4 0 R >>",
+            HandMadePdf.Stream("", "BT /H 10 Tf 10 50 Td /Span << /ActualText <FEFF05BC05B8> >> BDC <C9CA> Tj EMC <C8> Tj ET"))).ExtractText(0);
+        Equal("marks alone are read as their sequence says", "\u05D1\u05BC\u05B8", told);
+
+        ReadingOrders();
+    }
+
+    /// <summary>
+    /// The order a line is read in, from its runs as they are seen from the left: what other programs write, where a
+    /// run is a word, a number or a sign. "~" before a run says that nothing is seen between it and the one before.
+    /// </summary>
+    private static void ReadingOrders()
+    {
+        static string Read(bool leans, params string[] seen)
+        {
+            string[] runs = [.. seen.Select(r => r.TrimStart('~'))];
+            return ReadingOrder.Of(runs, i => seen[i].StartsWith('~') ? null : ' ', leans) is var (order, _)
+                ? string.Concat(order.Select(o => (o.Space ? " " : "") + runs[o.Index])) : string.Join(' ', runs);
+        }
+
+        // After Arabic letters a number is an Arabic number, whose signs are seen at its other side; in Hebrew they stay.
+        Equal("a percentage after Arabic", "الخصم 15% على الطلب", Read(true, "الطلب", "على", "%", "~15", "الخصم"));
+        Equal("a percentage at the end of an Arabic line", "الخصم 15%", Read(true, "%", "~15", "الخصم"));
+        Equal("a percentage after Hebrew", "הנחה 15% על", Read(true, "על", "15", "~%", "הנחה"));
+        Equal("a range after Arabic", "الصفحات 10-20 من", Read(true, "من", "20", "~-", "~10", "الصفحات"));
+        Equal("a date after Arabic", "التاريخ 2026-12-28", Read(true, "28", "~-", "~12", "~-", "~2026", "التاريخ"));
+        Equal("an amount in Arabic digits", "السعر ١٢٣ ريال", Read(true, "ريال", "١٢٣", "السعر"));
+        // A number beside a word that runs to the right is read with it as it stands.
+        Equal("a name with a number", "דגם iPhone 15 חדש", Read(true, "חדש", "iPhone", "15", "דגם"));
+        Equal("a number with a unit", "משקל 12 kg נטו", Read(true, "נטו", "12", "kg", "משקל"));
+        // Which way a line runs, on a page that does not say.
+        Equal("a long address between Arabic words", "الموقع https://example.com/path?q=1 للمزيد", Read(false, "للمزيد", "https://example.com/path?q=1", "الموقع"));
+        Equal("an English line with a Hebrew word", "The word שלום means peace", Read(false, "The word", "שלום", "means peace"));
+        Equal("an English line that ends in Hebrew", "Hello שלום", Read(false, "Hello", "שלום"));
+        // Brackets are seen as ( and ) from the left; a pair among other signs still finds its other half.
+        Equal("brackets beside other signs", "חדש, (R2). X200, מחיר", ReadTurned("מחיר", ",", "~X200", ".(", "~R2", "~)", ",", "~חדש"));
+
+        // A run of letters has been turned to the order it is read in when the line is looked at: its last character is
+        // then at its left, and it is the one at the right that may end the sentence.
+        string[] turned = ["חדש", "ABC", "שלום!"];
+        Check("a first word with its exclamation mark does not end the line at the right",
+            ReadingOrder.Of(turned, _ => ' ', leansLeft: true, i => i != 1) is var (order, _) && order.Select(o => o.Index).SequenceEqual([2, 1, 0]));
+
+        // As the reader does it: the signs that stand at odd levels are turned before the line is put together.
+        static string ReadTurned(params string[] seen)
+        {
+            string[] runs = [.. seen.Select(r => r.TrimStart('~'))];
+            char? Between(int i) => seen[i].StartsWith('~') ? null : ' ';
+            if (ReadingOrder.Of(runs, Between, true) is not var (_, levels)) return "";
+            bool[] wasTurned = [.. runs.Select((r, i) => (levels[i] & 1) == 1 && !r.Any(char.IsLetterOrDigit))];
+            for (int i = 0; i < runs.Length; i++)
+                if (wasTurned[i]) runs[i] = string.Concat(runs[i].Reverse().Select(c => ReadingOrder.Unmirrored(c.ToString())));
+            return ReadingOrder.Of(runs, Between, true, i => wasTurned[i]) is var (order, _) ? string.Concat(order.Select(o => (o.Space ? " " : "") + runs[o.Index])) : "";
+        }
     }
 
     private static PdfReader Open(string font, string codes, params string[] more) => PdfReader.Open(HandMadePdf.Build([HandMadePdf.Catalog, HandMadePdf.Pages(3),
