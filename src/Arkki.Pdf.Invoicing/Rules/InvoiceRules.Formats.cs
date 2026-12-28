@@ -32,6 +32,8 @@ internal sealed partial class InvoiceRules
             Must(l.Period?.Start is not { } start || (_v.Period?.Start is not { } from || start >= from) && (_v.Period?.End is not { } to || start <= to), "PEPPOL-EN16931-R110", "BT-134", path, $"The period of '{l.Name}' starts outside that of the invoice.");
             Must(l.Period?.End is not { } end || (_v.Period?.End is not { } last || end <= last) && (_v.Period?.Start is not { } first || end >= first), "PEPPOL-EN16931-R111", "BT-135", path, $"The period of '{l.Name}' ends outside that of the invoice.");
         }
+        // The model has no place for the mandate that a direct debit is collected by.
+        Must(_v.MeansCode is not ("49" or "59"), "PEPPOL-EN16931-R061", "BT-89", "PaymentMeans", "Peppol wants the mandate of a direct debit, which Arkki cannot write.");
         if (german) German("DE-R-", "000");
         else Must(_v.Seller.Address.Country is not ("DK" or "GR" or "IS" or "IT" or "NL" or "NO" or "SE"), "ARKKI-NATIONAL", null, "Seller.Address.Country", $"Peppol has rules of its own for sellers in {_v.Seller.Address.Country}, which Arkki does not check.", false);
     }

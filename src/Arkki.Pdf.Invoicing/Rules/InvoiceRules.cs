@@ -63,7 +63,8 @@ internal sealed partial class InvoiceRules
                 || (a.MediaType is "application/xml" or "text/xml" && _format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii or InvoiceFormat.FacturX),
                 "BR-CL-24", "BT-125", path + ".MediaType", $"The attachment '{a.Id}' is of the kind {a.MediaType}, which an invoice may not carry.");
         }
-        Must(_format == InvoiceFormat.Finvoice || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST", null, "LateInterestPercent", "Only Finvoice has a place for the interest on late payment. Say it in the payment terms too.", false);
+        // The terms say it when the number is in them, with either mark for the decimals.
+        Must(_format == InvoiceFormat.Finvoice || _v.LateInterestPercent is not { } interest || _v.PaymentTerms is { } terms && (terms.Contains(N(interest), StringComparison.Ordinal) || terms.Contains(N(interest).Replace('.', ','), StringComparison.Ordinal)), "ARKKI-LATE-INTEREST", null, "LateInterestPercent", "Only Finvoice has a place for the interest on late payment. Say it in the payment terms too.", false);
     }
 
     private void Period(InvoicePeriod? period, string needed, string order, string term, string path, string where)
@@ -110,7 +111,11 @@ internal sealed partial class InvoiceRules
         for (int i = 0; i < l.Allowances.Count; i++) Allowance(l.Allowances[i], where, $"{path}.Allowances[{Index(i)}]", onLine: true);
         Must(l.NetAmount is not { } net || Decimals(net), "BR-DEC-23", "BT-131", path + ".NetAmount", $"The amount of {where} has more than two decimals.");
         if (l.NetAmount is { } stated && l.PriceQuantity > 0)
-            Must(Math.Abs(stated - l.CalculateNet()) <= 0.02m, Strict ? "PEPPOL-EN16931-R120" : "ARKKI-LINE-NET", "BT-131", path + ".NetAmount", $"The amount of {where} is {N(stated)}, and the quantity and the price make {N(l.CalculateNet())}.", Strict);
+        {
+            // The published check allows two cents from what the quantity and the price make before any rounding, and not from the cent nearest to it.
+            decimal made = l.Quantity * l.UnitPrice / l.PriceQuantity + l.Allowances.Sum(a => a.Signed);
+            Must(Math.Abs(stated - made) <= 0.02m, Strict ? "PEPPOL-EN16931-R120" : "ARKKI-LINE-NET", "BT-131", path + ".NetAmount", $"The amount of {where} is {N(stated)}, and the quantity and the price make {N(Invoice.Round(made))}.", Strict);
+        }
     }
 
     /// <summary>The formats that take the rules of Peppol on top of those of the standard.</summary>

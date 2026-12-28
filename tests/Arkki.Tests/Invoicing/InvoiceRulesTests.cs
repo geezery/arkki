@@ -11,8 +11,9 @@ internal static class InvoiceRulesTests
     public static void Run()
     {
         Totals();
+        // Finvoice names a link with one text, and the invoice of the tests has two for its link: that is told, and nothing else.
         foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>())
-            Equal($"a right invoice has no issues as {format}", "", string.Join("; ", Issues(Invoices.Full(), format)));
+            Equal($"a right invoice has no issues as {format}", format == InvoiceFormat.Finvoice ? "warning ARKKI-FINVOICE-ATTACHMENT Attachments[0].Id" : "", string.Join("; ", Issues(Invoices.Full(), format).Select(i => $"{(i.IsError ? "" : "warning ")}{i.Rule} {i.Path}")));
         Equal("a right German invoice has none either", "", string.Join("; ", InvoiceXml.Check(Invoices.German(), InvoiceFormat.XRechnungUbl).Concat(InvoiceXml.Check(Invoices.German(), InvoiceFormat.PeppolBis))));
         Standard();
         Categories();

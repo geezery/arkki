@@ -23,6 +23,8 @@ internal sealed class FinvoiceWriter
         if (v.Accounts.Count == 0) Issue("ARKKI-FINVOICE-ACCOUNT", "Accounts", "Finvoice needs an account to pay to, also in a credit note.");
         if (v.Attachments.FindIndex(a => a.Content is not null || a.Link is null) is >= 0 and int attached)
             Issue("ARKKI-FINVOICE-ATTACHMENT", $"Attachments[{Number(attached)}]", "Finvoice has its attachments in a message of their own, so those without a link are left out of this one.", false);
+        if (v.Attachments.FindIndex(a => a.Link is not null && a.Description is not null && a.Description != a.Id) is >= 0 and int named)
+            Issue("ARKKI-FINVOICE-ATTACHMENT", $"Attachments[{Number(named)}].Id", $"Finvoice names a link with one text, so the description of the attachment '{v.Attachments[named].Id}' is written and its identifier is not.", false);
         if (v.Accounts.Count > 1 && v.Accounts.FindIndex(1, a => a.Bic is null) is >= 0 and int bare)
             Issue("ARKKI-FINVOICE-ACCOUNT-BIC", $"Accounts[{Number(bare)}].Bic", "Finvoice lists the seller's accounts with their BIC, so an account after the first that has none is left out.", false);
         var issued = v.IssueDate ?? default;

@@ -60,6 +60,12 @@ internal sealed partial class InvoiceRules
                 null or "" => true, "VATEX-EU-AE" => exemption.Category == VatCategory.ReverseCharge, "VATEX-EU-IC" => exemption.Category == VatCategory.IntraCommunity, "VATEX-EU-G" => exemption.Category == VatCategory.Export,
                 "VATEX-EU-O" => exemption.Category == VatCategory.OutsideScope, _ => exemption.Code.StartsWith("VATEX-", StringComparison.Ordinal),
             }, "BR-CL-22", "BT-121", $"VatExemptions[{Index(i)}].Code", $"The reason {exemption.Code} is not one for the VAT category {Codes.Of(exemption.Category)}.");
+            if (No(exemption.Reason) && No(exemption.Code)) continue;
+            // A message has one reason for each kind of tax that is on the invoice and has no rate. Another is not written, which is told, for it is easy to take it for sent.
+            string code = Codes.Of(exemption.Category), path = $"VatExemptions[{Index(i)}]";
+            if (Taxed(exemption.Category) || exemption.Category == VatCategory.ZeroRated) Must(false, "ARKKI-EXEMPTION", "BT-120", path, $"The VAT category {code} has a rate, and no message has a reason for it, so the reason is left out.", false);
+            else if (!uses.Any(u => u.Category == exemption.Category)) Must(false, "ARKKI-EXEMPTION", "BT-120", path, $"Nothing on the invoice is in the VAT category {code}, so the reason for it is left out.", false);
+            else Must(_v.VatExemptions.FindIndex(e => e.Category == exemption.Category && (!No(e.Reason) || !No(e.Code))) == i, "ARKKI-EXEMPTION", "BT-120", path, $"The VAT category {code} has a reason before this one, and a message has one, so this one is left out.", false);
         }
     }
 
