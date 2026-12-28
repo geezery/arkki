@@ -2,8 +2,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- New in 1.4.0: package validation begins once a version of it is on nuget.org. -->
-    <EnablePackageValidation>false</EnablePackageValidation>
+    <EnablePackageValidation>true</EnablePackageValidation>
     <Description>E-invoices for Arkki.Pdf: one invoice as Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and as a PDF for people. No other dependencies.</Description>
     <PackageTags>pdf;e-invoice;einvoicing;finvoice;peppol;ubl;xrechnung;zugferd;factur-x;en16931</PackageTags>
     <RootNamespace>Arkki.Pdf.Invoicing</RootNamespace>
