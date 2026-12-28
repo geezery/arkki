@@ -60,6 +60,7 @@ if (args is ["--rendering"])
 {
     RenderTests.Run();
     RenderSafetyTests.Run();
+    RenderCompareTests.Run();
     Console.WriteLine($"{Assert.Passed} passed, {Assert.Failed} failed, {External.Skipped} external checks skipped");
     return Assert.Failed == 0 ? 0 : 1;
 }
@@ -163,6 +164,7 @@ Action[] suites =
     () => FilterTests.Run(),
     RenderTests.Run,
     RenderSafetyTests.Run,
+    RenderCompareTests.Run,
     () => TextPositionTests.Run(),
     () => TextSearchTests.Run(),
     () => FileSizeTests.Run(),

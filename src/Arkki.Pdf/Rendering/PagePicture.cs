@@ -41,7 +41,7 @@ internal static class PagePicture
         var report = new RenderReport();
         new PageRenderer(reader, surface, report, options.FindFont, cancellation).DrawPage(page, m, options.Annotations);
         Straighten(surface.Data);
-        return new PdfPageImage(surface.Data, (int)wide, (int)high, scale * 72, report.Finish());
+        return new PdfPageImage(surface.Data, (int)wide, (int)high, scale * 72, report.Finish(), area, turn);
     }
 
     private static void Fill(byte[] pixels, Color c)

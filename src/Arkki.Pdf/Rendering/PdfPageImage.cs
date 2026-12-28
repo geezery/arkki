@@ -9,8 +9,12 @@ public sealed class PdfPageImage
 
     private readonly byte[] _pixels;
 
-    internal PdfPageImage(byte[] pixels, int width, int height, double dpi, IReadOnlyList<PdfRenderIssue> issues) =>
-        (_pixels, Width, Height, Dpi, Issues) = (pixels, width, height, dpi, issues);
+    /// <summary>The part of the page the picture shows, in the page's own coordinates, and the page's turn: together they say where a pixel is on the page.</summary>
+    private readonly PdfBox _area;
+    private readonly int _turn;
+
+    internal PdfPageImage(byte[] pixels, int width, int height, double dpi, IReadOnlyList<PdfRenderIssue> issues, PdfBox area, int turn) =>
+        (_pixels, Width, Height, Dpi, Issues, _area, _turn) = (pixels, width, height, dpi, issues, area, turn);
 
     /// <summary>The width in pixels.</summary>
     public int Width { get; }
@@ -29,6 +33,46 @@ public sealed class PdfPageImage
 
     /// <summary>True when everything on the page was drawn, though perhaps with letters of another font; false when the picture lacks something or simplifies it.</summary>
     public bool IsComplete => Issues.All(i => i.Kind == PdfRenderIssueKind.FontReplaced);
+
+    /// <summary>
+    /// Compares the picture with another, pixel by pixel: one of the same page made by an earlier version of a program, or of
+    /// another file. It answers the question of a test that holds a document's looks, "did anything move?", and says where.
+    /// Pictures of different sizes can be compared: what only one of them has counts as different.
+    /// </summary>
+    /// <param name="other">The picture to compare with, at the same resolution.</param>
+    /// <param name="tolerance">
+    /// How far a pixel's red, green, blue or opacity may be from the other's, from 0 to 255, and still be the same. 0 unless set:
+    /// Arkki draws the same pixels on every machine, so its own pictures need none. A picture that went through JPEG needs some.
+    /// </param>
+    /// <returns>How many pixels differ and where on the page they are.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tolerance"/> is not from 0 to 255.</exception>
+    public PdfImageDifference Compare(PdfPageImage other, int tolerance = 0)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        ArgumentOutOfRangeException.ThrowIfNegative(tolerance);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(tolerance, 255);
+        return PdfImageDifference.Between(this, other, tolerance);
+    }
+
+    internal byte[] Data => _pixels;
+
+    /// <summary>The place on the page of a box of pixels, in the coordinates the page's canvas draws in.</summary>
+    internal PdfBox OnPage(int left, int top, int right, int bottom)
+    {
+        bool sideways = _turn is 90 or 270;
+        double across = (sideways ? _area.Height : _area.Width) / Width, down = (sideways ? _area.Width : _area.Height) / Height;
+        double x0 = left * across, x1 = right * across, y0 = top * down, y1 = bottom * down;
+        // The picture is turned the way the page is shown; the canvas is not.
+        PdfBox box = _turn switch
+        {
+            90 => PdfBox.FromCorners(y0, _area.Height - x0, y1, _area.Height - x1),
+            180 => PdfBox.FromCorners(_area.Width - x0, _area.Height - y0, _area.Width - x1, _area.Height - y1),
+            270 => PdfBox.FromCorners(_area.Width - y0, x0, _area.Width - y1, x1),
+            _ => PdfBox.FromCorners(x0, y0, x1, y1),
+        };
+        return box with { X = box.X + _area.X, Y = box.Y + _area.Y };
+    }
 
     /// <summary>The picture as a PNG file, which keeps every pixel as it is.</summary>
     public byte[] ToPng() => PngWriter.Write(_pixels, Width, Height, Dpi);
