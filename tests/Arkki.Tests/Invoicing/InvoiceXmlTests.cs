@@ -258,6 +258,15 @@ internal static class InvoiceXmlTests
         InvoiceMessage plain = InvoiceXml.Read(Encoding.UTF8.GetBytes(xml.Replace("#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0", "")));
         Equal("UBL of another specification has no format of its own", ((InvoiceFormat?)null, "urn:cen.eu:en16931:2017"), (plain.Format, plain.Specification));
         Check("the XML that was read is kept", InvoiceXml.Read(Encoding.UTF8.GetBytes(xml)).Xml.Span.SequenceEqual(Encoding.UTF8.GetBytes(xml)));
+
+        // What a message follows is what Arkki writes for its format, unless the message is of another release.
+        foreach (InvoiceFormat format in Formats)
+            Equal($"{format}: a message says what Arkki writes for the format", InvoiceXml.SpecificationOf(format), InvoiceXml.Read(InvoiceXml.Write(Invoices.Full(), format)).Specification);
+        Equal("the identifiers", "3.0|urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0|urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0|urn:cen.eu:en16931:2017",
+            string.Join('|', new[] { InvoiceFormat.Finvoice, InvoiceFormat.PeppolBis, InvoiceFormat.XRechnungCii, InvoiceFormat.FacturX }.Select(InvoiceXml.SpecificationOf)));
+        InvoiceMessage older = InvoiceXml.Read(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(InvoiceXml.Write(Invoices.German(), InvoiceFormat.XRechnungUbl)).Replace("xrechnung_3.0", "xrechnung_2.3")));
+        Check("an XRechnung of an earlier release is XRechnung, and is told apart by what it follows", older.Format == InvoiceFormat.XRechnungUbl && older.Specification != InvoiceXml.SpecificationOf(InvoiceFormat.XRechnungUbl));
+        Throws<ArgumentOutOfRangeException>("no such format has a specification", () => InvoiceXml.SpecificationOf((InvoiceFormat)9));
     }
 
     private static void Encodings()

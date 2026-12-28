@@ -9,6 +9,8 @@ namespace Arkki.Pdf.Invoicing;
 /// </summary>
 internal sealed class FinvoiceWriter
 {
+    /// <summary>The version of Finvoice that is written, as the message says it.</summary>
+    public const string Version = "3.0";
     private readonly Invoice _invoice;
     private readonly List<InvoiceIssue> _issues;
     private readonly int _sign;
@@ -28,7 +30,7 @@ internal sealed class FinvoiceWriter
         if (v.Accounts.Count > 1 && v.Accounts.FindIndex(1, a => a.Bic is null) is >= 0 and int bare)
             Issue("ARKKI-FINVOICE-ACCOUNT-BIC", $"Accounts[{Number(bare)}].Bic", "Finvoice lists the seller's accounts with their BIC, so an account after the first that has none is left out.", false);
         var issued = v.IssueDate ?? default;
-        return Node("Finvoice", new XAttribute("Version", "3.0"),
+        return Node("Finvoice", new XAttribute("Version", Version),
             Transmission(issued),
             Node("SellerPartyDetails", Party(v.Seller, "Seller")), Contact(v.Seller, "Seller"),
             Node("SellerInformationDetails", T("SellerTaxRegistrationText", v.Seller.TaxRegistration, 35, "Seller.TaxRegistration"), T("SellerAdditionalLegalInfo", v.Seller.LegalInformation, 512, "Seller.LegalInformation"), v.Accounts.Select(Account)),

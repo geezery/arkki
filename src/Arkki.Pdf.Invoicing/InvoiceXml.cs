@@ -18,6 +18,18 @@ public static class InvoiceXml
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
     public static IReadOnlyList<InvoiceIssue> Check(Invoice invoice, InvoiceFormat format) => Build(invoice, format).Issues;
 
+    /// <summary>
+    /// What a message of a format says that it follows, as <see cref="Write"/> writes it and as the rules of <see cref="Check"/> are
+    /// for: the identifier of Peppol BIS Billing 3.0 or of XRechnung 3.0, that of EN 16931 for Factur-X, and the version 3.0 for
+    /// Finvoice. A message that was read tells its own in <see cref="InvoiceMessage.Specification"/>; where the two differ, the
+    /// message is of another release, and may be right by rules that are not the ones checked here.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <returns>The identifier, such as <c>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</c>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
+    public static string SpecificationOf(InvoiceFormat format) => !Enum.IsDefined(format) ? throw new ArgumentOutOfRangeException(nameof(format), format, "Not an invoice format.")
+        : format == InvoiceFormat.Finvoice ? FinvoiceWriter.Version : Specifications.Of(format);
+
     /// <summary>Writes an invoice as a message, in UTF-8.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="format">The format to write.</param>

@@ -134,7 +134,9 @@ internal static class ModelInvoice
             InvoiceMessage read = InvoiceXml.Read(message);
             InvoiceTotals sums = read.Invoice.Totals!;
             string tax = string.Join(", ", sums.VatBreakdown.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v.Category} {v.Rate} % of {v.Base}: {v.Tax}")));
-            o.Append(CultureInfo.InvariantCulture, $"{read.Format}, {read.Specification}: {read.Xml.Length} bytes, {read.NotRead.Count} elements not read\n");
+            // A message of another release of its format would say something else than Arkki writes, and be judged by rules that are not its own.
+            string release = read.Specification == InvoiceXml.SpecificationOf(format) ? "the release Arkki checks" : "another release";
+            o.Append(CultureInfo.InvariantCulture, $"{read.Format}, {read.Specification} ({release}): {read.Xml.Length} bytes, {read.NotRead.Count} elements not read\n");
             o.Append(CultureInfo.InvariantCulture, $"  lines {sums.Lines}, discounts {sums.Allowances}, charges {sums.Charges}, net {sums.Net}, VAT {sums.Vat} ({tax}), gross {sums.Gross}, to pay {sums.Payable}\n");
             foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, format)) o.Append(CultureInfo.InvariantCulture, $"  {(issue.IsError ? "error" : "warning")} {issue.Rule}: {issue.Message}\n");
         }
