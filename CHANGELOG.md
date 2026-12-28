@@ -23,6 +23,40 @@ what is repaired under Fixed, and the public API only grew.
   check that what came back is what was sent. `PdfImageDifference` has the number of pixels that differ, the `Areas`
   where they are, in the page's coordinates so that `ExtractText(page, area)` gives the words that changed, and
   `ToPng`, the first picture with the differences in red. A `tolerance` forgives small differences of colour.
+- `InvoiceIssue.Term` and `InvoiceIssue.Path`: a finding of `InvoiceXml.Check` says where it is. `Term` is the business
+  term or group of EN 16931 that the rule names, such as BT-112; `Path` is the member of the `Invoice` to look at, such
+  as `Lines[2].UnitPrice` or `Totals.VatBreakdown[0].Tax`. Every rule of the standard, of Peppol and of XRechnung gives
+  both; Arkki's own and those of the Finvoice writer give the path where there is one.
+- `InvoicePdf.Check`: where the halves of a hybrid invoice (Factur-X, ZUGFeRD 2) do not agree. Errors for the file: no
+  invoice inside or one under another name, an attachment that does not say what it is, no claim of PDF/A-3, metadata
+  without the four properties or naming another file or profile than the XML. Warnings for what the XML says and the
+  text of the pages does not show: the number, the amount to pay however its thousands and decimals are written, and
+  an account.
+- `InvoiceXml.SpecificationOf`: what a message of a format says it follows. A message of another release, which is
+  still read, is told apart by comparing it with `InvoiceMessage.Specification`.
+- `PdfReader.GetXmpMetadata`: the XMP packet of a file, where it claims its standards.
+- `InvoiceXml.Check` refuses a direct debit in Peppol (PEPPOL-EN16931-R061): the model has no place for the mandate,
+  and the message went out for the receiver to refuse.
+
+### Changed
+
+- `InvoiceXml.Check` names the rule of the very amount. An amount with more than two decimals was told by the rule of
+  another amount; each now has its own (BR-DEC-01 to BR-DEC-28). The rate and the registration of a kind of tax on a
+  discount or a charge of the invoice were told by the rule of a line (BR-S-05, BR-S-02); they are now BR-S-06 and -03
+  for a discount and BR-S-07 and -04 for a charge, and the same in every category. Code that looks for a rule by its
+  name may need the new one.
+
+### Fixed
+
+- The amount of an invoice line was compared with its quantity and price after they were rounded, which let through an
+  amount two and a half cents off that Peppol refuses. It is now compared before rounding (PEPPOL-EN16931-R120,
+  ARKKI-LINE-NET).
+- Interest on late payment went missing without a word outside Finvoice whenever the invoice had any payment terms.
+  The warning ARKKI-LATE-INTEREST now stays until the terms have the number.
+- A reason for no tax that no message carries was dropped without a word: one for a kind of tax with a rate, for a kind
+  that is not on the invoice, or a second for one kind. It is now the warning ARKKI-EXEMPTION.
+- Finvoice names a link with one text, and the identifier of an attachment that also has a description was dropped
+  without a word. It is now the warning ARKKI-FINVOICE-ATTACHMENT.
 
 ## [1.4.0] - 2026-12-28
 
