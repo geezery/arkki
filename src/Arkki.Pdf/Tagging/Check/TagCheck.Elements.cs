@@ -24,9 +24,16 @@ internal sealed partial class TagCheck
 
     private readonly List<string> _unknown = [];
     private readonly Dictionary<string, int> _unknownCount = [];
-    private readonly Stack<(List<SourceStructure.Element> Unscoped, bool[] NamesHeaders)> _tables = new();
+    private readonly Stack<TableHeaders> _tables = new();
     private SourceStructure.Element? _firstUnsaid;
     private int _unsaid, _level;
+
+    /// <summary>What is known of the headers of the table being gone through: whether any cell names its headers, and the header cells without a scope.</summary>
+    private sealed class TableHeaders
+    {
+        public bool AreNamed { get; set; }
+        public List<SourceStructure.Element> Unscoped { get; } = [];
+    }
 
     private static int Heading(string role) =>
         role.Length is > 1 and < 5 && role[0] == 'H' && int.TryParse(role.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int level) && level > 0 ? level : 0;
@@ -62,10 +69,10 @@ internal sealed partial class TagCheck
                     $"{(_level == 0 ? $"the first heading is of level {level}" : $"level {level} after level {_level}")}"));
             _level = level;
         }
-        if (role == "Table") _tables.Push(([], [false]));
-        if (role is "TH" or "TD" && _tables.TryPeek(out var table))
+        if (role == "Table") _tables.Push(new TableHeaders());
+        if (role is "TH" or "TD" && _tables.TryPeek(out TableHeaders? table))
         {
-            if (Attribute(e, "Headers")) table.NamesHeaders[0] = true;
+            if (Attribute(e, "Headers")) table.AreNamed = true;
             if (role == "TH" && !Attribute(e, "Scope")) table.Unscoped.Add(e);
         }
 
@@ -84,7 +91,7 @@ internal sealed partial class TagCheck
         if (content && !language && _unsaid++ == 0) _firstUnsaid = e;
 
         // A table whose cells name their headers needs no scopes; one that does neither leaves a reader guessing.
-        if (role == "Table" && _tables.Pop() is var done && !done.NamesHeaders[0])
+        if (role == "Table" && _tables.Pop() is { AreNamed: false } done)
             foreach (SourceStructure.Element header in done.Unscoped) Add(_elements, PdfTagIssueKind.HeaderCellWithoutScope, PageOf(header), element: header);
     }
 
