@@ -3,6 +3,27 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-28
+
+Checks: the tags of any file, two pictures of a page, an e-invoice with the place of each finding, and a hybrid invoice
+whose two halves must agree. Everything new is asked for: a document is written byte for byte as by 1.4.0, apart from
+what is repaired under Fixed, and the public API only grew.
+
+### Added
+
+- `PdfReader.GetTagReport`: what a program can find wrong with the tags of a file, one of your own or one you received,
+  as `PdfTagIssue`s with a `Kind`, the page and the way to the element (`Document > Table[2] > TR[1] > TH[3]`). It finds
+  content that is neither tagged nor decoration, pictures and formulas without a description, headings that skip a
+  level, rows, cells and list items in the wrong place, header cells without a scope, tags the role map does not
+  explain, links, fields and notes outside the tags or without a description, tags and a parent tree that do not lead
+  to their content, and a missing title or language. `PdfTagReport.PdfUAPart` is what the file claims. What Arkki writes
+  as PDF/UA-1 comes out clean. It is not a validator of that standard: fonts and contrast are not looked at, and
+  whether the tags say the right things takes a person.
+- `PdfPageImage.Compare`: two pictures of a page compared, for a test that holds what a document looks like, or a
+  check that what came back is what was sent. `PdfImageDifference` has the number of pixels that differ, the `Areas`
+  where they are, in the page's coordinates so that `ExtractText(page, area)` gives the words that changed, and
+  `ToPng`, the first picture with the differences in red. A `tolerance` forgives small differences of colour.
+
 ## [1.4.0] - 2026-12-28
 
 Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
@@ -676,6 +697,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.4.1]: https://github.com/geezery/arkki/releases/tag/v1.4.1
 [1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0

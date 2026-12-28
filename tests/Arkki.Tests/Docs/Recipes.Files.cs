@@ -24,6 +24,7 @@ internal static partial class Recipes
         FilesStamp();
         FilesFlatten();
         FilesEncrypt();
+        FilesSmaller();
         FilesSizes();
     }
 
@@ -238,6 +239,18 @@ internal static partial class Recipes
         #endregion
         Check("recipe files-reencrypt", PdfReader.Open(renewed, newPassword) is { IsEncrypted: true, PageCount: > 0 });
         Throws<PdfPasswordException>("recipe files-reencrypt: the old password opens nothing", () => PdfReader.Open(renewed, oldPassword));
+    }
+
+    private static void FilesSmaller()
+    {
+        byte[] pdf = TestData.Pdf("uncompressed");
+        #region files-smaller
+        PdfDocument doc = PdfDocument.Open(pdf);
+        doc.CompressObjects = true;     // packs the objects that describe the document (PDF 1.5)
+        byte[] smaller = doc.ToArray();
+        #endregion
+        Check("recipe files-smaller", smaller.Length < pdf.Length * 3 / 4 && PdfReader.Open(smaller).ExtractText() == PdfReader.Open(pdf).ExtractText(), $"{pdf.Length} -> {smaller.Length}");
+        External.QpdfClean("recipe files-smaller", smaller);
     }
 
     private static void FilesSizes()

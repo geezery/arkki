@@ -25,7 +25,8 @@ using System.Security.Cryptography.X509Certificates;
 [split](#split-a-file-by-its-page-labels) ·
 [stamp](#stamp-copy-on-every-page) ·
 [fill and flatten](#fill-a-form-and-make-it-final) ·
-[new password](#replace-an-old-password-with-strong-encryption)
+[new password](#replace-an-old-password-with-strong-encryption) ·
+[smaller](#make-a-file-smaller)
 
 To remove text or pictures for good, see redaction in [[Editing and Merging]].
 
@@ -241,6 +242,25 @@ byte[] renewed = doc.ToArray();
 ```
 
 The old file is still as weak as it was: delete the copies you control.
+
+## Make a file smaller
+
+Use it for files that were saved many times, or written by a program that does not compress.
+
+<!-- snippet: files-smaller -->
+```csharp
+PdfDocument doc = PdfDocument.Open(pdf);
+doc.CompressObjects = true;     // packs the objects that describe the document (PDF 1.5)
+byte[] smaller = doc.ToArray();
+```
+
+Saving an opened file writes only what its pages use. Objects that nothing refers to and the earlier versions
+of an updated file stay behind, objects with the same bytes are written once, and streams that were stored
+without compression are compressed. `CompressObjects` packs what is left. A file from a careful program
+gets a tenth smaller, and one written without compression a third or more.
+
+Pictures are not made smaller and the fonts of the file are not cut down: they stay as they are, so the pages
+look exactly as before. The result is a new file, which the signatures of the old one do not cover.
 
 ## Put a signature field next to a label
 
