@@ -30,7 +30,11 @@ public sealed partial class PdfDocument
     /// <summary>The pages in order.</summary>
     public IReadOnlyList<PdfPage> Pages => _pages;
 
-    /// <summary>Natural language of the document as a BCP 47 tag, e.g. "fi-FI".</summary>
+    /// <summary>
+    /// Natural language of the document as a BCP 47 tag, e.g. "fi-FI". A font may draw some letters, digits or signs
+    /// otherwise for one language written from right to left, as the four, six and seven of Urdu ("ur"), and does so for
+    /// text that is measured and drawn after that language is set here.
+    /// </summary>
     public string? Language { get; set; }
 
     /// <summary>How hard content streams and fonts are compressed: Optimal (default) or Fastest for speed.</summary>

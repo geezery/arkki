@@ -20,6 +20,7 @@ internal static class RightToLeftShapingTests
         MarkOrder(amiri, plex, TestData.Regular);
         Joiners(amiri, plex);
         LikeHarfBuzz(amiri, plex, hebrew, TestData.Regular);
+        Languages(amiri, plex);
         OnThePage();
         Audited(amiri, plex);
         Damaged("Amiri-Regular", "بِسْمِ ٱللَّهِ لا كَلِمَاتٌ");
@@ -175,37 +176,87 @@ internal static class RightToLeftShapingTests
 
     /// <summary>
     /// Words in which 1.4.0 differed from HarfBuzz, and Persian and Urdu: each was compared with HarfBuzz 12, glyph by glyph
-    /// and place by place, when its sum was written here.
+    /// and place by place, when its sum was written here. With a language, the font is asked for its forms for it.
     /// </summary>
     private static void LikeHarfBuzz(TrueTypeFont amiri, TrueTypeFont plex, TrueTypeFont hebrew, TrueTypeFont liberation)
     {
-        foreach (var (face, text, expected) in new[]
+        foreach (var (face, text, language, expected) in new[]
         {
-            (amiri, "\u0644\u064C\u06A9", "4 1492 2A05B7D4"), // a lam that the font divides in two: the vowel is on the first
-            (amiri, "\u0628\u06D3\u0652", "4 1159 27C5DBDF"),
-            (amiri, "\u0628\u064E\u064F\u0651", "4 926 C099C943"),
-            (amiri, "\u0627\u064D\u0653", "2 217 5B2C844D"),
-            (amiri, "\u0644\u200D\u0627", "2 404 8439DE33"),
-            (amiri, "\u0644\u200C\u0627", "2 820 4B4D8C08"),
-            (amiri, "\u0630\u064E\u0670\u0644\u0650\u0643\u064E", "7 1453 495E6572"),
-            (amiri, "\u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u06A9\u062A\u0627\u0628\u200C\u0647\u0627 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", "22 8302 7A7CF78A"),
-            (amiri, "\u0679\u06BE\u06CC\u06A9 \u0644\u0691\u06A9\u06CC \u06C1\u06D2 \u0628\u06BE\u0627\u0626\u06CC", "18 6877 1C0DFA5D"),
-            (plex, "\u0628\u064E\u064F\u0651", "3 839 7D3DAA67"),
-            (plex, "\u0627\u064E\u0654", "2 224 2D7A1B84"),
-            (plex, "\u0644\u0650\u0644\u064E\u0651\u0670\u0647\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u064F", "14 2578 0834E95D"),
-            (plex, "\u06AF\u0641\u062A\u06AF\u0648 \u0679\u06BE\u06CC\u06A9 \u06C1\u06D2", "13 5232 8A389441"),
-            (hebrew, "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0 \u05E9\u05B8\u05BC\u05C1 \u05DB\u05B9\u05BC\u05DC", "12 3925 D633BD27"),
-            (hebrew, "\u05D9\u05B4\u05E9\u05B0\u05C2\u05E8\u05B8\u05D0\u05B5\u05DC \u05D4\u05B7\u05E9\u05B8\u05BC\u05C1\u05DE\u05B7\u05D9\u05B4\u05DD", "19 5776 CE442B4C"),
-            (liberation, "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0 \u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD \u05D1\u05B0\u05BC\u05E8\u05B5\u05D0\u05E9\u05B4\u05C1\u05D9\u05EA", "21 16209 CA952777"),
-            (liberation, "\u05DC\u05B7\u05B0\u05BD", "4 1085 CB3B8378"),
+            (amiri, "\u0644\u064C\u06A9", "", "4 1492 2A05B7D4"), // a lam that the font divides in two: the vowel is on the first
+            (amiri, "\u0628\u06D3\u0652", "", "4 1159 27C5DBDF"),
+            (amiri, "\u0628\u064E\u064F\u0651", "", "4 926 C099C943"),
+            (amiri, "\u0627\u064D\u0653", "", "2 217 5B2C844D"),
+            (amiri, "\u0644\u200D\u0627", "", "2 404 8439DE33"),
+            (amiri, "\u0644\u200C\u0627", "", "2 820 4B4D8C08"),
+            (amiri, "\u0630\u064E\u0670\u0644\u0650\u0643\u064E", "", "7 1453 495E6572"),
+            (amiri, "\u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u06A9\u062A\u0627\u0628\u200C\u0647\u0627 \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", "", "22 8302 7A7CF78A"),
+            (amiri, "\u0679\u06BE\u06CC\u06A9 \u0644\u0691\u06A9\u06CC \u06C1\u06D2 \u0628\u06BE\u0627\u0626\u06CC", "", "18 6877 1C0DFA5D"),
+            (amiri, "\u06F4\u06F5\u06F6\u06F7", "ur", "4 2340 77A19DB6"),
+            (amiri, "\u06F4\u06F5\u06F6\u06F7", "fa", "4 2340 B1251449"),
+            (plex, "\u0628\u064E\u064F\u0651", "", "3 839 7D3DAA67"),
+            (plex, "\u0627\u064E\u0654", "", "2 224 2D7A1B84"),
+            (plex, "\u0644\u0650\u0644\u064E\u0651\u0670\u0647\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u064F", "", "14 2578 0834E95D"),
+            (plex, "\u06AF\u0641\u062A\u06AF\u0648 \u0679\u06BE\u06CC\u06A9 \u06C1\u06D2", "", "13 5232 8A389441"),
+            (plex, "\u06F4\u06F5\u06F6\u06F7", "ur", "4 2159 7837B864"),
+            (hebrew, "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0 \u05E9\u05B8\u05BC\u05C1 \u05DB\u05B9\u05BC\u05DC", "", "12 3925 D633BD27"),
+            (hebrew, "\u05D9\u05B4\u05E9\u05B0\u05C2\u05E8\u05B8\u05D0\u05B5\u05DC \u05D4\u05B7\u05E9\u05B8\u05BC\u05C1\u05DE\u05B7\u05D9\u05B4\u05DD", "", "19 5776 CE442B4C"),
+            (liberation, "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0 \u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD \u05D1\u05B0\u05BC\u05E8\u05B5\u05D0\u05E9\u05B4\u05C1\u05D9\u05EA", "", "21 16209 CA952777"),
+            (liberation, "\u05DC\u05B7\u05B0\u05BD", "", "4 1085 CB3B8378"),
         })
         {
-            List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(face, text);
+            List<PlacedGlyph> glyphs = RightToLeftShaper.Shape(face, text, OpenTypeLayout.LanguageSystem(language));
             uint sum = 2166136261;
             foreach (PlacedGlyph g in glyphs) foreach (int v in (ReadOnlySpan<int>)[g.Glyph, g.Advance, g.OffsetX, g.OffsetY]) sum = (sum ^ (uint)v) * 16777619;
             string codes = string.Concat(text.Select(c => c == ' ' ? " " : $"{(int)c:X4}"));
-            Equal($"{face.PostScriptName} {codes}: as HarfBuzz shapes it", expected, CultureInvariant($"{glyphs.Count} {glyphs.Sum(g => g.Advance)} {sum:X8}"));
+            Equal($"{face.PostScriptName} {codes} {language}: as HarfBuzz shapes it", expected, CultureInvariant($"{glyphs.Count} {glyphs.Sum(g => g.Advance)} {sum:X8}"));
         }
+    }
+
+    /// <summary>A font's forms for one language are drawn when the document says that it is written in it.</summary>
+    private static void Languages(TrueTypeFont amiri, TrueTypeFont plex)
+    {
+        uint urdu = OpenTypeLayout.LanguageSystem("ur");
+        Equal("a language is known by its first part, in any case", (urdu, urdu, urdu, 0u, 0u, 0u), (OpenTypeLayout.LanguageSystem("ur-PK"), OpenTypeLayout.LanguageSystem("URD"), OpenTypeLayout.LanguageSystem("Ur_pk"),
+            OpenTypeLayout.LanguageSystem(null), OpenTypeLayout.LanguageSystem("fi-FI"), OpenTypeLayout.LanguageSystem("x")));
+        foreach (var (name, face) in new[] { ("Amiri", amiri), ("Plex", plex) })
+        {
+            // Six is one of the digits that Urdu writes otherwise than Persian, with the same character.
+            const string Six = "\u06F6";
+            int plain = Glyphs(face, Six)[0], inUrdu = RightToLeftShaper.Shape(face, Six, urdu)[0].Glyph;
+            Check($"{name}: Urdu has a six of its own", plain != inUrdu && plain == face.GlyphIndex(0x6F6), $"{plain} {inUrdu}");
+            Check($"{name}: Persian, and a language the font does not know, have the font's first one",
+                RightToLeftShaper.Shape(face, Six, OpenTypeLayout.LanguageSystem("fa"))[0].Glyph == plain && RightToLeftShaper.Shape(face, Six, OpenTypeLayout.LanguageSystem("he"))[0].Glyph == plain);
+
+            // Through a document: its language chooses, also when it is set after other text was drawn. Digits stand in
+            // text that runs to the right, alone or among Arabic words, and have the language's form in both.
+            var doc = new PdfDocument { Compression = System.IO.Compression.CompressionLevel.NoCompression, Language = "fa" };
+            PdfFont font = doc.AddFont(face);
+            PdfCanvas canvas = doc.AddPage(200, 150).Canvas;
+            double persian = font.Width(Six, 12);
+            canvas.Text(font, 12, 20, 40, Six);
+            doc.Language = "ur-PK";
+            canvas.Text(font, 12, 20, 80, Six);
+            canvas.Text(font, 12, 20, 120, "\u0642\u06CC\u0645\u062A \u06F6 \u0631\u0648\u067E\u06D2");
+            byte[] pdf = doc.ToArray();
+            string content = Encoding.Latin1.GetString(pdf);
+            Equal($"{name}: the document's language chooses the digit, alone and in a sentence", (1, 2), (content.Split($"<{plain:X4}> Tj").Length - 1, content.Split($"<{inUrdu:X4}> Tj").Length - 1));
+            Close($"{name}: and its width", face.Advance(inUrdu) * 12.0 / face.UnitsPerEm, font.Width(Six, 12), 0.001);
+            Close($"{name}: the Persian one was measured as it was drawn", face.Advance(plain) * 12.0 / face.UnitsPerEm, persian, 0.001);
+            Equal($"{name}: all are read as the digit that was written", "\u06F6\n\u06F6\n\u0642\u06CC\u0645\u062A \u06F6 \u0631\u0648\u067E\u06D2", PdfReader.Open(pdf).ExtractText(0));
+        }
+        // A sign of an amount stands in text that runs to the right, before the number or after it at the end of a Hebrew line.
+        TrueTypeFont hebrew = TrueTypeFont.Load(Bytes("IBMPlexSansHebrew-Regular"));
+        int sheqel = hebrew.GlyphIndex(0x20AA), own = hebrew.LocalForms(OpenTypeLayout.LanguageSystem("he"))?.GetValueOrDefault(sheqel) ?? 0;
+        var price = new PdfDocument { Compression = System.IO.Compression.CompressionLevel.NoCompression, Language = "he-IL" };
+        PdfCanvas at = price.AddPage(200, 100).Canvas;
+        PdfFont priced = price.AddFont(hebrew);
+        at.Text(priced, 12, 20, 40, "\u20AA120");
+        at.Text(priced, 12, 20, 80, "\u05DE\u05D7\u05D9\u05E8 120 \u20AA");
+        string drawn = Encoding.Latin1.GetString(price.ToArray());
+        Check("a Hebrew document has the font's Hebrew sheqel sign, before a number and after it", own != 0 && own != sheqel && drawn.Split($"{own:X4}").Length - 1 >= 2 && !drawn.Contains($"<{sheqel:X4}", StringComparison.Ordinal), $"{sheqel:X4} {own:X4}");
+
+        // A font without forms for the language, and a document without a language, are drawn as they always were.
+        Check("a font with no forms for a language has none", TestData.Regular.LocalForms(urdu) is null && amiri.LocalForms(0) is null && amiri.LocalForms(OpenTypeLayout.LanguageSystem("he")) is null && amiri.LocalForms(urdu) is { Count: > 0 });
     }
 
     private static void OnThePage()

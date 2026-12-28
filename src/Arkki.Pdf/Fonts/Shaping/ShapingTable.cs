@@ -9,7 +9,7 @@ internal sealed class ShapingTable
 {
     private readonly TableReader _t;
     private readonly int _lookups, _count, _extension;
-    private readonly Dictionary<uint, Dictionary<uint, int[]>> _features = [];
+    private readonly Dictionary<ulong, Dictionary<uint, int[]>> _features = []; // by language system and feature
     private Lookup?[]? _read; // each lookup as it was first read
 
     public ShapingTable(TableReader table, int extensionType)
@@ -24,12 +24,16 @@ internal sealed class ShapingTable
 
     public TableReader Table => _t;
 
-    /// <summary>The lookups of a feature for the script: its own when the font has the script, else the default script's.</summary>
-    public int[] Lookups(uint script, uint feature)
+    /// <summary>
+    /// The lookups of a feature for the script: its own when the font has the script, else the default script's. With a
+    /// <paramref name="language"/> (<see cref="OpenTypeLayout.LanguageSystem"/>) they are those the script has for it.
+    /// </summary>
+    public int[] Lookups(uint script, uint feature, uint language = 0)
     {
         Dictionary<uint, int[]>? byScript;
+        ulong key = (ulong)language << 32 | feature;
         lock (_features)
-            if (!_features.TryGetValue(feature, out byScript)) _features[feature] = byScript = OpenTypeLayout.FeatureLookups(_t, feature);
+            if (!_features.TryGetValue(key, out byScript)) _features[key] = byScript = OpenTypeLayout.FeatureLookups(_t, feature, language);
         return byScript.TryGetValue(script, out int[]? found) || byScript.TryGetValue(OpenTypeLayout.Default, out found) ? found : [];
     }
 

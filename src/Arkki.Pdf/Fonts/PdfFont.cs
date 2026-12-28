@@ -43,8 +43,9 @@ public sealed partial class PdfFont
     public double Width(ReadOnlySpan<char> text, double size)
     {
         if (BidiText.Needed(text)) return WidthOfMixed(text, size, kerning: false, ligatures: false);
+        IReadOnlyDictionary<int, int>? local = LocalForms();
         long units = 0;
-        foreach (Rune r in text.EnumerateRunes()) units += Face.Advance(Face.GlyphIndex(r.Value));
+        foreach (Rune r in text.EnumerateRunes()) units += Face.Advance(GlyphOf(r.Value, local));
         return units * _scale * size;
     }
 
@@ -52,9 +53,10 @@ public sealed partial class PdfFont
     internal void Encode(ReadOnlySpan<char> text, ByteBuf b)
     {
         b.Byte((byte)'<');
+        IReadOnlyDictionary<int, int>? local = LocalForms();
         foreach (Rune r in text.EnumerateRunes())
         {
-            int g = Face.GlyphIndex(r.Value);
+            int g = GlyphOf(r.Value, local);
             if (g != 0) _used.TryAdd(g, r.Value);
             else Missing(r.Value);
             b.Hex16(g);

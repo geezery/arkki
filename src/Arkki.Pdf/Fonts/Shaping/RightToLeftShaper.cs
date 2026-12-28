@@ -26,7 +26,11 @@ internal static class RightToLeftShaper
     private static uint Tag(string name) => (uint)(name[0] << 24 | name[1] << 16 | name[2] << 8 | name[3]);
     private static uint[] Tags(params string[] names) => [.. names.Select(Tag)];
 
-    public static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text)
+    /// <summary>
+    /// Shapes the text. <paramref name="language"/> is the language system the font is asked for
+    /// (<see cref="OpenTypeLayout.LanguageSystem"/>), 0 for the forms it draws when it is told no language.
+    /// </summary>
+    public static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, uint language = 0)
     {
         // The text is shaped in stretches, each by itself:
         // - a word, and the spaces between two. Some fonts move letters by what stands on the other side of a space; a
@@ -45,13 +49,13 @@ internal static class RightToLeftShaper
             }
             hebrew = here ?? hebrew;
         }
-        if (stretches.Count <= 1) return Shape(face, text, stretches.Count == 1 ? stretches[0].Hebrew : null);
+        if (stretches.Count <= 1) return Shape(face, text, stretches.Count == 1 ? stretches[0].Hebrew : null, language);
         // In the order of drawing, from left to right, what is read later comes first.
         var all = new List<PlacedGlyph>(text.Length);
         for (int k = stretches.Count - 1; k >= 0; k--)
         {
             var (from, to, script) = stretches[k];
-            foreach (PlacedGlyph g in Shape(face, text[from..to], script)) all.Add(g with { Start = g.Start + from });
+            foreach (PlacedGlyph g in Shape(face, text[from..to], script, language)) all.Add(g with { Start = g.Start + from });
         }
         return all;
     }
@@ -60,12 +64,14 @@ internal static class RightToLeftShaper
     private static bool IsArabic(char c) => c is >= '\u0600' and <= '\u08FF' or >= '\uFB50' and <= '\uFEFC';
 
     /// <summary>Shapes a stretch of one script: <paramref name="hebrew"/> is null for one with no letter of either, such as a sign by itself.</summary>
-    private static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, bool? hebrew)
+    private static List<PlacedGlyph> Shape(TrueTypeFont face, ReadOnlySpan<char> text, bool? hebrew, uint language)
     {
         ShapingTables tables = face.Shaping;
         bool arabic = hebrew != true;
         var buffer = new ShapingBuffer(tables.Classes) { JoinersPart = arabic };
-        Fill(buffer, face, text);
+        // A sign that stands alone, the sheqel after an amount, has no letters to say which script's rules give it the
+        // form of the language: it is looked up as it is for text that is not shaped.
+        Fill(buffer, face, text, hebrew is null ? face.LocalForms(language) : null);
         List<ShapingGlyph> glyphs = buffer.Glyphs;
         uint script = arabic ? Arabic : Hebrew;
         buffer.Budget = (int)Math.Min(20_000_000, 20_000 + glyphs.Count * 4_000L);
@@ -84,7 +90,7 @@ internal static class RightToLeftShaper
 
             void Stage(uint[] features, Func<ShapingGlyph, bool>? applies)
             {
-                foreach (int lookup in features.SelectMany(f => gsub.Lookups(script, f)).Distinct().Order()) substitution.Apply(lookup, applies);
+                foreach (int lookup in features.SelectMany(f => gsub.Lookups(script, f, language)).Distinct().Order()) substitution.Apply(lookup, applies);
             }
         }
 
@@ -95,7 +101,7 @@ internal static class RightToLeftShaper
         {
             buffer.Budget = (int)Math.Min(20_000_000, 20_000 + glyphs.Count * 4_000L);
             var positioning = new GlyphPositioning(gpos, buffer);
-            foreach (int lookup in Positions.SelectMany(f => gpos.Lookups(script, f)).Distinct().Order()) positioning.Apply(lookup);
+            foreach (int lookup in Positions.SelectMany(f => gpos.Lookups(script, f, language)).Distinct().Order()) positioning.Apply(lookup);
         }
         for (int i = 0; i < glyphs.Count; i++) if (glyphs[i].Class == 3) glyphs[i] = glyphs[i] with { Advance = 0 };
         GlyphPositioning.Settle(glyphs);
@@ -106,7 +112,7 @@ internal static class RightToLeftShaper
     public static bool IsUnseen(int codePoint) =>
         codePoint is >= 0x200B and <= 0x200F or >= 0x202A and <= 0x202E or >= 0x2060 and <= 0x206F or 0x061C or 0x034F or 0xFEFF or >= 0xFE00 and <= 0xFE0F;
 
-    private static void Fill(ShapingBuffer buffer, TrueTypeFont face, ReadOnlySpan<char> text)
+    private static void Fill(ShapingBuffer buffer, TrueTypeFont face, ReadOnlySpan<char> text, IReadOnlyDictionary<int, int>? local)
     {
         List<ShapingGlyph> glyphs = buffer.Glyphs;
         int at = 0;
@@ -141,6 +147,7 @@ internal static class RightToLeftShaper
             }
             if (g.Order == 0) letter = kept;
             g.Glyph = face.GlyphIndex(g.CodePoint);
+            if (local is not null && local.TryGetValue(g.Glyph, out int own)) g.Glyph = own;
             g.Class = Kind(g.Glyph, mark);
             glyphs[kept++] = g;
         }

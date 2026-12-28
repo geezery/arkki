@@ -7,6 +7,7 @@ public sealed partial class TrueTypeFont
     private Lazy<LigatureData?> _ligatures = null!;
     private Lazy<CffTable?> _cff = null!;
     private Lazy<ShapingTables> _shaping = null!;
+    private readonly Dictionary<uint, Dictionary<int, int>?> _localForms = [];
 
     /// <summary>Top edge of an underline in design units, measured up from the baseline (negative: below it).</summary>
     public short UnderlinePosition { get; private set; }
@@ -32,6 +33,22 @@ public sealed partial class TrueTypeFont
 
     /// <summary>What shaping right-to-left text needs, read on first use. Fails like <see cref="Kerning"/>.</summary>
     internal ShapingTables Shaping => _shaping.Value;
+
+    /// <summary>
+    /// The glyphs the font draws for a language in place of its usual ones (<see cref="Arkki.Pdf.Fonts.LocalForms"/>), read once
+    /// for each language; null when it has none. Never fails: a font whose tables cannot be read has none.
+    /// </summary>
+    internal IReadOnlyDictionary<int, int>? LocalForms(uint language)
+    {
+        lock (_localForms)
+        {
+            if (_localForms.TryGetValue(language, out Dictionary<int, int>? known)) return known;
+            Dictionary<int, int>? forms;
+            try { forms = Fonts.LocalForms.Read(Shaping, language); }
+            catch (InvalidDataException) { forms = null; }
+            return _localForms[language] = forms;
+        }
+    }
 
     private TableReader? Reader(string tag) =>
         _tables.TryGetValue(tag, out var t) ? new TableReader(_d, t.Offset, t.Length, tag) : null;
