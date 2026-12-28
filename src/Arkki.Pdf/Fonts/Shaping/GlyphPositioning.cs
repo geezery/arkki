@@ -134,7 +134,7 @@ internal sealed class GlyphPositioning(ShapingTable table, ShapingBuffer buffer)
             j = buffer.Previous(lookup, i);
             if (j < 0 || buffer.Glyphs[j].Class != 3 || !SamePart(buffer.Glyphs[i], buffer.Glyphs[j])) return false;
         }
-        else j = Base(i);
+        else j = Base(i, o + _t.U16(o + 4));
         if (j < 0) return false;
         int placed = table.Covered(o + _t.U16(o + 4), buffer.GlyphAt(j)), classes = _t.U16(o + 6), bases = o + _t.U16(o + 10);
         if (placed < 0 || placed >= _t.U16(bases)) return false;
@@ -168,10 +168,22 @@ internal sealed class GlyphPositioning(ShapingTable table, ShapingBuffer buffer)
         return true;
     }
 
-    /// <summary>The letter or ligature a mark belongs to: the nearest before it that is no mark.</summary>
-    private int Base(int i)
+    /// <summary>
+    /// The letter or ligature a mark belongs to: the nearest before it that is no mark. Where a font has divided a letter
+    /// into several glyphs, such as a lam and the stroke that joins it to the next letter, the later ones are passed over
+    /// unless the subtable has a place for the mark on them (<paramref name="letters"/> is its coverage of letters): the
+    /// mark is then on the first.
+    /// </summary>
+    private int Base(int i, int letters = -1)
     {
-        for (i--; i >= 0; i--) if (buffer.Glyphs[i].Class != 3) return i;
+        for (i--; i >= 0; i--)
+        {
+            ShapingGlyph g = buffer.Glyphs[i];
+            if (g.Class == 3) continue;
+            if (letters < 0 || g.Sequence == 0 || i == 0 || table.Covered(letters, g.Glyph) >= 0) return i;
+            ShapingGlyph before = buffer.Glyphs[i - 1];
+            if (before.Class == 3 || before.LigatureId != g.LigatureId || before.Sequence != g.Sequence - 1) return i;
+        }
         return -1;
     }
 
