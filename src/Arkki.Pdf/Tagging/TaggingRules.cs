@@ -8,8 +8,10 @@ internal static class TaggingRules
     /// <summary>Refuses a tagged document that cannot be written as one, and with <see cref="PdfDocument.PdfUA1"/> what the standard does not allow.</summary>
     public static void Validate(PdfDocument doc, StructureView view)
     {
-        Refuse(doc.Pages.Any(p => p.IsImported), "A tagged document has new pages only: Arkki does not tag the pages of another file.");
-        Refuse(doc.Form.HasFlattened, "The fields of a tagged document cannot be flattened: draw their values as tagged text instead.");
+        Refuse(doc.PdfUA1 && doc.Pages.Any(p => p.IsImported), "PDF/UA-1 mode supports only new pages, not those of an opened file, whose tags cannot be vouched for. PdfDocument.Tagged keeps them without the claim.");
+        for (int i = 0; i < doc.Pages.Count; i++)
+            Refuse(doc.Pages[i].Source is { Structure: null }, $"Page {i + 1} comes from a file without tags, and Arkki does not tag the pages of another file: leave PdfDocument.Tagged false to save it as it is.");
+        Refuse(doc.Pages.Any(p => p.Annotations.Any(a => a.IsFlattened)), "The new fields of a tagged document cannot be flattened: draw their values as tagged text instead.");
         for (int i = 0; i < doc.Pages.Count; i++)
             Refuse(doc.Pages[i].Canvas.OpenScopes > 0, $"Page {i + 1} has a tag or an artifact scope that was not ended: call EndTag or EndArtifact.");
         if (doc.PdfUA1) ValidateUA1(doc, view);
@@ -22,7 +24,7 @@ internal static class TaggingRules
         Refuse(!LanguageTag.IsWellFormed(doc.Language!), $"PDF/UA-1 needs a language tag such as \"en\" or \"fi-FI\", and PdfDocument.Language is '{doc.Language}'.");
         Refuse(doc.Encryption is { } e && !e.Permissions.HasFlag(PdfPermissions.ExtractForAccessibility),
             "PDF/UA-1 needs the text to be readable by a screen reader: add PdfPermissions.ExtractForAccessibility to the encryption's permissions.");
-        Refuse(doc.Graphics.Count != 0, "PDF/UA-1 does not go with page graphics (PdfGraphic): what another file's page holds, such as fonts that are not embedded, cannot be vouched for.");
+        Refuse(doc.Graphics.Any(g => !g.IsMadeHere), "PDF/UA-1 does not go with page graphics (PdfGraphic) of another PDF: what another file's page holds, such as fonts that are not embedded, cannot be vouched for.");
         Refuse(doc.XmpSchemas.Any(s => s.NamespaceUri == Internal.PdfAWriter.UaNamespace || s.Prefix == "pdfuaid"),
             "PDF/UA-1 writes the metadata schema pdfuaid itself: leave it out of the custom XMP schemas.");
         foreach (PdfFont font in doc.AddedFonts)
@@ -31,6 +33,11 @@ internal static class TaggingRules
             Refuse(font.DrawnCharacters.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0,
                 "PDF/UA-1 needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE do not count as one.");
         }
+        // What is meant to be read has a tag, and what is not says so: words and pictures drawn with neither are written
+        // as decoration, which no reader says and no validator can find.
+        for (int i = 0; i < doc.Pages.Count; i++)
+            Refuse(doc.Pages[i].Canvas.Untagged is not null, $"PDF/UA-1 needs a tag for everything that is read, and on page {i + 1} {doc.Pages[i].Canvas.Untagged} is drawn with no tag open: " +
+                "draw it inside a tag (PdfCanvas.Tag or BeginTag, such as P or Figure), or inside PdfCanvas.Artifact or BeginArtifact when it is decoration.");
         ValidateElements(view);
         ValidateFields(doc);
     }
@@ -41,6 +48,7 @@ internal static class TaggingRules
         foreach (StructureElement element in view.All())
         {
             string where = $"on page {view.IndexOf(element.Page!) + 1}";
+            if (element.Type == "Formula") Refuse(element.Alt is null, $"PDF/UA-1 needs a description of every formula: give the Formula tag {where} an alt text that says it in words.");
             if (element.Type == "Figure")
                 Refuse(element.Alt is null, element.Name is { } box
                     ? $"PDF/UA-1 needs a description of every picture: set Alt on the {box} {where}, or Decorative when it tells nothing."

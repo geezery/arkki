@@ -1,10 +1,11 @@
 # Releasing Arkki
 
 A release is a tag. GitHub Actions does the rest: it builds and tests the tagged source on Linux with
-every external validator, packs `Arkki.Pdf` and `Arkki.Pdf.Signing` with the tag's version, attests
+every external validator, packs `Arkki.Pdf`, `Arkki.Pdf.Signing` and `Arkki.Pdf.Invoicing` with the tag's version, attests
 their provenance, publishes them on [Releases](https://github.com/geezery/arkki/releases) and pushes
 them to [nuget.org](https://www.nuget.org/packages/Arkki.Pdf).
-Before publishing, it installs the packed files in a fresh console project and creates and verifies a signed PDF.
+Before publishing, it installs the packed files in a fresh console project and creates and verifies a signed PDF
+and an e-invoice.
 
 ## Before the first release: trust on nuget.org
 

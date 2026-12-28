@@ -5,7 +5,8 @@ using Arkki.Pdf.Reading;
 namespace Arkki.Pdf;
 
 /// <summary>
-/// One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art.
+/// One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as
+/// vector art.
 /// It is drawn with <see cref="PdfCanvas.Graphic"/> or placed in the flow with <see cref="Layout.ImageBox"/>, and stays
 /// vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut
 /// to its crop box; its links, form fields and other annotations are not part of the picture. Instances are
@@ -14,17 +15,12 @@ namespace Arkki.Pdf;
 /// </summary>
 public sealed class PdfGraphic
 {
-    /// <summary>
-    /// An object ready to be written: its bytes with the references left out, and where each reference goes. The
-    /// numbers of the objects are known only when a document is saved, so they are filled in then.
-    /// </summary>
-    private sealed record Piece(byte[] Head, (int At, int Target)[] Refs, byte[]? Stream);
-
-    private readonly Piece[] _pieces;   // the form is the first; the rest is what its resources reference
+    private readonly GraphicPiece[] _pieces;   // the form is the first; the rest is what its resources reference
     private readonly double _x0, _y0, _boxWidth, _boxHeight;
     private readonly int _rotation;
+    private Action<PdfWriter, int>[] _externals { get; init; } = []; // fonts and images, which write themselves
 
-    private PdfGraphic(Piece[] pieces, double x0, double y0, double boxWidth, double boxHeight, int rotation)
+    private PdfGraphic(GraphicPiece[] pieces, double x0, double y0, double boxWidth, double boxHeight, int rotation)
     {
         _pieces = pieces;
         _x0 = x0; _y0 = y0; _boxWidth = boxWidth; _boxHeight = boxHeight;
@@ -63,6 +59,56 @@ public sealed class PdfGraphic
     }
 
     /// <summary>
+    /// Makes a graphic of an SVG file: a logo, an icon or a chart, which stays vector. It draws shapes and paths,
+    /// transformations, gradients, patterns, clipping, masks, opacity, markers, text in the fonts of
+    /// <paramref name="options"/>, PNG and JPEG pictures inside the file, and style sheets with simple selectors. A pixel is
+    /// 3/4 of a point.
+    /// <para>A file that uses anything else is refused, never drawn with a part missing: filters, blend modes, animation,
+    /// scripts, HTML content, text along a path, and links to other files, of which none is ever opened.</para>
+    /// <para>Unlike a page of another PDF, the graphic can be used in a PDF/A or PDF/UA-1 document: its fonts are embedded.</para>
+    /// </summary>
+    /// <param name="svg">The text of the file.</param>
+    /// <param name="options">The fonts of its text, and the colour of <c>currentColor</c>; null for a file without text.</param>
+    /// <exception cref="InvalidDataException">The text is not SVG, is damaged, or draws more than any drawing does.</exception>
+    /// <exception cref="NotSupportedException">The file uses something Arkki does not draw; the message names it and its line.</exception>
+    /// <exception cref="ArgumentException">The file has text, and no font was given that has its characters.</exception>
+    public static PdfGraphic FromSvg(string svg, SvgOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        return FromSvg(new StringReader(svg), options);
+    }
+
+    /// <summary>Makes a graphic of the bytes of an SVG file, as <see cref="FromSvg(string, SvgOptions?)"/> does. The coding is UTF-8 or what the file says; a compressed .svgz file is unpacked.</summary>
+    /// <param name="svg">The file's bytes.</param>
+    /// <param name="options">The fonts of its text, and the colour of <c>currentColor</c>; null for a file without text.</param>
+    /// <exception cref="InvalidDataException">The file is not SVG, is damaged, or draws more than any drawing does.</exception>
+    /// <exception cref="NotSupportedException">The file uses something Arkki does not draw; the message names it and its line.</exception>
+    /// <exception cref="ArgumentException">The file has text, and no font was given that has its characters.</exception>
+    public static PdfGraphic FromSvg(byte[] svg, SvgOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        return FromSvg(Svg.SvgText.Decode(svg), options);
+    }
+
+    private static PdfGraphic FromSvg(TextReader text, SvgOptions? options)
+    {
+        Svg.SvgRenderer.Result r = Svg.SvgRenderer.Render(text, options ?? new SvgOptions());
+        return new PdfGraphic(r.Pieces, 0, 0, r.Width, r.Height, 0) { _externals = r.Externals, IsMadeHere = true, HasTransparency = r.Transparent, IsCmyk = r.Cmyk, Fonts = r.Fonts };
+    }
+
+    /// <summary>True for a graphic Arkki drew itself, so that it is known what is in it.</summary>
+    internal bool IsMadeHere { get; private init; }
+
+    /// <summary>True when it blends with what lies under it; known only of one made here.</summary>
+    internal bool HasTransparency { get; private init; }
+
+    /// <summary>The fonts the text of a drawing is written in, each embedded as a subset; none for a page of a PDF.</summary>
+    internal IReadOnlyList<PdfFont> Fonts { get; private init; } = [];
+
+    /// <summary>True when a picture in it is CMYK; known only of one made here.</summary>
+    internal bool IsCmyk { get; private init; }
+
+    /// <summary>
     /// The matrix, in canvas coordinates, that puts the page as shown into the rectangle: the crop box's corners land
     /// on the rectangle's, after the page's rotation.
     /// </summary>
@@ -84,28 +130,30 @@ public sealed class PdfGraphic
     {
         var ids = new int[_pieces.Length];
         for (int i = 0; i < ids.Length; i++) ids[i] = w.Reserve();
+        int[] externals = [.. _externals.Select(_ => w.Reserve())];
         var b = new ByteBuf(256);
         for (int i = 0; i < _pieces.Length; i++)
         {
-            Piece p = _pieces[i];
+            GraphicPiece p = _pieces[i];
             b.Reset();
             int from = 0;
             foreach (var (at, target) in p.Refs)
             {
-                b.Bytes(p.Head.AsSpan(from, at - from)).Int(ids[target]).Ascii(" 0 R");
+                b.Bytes(p.Head.AsSpan(from, at - from)).Int(target < 0 ? externals[-1 - target] : ids[target]).Ascii(" 0 R");
                 from = at;
             }
             b.Bytes(p.Head.AsSpan(from));
             if (p.Stream is null) w.WriteObject(ids[i], b.Span);
             else w.WriteRawStream(ids[i], b.Span, p.Stream);
         }
+        for (int i = 0; i < externals.Length; i++) _externals[i](w, externals[i]);
         return ids[0];
     }
 
     /// <summary>Copies a page and what it references out of a reader, into pieces that no longer need the reader.</summary>
     private sealed class Builder(PdfReader reader)
     {
-        private readonly List<Piece?> _pieces = [null];             // the form's place is kept first
+        private readonly List<GraphicPiece?> _pieces = [null];             // the form's place is kept first
         private readonly Dictionary<int, int> _index = [];          // source object number to its piece
         private readonly Queue<int> _pending = new();
 
@@ -126,7 +174,7 @@ public sealed class PdfGraphic
                 Write(head, refs, page.Dict.Get("Group")!);
             }
             byte[] content = Content(page, head, refs);
-            _pieces[0] = new Piece(head.Span.ToArray(), [.. refs], content);
+            _pieces[0] = new GraphicPiece(head.Span.ToArray(), [.. refs], content);
 
             // A queue and not recursion: a long chain of objects must not become a deep stack.
             while (_pending.TryDequeue(out int number)) _pieces[_index[number]] = Copy(reader.GetObject(number) ?? PdfNull.Instance);
@@ -212,14 +260,14 @@ public sealed class PdfGraphic
             return data.ToArray();
         }
 
-        private Piece Copy(PdfValue value)
+        private GraphicPiece Copy(PdfValue value)
         {
             var head = new ByteBuf(256);
             var refs = new List<(int, int)>();
             if (value is not PdfStream stream)
             {
                 Write(head, refs, value);
-                return new Piece(head.Span.ToArray(), [.. refs], null);
+                return new GraphicPiece(head.Span.ToArray(), [.. refs], null);
             }
             head.Ascii("<<");
             foreach (var e in stream.Entries)
@@ -228,7 +276,7 @@ public sealed class PdfGraphic
                 head.Ascii(" /").Bytes(System.Text.Encoding.Latin1.GetBytes(e.Key)).Sp();
                 Write(head, refs, e.Value);
             }
-            return new Piece(head.Span.ToArray(), [.. refs], stream.Data.ToArray());
+            return new GraphicPiece(head.Span.ToArray(), [.. refs], stream.Data.ToArray());
         }
 
         /// <summary>Serializes a value; each reference is left out and its place noted, and its target queued for copying.</summary>

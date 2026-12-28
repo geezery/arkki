@@ -27,6 +27,8 @@ internal sealed class TextRunBuilder(double originX, double top)
     private readonly List<PdfTextRun> _runs = [];
     private readonly StringBuilder _text = new();
     private readonly List<double> _points = [];
+    private readonly List<int> _glyphs = []; // where each glyph's text starts
+    private readonly List<(string Text, double X, double Y)> _marks = []; // Hebrew or Arabic ones, whose letter comes next
     private double _dirX, _dirY, _height, _ascentX, _ascentY, _descentX, _descentY, _endX, _endY;
     private int _total;
 
@@ -36,6 +38,8 @@ internal sealed class TextRunBuilder(double originX, double top)
     /// </summary>
     public void Glyph(string text, Affine m, double width, double advance, double rise, double size, double ascent, double descent)
     {
+        // A glyph that says nothing and takes no room, such as a vowel sign whose letter tells the text of both, is no part of a run.
+        if (text.Length == 0 && width == 0) return;
         // Into canvas coordinates: from the left edge of the visible page, and down from its top.
         double sx = m.C * rise + m.E - originX, sy = top - (m.D * rise + m.F);
         double upX = m.C * size, upY = -m.D * size;
@@ -43,6 +47,13 @@ internal sealed class TextRunBuilder(double originX, double top)
         if (!double.IsFinite(sx + sy + height + length + width + advance) || height <= 0 || length <= 0)
         {
             Flush(); // text scaled to nothing, or numbers no page has: it has no box
+            return;
+        }
+        if (text.Length > 0 && text[0] >= 0x590 && ReadingOrder.IsRightToLeftMark(text))
+        {
+            // It stands on a letter, wherever that is, and does not move the text on.
+            _marks.Add((text, sx, sy));
+            if (_text.Length > 0 && _marks.Count > ReaderLimits.CharactersPerPage) Flush();
             return;
         }
         double dirX = m.A / length, dirY = -m.B / length;
@@ -62,6 +73,8 @@ internal sealed class TextRunBuilder(double originX, double top)
                 (_dirX, _dirY, _height) = (dirX, dirY, height);
                 (_ascentX, _ascentY, _descentX, _descentY) = (upX * ascent, upY * ascent, upX * descent, upY * descent);
             }
+            foreach (var mark in _marks) Add(mark.Text, sx, sy, sx, sy);
+            _marks.Clear();
             Add(text, sx, sy, sx + width * m.A, sy - width * m.B);
         }
         (_endX, _endY) = (sx + advance * m.A, sy - advance * m.B);
@@ -72,6 +85,7 @@ internal sealed class TextRunBuilder(double originX, double top)
     {
         if ((_total += text.Length) > ReaderLimits.CharactersPerPage)
             throw new InvalidDataException($"A page has more than {ReaderLimits.CharactersPerPage} characters of text; it is refused.");
+        _glyphs.Add(_text.Length);
         _text.Append(text);
         for (int i = 0; i < text.Length; i++)
         {
@@ -87,10 +101,13 @@ internal sealed class TextRunBuilder(double originX, double top)
         int start = 0, end = _text.Length;
         while (start < end && char.IsWhiteSpace(_text[start])) start++;
         while (end > start && char.IsWhiteSpace(_text[end - 1])) end--;
-        if (end > start)
+        if (end > start && Fonts.BidiText.Needed(_text.ToString()))
+            _runs.AddRange(ReadingOrder.Split(new PdfTextRun(_text.ToString(), [.. _points], _ascentX, _ascentY, _descentX, _descentY, _height), _glyphs));
+        else if (end > start)
             _runs.Add(new PdfTextRun(_text.ToString(start, end - start), [.. _points.GetRange(start * 4, (end - start) * 4)],
                 _ascentX, _ascentY, _descentX, _descentY, _height));
         _text.Clear();
+        _glyphs.Clear();
         _points.Clear();
     }
 

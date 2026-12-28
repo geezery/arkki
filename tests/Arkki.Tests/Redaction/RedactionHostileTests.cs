@@ -39,9 +39,9 @@ internal static class RedactionHostileTests
         string self = Stream("/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /XObject << /Me 7 0 R >> >>", "/Me Do");
         Throws<InvalidDataException>("hostile: a form that paints itself", () => RedactLine(Page("/Me Do " + Line, "/XObject << /Me 7 0 R >>", "", self)));
 
-        byte[] lzw = Build(Catalog, Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << >> /Contents 4 0 R >>",
-            Stream("/Filter /LZWDecode", "\u0080\u000b\u0060\u0050"));
-        Throws<NotSupportedException>("hostile: content in a filter Arkki does not decode", () => RedactLine(lzw));
+        byte[] unknown = Build(Catalog, Pages(3), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << >> /Contents 4 0 R >>",
+            Stream("/Filter /NoSuchDecode", "\u0080\u000b\u0060\u0050"));
+        Throws<NotSupportedException>("hostile: content in a filter Arkki does not decode", () => RedactLine(unknown));
     }
 
     private static void Misleading()

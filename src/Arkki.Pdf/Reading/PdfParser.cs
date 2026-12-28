@@ -72,8 +72,14 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
     }
 
     /// <summary>True for digits alone that fit an <see cref="int"/>: an object number, a generation or a count.</summary>
-    public static bool IsInteger(string token) =>
-        token.Length is > 0 and < 11 && token.All(char.IsAsciiDigit) && (token.Length < 10 || string.CompareOrdinal(token, "2147483647") <= 0);
+    public static bool IsInteger(string token)
+    {
+        if (token.Length is 0 or > 10) return false;
+        // Asked of every token of every file: a loop, and nothing made to walk the string with.
+        foreach (char c in token)
+            if (!char.IsAsciiDigit(c)) return false;
+        return token.Length < 10 || string.CompareOrdinal(token, "2147483647") <= 0;
+    }
 
     /// <summary>Reads "n g obj" and returns the object number and generation.</summary>
     public (int Number, int Generation) ReadObjectHeader()
@@ -161,7 +167,9 @@ internal sealed class PdfParser(ReadOnlyMemory<byte> data)
         int start = i; bool dot = false;
         while (i < token.Length && (char.IsAsciiDigit(token[i]) || (token[i] == '.' && !dot))) { dot |= token[i] == '.'; i++; }
         string digits = token[start..i];
-        return digits.Length == 0 || digits == "." ? "0" : sign + digits;
+        if (digits.Length == 0 || digits == ".") return "0";
+        // Nearly every number is written right, and is kept as it stands.
+        return sign.Length + digits.Length == token.Length ? token : sign + digits;
     }
 
     private List<KeyValuePair<string, PdfValue>> ReadDictionary(int depth)

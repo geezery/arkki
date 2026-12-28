@@ -13,6 +13,7 @@ internal static partial class Recipes
         AccessibilityBasics();
         AccessibilityCanvas();
         AccessibilityForm();
+        AccessibilityOpened();
     }
 
     private static string Structure(string name, PdfDocument doc)
@@ -75,6 +76,24 @@ internal static partial class Recipes
         });
         #endregion
         Equal("recipe accessibility-canvas", "H1'Invoice 1187' P'Amount 126,00 €' Figure''[Alt Share paid: three quarters]", Structure("accessibility-canvas", doc));
+    }
+
+    private static void AccessibilityOpened()
+    {
+        var made = new PdfDocument { Tagged = true, Language = "en", Info = { Title = "Contract", CreationDate = TestData.Date } };
+        made.AddPage().Canvas.Text(made.AddFont(TestData.Regular), 16, 50, 50, "Contract", PdfTag.H1);
+        byte[] contract = made.ToArray();
+        TrueTypeFont regular = TestData.Regular;
+        #region accessibility-opened
+        PdfDocument doc = PdfDocument.Open(contract);
+        doc.Tagged = true;                                   // what is drawn from here on is tagged too
+        PdfFont font = doc.AddFont(regular);
+
+        PdfCanvas canvas = doc.Pages[0].Canvas;
+        canvas.Text(font, 10, 50, 700, "Approved on 27 December 2026", PdfTag.P);
+        canvas.Text(font, 8, 50, 820, "COPY");               // decoration
+        #endregion
+        Equal("recipe accessibility-opened", "H1'Contract' P'Approved on 27 December 2026'", Structure("accessibility-opened", doc));
     }
 
     private static void AccessibilityForm()

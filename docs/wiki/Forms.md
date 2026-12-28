@@ -12,6 +12,7 @@ signed file can be filled without breaking its signatures.
 [Flatten a form](#flatten-a-form) ·
 [Fill a signed file](#fill-a-signed-file) ·
 [Create fields](#create-fields) ·
+[Forms in PDF/A](#forms-in-pdfa) ·
 [Limits](#limits)
 
 ## Read the fields of any file
@@ -125,8 +126,9 @@ doc.Form.Flatten("customer.name", "agree");
   the picture of the signature, which is then only a picture: saving an opened
   file writes a new file, and no signature made on the old one is valid in it.
 - An unknown name throws `KeyNotFoundException` and flattens nothing.
-- The fields of a tagged document (see [[Accessibility]]) cannot be flattened;
-  saving it throws `InvalidOperationException`.
+- In an opened tagged file (see [[Accessibility]]) a flattened field stays readable
+  to a screen reader. New fields of a document with `Tagged` set cannot be
+  flattened: saving throws `InvalidOperationException`.
 - In a file merged from several forms, a name flattens the field in every one
   of them.
 
@@ -170,6 +172,7 @@ the value, with `InvalidOperationException`:
 - The update holds only the changed fields and their new appearances; an
   unsigned file can be filled this way too, when the rest of it must stay byte
   for byte as it was.
+- A PDF/A file stays PDF/A: see [below](#forms-in-pdfa).
 - Flattening rewrites pages, which an update cannot do: `Flatten` inside the
   action throws `InvalidOperationException`.
 - Some validators classify what was appended after a signature. A change to a
@@ -264,6 +267,9 @@ Console.WriteLine(string.Join(", ", plan.Options));  // basic, pro, enterprise
 - A button's value is a plain name: ASCII letters, digits, `.`, `_` and `-`,
   and not `Off`. It is the value the form holds, not a label; draw the label
   next to the button yourself, or use a `RadioButtonField`.
+- `label: "Basic"` after the size names a button for a screen reader, which says
+  it after the group's `Description`. The words are not drawn, and they are
+  written in a tagged document only (see [[Accessibility]]).
 - A value appears once in a group.
 - `readOnly: true` on any button locks the whole group.
 
@@ -327,6 +333,21 @@ the file gives one, but there it cannot be changed: setting it throws
 page.AddTextField("email", 50, 100, 200, 18).Description = "Your email address";
 ```
 
+### Fields that must be filled
+
+`Required` marks a field that must be filled before the form is sent. A screen
+reader then says "required" with the field's name, which an asterisk in a label
+does not do. Nothing is drawn for it, so say it in the label as well: a sign
+that only sight or only hearing gets is half a sign. Layout fields have the
+same property, a template the key `required`, and one button of a radio group
+that has it makes the whole group required. A field of an opened file tells
+what the file says.
+
+```csharp
+page.AddTextField("email", 50, 100, 200, 18).Required = true;
+var name = new TextField("name") { Label = new TextBlock("Name (required)", body), Required = true };
+```
+
 ### Field text in any language: a TrueType font
 
 By default the appearance of a field is drawn in Helvetica with the WinAnsi
@@ -365,6 +386,36 @@ font as the file had it, so the update holds nothing but values and their
 appearances: what a certification that allows form filling permits. Check
 boxes and radio buttons are not affected. A form without a `FieldFont` is
 written exactly as before.
+
+## Forms in PDF/A
+
+A new PDF/A document can have form fields of every kind, and an existing PDF/A
+file can be filled and stay PDF/A. PDF/A wants every font embedded, so both need
+a `FieldFont` when a field shows text:
+
+<!-- snippet: forms-pdfa -->
+```csharp
+var archive = new PdfDocument { PdfA = PdfAProfile.A2b, Form = { FieldFont = regular } };
+archive.AddPage().AddTextField("signer", 72, 100, 240, 20);
+byte[] archived = archive.ToArray();
+
+byte[] stillPdfA = PdfForm.Fill(archived, form =>
+{
+    form.FieldFont = regular;   // without it: InvalidOperationException, which says why
+    form.SetValue("signer", "Šárka Dvořáková");
+});
+```
+
+A fill that would end the conformance is refused with
+`InvalidOperationException`, and the message lists every reason: text in
+Helvetica, a character the font does not have, colours the file's output intent
+gives no meaning, or a font subset in PDF/A-1, where Arkki cannot write one.
+Check boxes and radio buttons use the file's own appearances and need nothing.
+Set `form.AllowBreakingPdfA = true` inside the action to fill all the same: the
+file then still says it is PDF/A, and is not.
+
+`PdfDocument.Open` and a save write a new file that makes no PDF/A claim. Use
+`PdfForm.Fill` to keep it.
 
 ## Limits
 

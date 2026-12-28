@@ -212,9 +212,9 @@ footer .right{margin-left:auto}
 <header class="hero">
   <div class="wrap top">
     <div class="copy">
-      <a class="eyebrow" href="https://github.com/geezery/arkki/blob/main/CHANGELOG.md">1.3.1 · stable release</a>
+      <a class="eyebrow" href="https://github.com/geezery/arkki/blob/main/CHANGELOG.md">1.4.0 · stable release</a>
       <h1>PDF for .NET, in <em>pure managed C#.</em></h1>
-      <p class="lede">Arkki creates documents with a paginating layout engine, opens and edits existing files, fills and creates forms, encrypts, and signs. No native binaries, no System.Drawing, no browser engine.</p>
+      <p class="lede">Arkki creates documents with a paginating layout engine, opens and edits existing files, fills and creates forms, draws pages as pictures, encrypts, and signs. No native binaries, no System.Drawing, no browser engine.</p>
       <div class="install">
         <code id="install-cmd">dotnet add package Arkki.Pdf</code>
         <button type="button" id="copy-install" aria-label="Copy the install command">Copy</button>
@@ -316,6 +316,16 @@ footer .right{margin-left:auto}
         <p>Stamp over existing pages, insert, remove, move and rotate them, merge files, extract pages, add bookmarks and attachments. An opened file keeps its own bookmarks and attachments. The reader repairs damaged cross-references, searches text across lines, reads comments, links, page labels, attachments and bookmarks, and reports what a received file could make a viewer do before anyone opens it.</p>
       </li>
       <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v5M6 3v18h5M14 3v4h4M9 11h4"/><circle cx="15.5" cy="16.5" r="3.5"/><path d="M18 19l3 3"/></svg>
+        <h3>Read other programs' files</h3>
+        <p>Text comes out of fonts that do not say what their letters are, from their encodings, glyph names and the font inside the file, and in the order it is read. What cannot be known is marked, never guessed, and a report says where. Editing keeps the tags and the PDF/A conformance a file came with.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3.5-4 4.5 5"/></svg>
+        <h3>Pages as pictures</h3>
+        <p>Draw a page of any ordinary PDF as PNG or JPEG: a preview in your web page, a thumbnail in a list, a part of a scan. No viewer, browser or native library is involved, the pixels are the same on every machine, and you get a list of anything that could not be drawn as the file has it.</p>
+      </li>
+      <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="M4.8 17l1.2 1.2 2-2.4M13 17h8"/></svg>
         <h3>Forms</h3>
         <p>Text fields, check boxes, radio buttons, combo boxes and list boxes. Fill an existing form by its field names, create fields on new pages, and read the fields of any file. Filled fields get their own appearance, in a font of yours for any language, so they show in every viewer. Flatten a filled form into a finished paper, or fill a signed file without breaking its signatures.</p>
@@ -338,7 +348,17 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-13h1l5 13M6 14h7M17 10h2a2 2 0 0 1 2 2v7h-3a2 2 0 0 1 0-4h3"/></svg>
         <h3>Fonts and images</h3>
-        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are too when you ask for it, and whole otherwise. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page, a logo that stays sharp.</p>
+        <p>TrueType fonts are embedded as subsets of the glyphs used; OpenType CFF fonts are too when you ask for it, and whole otherwise. Fallback families for missing characters, opt-in kerning and ligatures. PNG with transparency and JPEG, stored in the cheapest lossless form and once per document; photos are drawn upright by their EXIF orientation. A page of another PDF goes in as a vector graphic: a letterhead under every page.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C5 9 19 15 19 6"/><rect x="3" y="16" width="4" height="4" rx=".8"/><rect x="17" y="4" width="4" height="4" rx=".8"/></svg>
+        <h3>SVG as vectors</h3>
+        <p>A logo, an icon or a chart in SVG stays sharp at any size: shapes, gradients, patterns, masks and text in your fonts, also in archived and accessible documents. A file that asks for something Arkki does not draw is refused with the line named, never drawn in part.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6H9M20 10H4M20 14H11M20 18H6"/></svg>
+        <h3>Arabic and Hebrew</h3>
+        <p>Letters join, vowel signs find their places, and Latin names and numbers keep their direction inside the text. One property turns the whole document around: tables start at the right, lists have their markers there, and so do rows and tab stops. Persian and Urdu work the same way.</p>
       </li>
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M10 9v11"/></svg>
@@ -363,7 +383,12 @@ footer .right{margin-left:auto}
       <li>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></svg>
         <h3>Archive as PDF/A</h3>
-        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, which is what a Factur-X or ZUGFeRD invoice needs; a sample builds one. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+        <p>Set <code>PdfA</code> on a new invoice or report to 2b, 2u, 3b or 3u, or to the tagged 2a or 3a, and Arkki writes the XMP metadata and an sRGB output profile, and in part 3 keeps the source XML inside the file as associated data. An attachment's relationship and XMP properties of your own are yours to set, for standards that build on it. Anything the profile does not cover is refused before a byte is written. The output is checked with veraPDF.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h4"/></svg>
+        <h3>E-invoices</h3>
+        <p>The <code>Arkki.Pdf.Invoicing</code> package writes one invoice as Finvoice 3.0, Peppol BIS, XRechnung and Factur-X / ZUGFeRD, reads them back, and checks the sums and the mandatory fields by the rules of EN 16931. It prints the invoice as a PDF in four languages, with payment codes, and puts the XML inside. Sending is left to your operator.</p>
       </li>
     </ul>
   </section>
@@ -371,14 +396,14 @@ footer .right{margin-left:auto}
   <section id="gallery">
     <div class="kicker">Gallery</div>
     <h2>See what it makes.</h2>
-    <p class="intro">Invoices, reports, forms, tickets and signed agreements: each with its PDF, the features it uses and the code that makes it.</p>
+    <p class="intro">Invoices, reports, forms, tickets and signed agreements: each with its PDF, the features it uses and the code that makes it. The pictures are drawn by Arkki too.</p>
     <ul class="shelf">
       <li><a href="gallery.html#annual-report"><img src="showcase/preview/annual-report.jpg" alt="" loading="lazy"><span>Annual report</span></a></li>
       <li><a href="gallery.html#invoice-sweden"><img src="showcase/preview/invoice-sweden.jpg" alt="" loading="lazy"><span>Swedish invoice</span></a></li>
       <li><a href="gallery.html#menu"><img src="showcase/preview/menu.jpg" alt="" loading="lazy"><span>Restaurant menu</span></a></li>
       <li><a href="gallery.html#payslip-fi"><img src="showcase/preview/payslip-fi.jpg" alt="" loading="lazy"><span>Payslip</span></a></li>
       <li><a href="gallery.html#lab-report"><img src="showcase/preview/lab-report.jpg" alt="" loading="lazy"><span>Laboratory report</span></a></li>
-      <li><a href="gallery.html#statement"><img src="showcase/preview/statement.jpg" alt="" loading="lazy"><span>Statement of account</span></a></li>
+      <li><a href="gallery.html#quotation-arabic"><img src="showcase/preview/quotation-arabic.jpg" alt="" loading="lazy"><span>Quotation in Arabic</span></a></li>
     </ul>
     <p class="more"><a class="btn ghost" href="gallery.html">Open the gallery</a></p>
   </section>
@@ -443,6 +468,20 @@ doc.Attach("order.xml", File.ReadAllBytes("order.xml"), "application/xml");
 
 byte[] batch = PdfDocument.Merge(invoicePdfs).ToArray();
 PdfDocument firstTwo = PdfDocument.ExtractPages(pdf, 0, 1);</code></pre>
+    </div>
+
+    <div class="sample">
+      <div class="copy">
+        <h3>Turn a page into a picture</h3>
+        <p>For ordinary documents from any program. A font the file only names is replaced by a similar one, or by the one you give.</p>
+      </div>
+<pre tabindex="0" aria-label="C# sample: pages as pictures"><code>PdfReader reader = PdfReader.Open(pdf);
+File.WriteAllBytes("page.png", reader.RenderPage(0).ToPng());      // 96 pixels to the inch
+
+PdfPageImage small = reader.RenderPage(0, new PdfRenderOptions { Width = 300 });
+File.WriteAllBytes("small.jpg", small.ToJpeg());
+foreach (PdfRenderIssue issue in small.Issues)
+    Console.WriteLine(issue);   // 214 character(s) drawn with letters of another font than Calibri</code></pre>
     </div>
 
     <div class="sample">
@@ -536,19 +575,24 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
 
   <section id="packages">
     <div class="kicker">Packages</div>
-    <h2>Two packages, .NET 10.</h2>
+    <h2>Three packages, .NET 10.</h2>
     <div class="table" tabindex="0" role="region" aria-label="Packages">
       <table>
         <tr><th scope="col">Package</th><th scope="col">Contents</th><th scope="col">Depends on</th></tr>
         <tr>
           <td><a href="https://www.nuget.org/packages/Arkki.Pdf">Arkki.Pdf</a></td>
-          <td>Writer, layout engine, fonts, images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption</td>
+          <td>Writer, layout engine, fonts, images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption</td>
           <td>Nothing</td>
         </tr>
         <tr>
           <td><a href="https://www.nuget.org/packages/Arkki.Pdf.Signing">Arkki.Pdf.Signing</a></td>
           <td>PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking</td>
           <td><code>System.Security.Cryptography.Pkcs</code></td>
+        </tr>
+        <tr>
+          <td><a href="https://www.nuget.org/packages/Arkki.Pdf.Invoicing">Arkki.Pdf.Invoicing</a></td>
+          <td>E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF</td>
+          <td><code>Arkki.Pdf</code></td>
         </tr>
       </table>
     </div>
@@ -560,14 +604,15 @@ foreach (PdfSignatureInfo s in PdfSignatureVerifier.Verify(archived, trustedRoot
     <h2>What Arkki does not do.</h2>
     <p class="intro">Better to know before you start than after.</p>
     <ul class="limits">
-      <li>Keeping the tags of an opened tagged PDF, and PDF/UA-2</li>
-      <li>PDF/A for imported pages, forms, encrypted or signed files</li>
-      <li>Right-to-left and complex-script shaping (Arabic, Indic)</li>
-      <li>Rendering pages to images</li>
-      <li>SVG files (vector art goes in as a PDF page)</li>
+      <li>Tagging the pages of an untagged PDF, and PDF/UA-2</li>
+      <li>PDF/A for imported pages or encrypted files</li>
+      <li>Shaping of Indic scripts</li>
+      <li>JBIG2, JPEG 2000 and progressive JPEG in pages drawn as pictures (they are left out and reported), ICC colour profiles and overprint</li>
+      <li>SVG filters, animation and text along a path (such a file is refused, not drawn in part)</li>
       <li>Signature policies (PAdES-EPES) and checks of certificate policies</li>
       <li>RSA-PSS signatures from an external signer</li>
       <li>Signing encrypted PDFs</li>
+      <li>Sending e-invoices: give the message to your operator or Peppol access point</li>
       <li>Hyphenation dictionaries (plug in your own with <code>IHyphenator</code>)</li>
     </ul>
   </section>

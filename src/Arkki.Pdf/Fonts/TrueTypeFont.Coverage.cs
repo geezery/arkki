@@ -18,8 +18,9 @@ public sealed partial class TrueTypeFont
         ArgumentNullException.ThrowIfNull(text);
         var missing = new List<Rune>();
         var seen = new HashSet<int>();
+        bool steered = BidiText.Needed(text); // joiners and direction marks are not drawn then
         foreach (Rune r in text.EnumerateRunes())
-            if (!Rune.IsControl(r) && !HasGlyph(r.Value) && seen.Add(r.Value)) missing.Add(r);
+            if (!Rune.IsControl(r) && !HasGlyph(r.Value) && !(steered && RightToLeftShaper.IsUnseen(r.Value)) && seen.Add(r.Value)) missing.Add(r);
         return missing;
     }
 }

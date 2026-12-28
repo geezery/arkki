@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v1.0.0 and this builds and tests the tagged source, packs Arkki.Pdf and
-# Arkki.Pdf.Signing with the tag's version, attests their provenance, publishes a GitHub
+# Arkki.Pdf.Signing and Arkki.Pdf.Invoicing with the tag's version, attests their provenance, publishes a GitHub
 # release and pushes the packages to nuget.org.
 on:
   push:
@@ -76,8 +76,9 @@ jobs:
         run: |
           dotnet pack src/Arkki.Pdf -c Release --no-build -p:ContinuousIntegrationBuild=true -p:Version="$VERSION" -o artifacts
           dotnet pack src/Arkki.Pdf.Signing -c Release --no-build -p:ContinuousIntegrationBuild=true -p:Version="$VERSION" -o artifacts
+          dotnet pack src/Arkki.Pdf.Invoicing -c Release --no-build -p:ContinuousIntegrationBuild=true -p:Version="$VERSION" -o artifacts
           ls -l artifacts
-          test -f "artifacts/Arkki.Pdf.$VERSION.nupkg" && test -f "artifacts/Arkki.Pdf.Signing.$VERSION.nupkg"
+          test -f "artifacts/Arkki.Pdf.$VERSION.nupkg" && test -f "artifacts/Arkki.Pdf.Signing.$VERSION.nupkg" && test -f "artifacts/Arkki.Pdf.Invoicing.$VERSION.nupkg"
 
       - name: Install and test packed packages
         run: bash tools/test-packages.sh artifacts "$VERSION"

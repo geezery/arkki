@@ -76,7 +76,8 @@ internal static class PdfUATests
             string xmp = Encoding.UTF8.GetString(XmpTests.RawPacket(pdf));
             Equal($"{name}: names PDF/UA in the metadata", ua, xmp.Contains("<pdfuaid:part>1</pdfuaid:part>"));
             Equal($"{name}: names level A in the metadata", profile != PdfAProfile.None, xmp.Contains("<pdfaid:conformance>A</pdfaid:conformance>"));
-            Equal($"{name}: shows the title", ua, Encoding.Latin1.GetString(pdf).Contains("/DisplayDocTitle true"));
+            // Every tagged document with a title shows it in the window, where a reader hears it when the file opens.
+            Equal($"{name}: shows the title", true, Encoding.Latin1.GetString(pdf).Contains("/DisplayDocTitle true"));
             External.QpdfClean(name, pdf);
             if (!validate) continue;
             if (ua) PdfA3bTests.Validate(name, pdf, "ua1");
@@ -97,8 +98,8 @@ internal static class PdfUATests
         page.AddTextField("customer.name", 80, 48, 150, 16, "Maija Meikäläinen").Description = "Your name";
         c.EndTag();
         page.AddCheckBox("terms", 20, 80, 12, isChecked: true).Description = "I accept the terms";
-        page.AddRadioButton("size", "small", 20, 100, 12, selected: true).Description = "Size";
-        page.AddRadioButton("size", "large", 40, 100, 12);
+        page.AddRadioButton("size", "small", 20, 100, 12, "Small", selected: true).Description = "Size";
+        page.AddRadioButton("size", "large", 40, 100, 12, "Large");
         page.AddComboBox("colour", 20, 120, 100, 16, ["Red", "Blue"], "Red").Description = "Colour";
         page.AddListBox("extras", 20, 145, 100, 40, ["Bow", "Card"], "Card").Description = "Extras";
         page.AddSignatureField("signature", 20, 200, 150, 40).Description = "Your signature";
@@ -112,7 +113,7 @@ internal static class PdfUATests
         byte[] pdf = doc.ToArray();
         var dump = new StructureDump(pdf);
         Equal("a tagged form: the structure and the pages agree", "", string.Join("; ", dump.Problems));
-        Equal("a tagged form: a field is in the open tag, or after the page", "H1'Order form' P'Name'(Form@Widget) P'Thank you' Form@Widget Form@Widget Form@Widget Form@Widget Form@Widget Form@Widget", dump.Text);
+        Equal("a tagged form: a field is in the open tag, or after the page", "H1'Order form' P'Name'(Form@Widget) P'Thank you' Form@Widget Form@Widget[Alt Small] Form@Widget[Alt Large] Form@Widget Form@Widget Form@Widget", dump.Text);
         string raw = Encoding.Latin1.GetString(pdf);
         Check("a tagged form with a font of its own names no font that is not embedded", !raw.Contains("Helv") && !raw.Contains("ZaDb"));
         Dictionary<string, PdfFormField> read = PdfDocument.Open(pdf).Form.Fields.ToDictionary(f => f.Name);
@@ -163,7 +164,7 @@ internal static class PdfUATests
         Refuses("a figure drawn with no description", "BeginTag(PdfTag.Figure) on page 1", (d, _) => { PdfCanvas c = d.AddPage().Canvas; c.BeginTag(PdfTag.Figure); c.FillRect(1, 1, 2, 2); c.EndTag(); });
         Refuses("a first heading of level 2", "\"Deep\" on page 1 is of level 2: set HeadingLevel to 1", (d, b) => Flow(d, new TextBlock("Deep", b) { HeadingLevel = 2 }));
         Refuses("a skipped level", "\"Deep\" on page 1 is of level 3 after one of level 1: set HeadingLevel to 2 or less", (d, b) => Flow(d, new Column(new TextBlock("Top", b) { HeadingLevel = 1 }, new TextBlock("Deep", b) { HeadingLevel = 3 })));
-        Refuses("the pages of another file", "new pages only", (d, _) => d.ImportPages(PdfReader.Open(TestData.Pdf("arkki-2pages"))));
+        Refuses("the pages of another file", "only new pages", (d, _) => d.ImportPages(PdfReader.Open(TestData.Pdf("arkki-2pages"))));
         Refuses("a page graphic", "PdfGraphic", (d, _) => Flow(d, new ImageBox(PdfGraphic.Load(TestData.Pdf("arkki-2pages")), 50, 50) { Alt = "x" }));
         Refuses("a missing glyph", "LiberationSans lacks some: U+8ACB", (d, b) => Flow(d, new TextBlock("請", b)));
         Refuses("encryption that locks a screen reader out", "ExtractForAccessibility", (d, _) => d.Encryption = new PdfEncryption("x", null, PdfPermissions.Print));
@@ -177,7 +178,9 @@ internal static class PdfUATests
         allowed.Encryption = new PdfEncryption("user", "owner", PdfPermissions.ExtractForAccessibility);
         var dump = new StructureDump(allowed.ToArray(), "user");
         Check("an encrypted document that can be read aloud is allowed, and levels may go up at once", dump.Problems.Count == 0 && dump.Text == "H1'One' H2'Two' H1'One again'", dump.Text);
-        Throws<InvalidOperationException>("PDF/A of level A still refuses form fields", () => { PdfDocument d = New(out _, PdfAProfile.A3a); d.AddPage().AddCheckBox("x", 1, 1, 9).Description = "x"; d.ToArray(); });
+        PdfDocument both = New(out _, PdfAProfile.A3a);
+        both.AddPage().AddCheckBox("x", 1, 1, 9).Description = "x";
+        Check("PDF/A of level A allows form fields", both.ToArray().Length > 0);
     }
 
     private static void Descriptions()

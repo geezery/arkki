@@ -77,13 +77,13 @@ public sealed class BarcodeBox(BarcodeMatrix matrix, double width, double height
             _box = box; _m = m; _w = Math.Min(w, width); _align = align; Width = width; Height = h;
         }
 
-        private double Dx => _align switch { HAlign.Right => Width - _w, HAlign.Center => (Width - _w) / 2, _ => 0 };
+        private double Dx(TextDirection direction) => _align.Before(Width, _w, direction);
 
-        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx, y, _w, Height);
+        internal override void Walk(LayoutWalk walk, double x, double y) => walk.Add(this, x + Dx(walk.Direction), y, _w, Height);
 
         public override void Draw(PdfCanvas canvas, double x, double y)
         {
-            double dx = Dx;
+            double dx = Dx(canvas.Direction);
             canvas.OpenFigure(nameof(BarcodeBox), _box.Alt, _box.Decorative, x + dx, y, _w, Height);
             DrawModules(canvas, x, y, dx);
             canvas.CloseFigure();

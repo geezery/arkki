@@ -127,9 +127,9 @@ internal sealed class TextSearch
         {
             _done = null;
             _line++;
-            for (int i = from; i < to; i++)
+            foreach (var (i, space) in TextLines.InReadingOrder(line, from, to))
             {
-                if (i > from && TextLines.SpaceBefore(line, i)) _text.Append(' ');
+                if (space) _text.Append(' ');
                 _runs.Add((_text.Length, line.Runs[i].Run, line.First + i, _line));
                 // The mark that keeps texts apart must not come from the page.
                 _text.Append(line.Runs[i].Run.Text.Replace(Apart, '\uFFFD'));

@@ -9,8 +9,98 @@ namespace Arkki.Tests;
 /// <summary>Output stays small: images are stored in their cheapest lossless form, fonts are subset.</summary>
 internal static class FileSizeTests
 {
+    /// <summary>
+    /// The row filters of a picture are worked out by a loop for each filter. This is the plain way they were written
+    /// first, one byte and one filter at a time: both must choose the same filter for every row and give the same bytes.
+    /// </summary>
+    private static void RowFilters()
+    {
+        var random = new Random(7);
+        foreach (int bpp in (int[])[1, 3, 4])
+            foreach (var (width, height) in ((int, int)[])[(1, 1), (2, 3), (37, 11), (64, 40)])
+            {
+                var samples = new byte[width * height * bpp];
+                // Smooth in places and noisy in others, so that each filter wins some rows.
+                for (int i = 0; i < samples.Length; i++) samples[i] = (byte)(i / (width * bpp) % 3 == 0 ? random.Next(256) : i / (width * bpp) % 3 == 1 ? i * 3 : 200);
+                int stride = width * bpp;
+                var expected = new byte[(stride + 1) * height];
+                for (int y = 0; y < height; y++)
+                {
+                    long least = long.MaxValue;
+                    for (int f = 0; f < 5; f++)
+                    {
+                        var row = new byte[stride];
+                        long score = 0;
+                        for (int x = 0; x < stride; x++)
+                        {
+                            int a = x >= bpp ? samples[y * stride + x - bpp] : 0, b = y > 0 ? samples[(y - 1) * stride + x] : 0, c = x >= bpp && y > 0 ? samples[(y - 1) * stride + x - bpp] : 0;
+                            int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+                            int predictor = f switch { 0 => 0, 1 => a, 2 => b, 3 => (a + b) >> 1, _ => pa <= pb && pa <= pc ? a : pb <= pc ? b : c };
+                            row[x] = (byte)(samples[y * stride + x] - predictor);
+                            score += row[x] < 128 ? row[x] : 256 - row[x];
+                        }
+                        if (score >= least) continue;
+                        least = score;
+                        expected[y * (stride + 1)] = (byte)f;
+                        row.CopyTo(expected, y * (stride + 1) + 1);
+                    }
+                }
+                Check($"row filters: {width} by {height}, {bpp} to a pixel", ImageEncoder.PngPredict(samples, width, height, bpp).AsSpan().SequenceEqual(expected));
+            }
+    }
+
+    /// <summary>What a file that was asked to be small does not write twice, and what stays as it always was.</summary>
+    private static void SmallFiles()
+    {
+        byte[] Form(bool pack)
+        {
+            var doc = new PdfDocument { CompressObjects = pack, Info = { CreationDate = TestData.Date } };
+            PdfPage page = doc.AddPage();
+            for (int i = 0; i < 40; i++) page.AddRadioButton($"point{i / 4}", $"v{i % 4}", 40 + i % 4 * 20, 40 + i / 4 * 20, 12, selected: i % 4 == 0);
+            for (int i = 0; i < 10; i++) page.AddCheckBox($"box{i}", 200, 40 + i * 20, 12, isChecked: i % 2 == 0);
+            return doc.ToArray();
+        }
+        int Forms(byte[] pdf) => Count(pdf, "/Subtype /Form");
+        byte[] plain = Form(pack: false), packed = Form(pack: true);
+        // Fifty boxes of one size: on and off for a radio button, on and off for a check box.
+        Check("small files: every box has its own pictures in a file as always", Forms(plain) >= 100, $"{Forms(plain)}");
+        Check("small files: and shares them in a packed one", Forms(packed) <= 4, $"{Forms(packed)}");
+        Check("small files: which is a fraction of the size", packed.Length * 4 < plain.Length, $"{packed.Length} of {plain.Length}");
+        Arkki.Pdf.Reading.PdfReader read = Arkki.Pdf.Reading.PdfReader.Open(packed);
+        Equal("small files: the fields are all there", (20, "v0"), (read.GetFormFields().Count, read.GetFormFields()[0].Value));
+        byte[] filled = PdfForm.Fill(packed, f => { for (int i = 1; i < 10; i += 2) f.SetChecked($"box{i}", true); });
+        Check("small files: a fill of five boxes adds one picture of each kind", Forms(filled.AsSpan(packed.Length).ToArray()) <= 2, $"{Forms(filled.AsSpan(packed.Length).ToArray())}");
+        Equal("small files: and the boxes are ticked", 10, Arkki.Pdf.Reading.PdfReader.Open(filled).GetFormFields().Count(f => f.Name.StartsWith("box", StringComparison.Ordinal) && f.Value is not (null or "" or "Off")));
+
+        // A redacted file is packed when the file it was made of was: without that its tags make it half as large again.
+        byte[] Tagged(bool pack)
+        {
+            var doc = new PdfDocument { PdfUA1 = true, Language = "en", CompressObjects = pack, Info = { Title = "Rows", CreationDate = TestData.Date } };
+            var style = new TextStyle(new FontFamily(doc.AddFont(TestData.Regular), doc.AddFont(TestData.Bold)), 9);
+            var table = new Table([new TableColumn(Len.Star()), new TableColumn(Len.Pt(80))]);
+            table.SetHeader(style with { Bold = true }, "Row", "Amount");
+            for (int i = 0; i < 60; i++) table.AddRow(style, $"Row {i}", $"{i * 3},00");
+            new FlowDocument { Content = table }.RenderTo(doc);
+            return doc.ToArray();
+        }
+        byte[] fromPacked = PdfRedactor.Redact(Tagged(pack: true), plan => plan.Text("Row 7")).Pdf, fromPlain = PdfRedactor.Redact(Tagged(pack: false), plan => plan.Text("Row 7")).Pdf;
+        Check("small files: a redacted file stays packed", Count(fromPacked, "/Type /ObjStm") > 0 && Count(fromPlain, "/Type /ObjStm") == 0);
+        Check("small files: and is no larger than the file it was made of", fromPacked.Length <= Tagged(pack: true).Length + 200 && fromPacked.Length * 3 < fromPlain.Length * 2, $"{fromPacked.Length}, {Tagged(pack: true).Length}, {fromPlain.Length}");
+        Check("small files: with the same words left", Arkki.Pdf.Reading.PdfReader.Open(fromPacked).ExtractText() == Arkki.Pdf.Reading.PdfReader.Open(fromPlain).ExtractText());
+    }
+
+    private static int Count(byte[] pdf, string what)
+    {
+        int count = 0;
+        ReadOnlySpan<byte> rest = pdf, needle = Encoding.ASCII.GetBytes(what);
+        for (int at; (at = rest.IndexOf(needle)) >= 0; rest = rest[(at + needle.Length)..]) count++;
+        return count;
+    }
+
     public static void Run()
     {
+        RowFilters();
+        SmallFiles();
         // A grey picture stored as RGB is written as one grey channel.
         byte[] greyPng = PngWriter.Write(300, 200, (x, y) => { byte v = (byte)((x * 7 + y * 13) % 256); return (v, v, v, 255); }, alpha: false);
         string grey = ImageDictionary(PdfImage.Load(greyPng));

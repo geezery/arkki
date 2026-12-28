@@ -11,6 +11,7 @@ column a number is in. PDF/UA-1 (ISO 14289-1) is the standard for such files.
 [What Arkki claims, and what is yours](#what-arkki-claims-and-what-is-yours) ·
 [What becomes what](#what-becomes-what) ·
 [What PDF/UA-1 refuses](#what-pdfua-1-refuses) ·
+[Files that are tagged already](#files-that-are-tagged-already) ·
 [What you draw by hand](#what-you-draw-by-hand) ·
 [Form fields](#form-fields) ·
 [In templates](#in-templates) ·
@@ -77,8 +78,9 @@ screen reader.
 |---|---|---|
 | `TextBlock` | A paragraph, or a heading | `HeadingLevel` (1 to 6), `Language` for a paragraph in another language |
 | `TextSpan` with a `Link` | A link, which says its text | `LinkDescription`, when the text says little by itself ("here") |
+| `TextSpan` | Nothing of its own, unless it says something | `Language` for words of another language, `ActualText` for what is read in place of a sign ("yes" for a tick), `Expansion` for what an abbreviation is short for |
 | `ListBlock` | A list of items with their labels, nested as drawn | |
-| `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows |
+| `Table` | A table; its header cells head their columns, spans are told | `TableColumn.RowHeader` for a column whose cells head their rows, `Caption` for a caption above it, `Summary` for what it is about |
 | `TextField` and the other form fields | One paragraph with its label | `Label` or `Description`; a group of radio buttons always a `Description` |
 | `ImageBox`, `BarcodeBox` | A figure | `Alt`, a description, or `Decorative` when it tells nothing |
 | `Column`, `Row`, `Box`, the keep-together wrappers | Nothing of their own; their children follow in order | |
@@ -88,7 +90,25 @@ screen reader.
 A paragraph, list or table that goes on over several pages is still one. What a
 table repeats is read once: the header on its first page and the footer on its
 last are rows, and repeated headers, "(continued)" rows and totals carried
-forward are decoration.
+forward are decoration. Running heads, feet, page backgrounds and repeated rows
+say of which kind of decoration they are, for a program that turns the pages
+into flowing text.
+
+In a table with groups (`AddGroup`) a cell's headers cannot be told by its row
+and its column alone: "Customer A" heads the rows down to the next group and no
+further. There each cell names its headers: those of its columns, the one of its
+row, and its group's header, which is a header cell too.
+
+Struck-out words say that they are struck out. Few readers tell it, so a price
+that no longer holds is better said in words as well ("was 100"), or given an
+`ActualText`.
+
+`FlowDocument.BookmarkHeadings = 2` makes bookmarks of the headings of levels 1
+and 2, each under the heading above it. The pane of bookmarks is how someone who
+reads by keyboard or with a magnifier finds their way in a long document.
+
+A document that is tagged and has a title shows the title in the window, where a
+reader hears it when the file opens.
 
 **Headers, footers, page backgrounds and overlays are decoration too**, because
 they would be read in the middle of a sentence on every page. What a reader
@@ -96,7 +116,21 @@ must hear, such as the title and the addresses of a letter, belongs in the
 content. `LastPageOverlay` is read, when it is tagged.
 
 The order of reading is the order of the element tree. In a `Row` the first
-cell is read to its end, then the second.
+cell is read, then the second. When both go over a page break, what the first
+page has of each is read before what the next page has: a paragraph cut by the
+break is whole where it began, but two long columns side by side are read page
+by page.
+
+The buttons of a radio group share the group's `Description`, the question they
+answer, so each needs a name of its own as well. A `RadioButtonField` takes it
+from its `Label`; a button placed by hand is given it:
+`page.AddRadioButton("plan", "basic", x, y, 12, label: "Basic")`. The words are
+not drawn there, so give the ones that stand beside the button.
+
+A field that must be filled is marked with `Required` (see [[Forms]]): a reader
+says so with its name. A check box or radio button that was flattened is no
+field any more, only a tick or nothing: its element has the character for a
+ticked or an empty box as its text, so that what was chosen is still read.
 
 ## What PDF/UA-1 refuses
 
@@ -105,14 +139,53 @@ message names the page and the element, and says what to set:
 
 - no `Info.Title` or no `Language`
 - a picture or barcode with neither `Alt` nor `Decorative`
+- words, a picture or a bar code drawn on the canvas with no tag open and
+  outside every artifact scope: they would be written as decoration, which no
+  reader says and no validator can find. Draw them inside `canvas.Tag(...)`, or
+  inside `canvas.Artifact(...)` when they are decoration. Lines and fills need
+  neither. A `Custom` element draws with no tag open, so its words need one too
 - headings that skip a level, such as 1 followed by 3, or that do not begin at 1
 - a character its font does not have
 - a form field without a `Description`, or field text without `Form.FieldFont`
 - encryption without `PdfPermissions.ExtractForAccessibility`
-- a page or a `PdfGraphic` from another file, which Arkki cannot vouch for
+- a page or a `PdfGraphic` from another PDF, which Arkki cannot vouch for (one
+  made of an SVG file is fine)
 
-Whether they are checked or not, a tagged document has new pages only, and its
-form fields cannot be flattened.
+The new form fields of a tagged document cannot be flattened, checked or not.
+
+## Files that are tagged already
+
+The tags of a file you open come along, whatever is done to it: `Open` and save,
+`Merge`, `ExtractPages`, `Split`, stamps, flattened fields, `PdfForm.Fill`,
+signatures and redaction. No setting is needed.
+
+- **Pages.** Only what belongs to the pages that are kept stays. Elements follow
+  their pages into a new order.
+- **Merging.** Each file becomes a part of one document, with its language. When a
+  file without tags is among them, the result says that its tags may not cover
+  everything (`/Suspects`).
+- **Stamps** are decoration, so a reader is not told "COPY" on every page. To add
+  something that is read, set `Tagged` before drawing and give it a tag. It is
+  read with the page it stands on, after what the file has on that page:
+
+<!-- snippet: accessibility-opened -->
+```csharp
+PdfDocument doc = PdfDocument.Open(contract);
+doc.Tagged = true;                                   // what is drawn from here on is tagged too
+PdfFont font = doc.AddFont(regular);
+
+PdfCanvas canvas = doc.Pages[0].Canvas;
+canvas.Text(font, 10, 50, 700, "Approved on 27 December 2026", PdfTag.P);
+canvas.Text(font, 8, 50, 820, "COPY");               // decoration
+```
+
+- **Flattened fields** stay readable: the field's element holds the text it became.
+- **Redaction** removes the elements whose content went, and every alternative
+  text, replacement text and title of an element that lost something. The pages
+  that were not touched keep theirs.
+
+`Tagged` needs tags on every page: saving refuses a page from a file without them,
+since Arkki does not guess what its content is. `PdfUA1` takes new pages only.
 
 ## What you draw by hand
 
@@ -154,6 +227,19 @@ and `Artifact` always end what they began, also when the drawing throws.
 In a document that is not tagged the tags do nothing, so one drawing routine
 serves both.
 
+A tag can say more than its kind, with `PdfTagOptions`: a language, a text to
+read in its place, what an abbreviation stands for, what a header cell heads and
+how many rows and columns a cell takes, and what a table is about. The kinds of
+tag include `Note`, `Reference`, `BlockQuote`, `Quote`, `Code`, `Formula` (which
+needs an `Alt`, as a figure does), `TOC` with `TOCI`, `Part` and `Art`.
+
+```csharp
+var rowHeader = new PdfTagOptions { Scope = PdfHeaderScope.Row };
+canvas.Tag(PdfTag.TH, rowHeader, () => canvas.Text(font, 10, 50, 90, "Q1"));
+canvas.Tag(PdfTag.P, new PdfTagOptions { Language = "sv", Expansion = "mervärdesskatt" },
+    () => canvas.Text(font, 10, 50, 110, "moms"));
+```
+
 ## Form fields
 
 The [fields of the layout](Forms#fields-in-the-layout) are tagged with their labels,
@@ -180,8 +266,8 @@ when it is signed. Give the signature's text an embedded font
 (`PdfSignatureAppearance.Font`): its default is Helvetica, which is not
 embedded, and the signed file would no longer be PDF/UA-1.
 
-PDF/A does not take form fields, so a document with fields can be PDF/UA-1 but
-not PDF/A.
+A document with fields can be PDF/UA-1 and PDF/A at once: set `Form.FieldFont`,
+which both ask for.
 
 ## In templates
 
@@ -212,10 +298,9 @@ whole invoice, PDF/UA-1 and PDF/A-3a at once, with a credit transfer form tagged
 
 ## Not included
 
-- keeping, merging or reading the tags of existing files: an opened file is
-  saved without being a tagged document
-- flattening the fields of a tagged document, and a tag for a signature field
-  that is first made when signing (make it with `AddSignatureField`)
-- a language for a span within a paragraph, and header cells named by id, for
-  irregular tables
+- tagging the pages of an untagged file, and an API that reads the tags of a
+  file
+- a tag for a signature field that is first made when signing a file that is
+  signed already (make it with `AddSignatureField`)
+- header cells named by id for irregular tables, other than those with groups
 - PDF/UA-2

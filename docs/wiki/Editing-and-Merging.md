@@ -17,7 +17,8 @@ input is not changed.
 ## Open a file for changes
 
 `PdfDocument.Open` imports every page along with the document information, the
-language, the form fields, the bookmarks and the attachments:
+language, the form fields, the bookmarks, the attachments and the tags
+(see [[Accessibility]]):
 
 ```csharp
 var doc = PdfDocument.Open(File.ReadAllBytes("contract.pdf"));
@@ -152,7 +153,7 @@ The properties are text. In a PDF/A document Arkki also writes the schema
 description PDF/A requires for properties it does not know; the descriptions
 you give go there. The
 [Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
-puts the two together with an XML attachment.
+puts the two together with an XML attachment, and `InvoicePdf.Embed` does it for you: see [[E-Invoices]].
 
 ## Redact: remove what lies in an area
 
@@ -196,13 +197,14 @@ What goes from each page:
 | What | How |
 |---|---|
 | Text | Every glyph whose box reaches into an area leaves its string, in the page and in every form it paints, seen or not; the glyphs after it keep their places. Text whose place cannot be known exactly (a font without a width table, a Type 3 font, vertical writing) goes whole when its line can reach an area. |
-| Images | Samples stored unfiltered or with Flate are set to zero where an area covers them, and so are their masks. A sequential JPEG has the 8 × 8 blocks the area touches set flat, so the pixels around them stay exact, and loses its EXIF data. Progressive JPEG, JPEG 2000, fax and JBIG2 images, and inline images, go whole. |
+| Images | Samples stored plain or in a lossless coding (Flate, LZW, RunLength, CCITT fax) are set to zero where an area covers them, and so are their masks. A sequential JPEG has the 8 × 8 blocks the area touches set flat, so the pixels around them stay exact, and loses its EXIF data. Progressive JPEG, JPEG 2000 and JBIG2 images, and inline images, go whole. |
 | Drawings | A path is cut at the area's edge: what lies outside is painted as before, so a long rule keeps both ends. A paint with a pattern that reaches the area, and a shading whose clip does, go whole. |
 | Annotations and fields | An annotation whose box touches an area goes; a form field goes with its value and all its widgets. Annotations and fields whose text, caption, address, script or appearance holds a text given to `plan.Text`, as a string or a name, go anywhere in the document. |
 
 The document loses its XMP metadata, information, bookmarks, named destinations,
-page labels, attachments, signatures, structure tree, XFA form, and the scripts and
-actions of the document itself. The plan can keep three of them by name:
+page labels, attachments, signatures, XFA form, and the scripts and
+actions of the document itself. The tags of a tagged file stay, without the elements
+whose content went and the texts that told of it. The plan can keep three of the rest by name:
 
 <!-- snippet: redact-keep-items -->
 ```csharp
@@ -216,7 +218,7 @@ PdfRedactionResult result = PdfRedactor.Redact(pdf, plan =>
 ```
 
 A page whose content Arkki cannot follow exactly (an operator with the wrong
-operands, text shown outside a text object, a filter other than Flate) ends the
+operands, text shown outside a text object, a filter Arkki does not decode) ends the
 call with an exception, and no file: nothing is redacted by guess. That is
 `InvalidDataException`, or `NotSupportedException` for a filter.
 `InvalidOperationException` means that the check of the new file still found

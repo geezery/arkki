@@ -84,44 +84,55 @@ internal static class ImageEncoder
     }
 
     /// <summary>Applies PNG row filters, choosing per row the one with the smallest sum of absolute residuals.</summary>
-    private static byte[] PngPredict(byte[] samples, int width, int height, int bpp)
+    internal static byte[] PngPredict(byte[] samples, int width, int height, int bpp)
     {
         int stride = width * bpp;
         var output = new byte[(stride + 1) * height];
-        var candidate = new byte[5][];
-        for (int f = 0; f < 5; f++) candidate[f] = new byte[stride];
-        var zero = new byte[stride];
+        // One loop for each filter, with nothing to decide inside it: this is run over every byte of every picture
+        // five times. The first of the best filters wins, in the order none, sub, up, average, Paeth.
+        byte[] sub = new byte[stride], above = new byte[stride], average = new byte[stride], paeth = new byte[stride], zero = new byte[stride];
         for (int y = 0; y < height; y++)
         {
             ReadOnlySpan<byte> cur = samples.AsSpan(y * stride, stride);
-            ReadOnlySpan<byte> up = y > 0 ? samples.AsSpan((y - 1) * stride, stride) : zero;
-            int best = 0;
-            long bestScore = long.MaxValue;
-            for (int f = 0; f < 5; f++)
+            ReadOnlySpan<byte> up = (y > 0 ? samples.AsSpan((y - 1) * stride, stride) : zero)[..cur.Length];
+            long none = 0, bySub = 0, byUp = 0, byAverage = 0, byPaeth = 0;
+            for (int x = 0; x < cur.Length; x++) none += Weight(cur[x]);
+            // The first pixel has nothing to its left.
+            int start = Math.Min(bpp, cur.Length);
+            for (int x = 0; x < start; x++)
             {
-                byte[] c = candidate[f];
-                long score = 0;
-                for (int x = 0; x < stride; x++)
-                {
-                    int a = x >= bpp ? cur[x - bpp] : 0, b = up[x], d = x >= bpp ? up[x - bpp] : 0;
-                    int predictor = f switch { 0 => 0, 1 => a, 2 => b, 3 => (a + b) >> 1, _ => Paeth(a, b, d) };
-                    byte v = (byte)(cur[x] - predictor);
-                    c[x] = v;
-                    score += v < 128 ? v : 256 - v;
-                }
-                if (score < bestScore) { bestScore = score; best = f; }
+                bySub += Weight(sub[x] = cur[x]);
+                byAverage += Weight(average[x] = (byte)(cur[x] - (up[x] >> 1)));
+                byPaeth += Weight(paeth[x] = (byte)(cur[x] - up[x]));
             }
-            output[y * (stride + 1)] = (byte)best;
-            candidate[best].CopyTo(output, y * (stride + 1) + 1);
+            for (int x = 0; x < cur.Length; x++) byUp += Weight(above[x] = (byte)(cur[x] - up[x]));
+            ReadOnlySpan<byte> left = cur[..(cur.Length - start)], upLeft = up[..(cur.Length - start)];
+            Span<byte> subs = sub.AsSpan(start), averages = average.AsSpan(start), paeths = paeth.AsSpan(start);
+            ReadOnlySpan<byte> here = cur[start..], over = up[start..];
+            for (int x = 0; x < here.Length; x++) bySub += Weight(subs[x] = (byte)(here[x] - left[x]));
+            for (int x = 0; x < here.Length; x++) byAverage += Weight(averages[x] = (byte)(here[x] - ((left[x] + over[x]) >> 1)));
+            for (int x = 0; x < here.Length; x++)
+            {
+                // The one of left, above and above-left that is nearest to left + above - above-left.
+                int a = left[x], b = over[x], c = upLeft[x];
+                int pa = Math.Abs(b - c), pb = Math.Abs(a - c), pc = Math.Abs(a + b - 2 * c);
+                byPaeth += Weight(paeths[x] = (byte)(here[x] - (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)));
+            }
+            int best = 0;
+            long least = none;
+            if (bySub < least) (best, least) = (1, bySub);
+            if (byUp < least) (best, least) = (2, byUp);
+            if (byAverage < least) (best, least) = (3, byAverage);
+            if (byPaeth < least) best = 4;
+            Span<byte> row = output.AsSpan(y * (stride + 1), stride + 1);
+            row[0] = (byte)best;
+            (best switch { 0 => cur, 1 => sub, 2 => above, 3 => average, _ => paeth }).CopyTo(row[1..]);
         }
         return output;
     }
 
-    private static int Paeth(int a, int b, int c)
-    {
-        int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
-        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-    }
+    /// <summary>How far a filtered byte is from zero, as a signed one.</summary>
+    private static int Weight(byte v) => v < 128 ? v : 256 - v;
 
     internal static byte[] Deflate(byte[] raw)
     {

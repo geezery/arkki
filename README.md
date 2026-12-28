@@ -8,21 +8,23 @@
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-1f5eff)](https://github.com/geezery/arkki/blob/main/LICENSE)
 
 PDF for .NET, written in C#: create documents with a paginating layout engine, open and edit existing
-files, fill and create forms, encrypt, and sign. Pure managed code that runs the same on Windows, Linux and
+files, fill and create forms, draw pages as pictures, encrypt, and sign. Pure managed code that runs the same on Windows, Linux and
 macOS: no System.Drawing, no native binaries, no browser engine. The core package has no dependencies;
-signing adds only Microsoft's `System.Security.Cryptography.Pkcs`. Licensed under the Mozilla Public
+signing adds only Microsoft's `System.Security.Cryptography.Pkcs`, and e-invoices nothing. Licensed under the Mozilla Public
 License 2.0.
 
 | Package | Contents |
 |---|---|
-| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
+| `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
+| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
 
 Requires .NET 10.
 
 ```sh
 dotnet add package Arkki.Pdf
 dotnet add package Arkki.Pdf.Signing   # only for digital signatures
+dotnet add package Arkki.Pdf.Invoicing   # only for e-invoices
 ```
 
 The same packages are attached to every [GitHub release](https://github.com/geezery/arkki/releases),
@@ -100,6 +102,9 @@ Text and layout:
 - `MinLinesAtBreak = 2` keeps a paragraph from leaving one line alone at the bottom or the top of a page.
 - Pair kerning and standard ligatures are in the style and off by default, because they change where lines
   break: `body with { Kerning = true, Ligatures = true }`. Ligated text still searches and copies as its letters.
+- Arabic and Hebrew: letters join and take their vowel signs, and `Direction = TextDirection.RightToLeft` turns the
+  paragraphs, tables, rows and lists of a document around. See
+  [Right-to-left text](https://github.com/geezery/arkki/wiki/Right-to-Left-Text).
 - Bulleted, numbered and lettered lists with hanging indents and nesting (`ListBlock`).
 - Tables with headers repeated on each page, cells spanning columns and rows (`SpanColumns`, `SpanRows`),
   cell fills and borders, row styles, and cells aligned to the top, middle or bottom of their row
@@ -210,9 +215,8 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
 
 ## Fonts and images
 
-- TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with CFF outlines (.otf) are
-  embedded whole unless you set `doc.SubsetCffFonts = true`, which embeds the glyphs used: one line in Source Sans 3
-  is then a file of 9 kB and not 203 kB. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
+- TrueType fonts are embedded as subsets of the glyphs used. So are OpenType fonts with CFF outlines (.otf): one line in Source
+  Sans 3 is a file of 9 kB, and 203 kB with `doc.SubsetCffFonts = false`, which embeds the whole font. A `TrueTypeFont` is parsed once and can be shared by any number of documents and threads.
 - A family can name fallback families for the characters its own font lacks, such as a Cyrillic name or a
   check mark: `new FontFamily(regular, bold) { Fallbacks = [new FontFamily(symbols, symbols)] }`. A character
   no font has is drawn as an empty box; set `doc.ThrowOnMissingGlyph = true` to get an exception that names the
@@ -224,6 +228,9 @@ The format is described in the wiki: [Templates](https://github.com/geezery/arkk
   frame and cuts off the overflow; `Crop = new ImageCrop(0.1, 0, 0.1, 0)` cuts the sides away first.
 - A page of another PDF as a vector graphic (`PdfGraphic`): a letterhead under every page, or a logo that
   exists only as vector art. It is stored once per document and stays sharp at any size.
+- An SVG file as a vector graphic: `PdfGraphic.FromSvg` draws logos, icons and charts with their gradients, patterns,
+  clipping, masks, opacity, style sheets and text, also in PDF/A and PDF/UA-1 documents. A file that uses something it
+  does not draw, such as a filter, is refused with the place named; nothing is left out in silence.
 - Barcodes as vector rectangles: Code 128, EAN-13, ITF-14 with its bearer bars, QR code, Data Matrix
   (plain or GS1) and PDF417; others plug in through `IBarcodeSymbology`.
 
@@ -237,6 +244,8 @@ var labels = new Column(
 ```csharp
 PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));  // load once
 PdfGraphic logo = PdfGraphic.Load(File.ReadAllBytes("logo.pdf"), pageIndex: 0);
+
+PdfGraphic icon = PdfGraphic.FromSvg(File.ReadAllBytes("icon.svg"));
 
 new FlowDocument
 {
@@ -307,6 +316,28 @@ foreach (PdfTextLine line in reader.GetTextLines(0)) Console.WriteLine(line.Text
 string address = reader.ExtractText(0, new PdfBox(50, 120, 220, 60));     // x, y, width, height
 ```
 
+A character no part of the file identifies is U+FFFD in the text, never a guess, and `GetReadReport` tells where:
+
+```csharp
+foreach (PdfReadIssue issue in reader.GetReadReport().Issues)
+    Console.WriteLine(issue);   // page index 0: 3 unidentified character(s) in font Oddity
+```
+
+`RenderPage` draws a page as a picture, for a preview, a thumbnail or a printer. The gallery's pictures are made with it.
+It is meant for ordinary documents from any program, and tells what it could not draw as the file has it:
+
+```csharp
+File.WriteAllBytes("page.png", reader.RenderPage(0).ToPng());      // 96 pixels to the inch
+
+PdfPageImage small = reader.RenderPage(0, new PdfRenderOptions { Width = 300 });
+File.WriteAllBytes("small.jpg", small.ToJpeg());
+foreach (PdfRenderIssue issue in small.Issues)
+    Console.WriteLine(issue);   // 214 character(s) drawn with letters of another font than Calibri
+```
+
+A font the file only names is replaced by letters that come with Arkki, or by the font your `FindFont` gives. See
+[Pages as pictures](https://github.com/geezery/arkki/wiki/Pages-as-Pictures).
+
 `GetAnnotations` lists reviewers' comments, marked text and links:
 
 ```csharp
@@ -361,7 +392,8 @@ File.WriteAllBytes("redacted.pdf", redacted.Pdf);
   removed words, are not in the new file; the plan can keep the information, bookmarks and attachments.
 - The new file is read back and checked before it is returned. A page Arkki cannot follow exactly ends the call with
   an exception and no file.
-- Scans in sequential JPEG are blanked in the area only; pictures in codings Arkki does not write are removed whole.
+- Scans in CCITT fax coding and sequential JPEG are blanked in the area only; JBIG2, JPEG 2000 and progressive JPEG
+  pictures are removed whole.
 
 What it claims and what it does not: [Security model](https://github.com/geezery/arkki/wiki/Security-Model).
 
@@ -412,11 +444,14 @@ doc.Attach("finvoice.xml", File.ReadAllBytes("finvoice.xml"), "application/xml")
 File.WriteAllBytes("invoice-archive.pdf", doc.ToArray());
 ```
 
-XML attachments (`application/xml` or `text/xml`) are associated as document data; Arkki does not
-validate the XML against an invoice schema. Use fonts that cover the drawn text (one with CFF outlines is
-embedded as a subset) and RGB or grayscale images; links are allowed. These modes reject imported pages, page graphics
-(`PdfGraphic`), encryption and form fields. Signing
-and converting an existing PDF to PDF/A are outside their scope.
+XML attachments (`application/xml` or `text/xml`) are associated as document data; `Arkki.Pdf` does not
+check what the XML says. Use fonts that cover the drawn text (one with CFF outlines is
+embedded as a subset) and RGB or grayscale images; links are allowed. Form fields are allowed when `doc.Form.FieldFont` is set.
+These modes reject imported pages, page graphics (`PdfGraphic`) made of another PDF and encryption, and an existing PDF is not converted
+to PDF/A.
+
+A PDF/A file stays PDF/A when `PdfForm.Fill` fills it or `PdfSigner` signs it. What would end that, most often text in
+a font that is not embedded, is refused with the reasons; `AllowBreakingPdfA` lets it through.
 
 Two hooks cover the standards that build on this, such as
 hybrid invoices (Factur-X, ZUGFeRD): an attachment's relationship to the document, and XMP properties of
@@ -430,8 +465,8 @@ doc.AddXmpSchema("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#", "fx",
     .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
 ```
 
-Both hooks work outside PDF/A too. The library itself knows nothing about invoices:
-`samples/Arkki.Samples.FacturX` is the complete hybrid invoice, written by
+Both hooks work outside PDF/A too. For an invoice you do not need them: `Arkki.Pdf.Invoicing` writes the XML and
+uses them for you, see [E-invoices](#e-invoices-arkkipdfinvoicing). `samples/Arkki.Samples.FacturX` does the same by hand, written by
 `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --facturx`.
 
 Run `dotnet run -c Release --project samples/Arkki.Samples.Invoice -- --pdfa` for the complete sample.
@@ -482,7 +517,8 @@ byte[] filled = PdfForm.Fill(certifiedContract, form =>
 
 Text fields, check boxes, radio buttons, combo boxes and list boxes are read, filled and created; empty
 signature fields are created with `page.AddSignatureField` and signed with `Arkki.Pdf.Signing`. Radio buttons
-with the same group name form one field, on one page or several. A created field draws its own thin border, and
+with the same group name form one field, on one page or several; a `label:` names a button for a screen
+reader. A created field draws its own thin border, and
 a filled field gets a new appearance stream, so both show in every viewer. Field appearances use Helvetica with
 Western European characters, unless `doc.Form.FieldFont` (or `form.FieldFont` in a fill) names a TrueType font:
 then values in any language the font covers. Not included: push buttons, JavaScript actions, calculated fields and XFA forms.
@@ -575,6 +611,45 @@ or EU trusted lists); a certificate you issued yourself gives a valid but untrus
 included: RSA-PSS signatures, signature policies, judging how fresh revocation information is,
 and signing encrypted files.
 
+## E-invoices (`Arkki.Pdf.Invoicing`)
+
+One `Invoice` becomes the message the customer's system reads and the PDF a person reads:
+
+```csharp
+using Arkki.Pdf.Invoicing;
+
+var invoice = new Invoice
+{
+    Number = "2026-318", IssueDate = new(2026, 11, 27), DueDate = new(2026, 12, 27),
+    BuyerReference = "PO 4471",
+    Seller = seller, Buyer = buyer,          // InvoiceParty: name, VAT number, address
+};
+invoice.Accounts.Add(new("FI21 1234 5600 0007 85"));
+invoice.Lines.Add(new()
+{
+    Name = "Machining", Quantity = 3.5m, Unit = "HUR", UnitPrice = 86, VatRate = 25.5m,
+});
+
+foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis))
+    Console.WriteLine(issue);                // the rule, and what is wrong
+byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
+byte[] finvoice = InvoiceXml.Write(invoice, InvoiceFormat.Finvoice);
+
+PdfDocument pdf = InvoicePdf.Render(invoice, new InvoicePdfOptions { Font = regular, BoldFont = bold });
+InvoicePdf.Embed(pdf, invoice);              // Factur-X: the XML inside, and PDF/A-3
+
+InvoiceMessage message = InvoiceXml.Read(peppol);    // any of the formats, or a hybrid PDF
+```
+
+- **Formats:** Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 in UBL and in CII, and Factur-X / ZUGFeRD 2.
+- **Checks:** the sums and the mandatory fields by the rules of EN 16931, with the rules of the format. It is not the
+  receiver's validator: codes are checked by their form, and of the national rules in Peppol only Germany's are known.
+- **PDF:** Finnish, Swedish, English or German, with a SEPA payment QR code and the Finnish bank barcode, accessible
+  when you ask. `Embed` works with a layout of your own too.
+- **It sends nothing:** give the message to your operator or Peppol access point.
+
+[The wiki's page](https://github.com/geezery/arkki/wiki/E-Invoices) tells more, with the limits.
+
 ## Platforms and threads
 
 - Windows, Linux and macOS: everything is managed code on .NET's own APIs. Fonts are loaded
@@ -601,7 +676,7 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 ## Documentation
 
 - [The wiki](https://github.com/geezery/arkki/wiki): guides for layout, tables, templates, forms, reading,
-  editing, signing, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
+  editing, signing, e-invoices, diagnostics and the security model; a cookbook of complete recipes; concepts, performance,
   a glossary, and a guide for moving from PDFsharp and MigraDoc. The cookbook's recipes and many of the other
   examples are compiled and run by the test suite.
 - [The API reference](https://github.com/geezery/arkki/wiki/API-Reference): every public type and member, generated
@@ -610,8 +685,8 @@ and a decompression bomb (streams decoding past 256 MB are refused). A JSON temp
 
 ## Not included
 
-Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an opened tagged PDF, rendering pages to
-images, and SVG (vector art goes in as a PDF page, with `PdfGraphic`).
+Shaping of Indic scripts, and tagging the pages of an untagged PDF. Of pages as pictures: JBIG2, JPEG 2000 and
+progressive JPEG pictures, ICC colour profiles and overprint. Of SVG: filters, blend modes, animation, text along a path and links to other files.
 
 ## Build and test
 

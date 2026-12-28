@@ -21,4 +21,12 @@ public sealed partial class PdfForm
     /// <para>Setting a font is opt-in: a form that does not set one is written exactly as before.</para>
     /// </summary>
     public TrueTypeFont? FieldFont { get; set; }
+
+    /// <summary>
+    /// Lets <see cref="Fill"/> fill a PDF/A file in a way that ends its conformance. False by default: such a fill is
+    /// refused, and the message says what the standard does not allow, most often text in Helvetica, which is not
+    /// embedded; <see cref="FieldFont"/> mends that. When it is allowed the file still says it is PDF/A, and is not. Set
+    /// it inside the fill action. It means nothing for a file that is not PDF/A, or for a form being created.
+    /// </summary>
+    public bool AllowBreakingPdfA { get; set; }
 }

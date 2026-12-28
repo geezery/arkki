@@ -388,6 +388,12 @@ own: A4, margins of 20 mm on the left and 15 mm elsewhere.
 | `headerGap`, `footerGap` | The space below the header and above the footer |
 | `lastPageReserve` | Space kept free at the bottom of the last page |
 
+`"bookmarkHeadings": 2`, beside `"page"`, makes bookmarks of the headings of
+levels 1 and 2; see [[Accessibility]].
+
+`"direction": "rightToLeft"` at the root, beside `"page"`, sets the whole
+document from right to left; see [[Right-to-left text|Right-to-Left-Text]].
+
 `"header"` and `"footer"` are elements, read again for each page. A page is at
 most 14 400 points on a side.
 
@@ -430,13 +436,14 @@ classes on [[Layout]].
 
 | `type` | Keys |
 |---|---|
-| `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language` |
+| `text` | `text` or `spans` (each `{ "text", "style", "link", "linkDescription", "language", "actualText", "expansion" }`), `style`, `link`, `linkDescription`, `align`, `hyphenator`, `spaceBefore`, `spaceAfter`, `tabStops` (each `{ "position", "align", "leader" }`), `minLinesAtBreak`, `keepSpaces`, `heading` (1 to 6), `language`, `direction` (`auto`, `leftToRight`, `rightToLeft`) |
+| `directed` | `child`, `direction` (`leftToRight`, `rightToLeft`): the child and all in it set in that direction |
 | `column` | `children`, `spacing` |
 | `row` | `cells` (each `{ "width", "content", "minWidth", "maxWidth" }`), `spacing`, `verticalAlign` |
 | `box` | `child`, `padding` or `left`, `top`, `right`, `bottom`, `background`, `borderColor`, `borderWidth`, `cornerRadius`, `minHeight`, `verticalAlign` |
 | `keepTogether`, `keepWithNext` | `child` |
 | `list` | `style`, `items` (texts or elements), `marker` (`bullet`, `dash`, `number`, `lowerLetter`, `none`), `indent`, `spacing`, `start`, `align` |
-| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal", "rowHeader" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours) |
+| `table` | `columns` (each `{ "width", "align", "minWidth", "maxWidth", "decimal", "rowHeader" }`), `rows`, `header`, `carriedForward`, `broughtForward`, `textStyle`, `cellPaddingX`, `cellPaddingY`, `headerBackground`, `headerRule`, `rowRule`, `ruleWidth`, `verticalAlign`, `stripes` (`{ "first", "second" }`, colours), `caption` (an element of the type `text`), `captionGap`, `summary` |
 | `columnSpan` | `columns`, `content` |
 | `rowSpan` | `rows`, `content` |
 | `cellFill` | `content`, `background`, `border`, `borderWidth` |
@@ -555,6 +562,7 @@ Every field takes these keys beside its own:
 | `labelGap` | The space between the two: 3 points above, 5 beside |
 | `description` | What a screen reader calls the field, when not by its label. In a radio group give every button the same: the question it answers |
 | `background`, `readOnly` | A fill under the field; a field that cannot be changed |
+| `required` | A field that must be filled: a screen reader says so with its name. Nothing is drawn for it, so the label should say it too |
 
 - Each field needs a name of its own. In a repeat, make it from the item's data:
   `"name": "job.{{id}}"`. The dots separate parts, so `job` and `job.oil` cannot
@@ -606,9 +614,11 @@ templates for a known library version:
 | `"heading"`, `"language"` on a text, `"linkDescription"` on a text or a span | 1.3.0 |
 | `"alt"`, `"decorative"` on an image or a barcode | 1.3.0 |
 | `"rowHeader"` on a column | 1.3.0 |
+| `"required"` on a form field; `"language"`, `"actualText"`, `"expansion"` on a span; `"caption"`, `"captionGap"`, `"summary"` on a table; `"bookmarkHeadings"` | 1.4.0 |
 | `"numbers"`, `{{name:number}}`, `{{name:money}}`, `{{name:percent}}` | 1.3.1 |
 | `"auto"` for `"decimal"` on a column | 1.3.1 |
 | `textField`, `checkBox`, `radioButton`, `comboBox`, `listBox`, `signatureField` | 1.3.1 |
+| `"direction"` on the root and a text, `directed` | 1.4.0 |
 
 Templates saved for earlier releases bind to the same document in later ones:
 the test suite keeps the SHA-256 of documents made from templates of 1.1.0

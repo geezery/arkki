@@ -7,12 +7,13 @@ habits that keep your documents fast and small.
 ## What to expect
 
 Measured in Release builds; the first two on a two-core cloud virtual machine,
-the third on a desktop:
+the others on a desktop:
 
 | Work | Time | Size |
 |---|---|---|
 | The three-page sample invoice (logo, two subset fonts, bank barcode, QR code) | about 5 ms | about 100 kB |
 | A table of 50 000 rows | about 1.2 s for 1 021 pages | 1.5 MB |
+| A page of the sample invoice as a picture, at 96 pixels to the inch | about 45 ms | |
 | 100 000 page breaks in one column, measured without drawing | about 0.1 s | |
 
 Layout cost grows linearly with the content: twice the rows take twice the
@@ -29,12 +30,12 @@ building the content included and without writing a file:
 
 | Case | Time | Allocated |
 |---|---|---|
-| 50 000 rows, fixed and share columns | 0.5 s for 1 021 pages | 370 MB |
-| 50 000 rows, three automatic columns, one aligned on the decimal separator | 0.6 s for 1 021 pages | 481 MB |
-| 5 000 striped groups of ten rows, each with a header and a subtotal | 0.35 s for 1 250 pages | 186 MB |
+| 50 000 rows, fixed and share columns | 0.4 s for 1 021 pages | 143 MB |
+| 50 000 rows, three automatic columns, one aligned on the decimal separator | 0.5 s for 1 021 pages | 257 MB |
+| 5 000 striped groups of ten rows, each with a header and a subtotal | 0.25 s for 1 250 pages | 112 MB |
 | A template with 200 uses of a 20-element part, bound 1 000 times | 3.7 s, under 4 ms for each document | 4.2 MB for each document |
 | One paragraph of 1 000 000 characters | 0.04 s for 98 pages | 111 MB |
-| `Diagnose` on the first table | 0.5 s for 1 021 pages | 460 MB |
+| `Diagnose` on the first table | 0.4 s for 1 021 pages | 221 MB |
 
 The memory is what passed through, not what was held at once. Each page break
 notes why it fell, for `Diagnose`, also when nobody asks: a break of the first
@@ -70,9 +71,9 @@ shrinks a PNG as it loads (about 710 pixels for 60 mm at 300 dpi). JPEGs are
 embedded as they are, never re-encoded: resize them before.
 
 **Subset your fonts.** TrueType fonts (.ttf) are embedded as subsets of the glyphs
-used, usually tens of kilobytes. OpenType fonts with CFF outlines (.otf) are
-embedded whole, often several hundred kilobytes, unless you set
-`PdfDocument.SubsetCffFonts` or make a PDF/A document.
+used, usually tens of kilobytes. So are OpenType fonts with CFF outlines (.otf); whole, one is
+often several hundred kilobytes, which is what `PdfDocument.SubsetCffFonts =
+false` embeds.
 
 **Compress the objects of a tagged document.** The tags of a tagged document
 are thousands of small objects, and by default objects are written as plain
@@ -88,6 +89,14 @@ streams (PDF 1.5). Measured on a three-column table:
 
 It works with PDF/A, PDF/UA, encryption, forms and signatures. Leave it off for
 a program that reads PDF 1.4 only.
+
+A file with packed objects is taken as one that was asked to be small, in three
+more ways. The boxes of its form that look alike share one picture: a form of
+fifty radio buttons and check boxes has four pictures and not a hundred, which
+made the inspection form of the gallery 32 kB where it was 84. A fill of such a
+file does the same, and a redaction of it writes a packed file again. The
+documents of `Arkki.Pdf.Invoicing` are packed unless you set
+`CompressObjects = false` on what `InvoicePdf.Render` returns.
 
 **Merge what shares resources.** `PdfDocument.Merge` stores objects with
 identical bytes once: a batch of invoices with the same logo stores it once in

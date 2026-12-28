@@ -59,7 +59,7 @@ foreach (PdfFontUsage usage in doc.FontUsage) Console.WriteLine(usage);
 - `FontUsage` lists the fonts that drew something, in the order they were
   added, with the characters they drew (`Characters`), how many glyphs will be
   embedded (`GlyphCount`; a TrueType font is subset to these, and so is a CFF
-  font when `SubsetCffFonts` or PDF/A is set; otherwise it is embedded whole),
+  font unless `SubsetCffFonts` is false and the document is not PDF/A; then it is embedded whole),
   whether the font is such a subset (`IsSubset`) and the characters they lacked
   (`MissingCharacters`). Read it after layout, before or after saving.
 - In the layout engine a character a fallback family drew counts against the

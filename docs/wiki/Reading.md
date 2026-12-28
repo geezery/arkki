@@ -5,7 +5,8 @@ bookmarks, attachments and named places. It changes nothing and runs nothing.
 Ready-made examples for whole tasks are in [[Cookbook Existing Files]].
 
 <!-- contents -->
-**On this page:** [Find text](#find-text) ·
+**On this page:** [Text that cannot be read](#text-that-cannot-be-read) ·
+[Find text](#find-text) ·
 [Text in reading order, and in one part of a page](#text-in-reading-order-and-in-one-part-of-a-page) ·
 [Comments, marked text and links](#comments-marked-text-and-links) ·
 [Check a file from outside for active content](#check-a-file-from-outside-for-active-content) ·
@@ -32,6 +33,7 @@ string everything = reader.ExtractText();
 | Text in reading order, or in one part of a page | `GetTextLines(page)`, `ExtractText(page, box)` |
 | Where a text is | `SearchText`; for a short label also `FindText` |
 | Each piece of text with its box and size | `ExtractTextRuns(page)` |
+| What of the text could not be read | `GetReadReport()`, `GetReadReport(page)` |
 | Comments, marked text, links | `GetAnnotations(page)` |
 | Scripts, launches, addresses and files inside | `GetActiveContent()` |
 | Form fields and their values | `GetFormFields()`, see [[Forms]] |
@@ -51,6 +53,40 @@ or `AddSignatureField` on the same page of a `PdfDocument`.
 **What is not read.** Arkki does not recognise text in pictures: a scanned page
 without a text layer has no text. Text in Type 3 fonts and vertical writing gets
 no place on the page, so `SearchText`, `GetTextLines` and areas do not see it.
+
+## Text that cannot be read
+
+A PDF shows glyphs, and does not have to say which characters they are. Arkki looks for
+the answer in the font's ToUnicode map, then in its encoding and the names of its glyphs,
+and last in the font program inside the file. When none of them tells, the character is
+U+FFFD (�) in the text. It is never guessed. The report says where that happened:
+
+<!-- snippet: reading-report -->
+```csharp
+PdfReader reader = PdfReader.Open(received);
+PdfReadReport report = reader.GetReadReport();          // or of one page: GetReadReport(0)
+if (!report.IsComplete)
+    foreach (PdfReadIssue issue in report.Issues)
+        Console.WriteLine(issue);      // "page index 0: 2 unidentified character(s) in font Oddity"
+```
+
+| `PdfReadIssueKind` | What it means |
+|---|---|
+| `UnknownCharacters` | `Count` characters of the font `FontName` are U+FFFD in the text |
+| `UnreadableContent` | A part of the page could not be decoded, and its text is missing; `Detail` says why |
+| `UnreadableImage` | A picture in a coding Arkki does not read: JBIG2, JPEG 2000, or a progressive JPEG. The text is whole all the same, and `IsTextComplete` stays true |
+
+The filters Arkki decodes are Flate, LZW, ASCII85, ASCIIHex, RunLength, CCITT fax (Group 3
+and 4) and sequential JPEG.
+
+A search or a redaction by text cannot find a word whose characters are not known. Look at
+the report first when nothing may be missed, and mark such places by their area.
+
+Two kinds of font are not worked out: a composite font whose encoding is an older
+Chinese, Japanese or Korean character set (such as `90ms-RKSJ-H`), and one whose glyphs
+are only numbered. Both can be read when they have a ToUnicode map, as most do.
+
+To see what a page looks like, draw it: [[Pages as Pictures]].
 
 ## Find text
 

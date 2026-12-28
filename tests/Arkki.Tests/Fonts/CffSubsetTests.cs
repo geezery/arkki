@@ -182,8 +182,8 @@ internal static class CffSubsetTests
 
         foreach (var (what, face, text, set, expected) in new (string, TrueTypeFont, string, Action<PdfDocument>, bool)[]
         {
-            ("a CFF font", name, Latin, _ => { }, false),
-            ("a CFF font with SubsetCffFonts", name, Latin, d => d.SubsetCffFonts = true, true),
+            ("a CFF font", name, Latin, _ => { }, true),
+            ("a CFF font embedded whole", name, Latin, d => d.SubsetCffFonts = false, false),
             ("a CFF font in PDF/A", name, Latin, d => d.PdfA = PdfAProfile.A2b, true),
             ("a CFF font whose ids are not its glyph numbers", cid, Japanese, _ => { }, true),
             ("a CFF font that cannot be subset", TrueTypeFont.Load(broken), Latin, d => d.SubsetCffFonts = true, false),

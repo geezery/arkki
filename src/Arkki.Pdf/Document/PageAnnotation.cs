@@ -20,8 +20,11 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
     /// <summary>Gives annotations their place in the structure of a tagged document; null in any other.</summary>
     public StructureWriter? Structure { get; set; }
 
-    /// <inheritdoc/>
+    /// <summary>True in a tagged document.</summary>
     public bool Tagged => Structure is not null;
+
+    /// <inheritdoc/>
+    public bool EmbedsAll => Tagged || Archival;
 
     /// <summary>True when CFF fonts are subset.</summary>
     public bool SubsetCff { get; init; }
@@ -134,10 +137,23 @@ internal sealed class SaveContext(PdfWriter writer, Func<PdfPage, int?> pageId) 
 
     public int AddStream(string dictEntries, ReadOnlySpan<byte> data)
     {
-        int id = Writer.Reserve();
+        int id;
+        if (!Writer.PackObjects)
+        {
+            // As files were always written: one stream for each appearance.
+            Writer.WriteStream(id = Writer.Reserve(), dictEntries, data, compress: false);
+            return id;
+        }
+        // In a file that was asked to be small, the boxes of a form that look alike share their picture: a hundred
+        // radio buttons have two between them, not two hundred.
+        string same = dictEntries + "\n" + System.Text.Encoding.Latin1.GetString(data);
+        if (_appearances.TryGetValue(same, out id)) return id;
+        _appearances.Add(same, id = Writer.Reserve());
         Writer.WriteStream(id, dictEntries, data, compress: false);
         return id;
     }
+
+    private readonly Dictionary<string, int> _appearances = new(StringComparer.Ordinal);
 
     private int WriteFont(string baseFont, string extra)
     {

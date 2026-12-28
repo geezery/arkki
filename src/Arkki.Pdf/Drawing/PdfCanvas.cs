@@ -121,8 +121,8 @@ public sealed partial class PdfCanvas
         Mark(font, size, x, y, text);
         BeginText(font, size);
         _b.Ascii("1 0 0 -1 ").Num(x).Sp().Num(y).Ascii(" Tm ");
-        font.Encode(text, _b);
-        _b.Ascii(" Tj ET\n");
+        font.Show(text, size, kerning: false, ligatures: false, _b);
+        _b.Ascii(" ET\n");
     }
 
     /// <summary>Draws text aligned so that it ends at <paramref name="xRight"/>, with its baseline at <paramref name="y"/>.</summary>
@@ -168,8 +168,8 @@ public sealed partial class PdfCanvas
         Mark(font, size, x, y, text, cos, sin);
         BeginText(font, size);
         _b.Num(cos).Sp().Num(-sin).Sp().Num(-sin).Sp().Num(-cos).Sp().Num(x).Sp().Num(y).Ascii(" Tm ");
-        font.Encode(text, _b);
-        _b.Ascii(" Tj ET\n");
+        font.Show(text, size, kerning: false, ligatures: false, _b);
+        _b.Ascii(" ET\n");
     }
 
     private void BeginText(PdfFont font, double size)
@@ -187,6 +187,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(image);
         F(x); F(y); F(width); F(height);
+        Picture("an image");
         Mark(x, y, width, height);
         if (image.Orientation == 1)
         {
@@ -194,22 +195,27 @@ public sealed partial class PdfCanvas
                 .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
             return;
         }
-        // A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it
-        // upright. Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
-        (int a, int b, int c, int d, int e, int f) = image.Orientation switch
-        {
-            2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
-            3 => (-1, 0, 0, 1, 1, 0),   // upside down
-            4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
-            5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
-            6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
-            7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
-            _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
-        };
+        (int a, int b, int c, int d, int e, int f) = Upright(image.Orientation);
         _b.Ascii("q ").Num(a * width).Sp().Num(b * height).Sp().Num(c * width).Sp().Num(d * height).Sp()
             .Num(x + e * width).Sp().Num(y + f * height)
             .Ascii(" cm /").Ascii(_document.ImageName(image)).Ascii(" Do Q\n");
     }
+
+    /// <summary>
+    /// A photo stored turned or mirrored (EXIF orientation 2 to 8): the matrix that places the image also turns it upright.
+    /// Each row says where the image's unit square goes inside the rectangle, as multiples of its sides.
+    /// </summary>
+    internal static (int A, int B, int C, int D, int E, int F) Upright(int orientation) => orientation switch
+    {
+        1 => (1, 0, 0, -1, 0, 1),
+        2 => (-1, 0, 0, -1, 1, 1),  // mirrored left to right
+        3 => (-1, 0, 0, 1, 1, 0),   // upside down
+        4 => (1, 0, 0, 1, 0, 0),    // mirrored top to bottom
+        5 => (0, 1, -1, 0, 1, 0),   // mirrored along the diagonal from the top left
+        6 => (0, 1, 1, 0, 0, 0),    // a quarter turn clockwise brings it upright
+        7 => (0, -1, 1, 0, 0, 1),   // mirrored along the other diagonal
+        _ => (0, -1, -1, 0, 1, 1),  // 8: a quarter turn counter-clockwise brings it upright
+    };
 
     /// <summary>
     /// Draws a page of another PDF into the given rectangle, as a viewer shows that page. The rectangle is filled
@@ -219,6 +225,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(graphic);
         F(x); F(y); F(width); F(height);
+        Picture("a graphic");
         Mark(x, y, width, height);
         var (a, b, c, d, e, f) = graphic.Placement(x, y, width, height);
         _b.Ascii("q ").Num(a).Sp().Num(b).Sp().Num(c).Sp().Num(d).Sp().Num(e).Sp().Num(f)
@@ -235,6 +242,7 @@ public sealed partial class PdfCanvas
         double cx = x;
         double total = 0;
         foreach (byte module in modules) total += module;
+        Picture("a bar code");
         Mark(x, y, total * moduleWidth, height);
         for (int i = 0; i < modules.Length; i++)
         {
@@ -253,6 +261,7 @@ public sealed partial class PdfCanvas
     {
         ArgumentNullException.ThrowIfNull(matrix);
         F(x); F(y); F(width); F(height);
+        Picture("a bar code");
         Mark(x, y, width, height);
         double mw = width / matrix.Columns, mh = height / matrix.Rows;
         for (int row = 0; row < matrix.Rows; row++)

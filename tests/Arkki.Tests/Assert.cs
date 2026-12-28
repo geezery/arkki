@@ -20,6 +20,9 @@ internal static class Assert
         catch (Exception e) { Check(name, false, e.GetType().Name + ": " + e.Message); }
     }
 
+    public static void Close(string name, double expected, double actual, double tolerance) =>
+        Check(name, Math.Abs(expected - actual) <= tolerance, FormattableString.Invariant($"expected {expected} got {actual}"));
+
     public static void Equal<T>(string name, T expected, T actual) =>
         Check(name, EqualityComparer<T>.Default.Equals(expected, actual), $"expected '{expected}', got '{actual}'");
 }

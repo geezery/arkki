@@ -16,6 +16,8 @@ Short answers, with a link to the page that says more.
 - [What it can do](#what-it-can-do)
   - [Can it convert HTML to PDF?](#can-it-convert-html-to-pdf)
   - [Can it redact?](#can-it-redact)
+  - [Can it turn a page into a picture?](#can-it-turn-a-page-into-a-picture)
+  - [Does it do Arabic and Hebrew?](#does-it-do-arabic-and-hebrew)
   - [What is not included?](#what-is-not-included)
   - [Can I use a vector logo, or an SVG?](#can-i-use-a-vector-logo-or-an-svg)
   - [Can it make accessible documents (tagged PDF, PDF/UA)?](#can-it-make-accessible-documents-tagged-pdf-pdfua)
@@ -71,7 +73,7 @@ System.Drawing, no native binaries, no browser engine.
 ### What does it depend on?
 
 The core package, `Arkki.Pdf`, has no dependencies. `Arkki.Pdf.Signing` adds
-only Microsoft's `System.Security.Cryptography.Pkcs`.
+only Microsoft's `System.Security.Cryptography.Pkcs`, and `Arkki.Pdf.Invoicing` nothing.
 
 ### Why doesn't it use the fonts installed on the machine?
 
@@ -112,10 +114,18 @@ code is a JSON template; see [[Templates]].
 Yes: `PdfRedactor.Redact` removes text, images and drawings from marked areas of
 an existing file, not only from view. See [[Editing and Merging]].
 
+### Can it turn a page into a picture?
+
+Yes, to PNG, JPEG or pixels: `PdfReader.RenderPage`. See [[Pages as Pictures]]. It does not turn pictures into
+text (OCR).
+
+### Does it do Arabic and Hebrew?
+
+Yes, text and layout: see [[Right-to-left text|Right-to-Left-Text]].
+
 ### What is not included?
 
-Right-to-left and complex-script shaping (Arabic, Indic), keeping the tags of an
-opened tagged PDF, rendering pages to images, and SVG. In forms: push
+Shaping of Indic scripts, and tagging the pages of an untagged PDF. In forms: push
 buttons, JavaScript actions, calculated fields and XFA forms. In signing: RSA-PSS
 signatures, signature policies, and signing encrypted PDFs; the full list
 is on [[Encryption and Signing]]. Annotations other than links and form fields
@@ -123,16 +133,18 @@ are read but not written.
 
 ### Can I use a vector logo, or an SVG?
 
-As a PDF. Export the logo to PDF from the drawing program and load the page
-with `PdfGraphic.Load`; it is drawn like an image and stays vector. A
-letterhead goes under every page the same way. SVG files themselves are not
-read. See [[Fonts Images Barcodes]].
+Yes, both. `PdfGraphic.FromSvg` makes a graphic of an SVG file, and
+`PdfGraphic.Load` of a page of a PDF; either is drawn like an image and stays
+vector. A letterhead goes under every page the same way. An SVG file with
+filters or other effects Arkki does not draw is refused: export that one to PDF
+from the drawing program. See [[Fonts Images Barcodes]].
 
 ### Can it make accessible documents (tagged PDF, PDF/UA)?
 
 Yes, new ones. Set `PdfDocument.PdfUA1` before drawing, mark the headings and
 describe the pictures; the rest of the structure comes from the layout, and
-saving refuses what PDF/UA-1 does not allow. See [[Accessibility]].
+saving refuses what PDF/UA-1 does not allow. The tags of a file you open are kept
+when you edit, merge, split, stamp, flatten or redact it. See [[Accessibility]].
 
 ### Can I archive invoices with their XML?
 
@@ -144,17 +156,18 @@ before drawing. See the
 
 ### Can it make a Factur-X or ZUGFeRD invoice?
 
-The library has the hooks and a sample puts them together: a PDF/A-3b document,
-the XML attached with the relationship `Alternative`, and the standard's
-properties in the XMP metadata with their schema description. See the
-[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX).
-Arkki does not write or validate the invoice XML itself; that comes from your
-invoicing system.
+Yes, with the package `Arkki.Pdf.Invoicing`: `InvoicePdf.Embed` writes the XML and
+puts it inside a PDF/A-3 file, one `InvoicePdf.Render` made or your own. The same
+invoice can be written as Finvoice, Peppol BIS and XRechnung. See [[E-Invoices]].
+If your system already has the XML, attach it yourself: the
+[Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
+shows how.
 
 ### Can it read the XML out of an invoice I received?
 
-Yes. `PdfReader.GetAttachments()` lists the embedded files, and each one's
-`Data` gives its bytes. See [[Editing and Merging]].
+Yes. `InvoiceXml.Read` (`Arkki.Pdf.Invoicing`) takes the PDF and gives the invoice as
+an object, see [[E-Invoices]]. For the bytes alone, `PdfReader.GetAttachments()` lists
+the embedded files, and each one's `Data` has them. See [[Editing and Merging]].
 
 ### Can a signature be visible, long-term, or made with a key on a device?
 

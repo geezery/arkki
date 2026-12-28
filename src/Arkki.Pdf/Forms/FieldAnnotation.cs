@@ -12,6 +12,9 @@ internal abstract class FieldAnnotation(PdfPage page, string name, double x, dou
     /// <summary>What a screen reader says for the field, and viewers in its tooltip; null for none.</summary>
     public virtual string? Description { get; set; }
 
+    /// <summary>True for a field the form says must be filled: the second bit of its flags.</summary>
+    public virtual bool Required { get; set; }
+
     /// <summary>The text the field's appearance draws, or null for a kind of field that draws none.</summary>
     public virtual IEnumerable<string>? ShownText => null;
 

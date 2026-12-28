@@ -6,14 +6,14 @@ using System.Xml.Linq;
 namespace Arkki.Tests;
 
 /// <summary>
-/// Writes the API reference pages of the wiki (<c>docs/wiki/API-*.md</c>) from the public types of the two packages
+/// Writes the API reference pages of the wiki (<c>docs/wiki/API-*.md</c>) from the public types of the packages
 /// and their XML documentation, so the reference lists every public member and says what its own comment says. The
 /// test compares the pages with what the code gives; <c>dotnet run --project tests/Arkki.Tests -- --api-docs</c>
 /// writes them after a change.
 /// </summary>
 internal static partial class ApiReference
 {
-    private static readonly Assembly[] Assemblies = [typeof(Arkki.Pdf.PdfDocument).Assembly, typeof(Arkki.Pdf.Signing.PdfSigner).Assembly];
+    private static readonly Assembly[] Assemblies = [typeof(Arkki.Pdf.PdfDocument).Assembly, typeof(Arkki.Pdf.Invoicing.InvoiceXml).Assembly, typeof(Arkki.Pdf.Signing.PdfSigner).Assembly];
 
     /// <summary>A longer signature is written with one parameter to a line: a wiki page is about this wide.</summary>
     private const int SignatureWidth = 100;
@@ -50,7 +50,7 @@ internal static partial class ApiReference
         var pages = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var index = new StringBuilder();
         index.Append("# API reference\n\n");
-        index.Append("Every public type and member of `Arkki.Pdf` and `Arkki.Pdf.Signing`, with the documentation that ships in the packages. ");
+        index.Append("Every public type and member of `Arkki.Pdf`, `Arkki.Pdf.Signing` and `Arkki.Pdf.Invoicing`, with the documentation that ships in the packages. ");
         index.Append("The pages are generated from the code (`dotnet run --project tests/Arkki.Tests -- --api-docs`) and a test keeps them in step with it, ");
         index.Append("so no member is missing and every signature is current. For explanations and examples, start from the guides in the sidebar.\n\n");
         index.Append("| Namespace | Package | Types | What it holds |\n|---|---|---|---|\n");
@@ -70,6 +70,7 @@ internal static partial class ApiReference
         "Arkki.Pdf" => "Documents and pages, the canvas, colours, images, page graphics, forms, tagged PDF, PDF/A, redaction, encryption",
         "Arkki.Pdf.Barcodes" => "Code 128, EAN-13, ITF-14, QR Code, Data Matrix and PDF417",
         "Arkki.Pdf.Fonts" => "TrueType and OpenType fonts",
+        "Arkki.Pdf.Invoicing" => "E-invoices: Finvoice, Peppol BIS, XRechnung and Factur-X, written, read, checked and printed",
         "Arkki.Pdf.Layout" => "The layout engine: text, tables, containers, pagination, templates",
         "Arkki.Pdf.Reading" => "Reading existing files: text, fields, bookmarks, attachments and more",
         "Arkki.Pdf.Signing" => "PAdES signatures and their verification",

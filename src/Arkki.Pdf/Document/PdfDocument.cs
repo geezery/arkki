@@ -41,7 +41,8 @@ public sealed partial class PdfDocument
     /// document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5).
     /// It makes a tagged document (<see cref="Tagged"/>) much smaller, and one of many pages or links somewhat smaller.
     /// False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it
-    /// can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing
+    /// can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. Form fields
+    /// that look alike then share one appearance, which makes a form of many boxes a fraction of its size. It does nothing
     /// when <see cref="Compression"/> is <see cref="CompressionLevel.NoCompression"/>.
     /// </summary>
     public bool CompressObjects { get; set; }
@@ -91,13 +92,15 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    /// When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a
-    /// TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one
-    /// with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way.
-    /// PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since
+    /// When true (the default), an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document
+    /// draws, as a TrueType font always is. When false the whole font is embedded, which is several hundred kilobytes
+    /// for a Latin font and megabytes for one with Chinese, Japanese or Korean characters: set it for a file whose text
+    /// someone will edit in another program. A font whose outlines cannot be read is embedded whole either way. PDF/A
+    /// always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since
     /// viewers would draw wrong glyphs from the whole one.
     /// </summary>
-    public bool SubsetCffFonts { get; set; }
+    /// <remarks>Until 1.4.0 the default was false.</remarks>
+    public bool SubsetCffFonts { get; set; } = true;
 
     /// <summary>True when CFF fonts are subset: asked for, or because the document is archival.</summary>
     internal bool SubsetsCff => SubsetCffFonts || PdfA != PdfAProfile.None;
@@ -306,5 +309,5 @@ public sealed partial class PdfDocument
 /// <summary>This document's resource entries (the bodies of /Font, /XObject and /ExtGState), for pages that merge them with their own.</summary>
 internal sealed record OwnResources(string Fonts, string XObjects, string States);
 
-/// <summary>What an imported page gets on top of its copy: its rotation, a stamp, and annotations made here.</summary>
-internal sealed record PageExtras(int Rotation, int OverlayContentId, OwnResources Resources, List<int> Annotations);
+/// <summary>What an imported page gets on top of its copy: its rotation, a stamp, annotations made here, and its key in the structure (-1 for none).</summary>
+internal sealed record PageExtras(int Rotation, int OverlayContentId, OwnResources Resources, List<int> Annotations, int StructureKey = -1);

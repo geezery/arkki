@@ -8,6 +8,7 @@ signs them with PAdES signatures and verifies the signatures of others.
 [Open an encrypted file](#open-an-encrypted-file) ·
 [Sign a document](#sign-a-document) ·
 [Visible signatures](#visible-signatures) ·
+[Sign a PDF/A file](#sign-a-pdfa-file) ·
 [Sign an existing signature field](#sign-an-existing-signature-field) ·
 [Certification signatures](#certification-signatures) ·
 [Lock fields when signing](#lock-fields-when-signing) ·
@@ -165,6 +166,20 @@ byte[] signed = PdfSigner.Sign(pdf, cert, new PdfSignatureOptions { Appearance =
 The picture is only that. What proves the signature is its cryptographic value,
 which every viewer checks separately; a signature without an appearance is just
 as valid, and a box that looks like a signature proves nothing by itself.
+
+## Sign a PDF/A file
+
+A PDF/A file stays PDF/A when it is signed. An invisible signature always does. A
+visible one needs an embedded font for its text
+(`PdfSignatureAppearance.Font`), or no text. A signature that would end the
+conformance is refused with `InvalidOperationException`, whose message lists
+every reason; `AllowBreakingPdfA` signs all the same, and the file then says it
+is PDF/A and is not.
+
+In a tagged file a new visible signature is added to the tags as a form field,
+as long as the file has no signature yet. After the first one the tags are left
+as they are, so at level a (PDF/A-2a, 3a) create the signature fields with the
+document.
 
 ## Sign an existing signature field
 
@@ -457,6 +472,7 @@ repeated.
 | `HashAlgorithm` | SHA-256 (default), SHA-384 or SHA-512 |
 | `ExtraCertificates` | Intermediate certificates to embed, so a verifier can build the chain |
 | `Timestamp` | An RFC 3161 client; setting it makes the signature B-T |
+| `AllowBreakingPdfA` | Signs a PDF/A file even when it would no longer be PDF/A; refused when not set |
 | `ReservedSize` | Bytes reserved for the signature container; 0 picks a size |
 | `ReaderOptions` | The limits the file is opened with; see [[Reading]] |
 

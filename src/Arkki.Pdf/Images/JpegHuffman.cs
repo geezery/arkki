@@ -1,6 +1,6 @@
-namespace Arkki.Pdf.Redaction;
+namespace Arkki.Pdf;
 
-/// <summary>A JPEG that cannot be read exactly; the image it belongs to is removed whole.</summary>
+/// <summary>A JPEG that cannot be read exactly. Whoever reads one catches this: it never leaves the library.</summary>
 internal sealed class JpegException(string message) : Exception(message);
 
 /// <summary>A Huffman table of a JPEG file (ITU-T T.81, Annex C): code lengths and the symbols in code order.</summary>

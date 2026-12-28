@@ -97,6 +97,12 @@ internal sealed partial class ContentRewriter
             if (clip is not null) Emit(clip);
             Emit(op);
             Painted(fill, stroke);
+            if ((fill || stroke) && _path.Count > 0)
+            {
+                // An area inside a filled shape cuts nothing of it, but what the tags say of the shape could tell what the box covers.
+                if (!_ctx.Checking && _ctx.Reader.Structure is not null && (_marked.Count > 0 || _withinMarked) && _ctx.Areas.Any(a => PathGeometry.Bounds(_path).Meets(a.Rect.Shrunk(Geom.Margin)))) Remove();
+                Keeps();
+            }
         }
         else if (_ctx.Checking) Violation("A path");
         else
@@ -110,7 +116,11 @@ internal sealed partial class ContentRewriter
             // left out. With no inverse the path cannot be written back in its own space; it painted nothing visible.
             if (!pattern && invertible)
             {
-                if (fill && region!.Count > 0) WritePath(region, toUser, evenOdd ? "f*" : "f");
+                if (fill && region!.Count > 0)
+                {
+                    WritePath(region, toUser, evenOdd ? "f*" : "f");
+                    Keeps();
+                }
                 if (stroke)
                 {
                     List<Subpath> cut = _path;
@@ -119,7 +129,11 @@ internal sealed partial class ContentRewriter
                         cut = PathGeometry.CutStroke(cut, a.Rect);
                         Bounded(cut);
                     }
-                    if (cut.Count > 0) WritePath(cut, toUser, "S");
+                    if (cut.Count > 0)
+                    {
+                        WritePath(cut, toUser, "S");
+                        Keeps();
+                    }
                 }
             }
             if (clip is not null)

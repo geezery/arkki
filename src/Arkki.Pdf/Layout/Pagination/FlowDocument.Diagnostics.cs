@@ -50,7 +50,7 @@ public sealed partial class FlowDocument
     private LayoutWalk Walk(PagePlan plan, PageContext context, bool last)
     {
         double width = PageWidth - Margins.Left - Margins.Right;
-        var walk = new LayoutWalk { Area = PageArea.Header };
+        var walk = new LayoutWalk { Area = PageArea.Header, Direction = Direction };
         if (LayRunning(Header, context, width) is { } header) walk.Visit(header, Margins.Left, Margins.Top, width);
         walk.Area = PageArea.Content;
         if (plan.Content is { } content) walk.Visit(content, Margins.Left, plan.ContentTop, width);

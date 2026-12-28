@@ -72,8 +72,8 @@ internal interface IAppearanceTarget
     /// </summary>
     AppearanceFont? FieldFont { get; }
 
-    /// <summary>True in a tagged document, where a check box's tick is drawn as a path: ZapfDingbats is not embedded.</summary>
-    bool Tagged { get; }
+    /// <summary>True in a tagged or an archival document, where a check box's tick is drawn as a path: ZapfDingbats is not embedded.</summary>
+    bool EmbedsAll { get; }
 
     /// <summary>Writes an uncompressed stream with these dictionary entries and returns its object number.</summary>
     int AddStream(string dictEntries, ReadOnlySpan<byte> data);
@@ -123,8 +123,8 @@ internal static class FieldAppearance
         for (int i = 0; i < lines.Count; i++)
         {
             if (i > 0) c.Num(0).Sp().Num(-leading).Ascii(" Td ");
-            Show(c, font, lines[i]);
-            c.Ascii(" Tj ");
+            Show(c, font, lines[i], size);
+            c.Sp();
         }
         c.Ascii("ET Q EMC");
         return Form(ctx, width, height, c, $"/Font << {FontEntry(ctx, font)} >>");
@@ -156,8 +156,8 @@ internal static class FieldAppearance
                 .Ascii(" TL 3 ").Num(height - 1 - size * drop).Ascii(" Td ");
             for (int i = 0; i < visible; i++)
             {
-                Show(c, font, options[i].Replace('\r', ' ').Replace('\n', ' '));
-                c.Ascii(" Tj T* ");
+                Show(c, font, options[i].Replace('\r', ' ').Replace('\n', ' '), size);
+                c.Ascii(" T* ");
             }
             c.Ascii("ET ");
         }
@@ -178,7 +178,7 @@ internal static class FieldAppearance
     {
         var c = new ByteBuf(96);
         frame?.Write(c, width, height);
-        if (on && ctx.Tagged)
+        if (on && ctx.EmbedsAll)
         {
             double side = Math.Min(width, height), x = (width - side) / 2, y = (height - side) / 2;
             c.Ascii(" q 0 G ").Num(side * 0.12).Ascii(" w 1 J 1 j ").Num(x + side * 0.24).Sp().Num(y + side * 0.5).Ascii(" m ")
@@ -224,11 +224,12 @@ internal static class FieldAppearance
             c.Num(x1).Sp().Num(y1).Sp().Num(x2).Sp().Num(y2).Sp().Num(x3).Sp().Num(y3).Ascii(" c ");
     }
 
-    /// <summary>Writes one line of text as a string operand: WinAnsi bytes for Helvetica, glyph ids for a chosen font.</summary>
-    private static void Show(ByteBuf c, AppearanceFont? font, string text)
+    /// <summary>Writes the operators that show one line of text: WinAnsi bytes for Helvetica, glyph ids for a chosen font.</summary>
+    private static void Show(ByteBuf c, AppearanceFont? font, string text, double size)
     {
-        if (font is null) PdfSerializer.WriteString(c, WinAnsi.Encode(text), hex: false);
-        else font.Font.Encode(text, c);
+        if (font is not null) { font.Font.Show(text, size, kerning: false, ligatures: false, c); return; }
+        PdfSerializer.WriteString(c, WinAnsi.Encode(text), hex: false);
+        c.Ascii(" Tj");
     }
 
     private static string FontEntry(IAppearanceTarget ctx, AppearanceFont? font) => font?.Entry ?? $"/Helv {ctx.Helvetica} 0 R";

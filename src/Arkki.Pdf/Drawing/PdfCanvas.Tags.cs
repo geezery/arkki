@@ -7,7 +7,11 @@ public sealed partial class PdfCanvas
     private static readonly object ArtifactMark = new();
 
     /// <summary>A tag or an artifact scope that is open, and the element that was open around it.</summary>
-    private readonly record struct Scope(bool IsArtifact, StructureElement? Around);
+    private readonly record struct Scope(bool IsArtifact, StructureElement? Around, string? Kind = null);
+
+    /// <summary>What kinds of decoration the library itself draws, as the entries that say so in the file.</summary>
+    internal const string HeaderArtifact = "/Type /Pagination /Subtype /Header", FooterArtifact = "/Type /Pagination /Subtype /Footer",
+        RepeatArtifact = "/Type /Pagination", BackgroundArtifact = "/Type /Background";
 
     private readonly List<Scope> _scopes = [];
     private int _floor;                     // scopes opened outside the callback that is drawing, which it cannot end
@@ -16,14 +20,19 @@ public sealed partial class PdfCanvas
     private object? _marked;                // what the sequence being written belongs to; null when none is open
     private bool _silent;                   // drawing a glyph that a reader is told to read as something else
 
-    /// <summary>The element of each marked-content sequence of the page, by its number.</summary>
+    /// <summary>The element of each marked-content sequence drawn here. On a page of an opened file they are numbered after the page's own.</summary>
     internal List<StructureElement> Marks { get; } = [];
+
+    private int NextMark => _page.OwnMarks + Marks.Count;
 
     /// <summary>True when what is drawn now can be given a tag: the document is tagged and no artifact scope is open.</summary>
     internal bool TakesTags => _document.Tagged && _artifacts == 0;
 
     /// <summary>True when the document is tagged, also inside an artifact scope.</summary>
     internal bool IsTagged => _document.Tagged;
+
+    /// <summary>Where the headings of the content being drawn become bookmarks; null when they do not.</summary>
+    internal Layout.HeadingBookmarks? Headings { get; set; }
 
     /// <summary>How many tags and artifact scopes are open.</summary>
     internal int OpenScopes => _scopes.Count;
@@ -56,13 +65,40 @@ public sealed partial class PdfCanvas
         if (!Enum.IsDefined(tag)) throw new ArgumentOutOfRangeException(nameof(tag), tag, "Not a tag.");
         string type = tag.ToString();
         if (TakesTags) RequirePlace(type);
-        if (Enter(type, groups: tag is PdfTag.Sect or PdfTag.Div or PdfTag.L or PdfTag.LI or PdfTag.Table or PdfTag.TR) is not { } element)
+        if (Enter(type, groups: tag is PdfTag.Sect or PdfTag.Div or PdfTag.L or PdfTag.LI or PdfTag.Table or PdfTag.TR or PdfTag.TOC or PdfTag.Part or PdfTag.Art) is not { } element)
         {
             _scopes.Add(new(false, _element));
             return;
         }
         element.Alt = element.Description = string.IsNullOrWhiteSpace(alt) ? null : alt;
         if (tag == PdfTag.TH) element.Attributes = "/O /Table /Scope /Column";
+    }
+
+    /// <summary>
+    /// As <see cref="BeginTag(PdfTag, string?)"/>, with all a tag can say of its content: see <see cref="PdfTagOptions"/>.
+    /// What does not go with the kind of tag, such as a scope on a paragraph, is left out.
+    /// </summary>
+    /// <param name="tag">What it is.</param>
+    /// <param name="options">What it says of its content.</param>
+    /// <exception cref="InvalidOperationException">The tag does not belong where it is begun.</exception>
+    public void BeginTag(PdfTag tag, PdfTagOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        bool takes = TakesTags;
+        BeginTag(tag, options.Alt);
+        if (!takes || _element is not { } element) return;
+        (element.Language, element.ActualText, element.Expansion) = (options.Language, string.IsNullOrEmpty(options.ActualText) ? null : options.ActualText, string.IsNullOrEmpty(options.Expansion) ? null : options.Expansion);
+        if (tag is PdfTag.TH or PdfTag.TD)
+        {
+            string attributes = (tag == PdfTag.TH ? $" /Scope /{options.Scope}" : "") + (options.ColSpan > 1 ? $" /ColSpan {options.ColSpan}" : "") + (options.RowSpan > 1 ? $" /RowSpan {options.RowSpan}" : "");
+            element.Attributes = attributes.Length > 0 ? "/O /Table" + attributes : null;
+        }
+        else if (tag == PdfTag.Table && !string.IsNullOrWhiteSpace(options.Summary))
+        {
+            var summary = new Internal.ByteBuf(64);
+            Internal.PdfSerializer.WriteString(summary.Ascii("/O /Table /Summary "), Internal.PdfSerializer.TextBytes(options.Summary), hex: true);
+            element.Attributes = System.Text.Encoding.Latin1.GetString(summary.Span);
+        }
     }
 
     private void RequirePlace(string type)
@@ -74,12 +110,13 @@ public sealed partial class PdfCanvas
             "Lbl" or "LBody" => "LI",
             "TR" => "Table",
             "TH" or "TD" => "TR",
+            "TOCI" => "TOC",
             _ => null,
         };
         if (needed is not null && around != needed)
             throw new InvalidOperationException($"A {type} tag belongs directly inside a {needed} tag; {(around is null ? "no tag" : $"a {around} tag")} is open.");
-        string? holds = around switch { "L" => "LI", "LI" => "Lbl and LBody", "Table" => "TR", "TR" => "TH and TD", _ => null };
-        if (needed is null && holds is not null && !(type == "Caption" && around is "L" or "Table"))
+        string? holds = around switch { "L" => "LI", "LI" => "Lbl and LBody", "Table" => "TR", "TR" => "TH and TD", "TOC" => "TOCI and TOC", _ => null };
+        if (needed is null && holds is not null && !(type == "Caption" && around is "L" or "Table" or "TOC") && !(type == "TOC" && around == "TOC"))
             throw new InvalidOperationException($"A {around} tag holds only {holds} tags, not a {type} tag.");
     }
 
@@ -101,6 +138,25 @@ public sealed partial class PdfCanvas
     {
         _scopes.Add(new(true, _element));
         _artifacts++;
+    }
+
+    /// <summary>
+    /// As <see cref="BeginArtifact()"/>, for decoration whose kind is known: a running head, a foot, a row that repeats.
+    /// A screen reader passes over every kind alike; a program that turns the pages into flowing text drops these by
+    /// their kind.
+    /// </summary>
+    internal void BeginArtifactOf(string kind)
+    {
+        _scopes.Add(new(true, _element, kind));
+        _artifacts++;
+    }
+
+    /// <summary>The kind of the innermost artifact scope that has one.</summary>
+    private string? ArtifactKind()
+    {
+        for (int i = _scopes.Count - 1; i >= 0; i--)
+            if (_scopes[i] is { IsArtifact: true, Kind: { } kind }) return kind;
+        return null;
     }
 
     /// <summary>Ends the artifact scope begun last.</summary>
@@ -197,18 +253,32 @@ public sealed partial class PdfCanvas
     private void Mark()
     {
         if (!_document.Tagged) return;
-        object owner = _artifacts > 0 || _element is null || _element.Groups ? ArtifactMark : _element;
+        object owner = _artifacts > 0 ? (object?)ArtifactKind() ?? ArtifactMark : _element is null || _element.Groups ? ArtifactMark : _element;
         if (ReferenceEquals(owner, _marked)) return;
         EndMark();
         _marked = owner;
         if (owner is not StructureElement element)
         {
-            _b.Ascii("/Artifact BMC\n");
+            if (owner is string kind) _b.Ascii("/Artifact << ").Ascii(kind).Ascii(" >> BDC\n");
+            else _b.Ascii("/Artifact BMC\n");
             return;
         }
-        element.Kids.Add(new(null, _page, Marks.Count, null));
-        _b.Byte((byte)'/').Ascii(element.Type).Ascii(" << /MCID ").Int(Marks.Count).Ascii(" >> BDC\n");
+        element.Kids.Add(new(null, _page, NextMark, null));
+        _b.Byte((byte)'/').Ascii(element.Type).Ascii(" << /MCID ").Int(NextMark).Ascii(" >> BDC\n");
         Marks.Add(element);
+    }
+
+    /// <summary>
+    /// The first words or picture drawn with no tag open and outside every artifact scope, or null. They are written as
+    /// decoration, which is right for a line or a fill and wrong for what someone is meant to read: no reader says them,
+    /// and no validator can tell. PDF/UA-1 refuses them when the document is saved.
+    /// </summary>
+    internal string? Untagged { get; private set; }
+
+    /// <summary>Notes a picture drawn where nothing says what it is.</summary>
+    private void Picture(string what)
+    {
+        if (_document.Tagged && _artifacts == 0 && _element is null) Untagged ??= what;
     }
 
     /// <summary>As <see cref="Mark()"/>, for a shape whose rectangle is known: the box of a figure it is in grows to hold it.</summary>
@@ -226,6 +296,7 @@ public sealed partial class PdfCanvas
         // Lines and fills in a group are its decoration, but words there would be lost to a reader without a sign.
         if (_artifacts == 0 && _element is { Groups: true } group && !text.IsWhiteSpace())
             throw new InvalidOperationException($"Text is drawn straight into a {group.Type} tag, which only groups other tags, so no reader would say it. Begin the tag that holds it (such as P, Lbl, LBody or TD) first, or BeginArtifact when it is decoration.");
+        if (_artifacts == 0 && _element is null && !text.IsWhiteSpace()) Untagged ??= $"the text \"{(text.Length <= 40 ? text : text[..40].ToString() + "…")}\"";
         Mark();
         if (_marked is not StructureElement element) return;
         if (!_silent && element.Text is { } heard) heard.Append(text);

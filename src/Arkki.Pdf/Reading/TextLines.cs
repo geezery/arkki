@@ -16,8 +16,8 @@ internal sealed class TextLines
     /// <summary>A run in a line: where it starts and ends along the line, and its baseline's distance down the page.</summary>
     internal readonly record struct Placed(PdfTextRun Run, int Order, double Start, double End, double Baseline);
 
-    /// <summary>A line; <see cref="Group"/> numbers its direction, and <see cref="First"/> its first run among all the runs in reading order.</summary>
-    internal sealed record Line(List<Placed> Runs, int Group, double Baseline, double Height, int First);
+    /// <summary>A line; <see cref="Group"/> numbers its direction, and <see cref="First"/> its first run among all the runs in reading order. <see cref="LeansLeft"/>: most of the page is Hebrew or Arabic.</summary>
+    internal sealed record Line(List<Placed> Runs, int Group, double Baseline, double Height, int First, bool LeansLeft);
 
     /// <summary>A stretch of a line with no wide gap in it: runs <see cref="From"/> to <see cref="To"/> (exclusive).</summary>
     internal sealed record Piece(Line Line, int From, int To, double Start, double End);
@@ -29,8 +29,9 @@ internal sealed class TextLines
 
     public List<Line> Lines { get; } = [];
 
-    public TextLines(IReadOnlyList<PdfTextRun> runs)
+    public TextLines(IReadOnlyList<PdfTextRun> runs, HashSet<int>? leansLeft = null)
     {
+        leansLeft ??= ReadingOrder.LeansLeft(runs);
         // Directions are told apart by the degree.
         var groups = new List<(int Angle, int Characters, List<int> Runs)>();
         var byAngle = new Dictionary<int, int>();
@@ -38,8 +39,7 @@ internal sealed class TextLines
         {
             PdfBox box = runs[i].Box;
             if (runs[i].Text.Length == 0 || !double.IsFinite(box.X + box.Y + box.Width + box.Height)) continue;
-            var (dx, dy) = runs[i].Direction;
-            int angle = ((int)Math.Round(Math.Atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+            int angle = AngleOf(runs[i]);
             if (!byAngle.TryGetValue(angle, out int g))
             {
                 byAngle[angle] = g = groups.Count;
@@ -51,27 +51,35 @@ internal sealed class TextLines
         int group = 0, first = 0;
         foreach (var (angle, _, members) in groups.OrderByDescending(g => g.Characters)) // a stable sort: ties keep the page's order
         {
-            foreach (List<Placed> line in Gather(runs, members, angle))
+            foreach (List<Placed> line in Gather(runs, members, angle, leansLeft.Contains(angle)))
             {
                 double height = line.Max(r => r.Run.FontSize);
-                Lines.Add(new Line(line, group, line.First(r => r.Run.FontSize == height).Baseline, height, first));
+                Lines.Add(new Line(line, group, line.First(r => r.Run.FontSize == height).Baseline, height, first, leansLeft.Contains(angle)));
                 first += line.Count;
             }
             group++;
         }
     }
 
-    private static List<List<Placed>> Gather(IReadOnlyList<PdfTextRun> runs, List<int> members, int angle)
+    /// <summary>The direction a run is written in, in whole degrees.</summary>
+    public static int AngleOf(PdfTextRun run)
+    {
+        var (dx, dy) = run.Direction;
+        return ((int)Math.Round(Math.Atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+    }
+
+    private static List<List<Placed>> Gather(IReadOnlyList<PdfTextRun> runs, List<int> members, int angle, bool leansLeft)
     {
         // Along and across the direction of writing: for ordinary text, x and y.
         double cos = angle switch { 0 => 1, 90 or 270 => 0, 180 => -1, _ => Math.Cos(angle * Math.PI / 180) };
         double sin = angle switch { 90 => 1, 0 or 180 => 0, 270 => -1, _ => Math.Sin(angle * Math.PI / 180) };
         var placed = new List<Placed>(members.Count);
-        foreach (int i in members)
+        Placed Place(PdfTextRun run, int order)
         {
-            var (x0, y0, x1, y1) = runs[i].Baseline;
-            placed.Add(new Placed(runs[i], i, x0 * cos + y0 * sin, x1 * cos + y1 * sin, (y0 + y1) / 2 * cos - (x0 + x1) / 2 * sin));
+            var (x0, y0, x1, y1) = run.Baseline;
+            return new Placed(run, order, x0 * cos + y0 * sin, x1 * cos + y1 * sin, (y0 + y1) / 2 * cos - (x0 + x1) / 2 * sin);
         }
+        foreach (int i in members) placed.Add(Place(runs[i], i));
         var lines = new List<List<Placed>>();
         List<Placed>? line = null;
         Placed largest = default;
@@ -86,7 +94,7 @@ internal sealed class TextLines
             else if (r.Run.FontSize > largest.Run.FontSize) largest = r;
             line.Add(r);
         }
-        for (int i = 0; i < lines.Count; i++) lines[i] = InOrder(lines[i]);
+        for (int i = 0; i < lines.Count; i++) lines[i] = ReadingOrder.Resolve(InOrder(lines[i]), Place, Between, leansLeft);
         return lines;
     }
 
@@ -104,23 +112,46 @@ internal sealed class TextLines
     }
 
     /// <summary>True when the reader sees a space before run <paramref name="i"/> of a line.</summary>
-    public static bool SpaceBefore(Line line, int i) =>
-        line.Runs[i].Start - line.Runs[i - 1].End > SpaceGap * Math.Min(line.Runs[i].Run.FontSize, line.Runs[i - 1].Run.FontSize);
+    public static bool SpaceBefore(Line line, int i) => Between(line.Runs[i - 1], line.Runs[i]) is not null;
+
+    // Two amounts far apart are two cells, and do not run on as one number would: a tab keeps them apart.
+    private static char? Between(Placed left, Placed right) =>
+        right.Start - left.End is var gap && gap > PieceGap * Math.Max(left.Run.FontSize, right.Run.FontSize) ? '\t'
+        : gap > SpaceGap * Math.Min(left.Run.FontSize, right.Run.FontSize) ? ' ' : null;
+
+    /// <summary>
+    /// The runs of a part of a line in the order they are read, each with whether a space is seen before it: from left to
+    /// right, or as the text runs when it is Hebrew or Arabic.
+    /// </summary>
+    public static IEnumerable<(int Index, bool Space)> InReadingOrder(Line line, int from, int to)
+    {
+        if (ReadingOrder.Of([.. Enumerable.Range(from, to - from).Select(i => line.Runs[i].Run.Text)], i => Between(line.Runs[from + i - 1], line.Runs[from + i]), line.LeansLeft) is not var (order, _))
+        {
+            for (int i = from; i < to; i++) yield return (i, i > from && SpaceBefore(line, i));
+            yield break;
+        }
+        foreach (var (index, space) in order) yield return (from + index, space);
+    }
+
+    public static string TextOf(Line line)
+    {
+        var text = new StringBuilder();
+        foreach (var (i, space) in InReadingOrder(line, 0, line.Runs.Count))
+        {
+            if (space) text.Append(' ');
+            text.Append(line.Runs[i].Run.Text);
+        }
+        return text.ToString();
+    }
 
     public List<PdfTextLine> ToPublic()
     {
         var list = new List<PdfTextLine>(Lines.Count);
         foreach (Line line in Lines)
         {
-            var text = new StringBuilder();
             PdfBox box = line.Runs[0].Run.Box;
-            for (int i = 0; i < line.Runs.Count; i++)
-            {
-                if (i > 0 && SpaceBefore(line, i)) text.Append(' ');
-                text.Append(line.Runs[i].Run.Text);
-                box = box.Union(line.Runs[i].Run.Box);
-            }
-            list.Add(new PdfTextLine(text.ToString(), box, [.. line.Runs.Select(r => r.Run)]));
+            for (int i = 0; i < line.Runs.Count; i++) box = box.Union(line.Runs[i].Run.Box);
+            list.Add(new PdfTextLine(TextOf(line), box, [.. InReadingOrder(line, 0, line.Runs.Count).Select(r => line.Runs[r.Index].Run)]));
         }
         return list;
     }

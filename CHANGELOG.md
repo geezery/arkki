@@ -3,7 +3,100 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-28
+
+Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
+further, and keep their tags and their PDF/A conformance when they are changed. The public API only grew, and a new
+document that uses none of this is written byte for byte as by 1.3.1; what changed for opened files is under Changed.
+
+### Added
+
+- `PdfReader.GetReadReport`: what of a document's text could not be read, as `PdfReadIssue`s: characters whose font does
+  not say what they are, with the font's name and their number, content that could not be decoded, and
+  pictures in a coding Arkki does not read (JBIG2, JPEG 2000, progressive JPEG).
+- The stream filters LZW, ASCII85, ASCIIHex, RunLength, CCITT fax (Group 3 and 4) and sequential JPEG, wherever a stream is
+  read: page content, attachments, fonts, cross-references. TIFF predictors of every sample size.
+- Redaction blanks a CCITT fax image, one stored with LZW or RunLength, and a JPEG inside another filter in the area
+  only. They were removed whole. A page whose content is in one of these filters can be redacted; it was refused.
+- Form fields in PDF/A documents, when `PdfForm.FieldFont` is set.
+- A PDF/A file stays PDF/A when it is filled with `PdfForm.Fill` or signed with `PdfSigner`.
+- The tags of an opened tagged file are kept when it is edited, merged, split, stamped, flattened or redacted. Before, the
+  new file had none. Only what belongs to the kept pages comes along; names and ids that two merged files use for
+  different things are told apart. Redaction leaves out the elements whose content went, and the alternative texts,
+  replacement texts and titles of those that lost some of it.
+- `PdfDocument.Tagged` can be set on an opened tagged file: what is drawn on its pages, and new pages, are then added to
+  its tags. A file without tags is saved exactly as before.
+- A new visible signature in a tagged file that has no signature yet is added to the tags.
+- `PdfGraphic.FromSvg`: an SVG file as a vector graphic, for the canvas, `ImageBox` and templates, also in PDF/A and
+  PDF/UA-1 documents. It draws shapes, paths, transformations, gradients, patterns, clipping, masks, opacity, markers,
+  style sheets, PNG and JPEG pictures inside the file, and text in the fonts of `SvgOptions`. A file that uses anything
+  else, such as a filter, is refused with the element and line named.
+- A new package, `Arkki.Pdf.Invoicing`: e-invoices from one `Invoice`. `InvoiceXml` writes, reads and checks Finvoice 3.0,
+  Peppol BIS Billing 3.0, XRechnung 3.0 (UBL and CII) and Factur-X / ZUGFeRD 2, by the rules of EN 16931 and of each
+  format. `InvoicePdf.Render` prints the invoice in Finnish, Swedish, English or German with its payment codes, and
+  `InvoicePdf.Embed` puts the message inside a PDF/A-3 file. It depends on `Arkki.Pdf` only, and sends nothing.
+- Text from right to left: Arabic, Persian, Urdu and Hebrew, with joined letters, ligatures, vowel signs in their places
+  and mixed directions by the Unicode Bidirectional Algorithm, everywhere text is drawn or measured.
+  `FlowDocument.Direction`, `TextBlock.Direction` and `element.Direction(...)` turn paragraphs, tables, rows, lists, tab
+  stops and fields around; templates have `"direction"` and the element `directed`.
+- For screen readers: `TextSpan.Language`, `ActualText` and `Expansion` (a part of a paragraph in another language, read
+  as something else, or short for something); `Table.Caption` and `Table.Summary`; `FlowDocument.BookmarkHeadings`, which
+  makes bookmarks of the headings; `PdfTagOptions` and `PdfHeaderScope` for tags by hand (`BeginTag(tag, options)`,
+  `Tag(tag, options, draw)`): a language, a text in place of the content, the scope and spans of a table's cells; and the
+  tags `Note`, `Reference`, `BlockQuote`, `Quote`, `Code`, `Formula`, `TOC`, `TOCI`, `Part` and `Art`. Templates have
+  the keys for all of them.
+- `PdfPage.AddRadioButton` takes a `label`: the name a screen reader says for a button placed by hand, after the
+  group's description. It is written in a tagged document; the words are not drawn.
+- `PdfFormField.Required`, `Required` on the form fields of the layout and `"required"` in templates: a field that
+  must be filled, which a screen reader says with the field's name.
+- `PdfReader.RenderPage`: a page of any ordinary PDF as a picture, as PNG, JPEG or pixels, the same on every machine.
+  `PdfRenderOptions` sets the resolution or width, the background, a part of the page, whether annotations are drawn, a
+  limit for the size, and `FindFont`, which gives fonts the file only names. `PdfPageImage.Issues` lists what could not
+  be drawn as the file has it: replaced fonts, missing characters, and pictures in JBIG2, JPEG 2000 or progressive JPEG.
+  The work and the memory a page may take are limited, and a `CancellationToken` stops a drawing.
+  The package has letters of its own for fonts that are not in the file, and is about 100 kB larger for them.
+
+### Changed
+
+- The boxes of text in one of the 14 standard fonts, such as Helvetica, are as wide as the font's letters also when the file
+  gives no widths.
+- `PdfRedactionResult.RemovedFromDocument` no longer lists "Structure tree" for a file whose tags are kept.
+- Filling or signing a PDF/A file in a way that would end its conformance is refused with `InvalidOperationException`,
+  whose message lists the reasons. `PdfForm.AllowBreakingPdfA` and `PdfSignatureOptions.AllowBreakingPdfA` allow it.
+- Text extraction reads fonts without a ToUnicode map, or with one that leaves characters out: from the encoding and its
+  differences (Standard, WinAnsi, MacRoman, Symbol, ZapfDingbats), from glyph names by the Adobe Glyph List, from the
+  character map, names or encoding of the embedded font program (TrueType, CFF, Type 1), and from the predefined
+  Unicode CMaps. Before, such a simple font was read as Latin-1, which could give wrong text, and other characters
+  were left out without a word.
+- Hebrew and Arabic are read, and found by `SearchText`, in the order they are written in; before, their letters came in
+  the order they stand on the page. Such text is now drawn from right to left on the canvas too, by the direction of its
+  first letter, and the invisible characters that steer directions (U+200E, U+202A to U+202E, U+2066 to U+2069) are obeyed and not drawn.
+- A character that nothing in the file identifies is now U+FFFD in `ExtractText`, `ExtractTextRuns`, `GetTextLines` and
+  `SearchText`, where it was a Latin-1 guess or missing.
+- `PdfDocument.SubsetCffFonts` is true by default: an OpenType font with CFF outlines is embedded with only the glyphs
+  the document draws, as a TrueType font always was. A line of text in Source Sans 3 is a file of 9 kB where it was
+  203 kB. Set it to false for the whole font. This changes the bytes of every document that has such a font and set
+  nothing.
+- A PDF/UA-1 document refuses words, pictures and bar codes drawn on the canvas with no tag open and outside every
+  artifact scope, with an `InvalidOperationException` that names the page and the text. Before, they were written as
+  decoration without a word, so no screen reader said them and no validator could tell. Put them in `canvas.Tag(...)`,
+  or in `canvas.Artifact(...)` when they are decoration; lines and fills need neither.
+- Tagged documents say more: in a table with groups each cell names its headers, the group's among them (`/Headers`,
+  with ids); each `RadioButtonField` is named by its own label; struck-out words say so; what the layout draws as
+  decoration says its kind (header, footer, background, repeated row); a tagged document with a title shows it in the
+  window (it was only with `PdfUA1`). What is drawn and tagged on a page of an opened file is read with that page; it was
+  read after the last page.
+- A link's `LinkDescription` is now also the name of the link in the tags (`/Alt`), which is where a screen reader takes
+  it from; it was in the annotation only. A link with no words of its own in the tags, such as one in a footer, is named
+  by what its annotation says. A list with `ListMarker.None` is tagged as a list without markers, where it said
+  bullets. These change the bytes of tagged documents that have such links or lists, and of no other.
+- Faster, with less memory, and the same bytes: a table lays out in about two thirds of the time and allocates a third of
+  what it did (50 000 rows: 143 MB where it was 419), for text that fits its cell on one line is no longer gone through
+  word by word. Reading a file allocates about half: a buffer made for every compressed stream is now borrowed. A page
+  picture is written as PNG in half the time, and saving a tagged document allocates half.
+- A document with `CompressObjects` writes the appearance of form fields that look alike once, as does a fill of a file
+  whose objects are packed; a redaction of such a file is packed again, and is no longer half as large again as its
+  source. Files without packed objects are written as before.
 
 ## [1.3.1] - 2026-12-23
 
@@ -583,6 +676,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0
 [1.2.2]: https://github.com/geezery/arkki/releases/tag/v1.2.2

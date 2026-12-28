@@ -12,6 +12,9 @@ internal static partial class TemplateCodec
     private static readonly (string, HAlign)[] Aligns =
         [("left", HAlign.Left), ("center", HAlign.Center), ("right", HAlign.Right), ("justify", HAlign.Justify)];
 
+    private static readonly (string, TextDirection)[] Directions = [("leftToRight", TextDirection.LeftToRight), ("rightToLeft", TextDirection.RightToLeft)];
+    private static readonly (string, TextDirection)[] AllDirections = [("auto", TextDirection.Auto), .. Directions];
+
     private static readonly (string, TextPosition)[] Positions =
         [("normal", TextPosition.Normal), ("superscript", TextPosition.Superscript), ("subscript", TextPosition.Subscript)];
 
@@ -25,7 +28,7 @@ internal static partial class TemplateCodec
     private static readonly (string, QrErrorCorrection)[] QrLevels =
         [("L", QrErrorCorrection.L), ("M", QrErrorCorrection.M), ("Q", QrErrorCorrection.Q), ("H", QrErrorCorrection.H)];
 
-    private const string Types = "text, column, row, box, keepTogether, keepWithNext, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode, part, textField, checkBox, radioButton, comboBox, listBox, signatureField";
+    private const string Types = "text, column, row, box, keepTogether, keepWithNext, directed, list, table, columnSpan, rowSpan, cellFill, spacer, rule, pageBreak, image, barcode, part, textField, checkBox, radioButton, comboBox, listBox, signatureField";
 
     /// <summary>
     /// Reads the element a JSON object describes. Null when the object has a <c>"when"</c> whose value is
@@ -45,6 +48,7 @@ internal static partial class TemplateCodec
                 "row" => ReadRow(n, s),
                 "box" => ReadBox(n, s),
                 "keepTogether" => new KeepTogether(ReadChild(n, "child", s)),
+                "directed" => new Directed(ReadChild(n, "child", s), n.Choice("direction", TextDirection.RightToLeft, Directions)),
                 "keepWithNext" => new KeepWithNext(ReadChild(n, "child", s)),
                 "list" => ReadList(n, s),
                 "table" => ReadTable(n, s),
@@ -102,6 +106,7 @@ internal static partial class TemplateCodec
             case Row e: WriteRow(e, w); break;
             case Box e: WriteBox(e, w); break;
             case KeepTogether e: w.Begin("keepTogether"); w.Element("child", e.Child); w.End(); break;
+            case Directed e: w.Begin("directed"); w.Choice("direction", e.Direction, TextDirection.Auto, Directions); w.Element("child", e.Child); w.End(); break;
             case KeepWithNext e: w.Begin("keepWithNext"); w.Element("child", e.Child); w.End(); break;
             case ListBlock e: WriteList(e, w); break;
             case Table e: WriteTable(e, w); break;
@@ -124,7 +129,8 @@ internal static partial class TemplateCodec
     // The space is two keys of the element it is around, as it was read.
     private static void WriteSpaced(Spaced e, TemplateOutput w)
     {
-        Element child = e.Unspaced;
+        Element child = e.Child;
+        while (child is Spaced inner) child = inner.Child;
         if (child is TextBlock text) { WriteText(text.WithSpace(e.Before, e.After), w); return; }
         w.SpaceNext(e.Before == child.SpaceAbove ? null : e.Before, e.After == child.SpaceBelow ? null : e.After);
         Write(child, w);

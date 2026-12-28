@@ -30,7 +30,6 @@ internal static class Catalogue
         PdfDocument doc = Typeset.Document("Lumo, collection 2027", "Lumo Lighting", accessible: false);
         // The lamps are PDF graphics, which PDF/UA cannot vouch for: the pages are tagged all the same.
         doc.Tagged = true;
-        doc.SubsetCffFonts = true;
         var type = new Typeset(doc);
         var art = Lamps.Select(l => l.Variants.Select(v => Art(l, v.Color)).ToArray()).ToArray();
         var rooms = Lamps.Select(l => Pictures.Studio(420, 420, l.Wall, l.Floor, 0.5, 0.35)).ToArray();

@@ -37,6 +37,9 @@ path.
 - **No network.** Only two classes call out, both in `Arkki.Pdf.Signing`, both only when
   you make one and hand it your own `HttpClient`: `HttpTimestampClient` and
   `HttpRevocationClient`. Verifying with `Verify` fetches nothing.
+- **E-invoices** are read without document type definitions, so an entity cannot expand or
+  open anything, and links in them are not followed. Reading and checking an invoice does not
+  tell who sent it: compare the account number with one you know. See [[E-Invoices]].
 - **No scripts.** JavaScript, launch actions and form calculations in a file are never
   run. `GetActiveContent` reports them.
 - **No native code**, no `unsafe` code and no calls into the system's libraries by the
@@ -73,6 +76,11 @@ They are far above any real document. Those marked "can be tightened" are proper
 | Form fields: depth, options of one field | 32, 100 000 | Left out | `Reading/ReaderLimits.cs` |
 | Drawings inside drawings, when text is read: depth, count | 12, 100 000 on a page | Left out | `Reading/ReaderLimits.cs` |
 | Saved graphics states on a page | 256 | Not saved | `Reading/ReaderLimits.cs` |
+| A page as a picture: pixels | 50 000 000, can be set to 400 000 000 | Refused | `Rendering/PdfRenderOptions.cs` |
+| A page as a picture: work | 400 million steps and 400 for each pixel; real pages take some thirty for each pixel | Refused | `Rendering/RenderBudget.cs` |
+| A page as a picture: clips, masks and layers kept at once | 32 MB and 32 bytes for each pixel | Refused | `Rendering/RenderBudget.cs` |
+| A page as a picture: one path, one stroked line | 2 000 000 points, 8 000 000 points of its outline | Refused | `Rendering/PageRenderer.Paths.cs`, `Rendering/Raster/Stroker.cs` |
+| A page as a picture: forms inside forms, forms painted | 12, 100 000 | Left out and reported | `Reading/ReaderLimits.cs` |
 | Active content: findings, steps, one script | 100 000, 1 000 000, 16 MB | `IsComplete` is false | `Reading/ActiveContentReader.cs` |
 | Redaction: operands before one operator | 4 096 | Refused | `Redaction/ContentTokenizer.cs` |
 | Redaction: a JPEG blanked in part | 67 108 864 coefficients | The image is removed whole | `Redaction/JpegBlanker.cs` |
@@ -262,10 +270,13 @@ words are absent unless kept, and nothing of an earlier revision is in the file.
 | Remove invisible text too: OCR layers, clipped text, hidden layers, text of size zero | Find words drawn as pictures or outlines; `plan.Text` finds text |
 | Remove whole what it cannot place: text without exact widths when its line can reach an area, images it cannot blank in part | Hide the length of what was removed: the gap and the box show it |
 | Rewrite a form or image shared with other pages in a copy for the redacted page | Remove the same words from other pages, or from a page you did not mark |
-| Drop metadata, information, bookmarks, named destinations, page labels, attachments, signatures, the structure tree, document actions, an XFA form | Redact inside attachments you keep |
+| Drop metadata, information, bookmarks, named destinations, page labels, attachments, signatures, document actions, an XFA form; of the tags, the elements whose content went and every text of those that lost some | Redact inside attachments you keep |
 | Keep for each page and form only the resources its content names, and drop a font whose text all went | Take the removed letters out of a font that other text still uses: the font holds their shapes, not their places |
 | Refuse a `plan.Text` when a page is coded so that it cannot be read | Find text whose font does not say which letters its glyphs are; text extraction does not find it either |
 | Read the new file back: interpret each page again, extract its text, search every marked text again | Say anything about what the rest of the page gives away by context |
+
+A text to redact is found only when its characters can be read. Where a font does not say what they are, mark the
+place by its area; `PdfReader.GetReadReport` tells whether a file has such text ([[Reading]]).
 
 Redaction is never an incremental update: an update keeps the old bytes, so the redacted file is always
 written new, and a signature can only be checked before redaction.
@@ -275,7 +286,7 @@ written new, and a signature can only be checked before redaction.
 - Every run of the tests mutates every sample file, fonts, pictures and templates in
   thousands of ways, and checks that each ends in a result or a documented exception.
 - Traps made by hand: decompression bombs, reference cycles, huge counts, deep nesting,
-  objects used in two roles, and files prepared before signing so that an innocent change
+  pages that ask for endless drawing, objects used in two roles, and files prepared before signing so that an innocent change
   afterwards would show something else.
 - What Arkki writes is checked in CI with qpdf, poppler, pypdf, pyHanko and
   veraPDF, and its barcodes are read back with zxing-cpp.

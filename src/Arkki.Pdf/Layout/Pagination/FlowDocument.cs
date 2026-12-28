@@ -42,6 +42,34 @@ public sealed partial class FlowDocument
     private readonly double? _footerGap;
 
     /// <summary>
+    /// Makes bookmarks of the headings: every <see cref="TextBlock"/> with a <see cref="TextBlock.HeadingLevel"/> up to
+    /// this one gets a bookmark at its place, under the heading of a lower level before it. 0 (the default) makes none.
+    /// The pane of bookmarks is how someone who reads by keyboard or with a magnifier finds their way in a long
+    /// document; a screen reader has the headings themselves.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not from 0 to 6.</exception>
+    public int BookmarkHeadings
+    {
+        get => _bookmarks;
+        init => _bookmarks = value is >= 0 and <= 6 ? value : throw new ArgumentOutOfRangeException(nameof(BookmarkHeadings), value, "A heading level is 1 to 6, and 0 makes no bookmarks.");
+    }
+    private readonly int _bookmarks;
+
+    /// <summary>
+    /// The direction of the document. With <see cref="TextDirection.RightToLeft"/> the header, the content and the footer are
+    /// set as Arabic and Hebrew documents are, from right to left with every table, row and list turned to match (see
+    /// <see cref="Directed"/>). The margins, and what the callbacks draw, stay where they are. The default,
+    /// <see cref="TextDirection.Auto"/>, sets everything from left to right but lets each paragraph run the way of its
+    /// first letter.
+    /// </summary>
+    public TextDirection Direction
+    {
+        get => _direction;
+        init => _direction = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(Direction), value, "Not a text direction.");
+    }
+    private readonly TextDirection _direction;
+
+    /// <summary>
     /// Extra space kept free at the bottom of the last page (below the footer), for a form such
     /// as a payment slip that <see cref="LastPageOverlay"/> draws at a fixed position.
     /// </summary>
@@ -58,7 +86,7 @@ public sealed partial class FlowDocument
 
     /// <summary>
     /// Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document
-    /// (<see cref="PdfDocument.Tagged"/>) tag what it writes with <see cref="PdfCanvas.BeginTag"/>, or a screen reader
+    /// (<see cref="PdfDocument.Tagged"/>) tag what it writes with <see cref="PdfCanvas.BeginTag(PdfTag, string?)"/>, or a screen reader
     /// passes over it; the header, the footer, <see cref="PageBackground"/> and <see cref="PageOverlay"/> are always decoration.
     /// </summary>
     public Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
@@ -104,24 +132,31 @@ public sealed partial class FlowDocument
     private void Draw(PdfDocument document, List<PagePlan> plans, int firstNumber, int pageCount)
     {
         double contentWidth = PageWidth - Margins.Left - Margins.Right;
+        HeadingBookmarks? headings = BookmarkHeadings > 0 ? new HeadingBookmarks(document, BookmarkHeadings) : null;
         for (int i = 0; i < plans.Count; i++)
         {
             var context = new PageContext(firstNumber + i, pageCount);
             bool last = i == plans.Count - 1;
             PdfCanvas canvas = document.AddPage(PageWidth, PageHeight).Canvas;
             // What repeats on every page is no part of the text, so a tagged document marks it as decoration.
-            canvas.BeginArtifact();
+            canvas.BeginArtifactOf(PdfCanvas.BackgroundArtifact);
             Run(PageBackground, canvas, context);
+            canvas.EndArtifact();
+            canvas.BeginArtifactOf(PdfCanvas.HeaderArtifact);
+            canvas.Direction = Direction;
             LayRunning(Header, context, contentWidth)?.Draw(canvas, Margins.Left, Margins.Top);
             canvas.EndArtifact();
 
+            canvas.Headings = headings;
             plans[i].Content?.Draw(canvas, Margins.Left, plans[i].ContentTop);
+            canvas.Headings = null;
 
-            canvas.BeginArtifact();
+            canvas.BeginArtifactOf(PdfCanvas.FooterArtifact);
             if (LayRunning(Footer, context, contentWidth) is { } footer)
                 footer.Draw(canvas, Margins.Left, FooterBottom(last) - footer.Height);
 
             canvas.EndArtifact();
+            canvas.Direction = TextDirection.Auto;
             if (last) Run(LastPageOverlay, canvas, context);
             canvas.BeginArtifact();
             Run(PageOverlay, canvas, context);

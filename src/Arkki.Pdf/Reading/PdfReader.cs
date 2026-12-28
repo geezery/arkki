@@ -19,6 +19,20 @@ public sealed partial class PdfReader
     private PdfDict _trailer = new([]);
     private readonly List<ReaderPage> _pages = [];
 
+    private SourceStructure? _structure;
+    private bool _structureRead;
+
+    /// <summary>The file's tags; null when it has none.</summary>
+    internal SourceStructure? Structure
+    {
+        get
+        {
+            if (_structureRead) return _structure;
+            _structureRead = true;
+            return _structure = SourceStructure.Read(this);
+        }
+    }
+
     private PdfReader(ReadOnlyMemory<byte> data, PdfReaderOptions options)
     {
         _data = data;
@@ -183,6 +197,9 @@ public sealed partial class PdfReader
     }
 
     /// <summary>The generation number an object is stored under; 0 for one in an object stream or not in the file.</summary>
+    /// <summary>True when the file keeps objects packed in object streams: what is written from it can do the same.</summary>
+    internal bool PacksObjects => _xref.Values.Any(e => e.Type == 2);
+
     internal int GenerationOf(int number) => _xref.TryGetValue(number, out ObjectEntry e) && e.Type == 1 ? e.Index : 0;
 
     internal PdfValue? GetObject(int number)

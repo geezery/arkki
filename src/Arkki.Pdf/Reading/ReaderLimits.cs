@@ -79,5 +79,13 @@ internal static class ReaderLimit
         return e;
     }
 
+    /// <summary>The exception for a page that asks for more than any real one: the page is refused, not a part of it left out.</summary>
+    public static InvalidDataException Refused(string message)
+    {
+        var e = new InvalidDataException(message);
+        e.Data[Mark] = true;
+        return e;
+    }
+
     public static bool IsLimit(Exception e) => e is InvalidDataException && e.Data.Contains(Mark);
 }

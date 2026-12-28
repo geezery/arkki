@@ -12,7 +12,7 @@ internal static partial class TemplateCodec
         {
             Lines = lines, FontSize = fontSize, MaxLength = n.Int("maxLength", 0, 0, 1_000_000),
             Height = n.Length("height") ?? new TextField("x") { Lines = lines, FontSize = fontSize }.Height,
-            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
         };
     }
 
@@ -21,7 +21,7 @@ internal static partial class TemplateCodec
         new(FieldName(n, s), n.Child("checked") is { IsString: true } given ? s.Expand(given) is not ("" or "false" or "Off") : n.Bool("checked", false))
         {
             Size = n.Length("size", 12), Align = n.Choice("align", HAlign.Left, Aligns),
-            Label = Label(n, s), LabelGap = n.Length("labelGap", 5), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+            Label = Label(n, s), LabelGap = n.Length("labelGap", 5), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
         };
 
     // {"type": "radioButton", "name": "delivery", "value": "post", "selected": "{{delivery}}", "description": "Delivery", "label": "By post", "labelStyle": "body"}
@@ -36,7 +36,7 @@ internal static partial class TemplateCodec
         return new RadioButtonField(FieldName(n, s, value), value, selected)
         {
             Size = n.Length("size", 12), Align = n.Choice("align", HAlign.Left, Aligns),
-            Label = Label(n, s), LabelGap = n.Length("labelGap", 5), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+            Label = Label(n, s), LabelGap = n.Length("labelGap", 5), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
         };
     }
 
@@ -55,7 +55,7 @@ internal static partial class TemplateCodec
         return new ComboBoxField(FieldName(n, s), options, value)
         {
             Editable = editable, FontSize = fontSize, Height = n.Length("height") ?? new ComboBoxField("x", []) { FontSize = fontSize }.Height,
-            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
         };
     }
 
@@ -78,7 +78,7 @@ internal static partial class TemplateCodec
         return new ListBoxField(FieldName(n, s), options)
         {
             Values = values, MultiSelect = several, FontSize = fontSize, Height = n.Length("height") ?? new ListBoxField("x", options) { FontSize = fontSize }.Height,
-            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+            Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
         };
     }
 
@@ -86,7 +86,7 @@ internal static partial class TemplateCodec
     private static SignatureField ReadSignatureField(TemplateNode n, TemplateScope s) => new(FieldName(n, s))
     {
         Height = n.Length("height", 44),
-        Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false),
+        Label = Label(n, s), LabelGap = n.Length("labelGap", 3), Description = Description(n, s), Background = n.Color("background"), ReadOnly = n.Bool("readOnly", false), Required = n.Bool("required", false),
     };
 
     /// <summary>The field's name, taken into the form being bound: a name that would only fail when the field is drawn is found here.</summary>
@@ -211,6 +211,7 @@ internal static partial class TemplateCodec
         if (e.Description is { } description) w.Text("description", description);
         w.Color("background", e.Background);
         w.Bool("readOnly", e.ReadOnly, false);
+        w.Bool("required", e.Required, false);
     }
 
     private static void Texts(string key, IReadOnlyList<string> texts, TemplateOutput w)

@@ -107,8 +107,10 @@ Ask the layout why: `Console.WriteLine(flow.Diagnose())` names, for every
 page, the element that moved, the room it needed and the room that was left.
 See [[Diagnostics]].
 
-**Arabic, Hebrew or Indic text comes out wrong.**
-Right-to-left and complex-script shaping are not included.
+**Arabic letters stand apart, or a page in Hebrew starts at the left.**
+The font lacks the tables that join its letters, or
+`FlowDocument.Direction` is not set; see
+[[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not supported.
 
 **A tab in the text shows as an empty box.**
 A paragraph handles tabs only when it has tab stops: set `TextBlock.TabStops`;
@@ -124,8 +126,8 @@ Put soft hyphens (U+00AD) in the text, or plug in your language's rules with
 
 **An .otf font makes the file bigger than a .ttf.**
 TrueType fonts are embedded as subsets of the glyphs used. OpenType fonts with
-CFF outlines are embedded whole unless you set `doc.SubsetCffFonts = true` or
-make a PDF/A document, which always subsets.
+CFF outlines are subset as well since 1.4.0. One that is still embedded whole
+has `doc.SubsetCffFonts = false` set, or outlines that Arkki cannot read.
 
 **A tagged document is much bigger than an untagged one.**
 Every paragraph and table cell has a tag of its own. Set

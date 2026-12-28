@@ -17,6 +17,7 @@ pages of other PDFs, and barcodes.
   - [Large pictures, and photos on their side](#large-pictures-and-photos-on-their-side)
   - [Pictures for a screen reader](#pictures-for-a-screen-reader)
 - [A PDF page as a graphic](#a-pdf-page-as-a-graphic)
+- [An SVG file as a graphic](#an-svg-file-as-a-graphic)
 - [Barcodes](#barcodes)
   - [Data Matrix](#data-matrix)
   - [PDF417](#pdf417)
@@ -45,12 +46,14 @@ double width = font.Width("Order 1187", 12);   // in points at 12 pt
 
 ### Subsets of .otf fonts
 
-A font with CFF outlines is written whole by default, several hundred
-kilobytes for a Latin font and megabytes for a Japanese one. `SubsetCffFonts`
-writes only the glyphs the document draws:
+A font with CFF outlines is written as a TrueType font is: only the glyphs the
+document draws. Whole, it is several hundred kilobytes for a Latin font and
+megabytes for a Japanese one; `SubsetCffFonts = false` writes it whole, for a
+file whose text someone will edit in another program. (Until 1.4.0 that was the
+default.)
 
 ```csharp
-var doc = new PdfDocument { SubsetCffFonts = true };
+var doc = new PdfDocument();                       // SubsetCffFonts is true
 PdfFont font = doc.AddFont(File.ReadAllBytes("SourceSans3-Regular.otf"));
 doc.AddPage().Canvas.Text(font, 12, 40, 60, "Order 1187");
 ```
@@ -132,9 +135,8 @@ default; see [[Layout]]. `PdfFont.Width` and `PdfCanvas.Text` never apply them.
 
 ### Scripts
 
-Text is set left to right, one character at a time: Latin, Greek and Cyrillic.
-Right-to-left and complex-script shaping (Arabic, Indic) are not included, and
-fallback families do not change that.
+Latin, Greek, Cyrillic, Arabic and Hebrew. For Arabic and Hebrew see
+[[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not shaped.
 
 ## Images
 
@@ -249,8 +251,8 @@ it `Decorative`; see [[Accessibility]].
 
 A letterhead kept as a PDF, or a logo that exists only as vector art, goes in
 as a `PdfGraphic`: one page of a PDF file, drawn like an image but still
-vector, so it stays sharp at any size. This is how vector art gets into a
-document; export an SVG to PDF with the drawing program first.
+vector, so it stays sharp at any size. An SVG file makes the same kind of
+graphic; see [An SVG file as a graphic](#an-svg-file-as-a-graphic).
 
 ```csharp
 PdfGraphic letterhead = PdfGraphic.Load(File.ReadAllBytes("letterhead.pdf"));  // the first page
@@ -283,10 +285,68 @@ var flow = new FlowDocument
   fonts and images once, however many pages draw it.
 - The page's links, form fields and other annotations are not part of the
   picture.
-- PDF/A and PDF/UA-1 refuse a page graphic, as they refuse imported pages: Arkki
+- PDF/A and PDF/UA-1 refuse a graphic made of a PDF page, as they refuse imported pages: Arkki
   cannot vouch for what another file's page holds.
 - `Canvas.Graphic` fills the rectangle you give; keep the proportions of
   `Width` and `Height` unless you mean to stretch it.
+
+## An SVG file as a graphic
+
+Logos, icons and charts often come as SVG. `PdfGraphic.FromSvg` takes the text
+or the bytes of the file and gives a graphic that is used like any other: on the
+canvas, in an `ImageBox`, in a template. It stays vector, and its text stays
+text that can be searched and copied.
+
+<!-- snippet: images-svg -->
+```csharp
+string svg = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40">
+      <circle cx="20" cy="20" r="16" fill="currentColor"/>
+      <path d="M12 20l6 6 11-12" fill="none" stroke="white" stroke-width="4"/>
+      <text x="44" y="26" font-family="Inter, sans-serif" font-size="18">Paid</text>
+    </svg>
+    """;
+SvgOptions options = new SvgOptions { CurrentColor = Color.FromHex("#2E8B57") }
+    .AddFont("Inter", TrueTypeFont.Load(fontFile));   // bold and italic faces can follow
+PdfGraphic badge = PdfGraphic.FromSvg(svg, options);  // load once, share it
+
+PdfPage page = doc.AddPage();
+page.Canvas.Graphic(badge, 50, 50, badge.Width, badge.Height);
+var inFlow = new ImageBox(badge, maxWidth: Unit.Mm(40), maxHeight: Unit.Mm(20)) { Alt = "Paid" };
+```
+
+What is drawn:
+
+- paths, rectangles, circles, ellipses, lines and polygons, with every kind of
+  line end, corner and dash
+- transformations, view boxes, `<use>`, `<symbol>`, nested `<svg>`, markers
+- linear and radial gradients, also repeated and fading, and patterns
+- clipping, masks and opacity
+- text in the fonts you give, with `<tspan>`, anchors, spacing, underlines and
+  `text-transform` to capitals or small letters
+- style sheets whose selectors are types, classes, ids, `a b` and `a > b`
+- PNG and JPEG pictures inside the file, in base64
+- a background colour on the root element, as drawing programs write it
+
+What is refused, with a `NotSupportedException` that names it and its line:
+filters, blend modes, animation, scripts, HTML in `foreignObject`, text along a
+path, vertical and right-to-left text, small capitals, a line over text, dashes
+measured by a `pathLength`, `calc()`, and anything in another file.
+Nothing is left out in silence, and no other file is ever opened. A damaged file
+is an `InvalidDataException`.
+
+- A pixel is 3/4 of a point, as in a browser. A file without a size has that of
+  its view box.
+- Text needs a font: add each family with `SvgOptions.AddFont`. The first one
+  also stands in for families that were not added. A character none of them has
+  is an `ArgumentException`, not an empty box.
+- Rules inside `@media screen` and `@media all` count, and those for `print` or with states such as `:hover` do
+  not. A rule under another condition, or with a selector of another kind (`[width]`, `:first-child`, `a + b`), is
+  refused: left out, it would be missing from the drawing without a word.
+- What only a viewer can decide is drawn one way: of a `<switch>` the branch that asks for no language, and
+  nothing of what a click or a pointer would start.
+- A graphic made of SVG can be used in PDF/A and PDF/UA-1 documents. As with any
+  picture, a tagged document wants an `Alt` or `Decorative`.
 
 ## Barcodes
 

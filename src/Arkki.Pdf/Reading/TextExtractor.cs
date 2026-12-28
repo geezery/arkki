@@ -4,8 +4,8 @@ namespace Arkki.Pdf.Reading;
 
 /// <summary>
 /// Pulls the visible text out of a page, in content order: as plain text for tests and search, and as runs with
-/// their boxes on the page. Characters are mapped through each font's /ToUnicode CMap (or Latin-1 for simple fonts
-/// without one). In the plain text a new line starts when the baseline moves, and a space is inserted when text
+/// their boxes on the page. Characters are mapped through each font's /ToUnicode CMap, encoding and
+/// glyph names; one that nothing identifies is U+FFFD, and is counted for the read report. In the plain text a new line starts when the baseline moves, and a space is inserted when text
 /// jumps right on the same line, using the font widths to know where the previous text ended. Text inside form
 /// XObjects is read too. Type 3 fonts and vertical writing are not handled.
 /// </summary>
@@ -18,10 +18,23 @@ internal sealed class TextExtractor(PdfReader reader)
     private int _formPaintings;
     private TextRunBuilder? _runs;
 
+    /// <summary>How many characters of each font could not be identified, by the font's name.</summary>
+    public SortedDictionary<string, int> Unknown { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Why content was left out, for each stream that could not be decoded.</summary>
+    public List<string> Unreadable { get; } = [];
+
+    /// <summary>The pictures the page paints in a coding that is not read, each once, with the name of the coding.</summary>
+    public Dictionary<PdfStream, string> UnreadableImages { get; } = new(ReferenceEqualityComparer.Instance);
+
+    private readonly HashSet<PdfStream> _images = new(ReferenceEqualityComparer.Instance);
+
     public string Extract(ReaderPage page)
     {
         var output = new StringBuilder();
         Interpret(page, output);
+        // Where Hebrew or Arabic is drawn, the order of drawing is not the order of reading, and places are needed to tell.
+        if (Fonts.BidiText.Needed(output.ToString())) return ReadingOrder.Text(new TextExtractor(reader).ExtractRuns(page));
         return output.ToString().TrimEnd('\n', ' ');
     }
 
@@ -60,7 +73,11 @@ internal sealed class TextExtractor(PdfReader reader)
     private byte[]? Decode(PdfStream stream)
     {
         try { return reader.Decode(stream); }
-        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return null; }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e))
+        {
+            Unreadable.Add(e.Message);
+            return null;
+        }
     }
 
     // The interpreter's state. The text matrix and the line matrix belong to a text object; the rest is graphics
@@ -149,15 +166,46 @@ internal sealed class TextExtractor(PdfReader reader)
                         {
                             // A large negative adjustment is how many producers write a word space.
                             _tm = _tm.Advance(-kern.Value / 1000 * _size * _scale);
-                            if (kern.Value < -250 && output.Length > 0 && output[^1] != ' ' && output[^1] != '\n') output.Append(' ');
+                            // Not inside a sequence that tells its own text: there the glyphs of one cluster are put in their places.
+                            if (kern.Value < -250 && _actual is null && output.Length > 0 && output[^1] != ' ' && output[^1] != '\n') output.Append(' ');
                         }
                         else Show(item, output);
                     }
                 }
                 break;
+            case "BDC":
+                if (_actual is not null) _actualDepth++;
+                else if (o.Count > 1 && ActualText(o[1]) is { } stands) (_actual, _actualDepth) = (stands, 1);
+                break;
+            case "BMC": if (_actual is not null) _actualDepth++; break;
+            case "EMC":
+                if (_actual is null || --_actualDepth > 0) break;
+                // No glyph of the sequence had a width to stand at: its text is here, where the sequence ends.
+                if (_actual.Length > 0)
+                {
+                    TextFonts.FontInfo font = _font ?? TextFonts.FontInfo.Fallback;
+                    output.Append(_actual);
+                    _runs?.Glyph(_actual, _tm.Then(_ctm), 0, 0, _rise, _size, font.Ascent, font.Descent);
+                }
+                _actual = null;
+                break;
             case "Do": if (o.Count > 0 && o[0] is PdfName form) Form(form.Encoded, output); break;
         }
     }
+
+    /// <summary>
+    /// What the content of a sequence stands for, when it is Hebrew or Arabic: a letter and its marks may be drawn with parts
+    /// that say nothing by themselves. Other text is read from its glyphs, as what a page shows.
+    /// </summary>
+    private string? ActualText(PdfValue properties)
+    {
+        if (properties is PdfName name) properties = (reader.Resolve(_resources?.Get("Properties")) as PdfDict)?.Get(name.Encoded) ?? properties;
+        return (reader.Resolve(properties) as PdfDict)?.Get("ActualText") is { } value && reader.Resolve(value) is PdfString s
+            && Internal.PdfSerializer.DecodeText(s.Bytes) is var text && Fonts.BidiText.Needed(text) ? text : null;
+    }
+
+    private string? _actual;
+    private int _actualDepth;
 
     private void MoveLine(double tx, double ty)
     {
@@ -169,7 +217,13 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         if (value is not PdfString s) return;
         TextFonts.FontInfo font = _font ?? TextFonts.FontInfo.Fallback;
-        if (_anyText)
+        int step = font.CodeBytes;
+        // In a sequence that tells its own text the glyphs are the parts of one cluster. Its text stands where its first
+        // glyph with a width does; a vowel sign, drawn off the line and often first, neither takes the text nor counts
+        // as the place where text goes on.
+        bool placed = _actual is null;
+        for (int i = 0; !placed && _actual!.Length > 0 && i + step <= s.Bytes.Length; i += step) placed = font.Width(Code(s.Bytes, i, step)) != 0;
+        if (_anyText && placed)
         {
             // How far this text starts from where the last ended, along the direction of writing and across it.
             double length = Math.Sqrt(_tm.A * _tm.A + _tm.B * _tm.B);
@@ -186,12 +240,16 @@ internal sealed class TextExtractor(PdfReader reader)
             }
         }
 
-        int step = font.CodeBytes;
         for (int i = 0; i + step <= s.Bytes.Length; i += step)
         {
-            int code = 0;
-            for (int k = 0; k < step; k++) code = code << 8 | s.Bytes[i + k];
+            int code = Code(s.Bytes, i, step);
             string text = font.ToText(code);
+            if (_actual is not null)
+            {
+                text = _actual.Length > 0 && font.Width(code) != 0 ? _actual : "";
+                if (text.Length > 0) _actual = "";
+            }
+            if (text == TextFonts.FontInfo.Unknown) Unknown[font.Name] = Unknown.GetValueOrDefault(font.Name) + 1;
             if ((_characters += text.Length) > reader.Options.MaxCharactersPerPage)
                 throw reader.Options.MaxCharactersPerPage < ReaderLimits.CharactersPerPage
                     ? ReaderLimit.Exceeded($"A page has more than {reader.Options.MaxCharactersPerPage} characters of text", nameof(PdfReaderOptions.MaxCharactersPerPage))
@@ -203,8 +261,16 @@ internal sealed class TextExtractor(PdfReader reader)
             _runs?.Glyph(text, _tm.Then(_ctm), width, advance, _rise, _size, font.Ascent, font.Descent);
             _tm = _tm.Advance(advance);
         }
+        if (!placed) return;
         _anyText = true;
         (_lastEndX, _lastEndY) = (_tm.E, _tm.F);
+    }
+
+    private static int Code(byte[] bytes, int at, int length)
+    {
+        int code = 0;
+        for (int k = 0; k < length; k++) code = code << 8 | bytes[at + k];
+        return code;
     }
 
     /// <summary>
@@ -215,7 +281,11 @@ internal sealed class TextExtractor(PdfReader reader)
     {
         if (_formDepth >= ReaderLimits.FormDepth || _formBudget <= 0 || _formPaintings >= ReaderLimits.FormPaintings) return;
         if (reader.Resolve((reader.Resolve(_resources?.Get("XObject")) as PdfDict)?.Get(name)) is not PdfStream form) return;
-        if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" }) return;
+        if (reader.Resolve(form.Get("Subtype")) is not PdfName { Encoded: "Form" })
+        {
+            Picture(form);
+            return;
+        }
         if (!_activeForms.Add(form)) return; // a form that draws itself
         try
         {
@@ -240,6 +310,35 @@ internal sealed class TextExtractor(PdfReader reader)
             SetResources(resources);
         }
         finally { _activeForms.Remove(form); }
+    }
+
+    /// <summary>
+    /// Notes a picture whose coding is not read. The filters tell, and for a JPEG its header. Nothing is decoded for this
+    /// but what stands before a JPEG, as the hexadecimal digits of old files, to get at that header.
+    /// </summary>
+    private void Picture(PdfStream image)
+    {
+        if (reader.Resolve(image.Get("Subtype")) is not PdfName { Decoded: "Image" } || !_images.Add(image)) return;
+        PdfValue? filter = reader.Resolve(image.Get("Filter"));
+        List<PdfValue> filters = filter is PdfArray list ? list.Items : filter is null ? [] : [filter];
+        foreach (PdfValue f in filters)
+        {
+            string name = (reader.Resolve(f) as PdfName)?.Decoded ?? "";
+            if (name is "DCTDecode" or "DCT" && ReferenceEquals(f, filters[^1]))
+            {
+                if (!JpegDecoder.CanDecode(BeforeLastFilter(image, filters.Count))) UnreadableImages[image] = "progressive or unusual JPEG";
+            }
+            else if (!StreamDecoder.Reads(name)) { UnreadableImages[image] = name; return; }
+        }
+        if (reader.Resolve(image.Get("SMask")) is PdfStream mask) Picture(mask);
+    }
+
+    /// <summary>A picture's data as it is before its last filter; nothing when the filters before that one cannot be followed.</summary>
+    private ReadOnlySpan<byte> BeforeLastFilter(PdfStream image, int filters)
+    {
+        if (filters == 1) return image.Data.Span;
+        try { return reader.Decode(image, filters: filters - 1); }
+        catch (Exception e) when (e is NotSupportedException or InvalidDataException && !ReaderLimit.IsLimit(e)) { return default; }
     }
 
     private static void SkipInlineImage(PdfParser p, byte[] content)

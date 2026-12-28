@@ -16,7 +16,7 @@ files from the internet, and what a signature proves are on the wiki's
   asks the OCSP responders and revocation list addresses named in the certificates being checked. Both use the
   `HttpClient` *you* give them, so timeouts, proxies and which hosts may be reached stay yours to decide.
 - **No dependencies in the core.** `Arkki.Pdf` references nothing but .NET. `Arkki.Pdf.Signing` adds
-  Microsoft's `System.Security.Cryptography.Pkcs` and nothing else.
+  Microsoft's `System.Security.Cryptography.Pkcs` and nothing else, and `Arkki.Pdf.Invoicing` only `Arkki.Pdf`.
 - **No telemetry.** Nothing is collected, logged or sent.
 
 ## Reading untrusted files
@@ -30,6 +30,21 @@ that decodes past 256 MB (a decompression bomb) is refused.
 `PdfReaderOptions` sets stricter limits for a service that reads files from strangers: the bytes one stream and
 all streams together may decode to, and the number of objects, pages, nesting levels and characters of a page. They
 can only be tightened, and a file over one is refused with `InvalidDataException`.
+
+`PdfGraphic.FromSvg` treats an SVG file the same way. It never opens another file or address, whatever the file
+links to; entities, nesting, style rules and everything drawn have limits, so a few lines that ask for endless copies
+are refused; and scripts are refused, not run.
+
+`PdfReader.RenderPage` counts its work and its memory. Every loop whose length the file sets counts its turns: paths
+and the rows they cross, pixels, glyphs, the steps of functions, colour spaces and fonts read. A picture larger than
+`PdfRenderOptions.MaxPixels`, a page that asks for more work than any real one, and a page that keeps more clips, masks
+and layers at once than 32 MB and 32 bytes for each pixel are refused with `InvalidDataException`. A hostile page is
+stopped in seconds; a `CancellationToken` stops it when you say. Scripts are never run, links and files a page names are
+never opened, and fonts come from the file, from the library or from your `FindFont`, never from the machine.
+
+`InvoiceXml.Read` (`Arkki.Pdf.Invoicing`) refuses a message with a document type definition, so entities cannot expand
+or reach a file or an address, and limits its depth and size. A link in an invoice is never opened. That an invoice
+reads and passes `Check` says nothing about who sent it: compare the account number with one you already know.
 
 The test suite mutates every sample file thousands of times on each run and adds hand-made traps
 (`tests/Arkki.Tests/Robustness`). If you serve many users, still run PDF parsing with the memory and
@@ -88,13 +103,20 @@ throw-away certificates.
   any form the page paints, or in a soft mask. Text no one sees counts: an OCR layer, clipped text, text in a
   hidden layer, text of size zero. Text whose place Arkki cannot know exactly (a font without exact widths, a Type 3
   font, vertical writing) is removed whole when its line can reach an area. An image is blanked where an area
-  covers it when it is stored as samples or as a sequential Huffman JPEG, its masks with it; any other image the
+  covers it when it is stored as samples, in a lossless coding (Flate, LZW, RunLength, CCITT fax) or as a sequential Huffman JPEG, its masks with it; any other image the
   area touches is removed whole, as every inline image is. A path is cut at the area's edge. An annotation whose
   box touches an area is removed, and a form field goes with its value.
 - **The document-level items that could repeat removed words are absent**: XMP metadata, document information,
-  bookmarks, named destinations, attachments, signatures, the structure tree and document actions, unless the plan
+  bookmarks, named destinations, attachments, signatures and document actions, unless the plan
   keeps the information, the bookmarks or the attachments by name. A kept entry or bookmark that holds a marked text
   is still left out; kept attachments are not redacted.
+- **The tags of a tagged file stay for what stays.** An element whose content was all removed is left out. One that lost
+  some, or lies under an area, loses its alternative text, replacement text, expansion, title and table summary, and so
+  does every element around it. Entries Arkki does not know, ids and the file's own type and class names are not copied,
+  and a text that holds a marked one is left out anywhere: in the tags, and in the properties that marked content has
+  in the content of any page or form, such as the description of a figure written there. Content that reaches a page
+  through a form counts as the page's own. A description of a picture that no area touches is kept as
+  it is: when it tells what was removed elsewhere, mark that text.
 - **Nothing removed comes along through something else.** A page or form keeps only the resources its own content names,
   so a picture taken from one page does not stay in the file because another page shares its list of resources. A font
   whose text all went goes too, as does a tiling pattern painted over an area, and the file's identifier is made of what is left, not of
@@ -104,7 +126,7 @@ throw-away certificates.
 
 Before the call returns, the new file is opened and checked: each redacted page is interpreted again and its text
 extracted again, and nothing may lie in an area; every text given to `plan.Text` is searched for again on every page
-and in the annotations, fields, bookmarks and information the file still has. A content stream that cannot be read
+and in the properties of marked content, the tags, the annotations, fields, bookmarks and information the file still has. A content stream that cannot be read
 to its end or followed exactly, or a limit that is reached, ends the call with an exception and no file.
 
 It does **not** claim that the same words are gone elsewhere (the caller marks them, and `plan.Text` finds text, not

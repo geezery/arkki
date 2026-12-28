@@ -22,7 +22,12 @@ internal static partial class TemplateCodec
             foreach (TemplateNode span in n.Items("spans"))
             {
                 TextStyle spanStyle = Style(span, "style", s) ?? style ?? throw span.Error("a span needs a \"style\" when the text has none.");
-                spans.Add(new TextSpan(s.Text(span, "text"), spanStyle) { Link = Link(span, s), LinkDescription = LinkDescription(span, s) });
+                // "language": "sv", "actualText": "yes", "expansion": "value added tax": what a screen reader is told of the span.
+                spans.Add(new TextSpan(s.Text(span, "text"), spanStyle)
+                {
+                    Link = Link(span, s), LinkDescription = LinkDescription(span, s), Language = Language(span, s),
+                    ActualText = span.Child("actualText") is { } actual ? s.Expand(actual) : null, Expansion = span.Child("expansion") is { } expansion ? s.Expand(expansion) : null,
+                });
                 span.Done();
             }
         }
@@ -50,6 +55,7 @@ internal static partial class TemplateCodec
             MinLinesAtBreak = n.Int("minLinesAtBreak", 1, 1, 1000),
             HeadingLevel = n.Int("heading", 1, 6),
             Language = Language(n, s),
+            Direction = n.Choice("direction", TextDirection.Auto, AllDirections),
         };
     }
 
@@ -71,6 +77,9 @@ internal static partial class TemplateCodec
                 w.Text("text", span.Text);
                 w.Style("style", span.Style);
                 WriteLink(span, w);
+                if (span.Language is { } spoken) w.Text("language", spoken);
+                if (span.ActualText is { Length: > 0 } read) w.Text("actualText", read);
+                if (span.Expansion is { Length: > 0 } full) w.Text("expansion", full);
                 w.End();
             }
             w.Json.WriteEndArray();
@@ -80,6 +89,7 @@ internal static partial class TemplateCodec
         w.Number("spaceBefore", e.SpaceBefore, 0);
         w.Number("spaceAfter", e.SpaceAfter, 0);
         w.Bool("keepSpaces", e.KeepSpaces, false);
+        w.Choice("direction", e.Direction, TextDirection.Auto, AllDirections);
         if (e.TabStops.Count > 0)
         {
             w.Json.WriteStartArray("tabStops");

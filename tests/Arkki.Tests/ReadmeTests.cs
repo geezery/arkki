@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Arkki.Pdf;
 using Arkki.Pdf.Barcodes;
+using Arkki.Pdf.Invoicing;
 using Arkki.Pdf.Layout;
 using Arkki.Pdf.Reading;
 using Arkki.Pdf.Signing;
@@ -159,6 +160,11 @@ internal static class ReadmeTests
         PdfReader read = PdfReader.Open(stamped);
         foreach (PdfAttachment a in read.GetAttachments()) _ = $"{a.Name} ({a.MimeType}, {a.Relationship}): {a.Data.Length} bytes";
         foreach (PdfBookmarkInfo b in read.GetBookmarks()) _ = $"{b.Title}: page {b.PageIndex + 1}, {b.Children.Count} under it";
+        foreach (PdfReadIssue issue in read.GetReadReport().Issues) _ = issue.ToString();
+        Check("README: all text of the edited file is read", read.GetReadReport().IsComplete);
+        PdfPageImage small = read.RenderPage(0, new PdfRenderOptions { Width = 300 });
+        foreach (PdfRenderIssue issue in small.Issues) _ = issue.ToString();
+        Check("README: a page is drawn", read.RenderPage(0).ToPng().Length > 0 && small.ToJpeg().Length > 0 && small.IsComplete);
         var contract = new PdfDocument();
         contract.AddPage().Canvas.Text(contract.AddFont(TestData.Regular), 11, 60, 700, "Signature:");
         byte[] contractPdf = contract.ToArray();
@@ -197,6 +203,24 @@ internal static class ReadmeTests
             .Set("DocumentType", "INVOICE", "The type of the hybrid document")
             .Set("DocumentFileName", "factur-x.xml", "The name of the embedded XML document");
         Check("README hybrid example runs", PdfReader.Open(hybrid.ToArray()).GetAttachments()[0].Relationship == PdfAttachmentRelationship.Alternative);
+
+        // E-invoices
+        var (seller, buyer) = (Invoices.Full().Seller, Invoices.Full().Buyer);
+        var invoice = new Invoice
+        {
+            Number = "2026-318", IssueDate = new(2026, 11, 27), DueDate = new(2026, 12, 27),
+            BuyerReference = "PO 4471",
+            Seller = seller, Buyer = buyer,
+        };
+        invoice.Accounts.Add(new("FI21 1234 5600 0007 85"));
+        invoice.Lines.Add(new() { Name = "Machining", Quantity = 3.5m, Unit = "HUR", UnitPrice = 86, VatRate = 25.5m });
+        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis)) Check("README: nothing wrong with the invoice", false, issue.ToString());
+        byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
+        Equal("README: the same invoice as Finvoice", 377.76m, InvoiceXml.Read(InvoiceXml.Write(invoice, InvoiceFormat.Finvoice)).Invoice.Totals?.Payable);
+        PdfDocument invoicePdf = InvoicePdf.Render(invoice, new InvoicePdfOptions { Font = TestData.Regular, BoldFont = TestData.Bold });
+        InvoicePdf.Embed(invoicePdf, invoice);
+        Equal("README: the PDF carries the invoice", "2026-318", InvoiceXml.Read(invoicePdf.ToArray()).Invoice.Number);
+        Equal("README: the message is read", "2026-318", InvoiceXml.Read(peppol).Invoice.Number);
 
         // Forms
         var formDoc = PdfDocument.Open(TestData.Pdf("form-pypdf"));

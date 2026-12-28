@@ -9,8 +9,8 @@ internal sealed class FormKit(FontFamily font, Color ink)
     private readonly TextStyle _label = new(font, 8, Bold: true, Ink: ink), _mark = new(font, 9.5, Ink: ink);
 
     /// <summary>A single line, or as many as are asked for.</summary>
-    public Element Text(string label, string name, string value = "", int lines = 1, bool readOnly = false, int maxLength = 0, string? description = null) =>
-        new TextField(name, value) { Label = new TextBlock(label, _label), Lines = lines, ReadOnly = readOnly, MaxLength = maxLength, Description = description, Background = readOnly ? Color.FromHex("#EEF0F2") : Color.White };
+    public Element Text(string label, string name, string value = "", int lines = 1, bool readOnly = false, int maxLength = 0, string? description = null, bool required = false) =>
+        new TextField(name, value) { Label = new TextBlock(label, _label), Lines = lines, ReadOnly = readOnly, Required = required, MaxLength = maxLength, Description = description, Background = readOnly ? Color.FromHex("#EEF0F2") : Color.White };
 
     /// <summary>A drop-down list; an editable one also takes what is not on it.</summary>
     public Element Choice(string label, string name, string[] options, string? value = null, bool editable = false, string? description = null) =>

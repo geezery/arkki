@@ -64,6 +64,14 @@ public sealed class PdfSignatureOptions
     public int ReservedSize { get; init; }
 
     /// <summary>
+    /// Lets a PDF/A file be signed in a way that ends its conformance. False by default: such a signature is refused, and
+    /// the message says what the standard does not allow, most often a visible signature's text in Helvetica, which is
+    /// not embedded; <see cref="PdfSignatureAppearance.Font"/> mends that. When it is allowed the file still says it is
+    /// PDF/A, and is not. It means nothing for a file that is not PDF/A.
+    /// </summary>
+    public bool AllowBreakingPdfA { get; init; }
+
+    /// <summary>
     /// How the file to sign is opened: limits stricter than the reader's own, for a file from a stranger. Null opens it
     /// with the built-in limits. A file over a limit is refused with <see cref="InvalidDataException"/>. A password does
     /// not help: an encrypted file cannot be signed, because what the signature adds would not be encrypted.

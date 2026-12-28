@@ -14,7 +14,7 @@ internal sealed class CopyFilter
     private static readonly HashSet<string> Dropped = ["Metadata", "PieceInfo", "OPI"];
 
     // Strings that are not words: a short marked text may stand in them by chance, and the file needs them as they are.
-    private static readonly HashSet<string> NotWords = ["DA", "Registry", "Ordering", "Panose", "CharSet", "CIDSet", "ID", "M", "CreationDate", "ModDate"];
+    private static readonly HashSet<string> NotWords = ["DA", "Registry", "Ordering", "Panose", "CharSet", "CIDSet", "ID", "M", "CreationDate", "ModDate", "Lang"];
 
     // Entries that hold text. A damaged or careless file may write the text as a name; names elsewhere are the file's own.
     private static readonly HashSet<string> Words = ["Name", "Title", "Contents", "Subj", "Subject", "Author", "Keywords", "T", "TU", "TM", "Alt", "ActualText", "E", "CA", "RC", "AC", "NM", "Desc", "Info", "URI", "JS"];

@@ -21,6 +21,21 @@ internal sealed record WrappedLine(List<TextPiece> Pieces, bool EndsParagraph)
     public bool AddedHyphen { get; init; }
 }
 
+/// <summary>The lines of a whole block of text, which its parts on several pages share.</summary>
+internal sealed class WrappedLines : List<WrappedLine>
+{
+    // Made when it is first asked for: most text is measured and never drawn in a direction of its own.
+    private Dictionary<TextDirection, LineLevels?[]?>? _levels;
+
+    /// <summary>The directions of the lines' characters, worked out once; see <see cref="LineLevels.Of"/>.</summary>
+    public LineLevels?[]? LevelsFor(TextDirection direction)
+    {
+        _levels ??= [];
+        if (!_levels.TryGetValue(direction, out LineLevels?[]? known)) _levels.Add(direction, known = LineLevels.Of(this, direction));
+        return known;
+    }
+}
+
 internal static class TextWrapper
 {
     internal const char SoftHyphen = '\u00AD';
@@ -34,9 +49,10 @@ internal static class TextWrapper
     /// moves to the next stop; without them it is a character like any other, as it always was. With
     /// <paramref name="keepSpaces"/> no space collapses, and those a line wraps after stay at its end.
     /// </summary>
-    public static List<WrappedLine> Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null, IReadOnlyList<TabStop>? tabs = null, bool keepSpaces = false)
+    public static WrappedLines Wrap(IReadOnlyList<TextSpan> spans, double width, IHyphenator? hyphenator = null, IReadOnlyList<TabStop>? tabs = null, bool keepSpaces = false)
     {
-        var lines = new List<WrappedLine>();
+        if (OneLine(spans, width, tabs is { Count: > 0 }, keepSpaces) is { } whole) return whole;
+        var lines = new WrappedLines();
         var line = new List<TextPiece>();
         double lineWidth = 0;
         var word = new List<TextPiece>();
@@ -113,7 +129,7 @@ internal static class TextWrapper
             EndChars();
             if (word.Count == 0) { softBreaks.Clear(); return; }
             // Kerning and ligatures reach across the parts a word was collected in, so the whole is measured again.
-            if (word.Exists(p => p.Style.Shaped)) wordWidth = Measure(word);
+            if (word.Exists(p => p.IsShaped)) wordWidth = Measure(word);
             List<int>? breaks = null;
             while (true)
             {
@@ -156,12 +172,13 @@ internal static class TextWrapper
             // Hard-break an over-long word, character by character, across its pieces.
             foreach (TextPiece piece in word)
             {
+                bool shaped = piece.IsShaped;
                 foreach (char c in piece.Text)
                 {
                     string s = c.ToString();
                     double alone = piece.Measure(s), w = alone;
                     // In a shaped style a character's width depends on its neighbour: measure what it adds.
-                    if (piece.Style.Shaped && line.Count > 0 && line[^1].Continues(piece.Style, piece.Font, piece.Link))
+                    if (shaped && line.Count > 0 && line[^1].Continues(piece.Style, piece.Font, piece.Link))
                         w = piece.Measure(line[^1].Text + s) - line[^1].Width;
                     if (line.Count > 0 && lineWidth + w > width + Epsilon) { NewLine(endsParagraph: false, splitsWord: true); w = alone; }
                     Append(line, s, piece.Style, piece.Font, piece.Link);
@@ -232,6 +249,42 @@ internal static class TextWrapper
         EndWord();
         NewLine(endsParagraph: true);
         return lines;
+    }
+
+    /// <summary>
+    /// The commonest text there is, as the cell of a table has it: one span in one font that fits on one line as it
+    /// stands. It is the line the loop above would make, word by word, without the words; null when anything in the
+    /// text needs that loop, or the line is so nearly full that the loop has to say.
+    /// </summary>
+    private static WrappedLines? OneLine(IReadOnlyList<TextSpan> spans, double width, bool tabbed, bool keepSpaces)
+    {
+        if (spans.Count != 1 || keepSpaces) return null;
+        TextSpan span = spans[0];
+        string text = span.Text;
+        // Spaces at the ends are dropped and several in a row are one, which the loop does.
+        if (text.Length == 0 || text[0] == ' ' || text[^1] == ' ') return null;
+        int spaces = 0;
+        for (int i = 1; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == ' ') { if (text[i - 1] == ' ') return null; spaces++; }
+            else if (c is '\n' or SoftHyphen || c == '\t' && tabbed) return null;
+        }
+        if (text[0] is '\n' or SoftHyphen || text[0] == '\t' && tabbed || Fonts.BidiText.Needed(text)) return null;
+        TextStyle style = span.Style;
+        PdfFont font = style.Font;
+        if (style.Family.Fallbacks.Count > 0)
+        {
+            // Every character, the spaces too, in the one font: each is chosen by itself, as the loop chooses them.
+            font = TextRuns.FontFor(style, char.IsSurrogate(text[0]) ? char.ConvertToUtf32(text, 0) : text[0]);
+            foreach (Rune r in text.EnumerateRunes())
+                if (!ReferenceEquals(TextRuns.FontFor(style, r.Value), font)) return null;
+        }
+        // The loop adds up the widths of the words; with kerning that is not the width of the whole where a pair
+        // reaches over a space. No pair moves a letter half its size, so a line with that much room is not in doubt.
+        double room = style.Shaped ? spaces * 0.5 * style.InkSize + 0.01 : 0.01;
+        if (!(TextRuns.Width(font, style, text) + room <= width)) return null;
+        return [new WrappedLine([new TextPiece(text, style, font, span.Target)], true)];
     }
 
     private static List<int> BreakPoints(List<TextPiece> word, List<int> softBreaks, IHyphenator? hyphenator)

@@ -3,11 +3,16 @@ using System.IO.Compression;
 namespace Arkki.Pdf.Reading;
 
 /// <summary>
-/// Decodes stream data for the reader's own use (cross-reference and object streams). Imported
-/// streams are never decoded: they are copied in their stored form.
+/// Decodes stream data for the reader's own use: cross-reference and object streams, page content, fonts, and the
+/// images redaction blanks. An image's samples come out as the PDF describes them, so a decoded fax or JPEG image is
+/// read like one stored plain. Imported streams are never decoded: they are copied in their stored form.
 /// </summary>
 internal static class StreamDecoder
 {
+    /// <summary>True for a filter that is decoded here.</summary>
+    public static bool Reads(string filter) => filter is "FlateDecode" or "Fl" or "LZWDecode" or "LZW" or "ASCII85Decode" or "A85" or "ASCIIHexDecode" or "AHx"
+        or "RunLengthDecode" or "RL" or "CCITTFaxDecode" or "CCF" or "DCTDecode" or "DCT";
+
     /// <summary>Decodes with the built-in limit, outside any reader's budget.</summary>
     public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve) =>
         Decode(stream, resolve, ReaderLimits.DecodedStreamBytes, () => new InvalidDataException("A stream decodes to more than 256 MB; it is refused as a decompression bomb."));
@@ -17,7 +22,8 @@ internal static class StreamDecoder
     /// <param name="resolve">Follows references of the file the stream belongs to.</param>
     /// <param name="maxBytes">What the stream may decode to: <see cref="ReaderLimits.DecodedStreamBytes"/>, or less.</param>
     /// <param name="exceeded">Makes the exception for a stream that decodes to more.</param>
-    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve, long maxBytes, Func<Exception> exceeded)
+    /// <param name="first">How many of the filters are followed: all of them unless said.</param>
+    public static byte[] Decode(PdfStream stream, Func<PdfValue?, PdfValue?> resolve, long maxBytes, Func<Exception> exceeded, int first = int.MaxValue)
     {
         PdfValue? filter = resolve(stream.Get("Filter"));
         PdfValue? parms = resolve(stream.Get("DecodeParms"));
@@ -28,28 +34,46 @@ internal static class StreamDecoder
             _ => [filter],
         };
         byte[] data = stream.Data.ToArray();
-        for (int i = 0; i < filters.Count; i++)
+        for (int i = 0; i < filters.Count && i < first; i++)
         {
-            string name = resolve(filters[i]) is PdfName n ? n.Encoded : "";
+            string name = resolve(filters[i]) is PdfName n ? n.Decoded : "";
             PdfDict? p = (parms is PdfArray pa ? (i < pa.Items.Count ? resolve(pa.Items[i]) : null) : parms) as PdfDict;
             data = name switch
             {
                 "FlateDecode" or "Fl" => Predict(Inflate(data, maxBytes, exceeded), p, resolve),
+                "LZWDecode" or "LZW" => Predict(LzwDecoder.Decode(data, Int(p, "EarlyChange", 1, resolve) == 0 ? 0 : 1, maxBytes, exceeded), p, resolve),
+                "ASCII85Decode" or "A85" => ByteFilters.Ascii85(data, maxBytes, exceeded),
+                "ASCIIHexDecode" or "AHx" => ByteFilters.AsciiHex(data, maxBytes, exceeded),
+                "RunLengthDecode" or "RL" => ByteFilters.RunLength(data, maxBytes, exceeded),
+                "CCITTFaxDecode" or "CCF" => CcittDecoder.Decode(data, Int(p, "K", 0, resolve), Int(p, "Columns", 1728, resolve), Int(p, "Rows", 0, resolve),
+                    Bool(p, "EncodedByteAlign", resolve), Bool(p, "EndOfLine", resolve), Bool(p, "BlackIs1", resolve), maxBytes, exceeded),
+                "DCTDecode" or "DCT" => Jpeg(data, p?.Get("ColorTransform") is null ? null : Int(p, "ColorTransform", 1, resolve), maxBytes, exceeded),
                 _ => throw new NotSupportedException($"Stream filter /{name} is not supported here."),
             };
         }
         return data;
     }
 
+    private static byte[] Jpeg(byte[] data, int? colorTransform, long maxBytes, Func<Exception> exceeded)
+    {
+        if (!JpegDecoder.CanDecode(data)) throw new NotSupportedException("A JPEG image is progressive or of another coding that is not supported here.");
+        try { return JpegDecoder.Decode(data, colorTransform, maxBytes, exceeded); }
+        catch (JpegException e) { throw new InvalidDataException("A JPEG image is damaged.", e); }
+    }
+
+    private static bool Bool(PdfDict? d, string key, Func<PdfValue?, PdfValue?> resolve) => resolve(d?.Get(key)) is PdfBool { Value: true };
+
     private static byte[] Inflate(byte[] data, long maxBytes, Func<Exception> exceeded)
     {
         using var input = new MemoryStream(data);
         using var output = new MemoryStream(Math.Min(data.Length * 4 + 64, 1 << 20));
         bool over = false;
+        // Borrowed: a page has a handful of streams and a file thousands, and a buffer of this size for each was most of
+        // what reading a file allocated.
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
         try
         {
             using var z = new ZLibStream(input, CompressionMode.Decompress);
-            var buffer = new byte[81920];
             int read;
             while ((read = z.Read(buffer)) > 0)
             {
@@ -62,6 +86,7 @@ internal static class StreamDecoder
             // Truncated or slightly corrupt data: keep what was decoded (readers commonly do).
             if (output.Length == 0) throw new InvalidDataException("A compressed stream is damaged.", e);
         }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
         return output.ToArray();
     }
 
@@ -86,8 +111,12 @@ internal static class StreamDecoder
 
         if (predictor == 2)
         {
-            if (bits != 8) throw new NotSupportedException("TIFF predictor is supported for 8-bit components only.");
             var outTiff = (byte[])data.Clone();
+            if (bits != 8)
+            {
+                for (int row = 0; row + rowLength <= outTiff.Length; row += rowLength) UndoTiff(outTiff.AsSpan(row, rowLength), colors, bits, columns);
+                return outTiff;
+            }
             for (int row = 0; row + rowLength <= outTiff.Length; row += rowLength)
                 for (int i = bpp; i < rowLength; i++) outTiff[row + i] += outTiff[row + i - bpp];
             return outTiff;
@@ -118,6 +147,26 @@ internal static class StreamDecoder
             cur.CopyTo(prev);
         }
         return result;
+    }
+
+    /// <summary>Adds each component of a row to the one of the pixel before, for components that are not whole bytes or are two.</summary>
+    private static void UndoTiff(Span<byte> row, int colors, int bits, int columns)
+    {
+        var left = new int[colors];
+        for (int i = 0; i < columns * colors; i++)
+        {
+            int at = i * bits / 8, shift = 8 - bits - i * bits % 8;
+            ref int sum = ref left[i % colors];
+            if (bits == 16)
+            {
+                sum = (sum + (row[at] << 8 | row[at + 1])) & 0xFFFF;
+                (row[at], row[at + 1]) = ((byte)(sum >> 8), (byte)sum);
+                continue;
+            }
+            int mask = (1 << bits) - 1;
+            sum = (sum + (row[at] >> shift)) & mask;
+            row[at] = (byte)(row[at] & ~(mask << shift) | sum << shift);
+        }
     }
 
     private static int Paeth(int a, int b, int c)

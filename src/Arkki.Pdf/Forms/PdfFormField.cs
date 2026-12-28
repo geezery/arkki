@@ -34,6 +34,28 @@ public sealed class PdfFormField
     /// <summary>True when the form does not let a user change the field.</summary>
     public bool ReadOnly { get; internal set; }
 
+    /// <summary>
+    /// True for a field that must be filled before the form is sent. A screen reader says so with the field's name, which
+    /// an asterisk in a label does not do; false by default. Nothing is drawn for it, so say it in the label too. A field
+    /// of an opened file tells what the file says, which cannot be changed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The field came with an opened file.</exception>
+    public bool Required
+    {
+        get => _required;
+        set
+        {
+            if (Reader is not null) throw new InvalidOperationException($"Field '{Name}' came with an opened file and is required or not as it is there.");
+            _required = value;
+            if (Created is FieldAnnotation created) created.Required = value;
+            if (Group is { } group) group.Required = value;
+        }
+    }
+    private bool _required;
+
+    /// <summary>Whether an opened file says the field must be filled.</summary>
+    internal bool ReadRequired { init => _required = value; }
+
     /// <summary>The choices of a choice field as the reader sees them, or the export values of a radio group's buttons.</summary>
     public IReadOnlyList<string> Options { get; }
 

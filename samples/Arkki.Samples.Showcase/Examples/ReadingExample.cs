@@ -38,6 +38,7 @@ public static class ReadingExample
         foreach (PdfAttachment a in reader.GetAttachments()) Line(o, $"attachment {a.Name} ({a.MimeType}, {a.Data.Length} bytes): {a.Description}");
         foreach (PdfFormField f in reader.GetFormFields()) Field(o, f);
         Active(o, reader.GetActiveContent());
+        Unread(o, reader.GetReadReport());
         return o.ToString();
     }
 
@@ -124,6 +125,14 @@ public static class ReadingExample
         Line(o, $"active content: {(risky ? "stop and look" : "nothing that runs")}; links out {active.HasExternalLinks}, files inside {active.HasEmbeddedFiles}, all of it seen {active.IsComplete}");
         foreach (PdfActiveContentItem i in active.Items.Take(20))
             Line(o, $"  {i.Kind} ({i.Type}) in {i.Place} {i.Name}, page {i.PageIndex + 1}, object {i.ObjectNumber}, on {i.Trigger}, at once {i.RunsOnOpen}: {i.Detail}");
+    }
+
+    /// <summary>What of the text could not be read: such a file is for a person to look at, not for a program to file.</summary>
+    private static void Unread(StringBuilder o, PdfReadReport report)
+    {
+        Line(o, $"text: {(report.IsComplete ? "all of it read" : report.IsTextComplete ? "all of it read, but not every picture" : "not all of it read")}");
+        foreach (PdfReadIssue i in report.Issues)
+            Line(o, $"  page {i.PageIndex + 1}: {i.Count} {i.Kind switch { PdfReadIssueKind.UnknownCharacters => $"characters of {i.FontName} are not known", PdfReadIssueKind.UnreadableImage => $"pictures not read: {i.Detail}", _ => $"parts left out: {i.Detail}" }}");
     }
 
     private static string Size(PdfRectangle r) => string.Create(CultureInfo.InvariantCulture, $"{r.Width:0} x {r.Height:0}");

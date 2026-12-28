@@ -57,7 +57,7 @@ internal static class PdfAProfileTests
     private static void Switches()
     {
         var doc = new PdfDocument();
-        Check("a document is no archival file by default", doc is { PdfA: PdfAProfile.None, PdfA3b: false, SubsetCffFonts: false });
+        Check("a document is no archival file by default", doc is { PdfA: PdfAProfile.None, PdfA3b: false, SubsetCffFonts: true });
         doc.PdfA3b = true;
         Equal("PdfA3b is the profile A3b", PdfAProfile.A3b, doc.PdfA);
         doc.PdfA3b = false;
@@ -89,7 +89,7 @@ internal static class PdfAProfileTests
 
         foreach (PdfAProfile profile in All)
         {
-            Refuses("form fields", "form fields", profile, d => d.AddPage().AddTextField("name", 10, 10, 100, 20));
+            Refuses("a form field in Helvetica", "FieldFont", profile, d => d.AddPage().AddTextField("name", 10, 10, 100, 20));
             Refuses("encryption", "encryption", profile, d => { d.AddPage(); d.Encryption = new PdfEncryption("x"); });
             Refuses("a missing glyph", "every drawn glyph", profile, d => d.AddPage().Canvas.Text(d.AddFont(TestData.Regular), 12, 20, 30, "請"));
             Refuses("a CFF font that cannot be subset", "cannot be subset", profile, d => d.AddPage().Canvas.Text(d.AddFont(TrueTypeFont.Load(Unreadable())), 12, 20, 30, "A"));

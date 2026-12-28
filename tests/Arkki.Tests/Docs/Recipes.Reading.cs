@@ -14,6 +14,7 @@ internal static partial class Recipes
         ReadingOpen();
         ReadingSearch();
         ReadingLines();
+        ReadingReport();
         ReadingComments();
         ReadingActiveContent();
         ReadingNavigation();
@@ -137,6 +138,23 @@ internal static partial class Recipes
         string seller = reader.ExtractText(0, new PdfBox(X: 300, Y: 115, Width: 220, Height: 60));
         #endregion
         Equal("recipe reading-area", ("Ostaja Ky\nSatamakatu 1", "Konepaja Oy"), (buyer, seller));
+    }
+
+    private static void ReadingReport()
+    {
+        byte[] received = Build("<< /Type /Catalog /Pages 2 0 R >>", Pages(3),
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Oddity /Encoding << /Differences [1 /T /g7 /g8] >> >> >> >> /Contents 4 0 R >>",
+            Stream("", "BT /F 12 Tf <010203> Tj ET"));
+        var printed = new Printed();
+        #region reading-report
+        PdfReader reader = PdfReader.Open(received);
+        PdfReadReport report = reader.GetReadReport();          // or of one page: GetReadReport(0)
+        if (!report.IsComplete)
+            foreach (PdfReadIssue issue in report.Issues)
+                Console.WriteLine(issue);      // "page index 0: 2 unidentified character(s) in font Oddity"
+        #endregion
+        Equal("recipe reading-report", "page index 0: 2 unidentified character(s) in font Oddity\n", printed.Text);
+        Equal("recipe reading-report: the text", "T\uFFFD\uFFFD", reader.ExtractText());
     }
 
     /// <summary>A contract page with a highlighted price, a thread of two replies under it, and two links.</summary>

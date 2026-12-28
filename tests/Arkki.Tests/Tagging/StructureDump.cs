@@ -89,12 +89,17 @@ internal sealed partial class StructureDump
         }
         Flush();
         string extras = string.Join(" ", new[] { Attributes(e), Said(e, "Alt"), Said(e, "Lang") }.Where(s => s.Length > 0));
-        return type + parts + (extras.Length > 0 ? $"[{extras}]" : "");
+        return _dumps[e] = type + parts + (extras.Length > 0 ? $"[{extras}]" : "");
     }
+
+    private readonly Dictionary<PdfDict, string> _dumps = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>An element as <see cref="Text"/> has it, with what is under it.</summary>
+    public string TextOf(PdfDict element) => _dumps.GetValueOrDefault(element, "");
 
     private string Said(PdfDict e, string key) => _reader.Resolve(e.Get(key)) is PdfString s ? $"{key} {_reader.TextOf(s)}" : "";
 
-    private string Attributes(PdfDict e) => Dict(e.Get("A")) is not { } a ? "" : string.Join(" ", a.Entries.Where(x => x.Key is not ("O" or "BBox"))
+    private string Attributes(PdfDict e) => Dict(e.Get("A")) is not { } a ? "" : string.Join(" ", a.Entries.Where(x => x.Key is not ("O" or "BBox" or "Headers" or "Summary"))
         .Select(x => $"{x.Key} {(_reader.Resolve(x.Value) is PdfNumber n ? n.Text : Name(x.Value))}"));
 
     /// <summary>The text of each marked-content sequence of a page, and a problem for anything painted outside one.</summary>
@@ -103,7 +108,8 @@ internal sealed partial class StructureDump
         PdfDict page = _reader.Pages[index].Dict;
         PdfDict? fonts = Dict(Dict(page.Get("Resources"))?.Get("Font"));
         var infos = new TextFonts(_reader);
-        string content = Encoding.Latin1.GetString(_reader.Decode((PdfStream)_reader.Resolve(page.Get("Contents"))!));
+        PdfValue? contents = _reader.Resolve(page.Get("Contents"));
+        string content = string.Join("\n", (contents is PdfArray parts ? parts.Items : [contents!]).Select(s => Encoding.Latin1.GetString(_reader.Decode((PdfStream)_reader.Resolve(s)!))));
         var marks = new SortedDictionary<int, StringBuilder>();
         var artifact = new StringBuilder();
         var open = new Stack<StringBuilder?>();
@@ -124,7 +130,8 @@ internal sealed partial class StructureDump
                 open.Push(null);
                 replaced = true;
             }
-            else if (m.Value.EndsWith("BMC", StringComparison.Ordinal)) open.Push(artifact);
+            else if (m.Value.EndsWith("<< >> BDC", StringComparison.Ordinal)) open.Push(new StringBuilder());
+            else if (m.Value.EndsWith("BMC", StringComparison.Ordinal) || m.Value.StartsWith("/Artifact <<", StringComparison.Ordinal)) open.Push(artifact);
             else if (m.Value == "EMC") { if (open.Count == 0) Problems.Add($"page {index + 1}: EMC with nothing open"); else if (open.Pop() is null) replaced = false; }
             else if (m.Groups["font"] is { Success: true } name) font = infos.Get(Dict(fonts!.Get(name.Value))!);
             else if (open.Count == 0) Problems.Add($"page {index + 1}: '{m.Value}' paints outside every sequence");
@@ -139,7 +146,7 @@ internal sealed partial class StructureDump
         Artifacts.Add(artifact.ToString());
     }
 
-    [GeneratedRegex(@"/\w+ << /MCID (?<mcid>\d+) >> BDC|/Span << /ActualText <FEFF(?<actual>[0-9A-F]{4})> >> BDC|/Artifact BMC|\bEMC\b|/(?<font>AkF\d+) [\d.]+ Tf|<(?<hex>[0-9A-F]+)>|(?<= )(?:f|S|B|Do)(?=\s)")]
+    [GeneratedRegex(@"/\w+ << /MCID (?<mcid>\d+) >> BDC|/Span << /ActualText <FEFF(?<actual>[0-9A-F]{4})> >> BDC|/Artifact BMC|/Artifact << [^>]* >> BDC|/\w+ << >> BDC|\bEMC\b|/(?<font>AkF\w+) [\d.]+ Tf|<(?<hex>[0-9A-F]+)>|(?<= )(?:f|S|B|Do)(?=\s)")]
     private static partial Regex Token();
 
     private PdfDict? Dict(PdfValue? v) => _reader.Resolve(v) as PdfDict;

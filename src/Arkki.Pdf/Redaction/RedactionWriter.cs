@@ -14,8 +14,9 @@ namespace Arkki.Pdf.Redaction;
 /// </summary>
 internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, IReadOnlyList<RedactionArea>[] areas, TextMatcher texts)
 {
-    // Page entries that come along. Everything else (page metadata, piece info, thumbnails, actions, structure parents,
+    // Page entries that come along. Everything else (page metadata, piece info, thumbnails, actions,
     // beads, transitions) is left out: a page carries nothing it does not need to show itself.
+    // (The structure parents are written anew.)
     private static readonly string[] PageKeys = ["BleedBox", "TrimBox", "ArtBox", "UserUnit", "Group", "Tabs"];
 
     public List<string> Removed { get; } = [];
@@ -25,7 +26,8 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
     public byte[] Write()
     {
         using var ms = new MemoryStream();
-        var writer = new PdfWriter(ms) { Compression = CompressionLevel.Optimal };
+        // A file whose objects were packed stays packed: without that its tags alone would make it half as large again.
+        var writer = new PdfWriter(ms) { Compression = CompressionLevel.Optimal, PackObjects = reader.PacksObjects };
         var importer = new PageImporter(writer, CompressionLevel.Optimal);
         var output = new RedactionOutput(writer, importer, reader, new CopyFilter(reader, plan, areas, texts));
 
@@ -56,11 +58,19 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
             pageIds[i] = writer.Reserve();
             importer.RegisterPage(reader, reader.Pages[i], pageIds[i]);
         }
+        StructureWriter? tags = null;
+        if (reader.Structure is { } structure)
+        {
+            output.Tags = new RedactedTags(reader, importer, texts);
+            var names = new StructureNames();
+            tags = new StructureWriter(writer, pageIds, structure.Marks, null, names) { Copy = new StructureCopy(writer, importer, names, output.Tags) };
+            for (int i = 0; i < pageIds.Length; i++) tags.Copy.AddPage(reader, i, i, tags.NextKey);
+        }
         for (int i = 0; i < pageIds.Length; i++) WritePage(output, filter, i, pageIds[i], treeId);
         writer.WriteObject(treeId, Encoding.ASCII.GetBytes($"<< /Type /Pages /Kids [{string.Join(" ", pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Length} >>"));
 
         int rootId = writer.Reserve();
-        writer.WriteObject(rootId, Encoding.Latin1.GetBytes(Catalog(output, treeId, pageIds, acroForm, filter)));
+        writer.WriteObject(rootId, Encoding.Latin1.GetBytes(Catalog(output, treeId, pageIds, acroForm, filter, tags?.Write(reader.Language) ?? 0)), pack: false);
         int infoId = writer.Reserve();
         writer.WriteObject(infoId, Encoding.Latin1.GetBytes(Info(output)));
         // The file's identifier is made of what is left, so the same redaction writes the same bytes. Made of the source,
@@ -82,9 +92,12 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         if (page.Rotate is { } rotate) entries.Add(new("Rotate", rotate));
         foreach (string key in PageKeys) if (page.Dict.Get(key) is { } v) entries.Add(new(key, v));
 
-        if (areas[index].Count > 0)
+        if (reader.Structure is not null) entries.Add(new("StructParents", new PdfNumber(index.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+
+        // A page without an area is rewritten too when its content has a marked text in properties of marked content.
+        if (areas[index].Count > 0 || texts.Any && MarkedContentTexts.InPage(reader, page, texts))
         {
-            var context = new RedactionContext(reader, areas[index], output);
+            var context = new RedactionContext(reader, areas[index], output) { PageIndex = index, Texts = texts };
             var rewriter = new ContentRewriter(context, reader.Resolve(page.Resources) as PdfDict, Affine.Identity);
             rewriter.Run(PageContent(context, page));
             byte[] body = rewriter.ToArray();
@@ -93,7 +106,9 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
             all.Write(body);
             // What the page saved and never restored is restored before the boxes, so its matrix cannot move them.
             for (int i = 0; i <= rewriter.OpenStates; i++) all.Write("Q\n"u8);
-            all.Write(Encoding.ASCII.GetBytes(Boxes(areas[index])));
+            string boxes = Boxes(areas[index]);
+            if (boxes.Length > 0) all.Write(Encoding.ASCII.GetBytes(reader.Structure is null ? boxes : "/Artifact BMC\n" + boxes + "EMC\n"));
+            output.Tags?.Rewritten(index, rewriter.Sequences);
             entries.Add(new("Resources", rewriter.Resources.Build(output.Filter.Names)));
             entries.Add(new("Contents", new PdfOutputRef(output.WriteStream(new PdfDict([]), all.ToArray(), "FlateDecode"))));
         }
@@ -193,7 +208,7 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         return new PdfDict([.. form.Entries.Where(e => e.Key is not ("Fields" or "XFA" or "SigFlags" or "DR")), new("DR", resources), new("Fields", fields)]);
     }
 
-    private string Catalog(RedactionOutput output, int treeId, int[] pageIds, PdfValue? acroForm, AnnotationFilter filter)
+    private string Catalog(RedactionOutput output, int treeId, int[] pageIds, PdfValue? acroForm, AnnotationFilter filter, int structureId)
     {
         PdfDict catalog = reader.Catalog ?? new PdfDict([]);
         var entries = new List<KeyValuePair<string, PdfValue>> { new("Type", new PdfName("Catalog")), new("Pages", new PdfOutputRef(treeId)) };
@@ -201,10 +216,15 @@ internal sealed class RedactionWriter(PdfReader reader, PdfRedactionPlan plan, I
         foreach (string key in new[] { "Lang", "ViewerPreferences", "PageLayout", "OCProperties" })
             if (catalog.Get(key) is { } v) entries.Add(new(key, v));
         if (acroForm is not null) entries.Add(new("AcroForm", acroForm));
+        if (structureId > 0)
+        {
+            entries.Add(new("MarkInfo", new PdfDict([new("Marked", reader.Structure!.IsMarked ? PdfBool.True : PdfBool.False)])));
+            entries.Add(new("StructTreeRoot", new PdfOutputRef(structureId)));
+        }
 
         PdfDict? names = reader.Resolve(catalog.Get("Names")) as PdfDict;
         if (catalog.Get("Metadata") is not null) Removed.Add("XMP metadata");
-        if (catalog.Get("StructTreeRoot") is not null) Removed.Add("Structure tree");
+        if (structureId == 0 && catalog.Get("StructTreeRoot") is not null) Removed.Add("Structure tree");
         if (catalog.Get("OpenAction") is not null || catalog.Get("AA") is not null || names?.Get("JavaScript") is not null) Removed.Add("Document actions");
         if (catalog.Get("PageLabels") is not null) Removed.Add("Page labels");
         if (catalog.Get("Dests") is not null || names?.Get("Dests") is not null) Removed.Add("Named destinations");

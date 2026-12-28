@@ -21,9 +21,10 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfFieldKind](#pdffieldkind-enum) | enum | The kind of a form field. |
 | [PdfFont](#pdffont-class) | class | A font as used by one document. |
 | [PdfFontUsage](#pdffontusage-class) | class | What one font of a document has drawn so far: the characters, the glyphs that will be embedded, and the characters it had no glyph for. |
-| [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
+| [PdfForm](#pdfform-class) | class | The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). |
 | [PdfFormField](#pdfformfield-class) | class | A form field (AcroForm) by its fully qualified name, such as "customer.name". |
-| [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
+| [PdfGraphic](#pdfgraphic-class) | class | One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. |
+| [PdfHeaderScope](#pdfheaderscope-enum) | enum | What a header cell of a table heads. |
 | [PdfImage](#pdfimage-class) | class | A raster image. |
 | [PdfInfo](#pdfinfo-class) | class | The document's metadata (the information dictionary). |
 | [PdfOutline](#pdfoutline-class) | class | The outline (bookmarks) viewers show beside the pages. |
@@ -34,9 +35,11 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [PdfRedactionPlan](#pdfredactionplan-class) | class | What [`PdfRedactor.Redact`](#redact) removes: areas of pages, every place a text is written, and which items of the document to keep. |
 | [PdfRedactionResult](#pdfredactionresult-class) | class | The redacted file and what was removed to make it. |
 | [PdfRedactor](#pdfredactor-static-class) | static class | Secure redaction: removes what lies in marked areas of an existing file from the file itself, not only from view. |
-| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag`](#begintag): the standard structure types of a tagged PDF that Arkki writes. |
+| [PdfTag](#pdftag-enum) | enum | What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag): the standard structure types of a tagged PDF that Arkki writes. |
+| [PdfTagOptions](#pdftagoptions-class) | class | What a tag on the canvas says of its content beyond its kind: a description, a language, a text to read in its place, and for the cells of a table drawn by hand, what a header heads and how many rows and columns a cell takes. |
 | [PdfXmpProperty](#pdfxmpproperty-class) | class | One property of a [`PdfXmpSchema`](#pdfxmpschema-class): a name and its text value. |
 | [PdfXmpSchema](#pdfxmpschema-class) | class | Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. |
+| [SvgOptions](#svgoptions-class) | class | What [`PdfGraphic.FromSvg(string, SvgOptions)`](#fromsvg) needs besides the file: the fonts of its text, and the colour it leaves open. |
 | [TextAnchor](#textanchor-enum) | enum | Which line of the text a [`PdfCanvas`](#pdfcanvas-class) text call's y coordinate gives. |
 | [Unit](#unit-static-class) | static class | Unit conversions. |
 
@@ -725,6 +728,17 @@ Says that what is drawn until [`PdfCanvas.EndArtifact`](#endartifact) is decorat
 #### `BeginTag`
 
 ```csharp
+void BeginTag(PdfTag tag, PdfTagOptions options)
+```
+
+As `PdfCanvas.BeginTag(PdfTag, string)`, with all a tag can say of its content: see [`PdfTagOptions`](#pdftagoptions-class). What does not go with the kind of tag, such as a scope on a paragraph, is left out.
+
+- `tag`: What it is.
+- `options`: What it says of its content.
+
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun.
+
+```csharp
 void BeginTag(PdfTag tag, string? alt = null)
 ```
 
@@ -1013,12 +1027,22 @@ Outlines a rectangle whose corners are rounded with the given radius; the radius
 void Tag(PdfTag tag, Action draw)
 ```
 
-Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
+Runs `draw` with a tag open around it: what it draws is one `tag` to a screen reader, such as a label with its value, or a table when it tags the rows and cells itself. The same as [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag), the drawing and [`PdfCanvas.EndTag`](#endtag), except that the tag is always ended, also when the drawing throws. In a document that is not tagged it only draws.
 
 - `tag`: What it is.
 - `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)), or the drawing left a scope open.
+
+```csharp
+void Tag(PdfTag tag, PdfTagOptions options, Action draw)
+```
+
+Draws inside a tag that says more of its content than its kind: a language, a text to read in its place, the scope of a header cell.
+
+- `tag`: What it is.
+- `options`: What it says of its content.
+- `draw`: Draws the content.
 
 ```csharp
 void Tag(PdfTag tag, string alt, Action draw)
@@ -1030,7 +1054,7 @@ Runs `draw` with a tag open around it that a screen reader says as `alt`: a pict
 - `alt`: What a screen reader says instead of the content.
 - `draw`: Draws it, on this canvas. It ends every tag and artifact scope it begins.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)), or the drawing left a scope open.
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)), or the drawing left a scope open.
 
 #### `Text`
 
@@ -1046,7 +1070,7 @@ void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text
 
 Draws text with its baseline starting at (x, y), as a `tag` of its own: a paragraph, a heading, a cell.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void Text(PdfFont font, double size, double x, double y, ReadOnlySpan<char> text, TextAnchor anchor)
@@ -1068,7 +1092,7 @@ void TextCentered(
 
 Draws text centred on `xCenter`, as a `tag` of its own.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void TextCentered(
@@ -1102,7 +1126,7 @@ void TextRight(
 
 Draws text aligned so that it ends at `xRight`, as a `tag` of its own.
 
-**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag`](#begintag)).
+**Throws** `InvalidOperationException`: The tag does not belong where it is begun (see [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag)).
 
 ```csharp
 void TextRight(
@@ -1162,7 +1186,7 @@ Files embedded in the document.
 bool CompressObjects { get; set; }
 ```
 
-Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
+Compresses the objects that describe the document too (pages, links, form fields, and the tags of a tagged document), not only its contents, fonts and images: they are written in object streams with a cross-reference stream (PDF 1.5). It makes a tagged document ([`PdfDocument.Tagged`](#tagged)) much smaller, and one of many pages or links somewhat smaller. False by default, which writes files as before. Every reader of the last twenty years opens such a file, and it can be PDF/A, PDF/UA, encrypted and signed; leave it false for a program that reads PDF 1.4 only. Form fields that look alike then share one appearance, which makes a form of many boxes a fraction of its size. It does nothing when [`PdfDocument.Compression`](#compression) is `CompressionLevel.NoCompression`.
 
 #### `Compression`
 
@@ -1268,7 +1292,9 @@ When true (default) viewers are told not to scale the page when printing, which 
 bool SubsetCffFonts { get; set; }
 ```
 
-When true, an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a TrueType font always is. When false (the default) the whole font is embedded, which can be megabytes for one with Chinese, Japanese or Korean characters. A font whose outlines cannot be read is embedded whole either way. PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since viewers would draw wrong glyphs from the whole one.
+When true (the default), an OpenType font with CFF outlines (.otf) is embedded with only the glyphs the document draws, as a TrueType font always is. When false the whole font is embedded, which is several hundred kilobytes for a Latin font and megabytes for one with Chinese, Japanese or Korean characters: set it for a file whose text someone will edit in another program. A font whose outlines cannot be read is embedded whole either way. PDF/A always subsets, and a CID-keyed font whose character ids are not its glyph numbers is always subset, since viewers would draw wrong glyphs from the whole one.
+
+Until 1.4.0 the default was false.
 
 #### `Tagged`
 
@@ -1276,9 +1302,11 @@ When true, an OpenType font with CFF outlines (.otf) is embedded with only the g
 bool Tagged { get; set; }
 ```
 
-Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with [`TextBlock.HeadingLevel`](API-Arkki-Pdf-Layout#headinglevel), [`ImageBox.Alt`](API-Arkki-Pdf-Layout#alt-1) and the like for what the layout cannot know, and what is drawn by hand is tagged with [`PdfCanvas.BeginTag`](#begintag). False by default, and always true with [`PdfDocument.PdfUA1`](#pdfua1) or level A of [`PdfDocument.PdfA`](#pdfa). By itself it claims no conformance.
+Writes a structure tree that says what everything on the pages is, so that a screen reader can read the document aloud: headings, paragraphs, lists, tables and pictures come from the layout, with [`TextBlock.HeadingLevel`](API-Arkki-Pdf-Layout#headinglevel), [`ImageBox.Alt`](API-Arkki-Pdf-Layout#alt-1) and the like for what the layout cannot know, and what is drawn by hand is tagged with [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag). False by default, and always true with [`PdfDocument.PdfUA1`](#pdfua1) or level A of [`PdfDocument.PdfA`](#pdfa). By itself it claims no conformance.
 
-Set it before drawing: the tags are written with the drawing. A tagged document has new pages only, and its form fields cannot be flattened.
+Set it before drawing: the tags are written with the drawing. New form fields of a tagged document cannot be flattened.
+
+The tags of an opened file are kept whether this is set or not. Setting it adds to them what is drawn here, and saving then refuses a page from a file without tags; without it, what is drawn on a tagged page is decoration.
 
 **Throws** `InvalidOperationException`: Something is drawn already, and this would change whether the document is tagged.
 
@@ -1622,7 +1650,7 @@ The parsed font file this font embeds.
 double Width(ReadOnlySpan<char> text, double size)
 ```
 
-Width of `text` in points at the given font size.
+Width of `text` in points at the given font size, as [`PdfCanvas.Text(PdfFont, double, double, double, ReadOnlySpan<char>)`](#text) draws it: Hebrew and Arabic with their letters shaped.
 
 ## PdfFontUsage class
 
@@ -1692,13 +1720,21 @@ The font's name and what it drew, for logs.
 public sealed class PdfForm
 ```
 
-The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). Filling a field gives it a new appearance, so it shows the value in every viewer.
+The form of a document: the fields of the pages it imported (see [`PdfDocument.Open(byte[], string)`](#open-1)) and the ones added with [`PdfPage.AddTextField`](#addtextfield), [`PdfPage.AddCheckBox`](#addcheckbox), [`PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)`](#addradiobutton), [`PdfPage.AddComboBox`](#addcombobox), [`PdfPage.AddListBox`](#addlistbox) and [`PdfPage.AddSignatureField`](#addsignaturefield). Filling a field gives it a new appearance, so it shows the value in every viewer.
 
 [`PdfForm.Flatten()`](#flatten) turns filled fields into ordinary page content. [`PdfForm.Fill`](#fill-1) fills a file that is signed without breaking its signatures.
 
-[All types](#types) · Members: [`FieldFont`](#fieldfont), [`Fields`](#fields-3), [`this[]`](#this), [`Fill`](#fill-1), [`Find`](#find), [`Flatten`](#flatten), [`SetChecked`](#setchecked), [`SetValue`](#setvalue), [`SetValues`](#setvalues)
+[All types](#types) · Members: [`AllowBreakingPdfA`](#allowbreakingpdfa), [`FieldFont`](#fieldfont), [`Fields`](#fields-3), [`this[]`](#this), [`Fill`](#fill-1), [`Find`](#find), [`Flatten`](#flatten), [`SetChecked`](#setchecked), [`SetValue`](#setvalue), [`SetValues`](#setvalues)
 
 ### Properties
+
+#### `AllowBreakingPdfA`
+
+```csharp
+bool AllowBreakingPdfA { get; set; }
+```
+
+Lets [`PdfForm.Fill`](#fill-1) fill a PDF/A file in a way that ends its conformance. False by default: such a fill is refused, and the message says what the standard does not allow, most often text in Helvetica, which is not embedded; [`PdfForm.FieldFont`](#fieldfont) mends that. When it is allowed the file still says it is PDF/A, and is not. Set it inside the fill action. It means nothing for a file that is not PDF/A, or for a form being created.
 
 #### `FieldFont`
 
@@ -1742,6 +1778,8 @@ Fills the form of an existing file by appending to it (an incremental update): e
 
 `fill` gets the file's form and sets values with [`PdfForm.SetValue`](#setvalue), [`PdfForm.SetChecked`](#setchecked) and [`PdfForm.SetValues`](#setvalues). A field the file's signatures do not let change refuses with `InvalidOperationException`: every field when a certification allows no changes, and the fields a signature has locked. A signature that is no certification and locks nothing allows filling; it then no longer covers the whole file, as after any later signature.
 
+A PDF/A file stays PDF/A. A fill that would end that, such as text without [`PdfForm.FieldFont`](#fieldfont), is refused unless [`PdfForm.AllowBreakingPdfA`](#allowbreakingpdfa) is set.
+
 - `pdf`: The file's bytes; they are not changed.
 - `fill`: Sets the values.
 
@@ -1751,7 +1789,7 @@ Fills the form of an existing file by appending to it (an incremental update): e
 
 **Throws** `NotSupportedException`: The file is encrypted, or its form is an XFA form.
 
-**Throws** `InvalidOperationException`: A field is locked, or `fill` flattened fields, which an update cannot do.
+**Throws** `InvalidOperationException`: A field is locked, or `fill` flattened fields, which an update cannot do; or the file is PDF/A and would no longer be.
 
 #### `Find`
 
@@ -1831,7 +1869,7 @@ public sealed class PdfFormField
 
 A form field (AcroForm) by its fully qualified name, such as "customer.name".
 
-[All types](#types) · Members: [`Description`](#description-1), [`IsChecked`](#ischecked), [`IsComboBox`](#iscombobox), [`IsEditable`](#iseditable), [`IsMultiSelect`](#ismultiselect), [`Kind`](#kind), [`Name`](#name-1), [`Options`](#options), [`ReadOnly`](#readonly), [`Value`](#value), [`Values`](#values), [`ToString`](#tostring-1)
+[All types](#types) · Members: [`Description`](#description-1), [`IsChecked`](#ischecked), [`IsComboBox`](#iscombobox), [`IsEditable`](#iseditable), [`IsMultiSelect`](#ismultiselect), [`Kind`](#kind), [`Name`](#name-1), [`Options`](#options), [`ReadOnly`](#readonly), [`Required`](#required), [`Value`](#value), [`Values`](#values), [`ToString`](#tostring-1)
 
 ### Properties
 
@@ -1909,6 +1947,16 @@ bool ReadOnly { get; }
 
 True when the form does not let a user change the field.
 
+#### `Required`
+
+```csharp
+bool Required { get; set; }
+```
+
+True for a field that must be filled before the form is sent. A screen reader says so with the field's name, which an asterisk in a label does not do; false by default. Nothing is drawn for it, so say it in the label too. A field of an opened file tells what the file says, which cannot be changed.
+
+**Throws** `InvalidOperationException`: The field came with an opened file.
+
 #### `Value`
 
 ```csharp
@@ -1941,9 +1989,9 @@ The field's name, kind and value, for debugging.
 public sealed class PdfGraphic
 ```
 
-One page of an existing PDF as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. It is drawn with [`PdfCanvas.Graphic`](#graphic) or placed in the flow with [`ImageBox`](API-Arkki-Pdf-Layout#imagebox-class), and stays vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut to its crop box; its links, form fields and other annotations are not part of the picture. Instances are immutable: load a letterhead once at start-up and reuse it in every document, from any thread. A document stores the page's content, fonts and images once, however many of its pages draw it.
+One page of an existing PDF, or an SVG file, as a picture: a letterhead kept as a PDF, or a logo that exists only as vector art. It is drawn with [`PdfCanvas.Graphic`](#graphic) or placed in the flow with [`ImageBox`](API-Arkki-Pdf-Layout#imagebox-class), and stays vector: nothing is rendered to pixels. The page is shown the way a viewer shows it, turned by its rotation and cut to its crop box; its links, form fields and other annotations are not part of the picture. Instances are immutable: load a letterhead once at start-up and reuse it in every document, from any thread. A document stores the page's content, fonts and images once, however many of its pages draw it.
 
-[All types](#types)
+[All types](#types) · Members: [`Height`](#height), [`Width`](#width-1), [`FromSvg`](#fromsvg), [`Load`](#load)
 
 ### Properties
 
@@ -1965,6 +2013,42 @@ Width in points, as the page is shown: a page turned on its side reports its sid
 
 ### Methods
 
+#### `FromSvg`
+
+```csharp
+static PdfGraphic FromSvg(byte[] svg, SvgOptions? options = null)
+```
+
+Makes a graphic of the bytes of an SVG file, as `PdfGraphic.FromSvg(string, SvgOptions)` does. The coding is UTF-8 or what the file says; a compressed .svgz file is unpacked.
+
+- `svg`: The file's bytes.
+- `options`: The fonts of its text, and the colour of `currentColor`; null for a file without text.
+
+**Throws** `InvalidDataException`: The file is not SVG, is damaged, or draws more than any drawing does.
+
+**Throws** `NotSupportedException`: The file uses something Arkki does not draw; the message names it and its line.
+
+**Throws** `ArgumentException`: The file has text, and no font was given that has its characters.
+
+```csharp
+static PdfGraphic FromSvg(string svg, SvgOptions? options = null)
+```
+
+Makes a graphic of an SVG file: a logo, an icon or a chart, which stays vector. It draws shapes and paths, transformations, gradients, patterns, clipping, masks, opacity, markers, text in the fonts of `options`, PNG and JPEG pictures inside the file, and style sheets with simple selectors. A pixel is 3/4 of a point.
+
+A file that uses anything else is refused, never drawn with a part missing: filters, blend modes, animation, scripts, HTML content, text along a path, and links to other files, of which none is ever opened.
+
+Unlike a page of another PDF, the graphic can be used in a PDF/A or PDF/UA-1 document: its fonts are embedded.
+
+- `svg`: The text of the file.
+- `options`: The fonts of its text, and the colour of `currentColor`; null for a file without text.
+
+**Throws** `InvalidDataException`: The text is not SVG, is damaged, or draws more than any drawing does.
+
+**Throws** `NotSupportedException`: The file uses something Arkki does not draw; the message names it and its line.
+
+**Throws** `ArgumentException`: The file has text, and no font was given that has its characters.
+
 #### `Load`
 
 ```csharp
@@ -1982,6 +2066,22 @@ Makes a graphic of one page of a PDF file.
 **Throws** [`PdfPasswordException`](#pdfpasswordexception-class): The file is encrypted and the password does not open it.
 
 **Throws** `NotSupportedException`: The page's content is stored in a way Arkki does not read.
+
+## PdfHeaderScope enum
+
+```csharp
+public enum PdfHeaderScope
+```
+
+What a header cell of a table heads.
+
+| Value | Meaning |
+|---|---|
+| `Column` | The cells below it. |
+| `Row` | The cells of its row. |
+| `Both` | Both: the corner cell of a table with headers along the top and down the side. |
+
+[All types](#types)
 
 ## PdfImage class
 
@@ -2281,6 +2381,20 @@ PdfFormField AddRadioButton(
 ```
 
 Adds a radio button of `size` points square to the group `group`; the first button of a name creates the group, and its buttons can lie on any pages of the document. Choosing a button gives the group that button's `value`, which is a plain name: ASCII letters, digits, '.', '_' and '-', not "Off", and not one the group already has. `selected` chooses this button; `readOnly` locks the whole group.
+
+```csharp
+PdfFormField AddRadioButton(
+    string group,
+    string value,
+    double x,
+    double y,
+    double size,
+    string label,
+    bool selected = false,
+    bool readOnly = false)
+```
+
+Adds a radio button as `PdfPage.AddRadioButton(string, string, double, double, double, bool, bool)` does, with a name of its own: `label` is what a screen reader says for this button, after the group's [`PdfFormField.Description`](#description-1), which is the question all its buttons answer. Give the words that stand beside the button. They are not drawn here, and they are written in a tagged document only ([`PdfDocument.Tagged`](#tagged)): elsewhere a button has nothing but its `value`.
 
 #### `AddSignatureField`
 
@@ -2629,7 +2743,8 @@ Redacts a file. `plan` marks areas and texts; the call removes what lies in them
 - Images: blanked where an area covers them when they are stored as samples (unfiltered or Flate) or as sequential Huffman JPEG, with their masks; removed whole otherwise, and always when inline.
 - Drawings: paths are cut at the area's edge; what lies outside is painted as before.
 - Annotations whose box touches an area go, and form fields go with their values.
-- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments, signatures and structure tree, unless the plan keeps the information, bookmarks or attachments.
+- The document loses its XMP metadata, document information, bookmarks, named destinations, attachments and signatures, unless the plan keeps the information, bookmarks or attachments.
+- The tags of a tagged file stay, without the elements whose content went, and without the alternative texts, replacement texts and titles of those that lost some of it.
 
 It does not hide the length of removed text, find words drawn as pictures or outlines, or remove the same words elsewhere: the caller marks them.
 
@@ -2655,7 +2770,7 @@ It does not hide the length of removed text, find words drawn as pictures or out
 public enum PdfTag
 ```
 
-What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag`](#begintag): the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
+What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag(PdfTag, string)`](#begintag): the standard structure types of a tagged PDF that Arkki writes. The layout engine tags its own elements.
 
 | Value | Meaning |
 |---|---|
@@ -2680,8 +2795,102 @@ What a piece of a page is to someone who cannot see it, for [`PdfCanvas.BeginTag
 | `TR` | A table row, of `PdfTag.TH` and `PdfTag.TD`; it holds nothing drawn itself. |
 | `TH` | A cell that heads its column. |
 | `TD` | A table cell. |
+| `Note` | A footnote or an endnote, said apart from the text it belongs to. |
+| `Reference` | What points to something elsewhere in the document: the mark of a footnote, an entry of a list of contents. |
+| `BlockQuote` | A quotation of one or more paragraphs. |
+| `Quote` | A quotation within a line of text. |
+| `Code` | Program text. |
+| `Formula` | A formula; like a `PdfTag.Figure` it needs a description of what it says. |
+| `TOC` | A list of contents, of `PdfTag.TOCI`; it holds nothing drawn itself. |
+| `TOCI` | One entry of a list of contents. |
+| `Part` | A large part of a document, such as a volume or a chapter; it only groups other tags. |
+| `Art` | An article: a text that stands by itself among others; it only groups other tags. |
 
 [All types](#types)
+
+## PdfTagOptions class
+
+```csharp
+public sealed class PdfTagOptions
+```
+
+What a tag on the canvas says of its content beyond its kind: a description, a language, a text to read in its place, and for the cells of a table drawn by hand, what a header heads and how many rows and columns a cell takes.
+
+[All types](#types) · Members: [`ActualText`](#actualtext), [`Alt`](#alt), [`ColSpan`](#colspan), [`Expansion`](#expansion), [`Language`](#language-1), [`RowSpan`](#rowspan), [`Scope`](#scope), [`Summary`](#summary)
+
+### Properties
+
+#### `ActualText`
+
+```csharp
+string? ActualText { get; init; }
+```
+
+What a screen reader says in place of the text that is drawn: "yes" for a tick.
+
+#### `Alt`
+
+```csharp
+string? Alt { get; init; }
+```
+
+What a screen reader says instead of the content: the description of a figure, a formula or a link.
+
+#### `ColSpan`
+
+```csharp
+int ColSpan { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum) and [`PdfTag.TD`](#pdftag-enum): how many columns the cell takes; 1 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is less than 1.
+
+#### `Expansion`
+
+```csharp
+string? Expansion { get; init; }
+```
+
+What an abbreviation in the content stands for, such as "value added tax" for "VAT".
+
+#### `Language`
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the content when it is not the document's, as a tag such as "sv" or "en-GB".
+
+**Throws** `ArgumentException`: The value is not a language tag.
+
+#### `RowSpan`
+
+```csharp
+int RowSpan { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum) and [`PdfTag.TD`](#pdftag-enum): how many rows the cell takes; 1 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is less than 1.
+
+#### `Scope`
+
+```csharp
+PdfHeaderScope Scope { get; init; }
+```
+
+For [`PdfTag.TH`](#pdftag-enum): what the header cell heads. A column, by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is not a scope.
+
+#### `Summary`
+
+```csharp
+string? Summary { get; init; }
+```
+
+For [`PdfTag.Table`](#pdftag-enum): what the table is about and how it is laid out, for someone who cannot glance over it.
 
 ## PdfXmpProperty class
 
@@ -2727,7 +2936,7 @@ public sealed class PdfXmpSchema
 
 Properties of your own in the document's XMP metadata: a namespace, the prefix its properties are written with, and the properties, each a name and a text value. Standards that mark a PDF as one of theirs, such as hybrid invoices, ask for these. Create one with [`PdfDocument.AddXmpSchema`](#addxmpschema). In a PDF/A document Arkki also writes the description of the schema that PDF/A requires for properties it does not know.
 
-[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-21), [`Set`](#set)
+[All types](#types) · Members: [`Description`](#description-3), [`NamespaceUri`](#namespaceuri), [`Prefix`](#prefix), [`Properties`](#properties-22), [`Set`](#set)
 
 ### Properties
 
@@ -2774,6 +2983,47 @@ PdfXmpSchema Set(string name, string value, string? description = null)
 Sets a property to a text value and returns the schema, so calls chain. Setting a name again replaces its value. `description` says what the property means; a PDF/A file carries it in its description of the schema.
 
 **Throws** `ArgumentException`: The name is not an XML name, or the value has characters XML cannot hold.
+
+## SvgOptions class
+
+```csharp
+public sealed class SvgOptions
+```
+
+What [`PdfGraphic.FromSvg(string, SvgOptions)`](#fromsvg) needs besides the file: the fonts of its text, and the colour it leaves open.
+
+[All types](#types)
+
+### Properties
+
+#### `CurrentColor`
+
+```csharp
+Color CurrentColor { get; init; }
+```
+
+The colour `currentColor` stands for where the file does not set one: an icon drawn in it takes this. Black by default.
+
+### Methods
+
+#### `AddFont`
+
+```csharp
+SvgOptions AddFont(
+    string family,
+    TrueTypeFont regular,
+    TrueTypeFont? bold = null,
+    TrueTypeFont? italic = null,
+    TrueTypeFont? boldItalic = null)
+```
+
+Gives the font for text whose `font-family` names `family`. The first font added also draws text in a family that was not added. A missing face falls back to the nearest one there is.
+
+- `family`: The name in the file, such as "Inter" or "sans-serif"; upper and lower case are the same.
+- `regular`: The upright face of normal weight.
+- `bold`: The face for a weight of 600 or more.
+- `italic`: The italic face.
+- `boldItalic`: The bold italic face.
 
 ## TextAnchor enum
 

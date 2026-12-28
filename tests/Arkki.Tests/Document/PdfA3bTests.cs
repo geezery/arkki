@@ -59,7 +59,7 @@ internal static class PdfA3bTests
         Throws<InvalidOperationException>("PDF/A refuses PDF imports", () => imported.ToArray());
         var annotated = new PdfDocument { PdfA3b = true };
         annotated.AddPage().AddTextField("unsupported", 10, 10, 100, 20);
-        Throws<InvalidOperationException>("PDF/A refuses form fields", () => annotated.ToArray());
+        Throws<InvalidOperationException>("PDF/A refuses form fields without an embedded font", () => annotated.ToArray());
         var missingGlyph = new PdfDocument { PdfA3b = true };
         missingGlyph.AddPage().Canvas.Text(missingGlyph.AddFont(TestData.Regular), 12, 20, 30, "\U0010FFFF");
         Throws<InvalidOperationException>("PDF/A refuses missing glyphs", () => missingGlyph.ToArray());

@@ -109,14 +109,14 @@ public sealed class Box : Element
                 if (_box.CornerRadius > 0) canvas.StrokeRoundedRect(x, y, Width, Height, _box.CornerRadius);
                 else canvas.StrokeRect(x, y, Width, Height);
             }
-            _child.Draw(canvas, x + _box.Left, y + _childTop);
+            _child.Draw(canvas, x + (canvas.Direction == TextDirection.RightToLeft ? _box.Right : _box.Left), y + _childTop);
         }
 
         internal override void Walk(LayoutWalk walk, double x, double y)
         {
             walk.Add(this, x, y, Width, Height);
             walk.Enter();
-            walk.Visit(_child, x + _box.Left, y + _childTop, Width - _box.Left - _box.Right);
+            walk.Visit(_child, x + (walk.Direction == TextDirection.RightToLeft ? _box.Right : _box.Left), y + _childTop, Width - _box.Left - _box.Right);
             walk.Leave();
         }
     }

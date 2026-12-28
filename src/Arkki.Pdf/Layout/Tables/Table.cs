@@ -44,7 +44,7 @@ public sealed partial class Table : Element
         Columns = columns;
         _rows = [];
         _covered = new int[columns.Count];
-        _tails = new double[columns.Count];
+        _tails = new double[columns.Count * 2]; // the widest fraction of each column, then the widest rest
     }
 
     /// <summary>The rest of <paramref name="source"/> from row <paramref name="start"/> on, for the next page.</summary>
@@ -54,6 +54,7 @@ public sealed partial class Table : Element
         _rows = source._rows; _covered = source._covered; _start = start; _head = head; _headStarted = headStarted; _identity = identity;
         CellPaddingX = source.CellPaddingX; CellPaddingY = source.CellPaddingY;
         HeaderBackground = source.HeaderBackground; HeaderRule = source.HeaderRule;
+        Summary = source.Summary;
         RowRule = source.RowRule; RuleWidth = source.RuleWidth;
         _verticalAlign = source._verticalAlign;
         _auto = source._auto;
@@ -94,6 +95,29 @@ public sealed partial class Table : Element
     /// takes the stripe of its first row over its whole height.
     /// </summary>
     public RowStripes? Stripes { get; set; }
+
+    /// <summary>
+    /// A caption above the table, such as "Table 2. Sales by region": it is drawn on the table's first page, and in a
+    /// tagged document it is the table's caption, which a screen reader says on entering the table. Null (the default)
+    /// for none.
+    /// </summary>
+    public TextBlock? Caption { get; set; }
+
+    /// <summary>The space between the <see cref="Caption"/> and the table in points, 4 by default.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not a number.</exception>
+    public double CaptionGap
+    {
+        get => _captionGap;
+        set => _captionGap = value >= 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(CaptionGap), value, "A gap is zero or more points.");
+    }
+    private double _captionGap = 4;
+
+    /// <summary>
+    /// What the table is about and how it is laid out, for someone who cannot glance over it: "Sales by region, a row
+    /// for each quarter and a total at the end". It is not drawn; a tagged document tells it to a screen reader. Null
+    /// (the default) for none.
+    /// </summary>
+    public string? Summary { get; set; }
 
     /// <summary>
     /// Width of the rule under each row in points, 0.4 by default; the header's rule is twice as wide. A row with a

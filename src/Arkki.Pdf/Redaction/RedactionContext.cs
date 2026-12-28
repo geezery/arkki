@@ -17,6 +17,10 @@ internal sealed class RedactionArea(Rect rect, Color color, PdfRedactionAreaRepo
 internal sealed class RedactionContext(PdfReader reader, IReadOnlyList<RedactionArea> areas, RedactionOutput? output)
 {
     public PdfReader Reader { get; } = reader;
+
+    /// <summary>The page that is rewritten.</summary>
+    public int PageIndex { get; init; }
+
     public IReadOnlyList<RedactionArea> Areas { get; } = areas;
     public RedactionFonts Fonts { get; } = new(reader);
 
@@ -24,6 +28,9 @@ internal sealed class RedactionContext(PdfReader reader, IReadOnlyList<Redaction
     public RedactionOutput? Output { get; } = output;
 
     public bool Checking => Output is null;
+
+    /// <summary>The texts that were marked by their words; null when there are none.</summary>
+    public TextMatcher? Texts { get; init; }
 
     /// <summary>The forms being painted now, to refuse one that paints itself.</summary>
     public HashSet<PdfStream> ActiveForms { get; } = new(ReferenceEqualityComparer.Instance);

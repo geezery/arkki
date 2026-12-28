@@ -246,6 +246,8 @@ internal static class FormChoiceTests
         Throws<ArgumentException>("radio value: a plain name", () => page.AddRadioButton("group", "two words", 10, 60, 12));
         Throws<ArgumentException>("radio value: once per group", () => page.AddRadioButton("group", "a", 10, 60, 12));
         Throws<ArgumentException>("radio group: the name is another field's", () => page.AddRadioButton("name", "a", 10, 60, 12));
+        Throws<ArgumentException>("radio label: not empty", () => page.AddRadioButton("group", "c", 10, 60, 12, " "));
+        Throws<ArgumentNullException>("radio label: not null", () => page.AddRadioButton("group", "c", 10, 60, 12, null!));
         Throws<ArgumentException>("combo box: the name is taken", () => page.AddComboBox("group", 10, 80, 100, 18, Countries));
         Throws<ArgumentException>("combo box: the value is an option", () => page.AddComboBox("c1", 10, 80, 100, 18, Countries, "Danmark"));
         Throws<ArgumentException>("combo box: options are distinct", () => page.AddComboBox("c2", 10, 80, 100, 18, ["a", "a"]));

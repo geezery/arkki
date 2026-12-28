@@ -32,6 +32,18 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
     /// <summary>Annotations of the source pages to leave out: the widgets of flattened form fields.</summary>
     public HashSet<(PdfReader, int)> DroppedAnnotations { get; set; } = [];
 
+    /// <summary>
+    /// For files with tags: the key in the new file's parent tree of each annotation, image and form that the tags speak
+    /// of, and whether they speak of its content. Null when nothing has tags, and the keys of the source are copied as they are.
+    /// </summary>
+    public Dictionary<(PdfReader, int), (int Key, bool Content)>? StructureKeys { get; set; }
+
+    /// <summary>Objects whose key a rewritten copy has taken.</summary>
+    public HashSet<(PdfReader, int)> StructureMoved { get; } = [];
+
+    /// <summary>True when an object of a read document is in the output, or on its way there.</summary>
+    public bool IsCopied(PdfReader reader, int number) => _written.ContainsKey((reader, number)) || _placeholders.ContainsKey((reader, number));
+
     /// <summary>Copies an indirect object of a read document, unless it is copied already, and returns its number in the output.</summary>
     public int ImportObject(PdfReader reader, int number) => Import(reader, number);
 
@@ -64,13 +76,14 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
         var annots = new List<string>();
         if (reader.Resolve(page.Dict.Get("Annots")) is PdfArray source)
             foreach (PdfValue a in source.Items)
-                if (a is not PdfRef ar || !DroppedAnnotations.Contains((reader, ar.Number))) annots.Add(MapValue(reader, a));
+                if (a is not PdfRef ar || !DroppedAnnotations.Contains((reader, ar.Number))) annots.Add(MapValue(reader, StructureKeys is null || a is PdfRef ? a : WithKey(a, null)));
         foreach (int id in extras.Annotations) annots.Add($"{id} 0 R");
         if (annots.Count > 0) b.Ascii(" /Annots [").Ascii(string.Join(" ", annots)).Ascii("]");
 
+        if (extras.StructureKey >= 0) b.Ascii(" /StructParents ").Int(extras.StructureKey);
         foreach (var e in page.Dict.Entries)
         {
-            if (DroppedPageKeys.Contains(e.Key)) continue;
+            if (DroppedPageKeys.Contains(e.Key) || StructureKeys is not null && e.Key == "StructParents") continue;
             WriteEntry(b, reader, e.Key, e.Value);
         }
         b.Ascii(" >>");
@@ -164,6 +177,8 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
 
         PdfValue value = Source(reader, number) ?? PdfNull.Instance;
         if (Filter is not null) value = Filter(value);
+        if (StructureKeys is not null)
+            value = WithKey(value, StructureKeys.TryGetValue(key, out var place) && !StructureMoved.Contains(key) ? place : null);
         _inProgress.Add(key);
         var b = new ByteBuf(256);
         byte[]? streamData = null;
@@ -198,6 +213,15 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
         return id;
     }
 
+    /// <summary>An object with its key in the new parent tree in place of the one it had in its own file.</summary>
+    private static PdfValue WithKey(PdfValue value, (int Key, bool Content)? place)
+    {
+        if (value is not PdfDict d || place is null && d.Get("StructParent") is null && d.Get("StructParents") is null) return value;
+        var entries = d.Entries.Where(e => e.Key is not ("StructParent" or "StructParents")).ToList();
+        if (place is { } p) entries.Add(new(p.Content ? "StructParents" : "StructParent", new PdfNumber(p.Key.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        return d is PdfStream s ? new PdfStream(entries, s.Data) : new PdfDict(entries);
+    }
+
     private void Write(int id, ByteBuf head, byte[]? streamData)
     {
         if (streamData is null) writer.WriteObject(id, head.Span);
@@ -229,12 +253,13 @@ internal sealed class PageImporter(PdfWriter writer, CompressionLevel compressio
     }
 
     /// <summary>
-    /// True for a reference to a page (or page tree node) that is not being imported. Following
+    /// True for a reference to a page (or page tree node) that is not being imported, or to an element of the structure. Following
     /// it would drag the whole source document in through links, outlines and /Parent entries.
     /// </summary>
     private bool IsForeignPage(PdfReader reader, PdfRef r)
     {
         if (_written.ContainsKey((reader, r.Number)) || _inProgress.Contains((reader, r.Number))) return false;
-        return reader.GetObject(r.Number) is PdfDict d && (d.IsType("Page") || d.IsType("Pages"));
+        // The same goes for an element of the structure (a bookmark can lead to one), which is copied by itself.
+        return reader.GetObject(r.Number) is PdfDict d && (d.IsType("Page") || d.IsType("Pages")) || StructureKeys is not null && reader.Structure?.IsElement(r.Number) == true;
     }
 }

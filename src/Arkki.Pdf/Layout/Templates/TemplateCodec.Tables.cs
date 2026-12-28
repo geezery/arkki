@@ -39,6 +39,10 @@ internal static partial class TemplateCodec
             RuleWidth = n.Length("ruleWidth", 0.4),
             VerticalAlign = n.Choice("verticalAlign", VAlign.Top, VAligns),
             Stripes = ReadStripes(n),
+            // "caption": {"type": "text", ...}, "captionGap": 4, "summary": "Sales by region, a row for each quarter"
+            Caption = n.Child("caption") is { } caption ? Read(caption, s) as TextBlock ?? throw caption.Error("a caption is an element of the type \"text\".") : null,
+            CaptionGap = n.Length("captionGap", 4),
+            Summary = n.Child("summary") is { } summary && s.Expand(summary) is { Length: > 0 } about ? about : null,
         };
         if (n.Child("header") is { } header)
         {
@@ -229,6 +233,9 @@ internal static partial class TemplateCodec
         w.Color("rowRule", e.RowRule);
         w.Number("ruleWidth", e.RuleWidth, 0.4);
         w.Choice("verticalAlign", e.VerticalAlign, VAlign.Top, VAligns);
+        if (e.Caption is { } heading) w.Element("caption", heading);
+        w.Number("captionGap", e.CaptionGap, 4);
+        if (e.Summary is { } told) w.Text("summary", told);
         if (e.Stripes is { } stripes)
         {
             w.Json.WriteStartObject("stripes");

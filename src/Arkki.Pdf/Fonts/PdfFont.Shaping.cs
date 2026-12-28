@@ -12,7 +12,12 @@ public sealed partial class PdfFont
     /// <summary>Width of the text in points with pair kerning, standard ligatures or both applied.</summary>
     internal double Width(ReadOnlySpan<char> text, double size, bool kerning, bool ligatures)
     {
-        if (!kerning && !ligatures) return Width(text, size);
+        if (BidiText.Needed(text)) return WidthOfMixed(text, size, kerning, ligatures);
+        return !kerning && !ligatures ? Width(text, size) : WidthOfShaped(text, size, kerning, ligatures);
+    }
+
+    private double WidthOfShaped(ReadOnlySpan<char> text, double size, bool kerning, bool ligatures)
+    {
         long units = 0;
         foreach (ShapedGlyph g in GlyphShaper.Shape(Face, text, kerning, ligatures)) units += Face.Advance(g.Glyph) + g.Kern;
         return units * _scale * size;
@@ -53,8 +58,9 @@ public sealed partial class PdfFont
     internal void Require(ReadOnlySpan<char> text)
     {
         if (_document?.ThrowOnMissingGlyph != true) return;
+        bool steered = BidiText.Needed(text);
         foreach (Rune r in text.EnumerateRunes())
-            if (Face.GlyphIndex(r.Value) == 0) Missing(r.Value);
+            if (Face.GlyphIndex(r.Value) == 0 && !(steered && RightToLeftShaper.IsUnseen(r.Value))) Missing(r.Value);
     }
 
     private void Missing(int codePoint)

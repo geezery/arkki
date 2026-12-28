@@ -17,6 +17,7 @@ internal static class ApplicationForm
     public static byte[] BuildFilled() => PdfForm.Fill(Build(), form =>
     {
         form.FieldFont = Faces.Sans;
+        form.AllowBreakingPdfA = false; // an archived form stays one: a fill that would end that is refused
         form.SetValue("name", "Oluwaseun Mäkinen");
         form.SetValue("email", "seun.makinen@example.fi");
         form.SetValue("phone", "+358 40 555 0199");

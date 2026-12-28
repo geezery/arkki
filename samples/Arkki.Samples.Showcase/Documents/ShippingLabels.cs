@@ -13,7 +13,6 @@ internal static class ShippingLabels
     public static byte[] Build()
     {
         PdfDocument doc = Typeset.Document("Labels for order 70418", "Pohjola Logistics");
-        doc.SubsetCffFonts = true;
         var type = new Typeset(doc);
         for (int i = 1; i <= 2; i++) Parcel(doc.AddPage(PageSize.Mm(100, 150)).Canvas, type, i, 2);
         Pallet(doc.AddPage(PageSize.Mm(100, 150)).Canvas, type);

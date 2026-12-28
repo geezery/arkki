@@ -22,8 +22,10 @@ public static class PdfRedactor
     /// sequential Huffman JPEG, with their masks; removed whole otherwise, and always when inline.</item>
     /// <item>Drawings: paths are cut at the area's edge; what lies outside is painted as before.</item>
     /// <item>Annotations whose box touches an area go, and form fields go with their values.</item>
-    /// <item>The document loses its XMP metadata, document information, bookmarks, named destinations, attachments,
-    /// signatures and structure tree, unless the plan keeps the information, bookmarks or attachments.</item>
+    /// <item>The document loses its XMP metadata, document information, bookmarks, named destinations, attachments and
+    /// signatures, unless the plan keeps the information, bookmarks or attachments.</item>
+    /// <item>The tags of a tagged file stay, without the elements whose content went, and without the alternative texts,
+    /// replacement texts and titles of those that lost some of it.</item>
     /// </list>
     /// It does not hide the length of removed text, find words drawn as pictures or outlines, or remove the same words
     /// elsewhere: the caller marks them.

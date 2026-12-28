@@ -55,6 +55,12 @@ public abstract class FieldElement : Element
     /// <summary>True keeps the reader from changing the field.</summary>
     public bool ReadOnly { get; init; }
 
+    /// <summary>
+    /// True for a field that must be filled: a screen reader then says "required" with its name. Nothing is drawn for it,
+    /// so the label should say it too. One button of a radio group that has it makes the whole group required.
+    /// </summary>
+    public bool Required { get; init; }
+
     /// <summary>True for a small box with its label to the right, false for one with the label above.</summary>
     internal virtual bool HasLabelBeside => false;
 

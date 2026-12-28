@@ -40,6 +40,9 @@ internal static partial class Recipes
         RunReadingRecipes();
         RunSigningRecipes();
         RunRedactionRecipes();
+        RunInvoicingRecipes();
+        RunRightToLeftRecipes();
+        RunPictureRecipes();
     }
 
     // The reader's, the signatures' and redaction's recipes live in Recipes.Reading.cs, Recipes.Signing.cs and Recipes.Redaction.cs.
@@ -284,6 +287,18 @@ internal static partial class Recipes
             form.SetValue("signer", "Šárka Dvořáková");
         });
         #endregion
+        #region forms-pdfa
+        var archive = new PdfDocument { PdfA = PdfAProfile.A2b, Form = { FieldFont = regular } };
+        archive.AddPage().AddTextField("signer", 72, 100, 240, 20);
+        byte[] archived = archive.ToArray();
+
+        byte[] stillPdfA = PdfForm.Fill(archived, form =>
+        {
+            form.FieldFont = regular;   // without it: InvalidOperationException, which says why
+            form.SetValue("signer", "Šárka Dvořáková");
+        });
+        #endregion
+        Check("recipe forms-pdfa fills", stillPdfA.Length > archived.Length);
         Equal("recipe forms-fill-field-font fills", "Šárka Dvořáková", PdfReader.Open(filled).GetFormFields()[0].Value);
     }
 

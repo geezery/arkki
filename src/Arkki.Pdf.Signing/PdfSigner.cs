@@ -29,6 +29,7 @@ public static partial class PdfSigner
     /// <exception cref="ArgumentException">The certificate has no private key, the page does not exist or the field name is taken.</exception>
     /// <exception cref="InvalidOperationException">
     /// An earlier signature does not allow this one: it certified the document with no changes allowed, or locked the field.
+    /// Or the file is PDF/A and would no longer be (<see cref="PdfSignatureOptions.AllowBreakingPdfA"/>).
     /// Or <see cref="PdfSignatureOptions.Timestamp"/> is set.
     /// </exception>
     /// <exception cref="NotSupportedException">The PDF is encrypted.</exception>
@@ -266,8 +267,18 @@ public static partial class PdfSigner
                 throw new InvalidOperationException($"The field '{options.FieldName}' cannot be signed: {why}.");
         }
 
+        PdfAClaim? claim = PdfAClaim.Read(reader);
+        PdfAClaim? asked = options.AllowBreakingPdfA ? null : claim;
         int Appearance(PdfSignatureAppearance look, double width, double height) =>
-            AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options));
+            AppearanceBuilder.Build(update, look, width, height, DefaultText(signerName, signingTime, options), claim is not null, asked);
+
+        // An invisible signature draws nothing, but PDF/A-1 wants an appearance of every field.
+        PdfDict EmptyAppearance()
+        {
+            int id = update.Reserve();
+            update.PutStream(id, "/Type /XObject /Subtype /Form /BBox [0 0 0 0] /Resources << >>", []);
+            return new PdfDict([new("N", new PdfOutputRef(id))]);
+        }
 
         PdfFormField? existing = fields.FirstOrDefault(f => f.Name == options.FieldName);
         if (existing is not null)
@@ -309,6 +320,7 @@ public static partial class PdfSigner
                 if (width <= 0 || height <= 0) throw new ArgumentException($"The signature field '{options.FieldName}' has no box: give the appearance a Width and a Height.", nameof(options));
                 changed = IncrementalUpdate.With(changed, "AP", new PdfDict([new("N", new PdfOutputRef(Appearance(look, width, height)))]));
             }
+            else if (claim is not null && changed.Get("AP") is null) changed = IncrementalUpdate.With(changed, "AP", EmptyAppearance());
             changed = IncrementalUpdate.With(changed, "F", new PdfNumber("132")); // print, locked
             if (widgetId == existing.ObjectNumber) update.Put(widgetId, reader.GenerationOf(widgetId), IncrementalUpdate.With(changed, "V", sigRef));
             else
@@ -335,11 +347,22 @@ public static partial class PdfSigner
             widget.Ascii("<< /Type /Annot /Subtype /Widget /FT /Sig /T ");
             PdfSerializer.WriteString(widget, PdfSerializer.TextBytes(options.FieldName), hex: false);
             widget.Ascii(" /V ").Int(sigId).Ascii(" 0 R /Rect ");
-            if (look is null) widget.Ascii("[0 0 0 0]");
+            if (look is null)
+            {
+                widget.Ascii("[0 0 0 0]");
+                if (claim is not null) PdfSerializer.Write(widget.Ascii(" /AP "), EmptyAppearance(), IncrementalUpdate.MapRef);
+            }
             else
             {
                 PdfSerializer.Write(widget, RectArray(page, look), IncrementalUpdate.MapRef);
                 widget.Ascii(" /AP << /N ").Int(Appearance(look, look.Width, look.Height)).Ascii(" 0 R >>");
+                // The tags of a file that is signed are left as they are: a verifier may take a new one for a change of the document.
+                if (!signedBefore && TagUpdate.AddWidget(update, page.Ref, widgetId) is { } key)
+                {
+                    widget.Ascii(" /StructParent ").Int(key).Ascii(" /TU ");
+                    PdfSerializer.WriteString(widget, PdfSerializer.TextBytes(options.FieldName), hex: false);
+                }
+                else if (claim is { Level: "A" }) claim.Add("a new visible signature field would not be in the document's tags (create the field with the document, and sign that one)");
             }
             if (fieldLock is not null) widget.Ascii(" /Lock ").Int(PutLock(update, fieldLock).Id).Ascii(" 0 R");
             widget.Ascii(" /F 132 /P ").Ascii(IncrementalUpdate.MapRef(page.Ref)).Ascii(" >>");
@@ -356,6 +379,8 @@ public static partial class PdfSigner
             }
             SetForm(update, widgetRef);
         }
+
+        asked?.RefuseBreaking(nameof(PdfSignatureOptions) + "." + nameof(PdfSignatureOptions.AllowBreakingPdfA));
 
         if (options.Certification != PdfCertificationLevel.None)
             update.SetCatalog(IncrementalUpdate.With(update.Catalog, "Perms", new PdfDict([new("DocMDP", sigRef)])));
@@ -385,8 +410,9 @@ public static partial class PdfSigner
             if (certifies)
                 sig.Ascii("<< /Type /SigRef /TransformMethod /DocMDP /TransformParams << /Type /TransformParams /P ")
                     .Int((int)options.Certification).Ascii(" /V /1.2 >> >>");
+            // PDF/A does not allow the digest method, which is optional, beside a certification.
             if (fieldLock is not null)
-                sig.Ascii(certifies ? " " : "").Ascii("<< /Type /SigRef /TransformMethod /FieldMDP /DigestMethod /SHA256 /Data ")
+                sig.Ascii(certifies ? " " : "").Ascii(claim is null ? "<< /Type /SigRef /TransformMethod /FieldMDP /DigestMethod /SHA256 /Data " : "<< /Type /SigRef /TransformMethod /FieldMDP /Data ")
                     .Ascii(IncrementalUpdate.MapRef(update.RootRef)).Ascii(" /TransformParams << /Type /TransformParams ")
                     .Bytes(Encoding.Latin1.GetBytes(fieldLock.Entries())).Ascii(" /V /1.2 >> >>");
             if (certifies || fieldLock is not null) sig.Ascii("]");

@@ -1,16 +1,16 @@
 namespace Arkki.Pdf.Layout;
 
 /// <summary>The lines of a paragraph that landed on one page.</summary>
-internal sealed class TextFragment : Fragment
+internal sealed partial class TextFragment : Fragment
 {
-    private readonly List<WrappedLine> _lines;
+    private readonly WrappedLines _lines;
     private readonly int _start, _count;
     private readonly TextStyle _style;
     private readonly HAlign _align;
     private readonly TextBlock _block;
 
     /// <summary>The lines of <paramref name="block"/> from <paramref name="start"/> on, <paramref name="count"/> of them.</summary>
-    public TextFragment(TextBlock block, List<WrappedLine> lines, int start, int count, double width)
+    public TextFragment(TextBlock block, WrappedLines lines, int start, int count, double width)
     {
         _block = block; _lines = lines; _start = start; _count = count; _style = block.Style; _align = block.Align;
         Width = width;
@@ -41,8 +41,20 @@ internal sealed class TextFragment : Fragment
     {
         PdfFont font = _style.Font;
         double advance = _style.LineAdvance;
+        HAlign align = _align;
+        if (canvas.Direction == TextDirection.RightToLeft)
+        {
+            // From right to left, a line's start is the right edge. Numbers that line up on their separators keep doing
+            // that, and move as one column to the side the column's other cells end at.
+            if (Source is DecimalCell number) x -= number.Slack(Width);
+            else align = align.Mirrored();
+        }
+        LineLevels?[]? levels = _lines.LevelsFor(_block.Direction != TextDirection.Auto ? _block.Direction
+            : Source is DecimalCell && !Fonts.BidiText.Needed(_block.Text) ? TextDirection.LeftToRight // "1 250,00" is one number
+            : canvas.Direction);
         // Centre the font's ascent+descent box inside the line box.
         double baseline = (advance - (font.Ascent - font.Descent) * _style.Size) / 2 + font.Ascent * _style.Size;
+        if (_start == 0 && _block.HeadingLevel is { } heading) canvas.Headings?.Add(heading, _block.Text, canvas.Page, y);
         StructureElement? paragraph = EnterParagraph(canvas);
         bool tagged = paragraph is not null;
         OpenLink? open = paragraph?.OpenLink;
@@ -52,14 +64,19 @@ internal sealed class TextFragment : Fragment
             List<TextPiece> line = wrapped.Pieces;
             if (line.Count == 0) continue;
             double lineY = y + i * advance + baseline;
+            if (levels?[_start + i] is { } turned)
+            {
+                DrawBidi(canvas, wrapped, turned, _start + i == _lines.Count - 1, x, lineY, align, tagged, ref open);
+                continue;
+            }
             double lineWidth = 0;
-            if (_align != HAlign.Left)
+            if (align != HAlign.Left)
                 foreach (TextPiece piece in line) lineWidth += piece.Width;
             lineWidth -= wrapped.HangingWidth;
             // A tab sets positions from the left edge, so a line with one is neither stretched nor moved.
-            int gaps = _align == HAlign.Justify && !wrapped.EndsParagraph && !wrapped.HasTab ? line.Sum(p => p.Text.Count(c => c == ' ')) - wrapped.HangingSpaces : 0;
+            int gaps = align == HAlign.Justify && !wrapped.EndsParagraph && !wrapped.HasTab ? line.Sum(p => p.Text.Count(c => c == ' ')) - wrapped.HangingSpaces : 0;
             double extra = gaps > 0 ? (Width - lineWidth) / gaps : 0;
-            double dx = gaps > 0 || wrapped.HasTab ? 0 : _align switch
+            double dx = gaps > 0 || wrapped.HasTab ? 0 : align switch
             {
                 HAlign.Right => Width - lineWidth,
                 HAlign.Center => (Width - lineWidth) / 2,
@@ -78,6 +95,12 @@ internal sealed class TextFragment : Fragment
                     if (piece.Link is null) open = null;
                     else if (open?.Link != piece.Link) open = NewLink(canvas, piece.Link);
                     if (open is not null) canvas.Enter(open.Element);
+                    // Words that are struck out are not what stands: the element says that they are.
+                    else if (piece.Style.Strikethrough && !piece.IsTab && canvas.Enter("Span") is { } struck)
+                    {
+                        struck.Attributes = "/O /Layout /TextDecorationType /LineThrough";
+                        open = new OpenLink(Struck, struck);
+                    }
                 }
                 if (piece.IsTab)
                 {
@@ -105,6 +128,7 @@ internal sealed class TextFragment : Fragment
                     canvas.EndArtifact();
                 }
                 if (open is not null) canvas.EndTag();
+                if (ReferenceEquals(open?.Link, Struck)) open = null;
 
                 // Neighbouring pieces of one link (a bold word in it, a letter from a fallback font) make one clickable area.
                 if (!Equals(piece.Link, link))
@@ -133,11 +157,15 @@ internal sealed class TextFragment : Fragment
         return element;
     }
 
+    /// <summary>Stands for struck-out words while their element is open.</summary>
+    private static readonly TextLink Struck = new(null, null);
+
     private static OpenLink NewLink(PdfCanvas canvas, TextLink link)
     {
-        StructureElement element = canvas.Enter("Link")!;
+        // A span that only says something of its words, and leads nowhere, is a Span.
+        StructureElement element = canvas.Enter(link.Target is null ? "Span" : "Link")!;
         canvas.EndTag();
-        element.Description = link.Description;
+        (element.Description, element.Language, element.ActualText, element.Expansion) = (link.Description, link.Language, link.ActualText, link.Expansion);
         return new OpenLink(link, element);
     }
 
@@ -229,7 +257,7 @@ internal sealed class TextFragment : Fragment
     /// <summary>Makes the stretch of the line a link, as tall as the paragraph's font from ascent to descent.</summary>
     private void AddLink(PdfCanvas canvas, TextLink? link, StructureElement? element, double x0, double x1, double baseline)
     {
-        if (link is null || x1 <= x0) return;
+        if (link?.Target is null || x1 <= x0) return;
         PdfFont font = _style.Font;
         // In a footer the text of the link is decoration, so the link has to say for itself where it leads.
         string? description = canvas.IsTagged && element is null

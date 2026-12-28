@@ -25,6 +25,7 @@ public sealed class PdfPage
     {
         Document = document;
         Source = source;
+        SourceIndex = index;
         SourcePage = source.Pages[index];
         double[] box = SourcePage.Box;
         OriginX = Math.Min(box[0], box[2]);
@@ -35,6 +36,13 @@ public sealed class PdfPage
     }
 
     internal PdfDocument Document { get; }
+
+    /// <summary>How many marked sequences the page of an opened file has numbered for its tags.</summary>
+    internal int OwnMarks => SourcePage is null ? 0 : _ownMarks ??= Source!.Structure?.Marks[SourceIndex] ?? 0;
+    private int? _ownMarks;
+
+    /// <summary>The page's index in the file it comes from.</summary>
+    internal int SourceIndex { get; }
 
     /// <summary>Page width in points.</summary>
     public double Width { get; }
@@ -130,7 +138,23 @@ public sealed class PdfPage
     /// and not one the group already has.
     /// <paramref name="selected"/> chooses this button; <paramref name="readOnly"/> locks the whole group.
     /// </summary>
-    public PdfFormField AddRadioButton(string group, string value, double x, double y, double size, bool selected = false, bool readOnly = false)
+    public PdfFormField AddRadioButton(string group, string value, double x, double y, double size, bool selected = false, bool readOnly = false) =>
+        AddRadio(group, value, x, y, size, null, selected, readOnly);
+
+    /// <summary>
+    /// Adds a radio button as <see cref="AddRadioButton(string, string, double, double, double, bool, bool)"/> does, with a
+    /// name of its own: <paramref name="label"/> is what a screen reader says for this button, after the group's
+    /// <see cref="PdfFormField.Description"/>, which is the question all its buttons answer. Give the words that stand
+    /// beside the button. They are not drawn here, and they are written in a tagged document only
+    /// (<see cref="PdfDocument.Tagged"/>): elsewhere a button has nothing but its <paramref name="value"/>.
+    /// </summary>
+    public PdfFormField AddRadioButton(string group, string value, double x, double y, double size, string label, bool selected = false, bool readOnly = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        return AddRadio(group, value, x, y, size, label, selected, readOnly);
+    }
+
+    internal PdfFormField AddRadio(string group, string value, double x, double y, double size, string? label, bool selected, bool readOnly)
     {
         ArgumentException.ThrowIfNullOrEmpty(group);
         ArgumentException.ThrowIfNullOrEmpty(value);
@@ -149,7 +173,10 @@ public sealed class PdfPage
         radio.Options.Add(value);
         if (readOnly) field.ReadOnly = radio.ReadOnly = true;
         if (selected) { radio.Value = value; field.Value = value; }
-        AddField(new RadioButtonAnnotation(this, radio, value, x, y, size));
+        var button = new RadioButtonAnnotation(this, radio, value, x, y, size);
+        AddField(button);
+        // The group's description is one for all its buttons, so a button's own name is on its element of the structure.
+        if (label is not null && button.Element is { } element) element.Alt = label;
         return field;
     }
 

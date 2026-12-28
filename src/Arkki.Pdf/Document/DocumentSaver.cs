@@ -31,6 +31,8 @@ internal sealed class DocumentSaver
     private SaveContext _ctx = null!;
     private PageImporter? _importer;
     private FormFlattening? _flattening;
+    private StructureWriter? _tags;
+    private bool _keepsTags;
     private MergedFormFonts? _formFonts;
     private OwnResources _own = null!;
 
@@ -73,15 +75,15 @@ internal sealed class DocumentSaver
         }
 
         Refuse(_doc.Encryption is not null, " does not allow encryption.");
-        Refuse(_pages.Any(p => p.IsImported || p.Annotations.Any(a => a is not LinkAnnotation)),
-            " mode supports only new pages without form fields.");
-        Refuse(_doc.Graphics.Count != 0, " mode does not support page graphics (PdfGraphic): what another file's page holds cannot be vouched for.");
+        Refuse(_pages.Any(p => p.IsImported), " mode supports only new pages, not those of an opened file.");
+        Refuse(_doc.Graphics.Any(g => !g.IsMadeHere), " mode does not support page graphics (PdfGraphic) of another PDF, whose page cannot be vouched for. One made of an SVG file is allowed.");
         Refuse(_pages.Any(p => p.Width is < 3 or > 14400 || p.Height is < 3 or > 14400), " page dimensions must be between 3 and 14400 points.");
-        Refuse(_doc.AddedImages.Any(i => i.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
+        Refuse(_doc.AddedImages.Any(i => i.IsCmyk) || _doc.Graphics.Any(g => g.IsCmyk), " mode supports RGB and grayscale images, not CMYK ones.");
         Refuse(_doc.AddedFonts.Any(f => f.HasMissingGlyph), " requires the selected fonts to contain every drawn glyph.");
         foreach (PdfFont f in _doc.AddedFonts)
             Refuse(f.IsUsed && f.Face.IsCff && f.CffProgram(subset: true) is null,
                 $" needs a subset of a font with CFF outlines, and {f.Face.PostScriptName} cannot be subset.");
+        ValidateFieldFont(name);
         // Levels U and A: every glyph maps to a character. The three below are the ones the standard says map to nothing.
         if (PdfAWriter.Conformance(_doc.PdfA) != "B")
             Refuse(_doc.AddedFonts.Any(f => f.DrawnCharacters.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0),
@@ -92,6 +94,35 @@ internal sealed class DocumentSaver
             " mode supports only attachments added to this document, not ones that came with an opened file.");
         Refuse(_doc.Attachments.Any(a => a.MimeType is not ("application/xml" or "text/xml")),
             " mode supports XML attachments with MIME type application/xml or text/xml.");
+    }
+
+    /// <summary>The text of form fields is drawn when they are written, so the characters are looked at here.</summary>
+    private void ValidateFieldFont(string name)
+    {
+        foreach (FieldAnnotation field in _pages.SelectMany(p => p.Annotations).OfType<FieldAnnotation>())
+        {
+            if (field.ShownText is not { } shown) continue;
+            if (_doc.Form.FieldFont is not { } font)
+                throw new InvalidOperationException($"{name} needs every font embedded, and the text of the field '{field.Name}' would be in Helvetica: set PdfForm.FieldFont.");
+            string text = string.Concat(shown);
+            if (font.MissingCharacters(text) is { Count: > 0 } missing)
+                throw new InvalidOperationException($"{name} needs a glyph for every drawn character, and PdfForm.FieldFont has none for U+{missing[0].Value:X4} in the field '{field.Name}'.");
+            // A character that is no letter is not counted as missing, but one without a glyph is drawn as the sign for a missing one all the same.
+            foreach (char c in text)
+                if (char.IsControl(c) && c is not ('\n' or '\r') && !font.HasGlyph(c))
+                    throw new InvalidOperationException($"{name} needs a glyph for every drawn character, and PdfForm.FieldFont has none for U+{(int)c:X4} in the field '{field.Name}'.");
+            if (PdfAWriter.Conformance(_doc.PdfA) != "B" && text.AsSpan().IndexOfAny('\0', '\uFEFF', '\uFFFE') >= 0)
+                throw new InvalidOperationException($"{name} needs a character for every drawn glyph, and U+0000, U+FEFF and U+FFFE in the field '{field.Name}' do not count as one.");
+            if (font.IsCff && CffSubset(font, text) is null)
+                throw new InvalidOperationException($"{name} needs a subset of a font with CFF outlines, and {font.PostScriptName}, the font of the form's fields, cannot be subset.");
+        }
+
+        static byte[]? CffSubset(Fonts.TrueTypeFont font, string text)
+        {
+            var trial = new PdfFont(font, AppearanceFont.ResourceName, null);
+            trial.Show(text, 1, kerning: false, ligatures: false, new ByteBuf(text.Length * 4));
+            return trial.CffProgram(subset: true);
+        }
     }
 
     /// <summary>The encryption dictionary, the document's fixed objects and every page get their numbers first.</summary>
@@ -108,8 +139,18 @@ internal sealed class DocumentSaver
         var index = new Dictionary<PdfPage, int>(_pages.Count);
         for (int i = 0; i < _pages.Count; i++) { _pageIds[i] = _w.Reserve(); index[_pages[i]] = i; }
         _ctx = new SaveContext(_w, p => index.TryGetValue(p, out int i) ? _pageIds[i] : null) { FieldFace = _doc.Form.FieldFont, Archival = IsArchival, SubsetCff = _doc.SubsetsCff };
-        if (_structure is not null) _ctx.Structure = new StructureWriter(_w, _structure, _pages, _pageIds);
+        _keepsTags = _pages.Any(HasTags);
+        if (_structure is null && !_keepsTags) return;
+        int[] marks = [.. _pages.Select(p => _structure is not null || HasTags(p) ? p.OwnMarks + p.Canvas.Marks.Count : -1)];
+        _tags = new StructureWriter(_w, _pageIds, marks, _structure, _names);
+        if (_structure is not null) _ctx.Structure = _tags;
     }
+
+    private readonly StructureNames _names = new();
+    private FlattenedTags? _flattenedTags;
+
+    /// <summary>True for a page of an opened file that has tags, which come along.</summary>
+    private static bool HasTags(PdfPage page) => page.Source?.Structure is not null;
 
     /// <summary>Imported pages are registered with the importer, with the form's edits and the fields to flatten.</summary>
     private void PrepareImports()
@@ -120,8 +161,16 @@ internal sealed class DocumentSaver
             _importer ??= new PageImporter(_w, _doc.Compression);
             _importer.RegisterPage(_pages[i].Source!, _pages[i].SourcePage!, _pageIds[i]);
         }
+        if (_keepsTags)
+        {
+            // Before anything is copied: annotations and forms are written with their keys.
+            _flattenedTags = new FlattenedTags();
+            _tags!.Copy = new StructureCopy(_w, _importer!, _names, _flattenedTags);
+            for (int i = 0; i < _pages.Count; i++) if (HasTags(_pages[i])) _tags.Copy.AddPage(_pages[i].Source!, _pages[i].SourceIndex, i, _tags.NextKey);
+        }
         if (_importer is not null) _importer.Overrides = _doc.Form.BuildOverrides(_ctx);
-        _flattening = FormFlattening.Build(_ctx, _pages, _doc.Form, _importer);
+        _flattening = FormFlattening.Build(_ctx, _pages, _doc.Form, _importer, _flattenedTags);
+        for (int i = 0; _flattenedTags is not null && i < _pages.Count; i++) if (_flattenedTags.AddedTo(i) is > 0 and var added) _tags!.AddMarks(i, added);
         if (_importer is not null) _formFonts = MergedFormFonts.Build(FormReaders(), _importer.Overrides);
     }
 
@@ -141,6 +190,8 @@ internal sealed class DocumentSaver
             ReadOnlySpan<byte> content = _pages[i].Canvas.Content;
             // A stamp on a page that already uses this document's resource names is written with names free there.
             if (_pages[i].IsImported && (_renames[i] = _doc.StampRenames(_pages[i])) is { } map) content = StampNames.Apply(content, map);
+            // A stamp without tags is decoration to a reader of a page that has them.
+            if (_structure is null && HasTags(_pages[i]) && !_pages[i].Canvas.IsEmpty) content = PdfDocument.AsArtifact(content);
             if (!flattened.IsEmpty) content = PdfDocument.WithFlattenedFields(content, flattened);
             _w.WriteStream(_contentIds[i], "", content, compress: _doc.Compression != CompressionLevel.NoCompression);
         }
@@ -182,7 +233,7 @@ internal sealed class DocumentSaver
     /// <summary>The page objects with their annotations, then the page tree.</summary>
     private void WritePages()
     {
-        bool archivalTransparency = IsArchival && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask));
+        bool archivalTransparency = IsArchival && (_doc.Opacities.Any(o => o < 1) || _doc.AddedImages.Any(image => image.HasSoftMask) || _doc.Graphics.Any(g => g.HasTransparency));
         for (int i = 0; i < _pages.Count; i++)
         {
             PdfPage page = _pages[i];
@@ -199,7 +250,7 @@ internal sealed class DocumentSaver
             if (page.IsImported)
             {
                 _importer!.WritePage(page.Source!, page.SourcePage!, _pageIds[i], _pagesId,
-                    new PageExtras(page.Rotation, _contentIds[i], _renames[i] is { } map ? StampNames.Apply(_own, map) : _own, annots));
+                    new PageExtras(page.Rotation, _contentIds[i], _renames[i] is { } map ? StampNames.Apply(_own, map) : _own, annots, HasTags(page) ? i : -1));
                 continue;
             }
             _b.Reset();
@@ -232,7 +283,7 @@ internal sealed class DocumentSaver
     /// <summary>Bookmarks, attachments and names, then the catalog that points to them and holds the form.</summary>
     private void WriteCatalog()
     {
-        int structureId = _ctx.Structure?.Write() ?? 0;
+        int structureId = _tags?.Write(_doc.Language) ?? 0;
         int outlineId = _doc.WriteOutline(_w, _ctx, Importer);
         int namesId = _doc.WriteAttachments(_w, _created, Importer, _doc.NamedDestinations(Importer), out var associated);
 
@@ -243,9 +294,13 @@ internal sealed class DocumentSaver
             _b.Ascii(" /Lang ");
             PdfSerializer.WriteString(_b, PdfSerializer.TextBytes(_doc.Language), hex: false);
         }
-        if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked true >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
+        // Tags that leave pages out, or that their file did not vouch for, are written as what they are.
+        bool marked = _pages.All(p => p.Source?.Structure is not { IsMarked: false }), suspect = _structure is null && !_pages.All(HasTags);
+        if (structureId > 0) _b.Ascii(" /MarkInfo << /Marked ").Ascii(marked ? "true" : "false").Ascii(suspect ? " /Suspects true" : "").Ascii(" >> /StructTreeRoot ").Int(structureId).Ascii(" 0 R");
         // PDF/UA-1 wants the title shown in the window's title bar, where a viewer otherwise shows the file's name.
-        if (_doc.PdfUA1) _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
+        // So does every reader of a tagged document that has a title: it is what is read out when the file opens.
+        if (_doc.PdfUA1 || structureId > 0 && !string.IsNullOrWhiteSpace(_doc.Info.Title))
+            _b.Ascii(_doc.PrintAtActualSize ? " /ViewerPreferences << /PrintScaling /None /DisplayDocTitle true >>" : " /ViewerPreferences << /DisplayDocTitle true >>");
         else if (_doc.PrintAtActualSize) _b.Ascii(" /ViewerPreferences << /PrintScaling /None >>");
         if (outlineId > 0) _b.Ascii(" /Outlines ").Int(outlineId).Ascii(_doc.Outline.ShowsOnOpen ? " 0 R /PageMode /UseOutlines" : " 0 R");
         if (namesId > 0) _b.Ascii(" /Names ").Int(namesId).Ascii(" 0 R");
@@ -289,11 +344,11 @@ internal sealed class DocumentSaver
         _b.Ascii(" /AcroForm << /Fields [");
         foreach (int id in _ctx.NewFields) _b.Int(id).Ascii(" 0 R ");
         foreach (string f in imported) _b.Ascii(f).Sp();
-        // A tagged form names only the fonts it draws with, so that one whose text has a font of its own has every font embedded.
-        bool helvetica = !_ctx.Tagged || _ctx.UsedHelvetica;
+        // A tagged or archival form names only the fonts it draws with, so that one whose text has a font of its own has every font embedded.
+        bool helvetica = !_ctx.EmbedsAll || _ctx.UsedHelvetica;
         _b.Ascii("] /DR << /Font <<");
         if (helvetica) _b.Ascii(" /Helv ").Int(_ctx.Helvetica).Ascii(" 0 R");
-        if (!_ctx.Tagged) _b.Ascii(" /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
+        if (!_ctx.EmbedsAll) _b.Ascii(" /ZaDb ").Int(_ctx.ZapfDingbats).Ascii(" 0 R");
         if (_ctx.UsedFieldFont) _b.Sp().Ascii(_ctx.FieldFont!.Entry);
         _b.Bytes(sourceFonts.Span)
             .Ascii(" >> >>").Ascii(helvetica ? " /DA (/Helv 0 Tf 0 g)" : _ctx.UsedFieldFont ? $" /DA (/{AppearanceFont.ResourceName} 0 Tf 0 g)" : "").Ascii(_ctx.HasSignatureFields ? " /SigFlags 1 >>" : " >>");

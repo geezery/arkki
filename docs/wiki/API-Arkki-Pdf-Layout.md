@@ -14,6 +14,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [ColumnSpan](#columnspan-class) | class | A table cell that covers several adjacent columns. |
 | [ComboBoxField](#comboboxfield-class) | class | A drop-down list, as wide as its place, with its label above. |
 | [Custom](#custom-class) | class | Escape hatch: a fixed-height area drawn by a callback with direct canvas access. |
+| [Directed](#directed-class) | class | An element, with everything in it, that is set from right to left (or from left to right inside one that is not). |
 | [DocumentTemplate](#documenttemplate-class) | class | A document layout stored as JSON: the page set-up and the element tree, with placeholders where the data goes. |
 | [Element](#element-class) | class | A node of the document tree. |
 | [ElementBox](#elementbox-class) | class | Where one element, or the part of it that is on this page, landed ([`PageReport.Elements`](#elements)). |
@@ -65,6 +66,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [TemplateResources](#templateresources-class) | class | The objects a template names: font families, text styles, images, page graphics and hyphenators. |
 | [TemplateTheme](#templatetheme-class) | class | Named colours, sizes and fonts that templates refer to instead of writing them out: `"color": "@primary"`, `"size": "@heading"`, `"spacing": "@gap"`, `"font": "@heading"`. |
 | [TextBlock](#textblock-class) | class | A paragraph of text in one style or several ([`TextSpan`](#textspan-record)). |
+| [TextDirection](#textdirection-enum) | enum | Which way text runs, and with it which side of a page or a table its content starts from. |
 | [TextField](#textfield-class) | class | A text field the reader types in, as wide as its place, with its label above. |
 | [TextPosition](#textposition-enum) | enum | Where text sits on its line: on the baseline, or smaller and raised or lowered. |
 | [TextSpan](#textspan-record) | record | A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`. |
@@ -537,7 +539,7 @@ The option chosen from the start; null for none.
 public sealed class Custom : Element
 ```
 
-Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) what it draws is decoration unless the callback tags it with [`PdfCanvas.BeginTag`](API-Arkki-Pdf#begintag).
+Escape hatch: a fixed-height area drawn by a callback with direct canvas access. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) what it draws is decoration unless the callback tags it with [`PdfCanvas.BeginTag(PdfTag, string)`](API-Arkki-Pdf#begintag).
 
 [All types](#types)
 
@@ -549,6 +551,52 @@ Custom(double fixedHeight, Action<PdfCanvas, double, double, double> draw)
 
 - `fixedHeight`: The height of the area in points.
 - `draw`: Draws the area: the canvas, its left and top edges on the page, and its width, in points.
+
+### Methods
+
+#### `Layout`
+
+```csharp
+override LayoutResult Layout(double width, double height)
+```
+
+Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
+
+## Directed class
+
+```csharp
+public sealed class Directed : Element
+```
+
+An element, with everything in it, that is set from right to left (or from left to right inside one that is not). From right to left everything takes the side it has in an Arabic or Hebrew document: the first column of a table and the first item of a row stand at the right, list markers stand right of their text, and [`HAlign.Left`](#halign-enum) and [`Box.Left`](#left) mean the side where a line starts, which is the right one. Paragraphs run from right to left unless they say otherwise ([`TextBlock.Direction`](#direction-3)). Sizes, page breaks and pictures stay as they are. Create one with [`ElementExtensions.Direction`](#direction-1), or set a whole document with [`FlowDocument.Direction`](#direction-2).
+
+[All types](#types)
+
+### Constructors
+
+```csharp
+Directed(Element child, TextDirection direction)
+```
+
+Sets `child` in the direction, which cannot be [`TextDirection.Auto`](#textdirection-enum).
+
+### Properties
+
+#### `Child`
+
+```csharp
+Element Child { get; }
+```
+
+The element that is set in the direction.
+
+#### `Direction`
+
+```csharp
+TextDirection Direction { get; }
+```
+
+The direction.
 
 ### Methods
 
@@ -800,7 +848,7 @@ public static class ElementExtensions
 
 Chainable modifiers: wrap an element instead of nesting builder lambdas.
 
-[All types](#types) · Members: [`Background`](#background-2), [`Border`](#border-1), [`CellFill`](#cellfill), [`KeepTogether`](#keeptogether), [`KeepWithNext`](#keepwithnext), [`MinHeight`](#minheight-1), [`Padding`](#padding), [`Space`](#space), [`SpanColumns`](#spancolumns), [`SpanRows`](#spanrows)
+[All types](#types) · Members: [`Background`](#background-2), [`Border`](#border-1), [`CellFill`](#cellfill), [`Direction`](#direction-1), [`KeepTogether`](#keeptogether), [`KeepWithNext`](#keepwithnext), [`MinHeight`](#minheight-1), [`Padding`](#padding), [`Space`](#space), [`SpanColumns`](#spancolumns), [`SpanRows`](#spanrows)
 
 ### Methods
 
@@ -843,6 +891,14 @@ static CellFill CellFill(
 ```
 
 Gives a table cell its own background and border over the whole cell, the row's full height.
+
+#### `Direction`
+
+```csharp
+static Directed Direction(this Element e, TextDirection direction)
+```
+
+Sets the element and everything in it from right to left, as Arabic and Hebrew documents are, or from left to right inside such a one (see [`Directed`](#directed-class)).
 
 #### `KeepTogether`
 
@@ -920,7 +976,7 @@ new TextField("email") { Label = new TextBlock("Email", body) }
 
 A field has one place in a document, so it cannot stand in what repeats on every page: a header, a footer or the header row of a table. Drawing it a second time throws `ArgumentException`, as any name used twice.
 
-[All types](#types) · Members: [`Background`](#background-3), [`Description`](#description), [`Label`](#label), [`LabelGap`](#labelgap), [`Name`](#name), [`ReadOnly`](#readonly), [`Layout`](#layout-7)
+[All types](#types) · Members: [`Background`](#background-3), [`Description`](#description), [`Label`](#label), [`LabelGap`](#labelgap), [`Name`](#name), [`ReadOnly`](#readonly), [`Required`](#required), [`Layout`](#layout-8)
 
 ### Properties
 
@@ -974,6 +1030,14 @@ bool ReadOnly { get; init; }
 
 True keeps the reader from changing the field.
 
+#### `Required`
+
+```csharp
+bool Required { get; init; }
+```
+
+True for a field that must be filled: a screen reader then says "required" with its name. Nothing is drawn for it, so the label should say it too. One button of a radio group that has it makes the whole group required.
+
 ### Methods
 
 #### `Layout`
@@ -994,9 +1058,19 @@ Paginates an element tree. Layout runs first and produces positioned fragments f
 
 Content that was asked to stay whole but is taller than an empty page breaks as a last resort instead of failing: first what is kept with the next element lets go, then a [`KeepTogether`](#keeptogether-class), a [`Row`](#row-class) or a table row breaks where it can. Only what cannot break at all, such as an image or one line of text taller than the page, ends in `InvalidOperationException`.
 
-[All types](#types) · Members: [`Content`](#content-2), [`Footer`](#footer), [`FooterGap`](#footergap), [`Header`](#header), [`HeaderGap`](#headergap), [`LastPageOverlay`](#lastpageoverlay), [`LastPageReserve`](#lastpagereserve), [`Margins`](#margins), [`PageBackground`](#pagebackground), [`PageHeight`](#pageheight), [`PageOverlay`](#pageoverlay), [`PageWidth`](#pagewidth), [`Diagnose`](#diagnose), [`DiagnoseAll`](#diagnoseall), [`Measure`](#measure), [`RenderAll`](#renderall), [`RenderTo`](#renderto)
+[All types](#types) · Members: [`BookmarkHeadings`](#bookmarkheadings), [`Content`](#content-2), [`Direction`](#direction-2), [`Footer`](#footer), [`FooterGap`](#footergap), [`Header`](#header), [`HeaderGap`](#headergap), [`LastPageOverlay`](#lastpageoverlay), [`LastPageReserve`](#lastpagereserve), [`Margins`](#margins), [`PageBackground`](#pagebackground), [`PageHeight`](#pageheight), [`PageOverlay`](#pageoverlay), [`PageWidth`](#pagewidth), [`Diagnose`](#diagnose), [`DiagnoseAll`](#diagnoseall), [`Measure`](#measure), [`RenderAll`](#renderall), [`RenderTo`](#renderto)
 
 ### Properties
+
+#### `BookmarkHeadings`
+
+```csharp
+int BookmarkHeadings { get; init; }
+```
+
+Makes bookmarks of the headings: every [`TextBlock`](#textblock-class) with a [`TextBlock.HeadingLevel`](#headinglevel) up to this one gets a bookmark at its place, under the heading of a lower level before it. 0 (the default) makes none. The pane of bookmarks is how someone who reads by keyboard or with a magnifier finds their way in a long document; a screen reader has the headings themselves.
+
+**Throws** `ArgumentOutOfRangeException`: The value is not from 0 to 6.
 
 #### `Content`
 
@@ -1005,6 +1079,14 @@ required Element Content { get; init; }
 ```
 
 What flows over the pages.
+
+#### `Direction`
+
+```csharp
+TextDirection Direction { get; init; }
+```
+
+The direction of the document. With [`TextDirection.RightToLeft`](#textdirection-enum) the header, the content and the footer are set as Arabic and Hebrew documents are, from right to left with every table, row and list turned to match (see [`Directed`](#directed-class)). The margins, and what the callbacks draw, stay where they are. The default, [`TextDirection.Auto`](#textdirection-enum), sets everything from left to right but lets each paragraph run the way of its first letter.
 
 #### `Footer`
 
@@ -1044,7 +1126,7 @@ Gap between header and content, and between content and footer unless [`FlowDocu
 Action<PdfCanvas, PageContext>? LastPageOverlay { get; init; }
 ```
 
-Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) tag what it writes with [`PdfCanvas.BeginTag`](API-Arkki-Pdf#begintag), or a screen reader passes over it; the header, the footer, [`FlowDocument.PageBackground`](#pagebackground) and [`FlowDocument.PageOverlay`](#pageoverlay) are always decoration.
+Draws directly on the last page after its content, e.g. a pre-printed style form. In a tagged document ([`PdfDocument.Tagged`](API-Arkki-Pdf#tagged)) tag what it writes with [`PdfCanvas.BeginTag(PdfTag, string)`](API-Arkki-Pdf#begintag), or a screen reader passes over it; the header, the footer, [`FlowDocument.PageBackground`](#pagebackground) and [`FlowDocument.PageOverlay`](#pageoverlay) are always decoration.
 
 #### `LastPageReserve`
 
@@ -1273,7 +1355,7 @@ The bold italic face; null to use `Bold`.
 IReadOnlyList<FontFamily> Fallbacks { get; init; }
 ```
 
-Families to try, in order, for a character this family's face has no glyph for: a Cyrillic name in a Latin font, a check mark, an arrow. The fallback face has the same weight and slant. Only these families are tried, not their own fallbacks. The choice is made character by character and nothing is reshaped, so this does not make right-to-left or complex scripts work.
+Families to try, in order, for a character this family's face has no glyph for: a Cyrillic name in a Latin font, a check mark, an arrow. The fallback face has the same weight and slant. Only these families are tried, not their own fallbacks. The choice is made character by character; a Hebrew or Arabic vowel sign stays with its letter, and Arabic letters join within one face.
 
 #### `Italic`
 
@@ -1364,7 +1446,7 @@ Horizontal alignment. `HAlign.Justify` applies to text: every wrapped line is st
 | `Left` | Flush left. |
 | `Center` | Centred. |
 | `Right` | Flush right. |
-| `Justify` | Both edges flush; the last line of a paragraph flush left. |
+| `Justify` | Both edges flush; the last line of a paragraph flush left, or right when it runs from right to left. |
 
 [All types](#types)
 
@@ -1441,7 +1523,7 @@ public sealed class ImageBox : Element
 
 An image, or a page of another PDF as a graphic, scaled into a box while keeping its aspect ratio: the whole picture inside the box ([`ImageFit.Contain`](#imagefit-enum), the default), or the box filled and the overflow cut off ([`ImageFit.Cover`](#imagefit-enum)). [`ImageBox.Crop`](#crop) cuts away the sides of the picture first, [`ImageBox.AspectRatio`](#aspectratio) gives the box a shape of its own, and [`ImageBox.Anchor`](#anchor) says where the picture sits in it. The order is always the same: crop, fit, anchor, and then the clip that cuts off what is not to be seen.
 
-[All types](#types) · Members: [`Alt`](#alt-1), [`Anchor`](#anchor), [`AspectRatio`](#aspectratio), [`Crop`](#crop), [`Decorative`](#decorative-1), [`Fit`](#fit), [`Layout`](#layout-8)
+[All types](#types) · Members: [`Alt`](#alt-1), [`Anchor`](#anchor), [`AspectRatio`](#aspectratio), [`Crop`](#crop), [`Decorative`](#decorative-1), [`Fit`](#fit), [`Layout`](#layout-9)
 
 ### Constructors
 
@@ -1975,7 +2057,7 @@ A bulleted or numbered list with a hanging indent: each item's marker sits in th
 new ListBlock(body, ListMarker.Number).Add("First step").Add("Second step")
 ```
 
-[All types](#types) · Members: [`Align`](#align-1), [`Indent`](#indent), [`Items`](#items), [`Marker`](#marker), [`Spacing`](#spacing-1), [`Start`](#start), [`Style`](#style), [`Add`](#add-1), [`Layout`](#layout-11), [`MarkerText`](#markertext)
+[All types](#types) · Members: [`Align`](#align-1), [`Indent`](#indent), [`Items`](#items), [`Marker`](#marker), [`Spacing`](#spacing-1), [`Start`](#start), [`Style`](#style), [`Add`](#add-1), [`Layout`](#layout-12), [`MarkerText`](#markertext)
 
 ### Constructors
 
@@ -2553,7 +2635,7 @@ public sealed class Row : Element
 
 Lays children side by side. A row does not split across pages: when it does not fit it moves to the next page whole. Only a row taller than an empty page breaks, in a [`FlowDocument`](#flowdocument-class), and then each cell continues on the next page.
 
-[All types](#types) · Members: [`Spacing`](#spacing-2), [`VerticalAlign`](#verticalalign-1), [`Add`](#add-2), [`Layout`](#layout-13)
+[All types](#types) · Members: [`Spacing`](#spacing-2), [`VerticalAlign`](#verticalalign-1), [`Add`](#add-2), [`Layout`](#layout-14)
 
 ### Properties
 
@@ -2847,7 +2929,7 @@ public sealed class Spaced : Element
 
 Space above and below any element when a [`Column`](#column-class) stacks it with others. The space behaves as [`TextBlock.SpaceBefore`](#spacebefore) and [`TextBlock.SpaceAfter`](#spaceafter) do: two neighbours' spaces do not add up, the larger one is used, and none is left at the top or the bottom of a column or a page. It takes the place of the space the element itself asks for. Elsewhere, in a table cell say, it lays out as its child. Create one with [`ElementExtensions.Space`](#space).
 
-[All types](#types) · Members: [`After`](#after), [`Before`](#before), [`Child`](#child-2), [`Layout`](#layout-16)
+[All types](#types) · Members: [`After`](#after), [`Before`](#before), [`Child`](#child-3), [`Layout`](#layout-17)
 
 ### Constructors
 
@@ -2992,7 +3074,7 @@ A table that breaks between rows and repeats its header on every page it continu
 
 A row moves to the next page whole when it does not fit. In a [`FlowDocument`](#flowdocument-class), a row taller than an empty page splits between the lines of its cells and continues under the repeated header.
 
-[All types](#types) · Members: [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-18), [`SetHeader`](#setheader)
+[All types](#types) · Members: [`Caption`](#caption), [`CaptionGap`](#captiongap), [`CellPaddingX`](#cellpaddingx), [`CellPaddingY`](#cellpaddingy), [`Columns`](#columns-1), [`Footer`](#footer-1), [`FooterStyle`](#footerstyle), [`Header`](#header-1), [`HeaderBackground`](#headerbackground), [`HeaderRule`](#headerrule), [`HeaderStyle`](#headerstyle), [`Opening`](#opening), [`OpeningStyle`](#openingstyle), [`RowCount`](#rowcount), [`RowRule`](#rowrule), [`RuleWidth`](#rulewidth-1), [`Stripes`](#stripes), [`Summary`](#summary), [`VerticalAlign`](#verticalalign-3), [`AddGroup`](#addgroup), [`AddRow`](#addrow), [`EndGroup`](#endgroup), [`Layout`](#layout-19), [`SetHeader`](#setheader)
 
 ### Constructors
 
@@ -3003,6 +3085,24 @@ Table(IReadOnlyList<TableColumn> columns)
 A table with the given columns; add rows with [`Table.AddRow(Element[])`](#addrow).
 
 ### Properties
+
+#### `Caption`
+
+```csharp
+TextBlock? Caption { get; set; }
+```
+
+A caption above the table, such as "Table 2. Sales by region": it is drawn on the table's first page, and in a tagged document it is the table's caption, which a screen reader says on entering the table. Null (the default) for none.
+
+#### `CaptionGap`
+
+```csharp
+double CaptionGap { get; set; }
+```
+
+The space between the [`Table.Caption`](#caption) and the table in points, 4 by default.
+
+**Throws** `ArgumentOutOfRangeException`: The value is negative or not a number.
 
 #### `CellPaddingX`
 
@@ -3123,6 +3223,14 @@ RowStripes? Stripes { get; set; }
 ```
 
 Backgrounds that alternate over the body rows; null (the default) for none. Rows are counted by their place in the table, not on the page, so a row keeps its colour wherever a page breaks; counting starts again after each group's header, so every group opens with [`RowStripes.First`](#first). The header, footer and opening rows and a group's header and closing rows are not counted and not striped. A row's own [`RowStyle.Background`](#background-4) and a cell's [`CellFill`](#cellfill-class) are drawn over the stripe, and such a row still counts. A cell spanning rows takes the stripe of its first row over its whole height.
+
+#### `Summary`
+
+```csharp
+string? Summary { get; set; }
+```
+
+What the table is about and how it is laid out, for someone who cannot glance over it: "Sales by region, a row for each quarter and a total at the end". It is not drawn; a tagged document tells it to a screen reader. Null (the default) for none.
 
 #### `VerticalAlign`
 
@@ -3619,7 +3727,7 @@ public sealed class TextBlock : Element
 
 A paragraph of text in one style or several ([`TextSpan`](#textspan-record)). Wraps to the offered width and can split between lines.
 
-[All types](#types) · Members: [`Align`](#align-5), [`HeadingLevel`](#headinglevel), [`Hyphenator`](#hyphenator), [`KeepSpaces`](#keepspaces), [`Language`](#language), [`MinLinesAtBreak`](#minlinesatbreak), [`SpaceAfter`](#spaceafter), [`SpaceBefore`](#spacebefore), [`Spans`](#spans), [`Style`](#style-1), [`TabStops`](#tabstops), [`Text`](#text), [`Layout`](#layout-19)
+[All types](#types) · Members: [`Align`](#align-5), [`Direction`](#direction-3), [`HeadingLevel`](#headinglevel), [`Hyphenator`](#hyphenator), [`KeepSpaces`](#keepspaces), [`Language`](#language), [`MinLinesAtBreak`](#minlinesatbreak), [`SpaceAfter`](#spaceafter), [`SpaceBefore`](#spacebefore), [`Spans`](#spans), [`Style`](#style-1), [`TabStops`](#tabstops), [`Text`](#text), [`Layout`](#layout-20)
 
 ### Constructors
 
@@ -3644,6 +3752,14 @@ HAlign Align { get; }
 ```
 
 Horizontal alignment of the lines.
+
+#### `Direction`
+
+```csharp
+TextDirection Direction { get; init; }
+```
+
+Which way the paragraph runs. [`TextDirection.Auto`](#textdirection-enum), the default, is the direction of the document or the element it stands in, and where none is given, that of the paragraph's first letter. It decides the order of words where Hebrew or Arabic stands beside Latin letters and numbers, and where the punctuation at the end goes. It does not move the paragraph to the other side: that is done by [`TextBlock.Align`](#align-5), or by the direction of what the paragraph stands in ([`FlowDocument.Direction`](#direction-2), [`Directed`](#directed-class)).
 
 #### `HeadingLevel`
 
@@ -3743,6 +3859,22 @@ override LayoutResult Layout(double width, double height)
 
 Lays the element out in the space offered (points). Returns what fits as a fragment and, when not all of it fits, the rest to continue on the next page.
 
+## TextDirection enum
+
+```csharp
+public enum TextDirection
+```
+
+Which way text runs, and with it which side of a page or a table its content starts from.
+
+| Value | Meaning |
+|---|---|
+| `Auto` | As the content around it; where nothing says, each paragraph runs the way of its first letter: from right to left when that is Hebrew or Arabic, and else from left to right. |
+| `LeftToRight` | From left to right, as in English. |
+| `RightToLeft` | From right to left, as in Arabic and Hebrew. |
+
+[All types](#types)
+
 ## TextField class
 
 ```csharp
@@ -3832,7 +3964,7 @@ public sealed record TextSpan
 
 A run of text in one style, for paragraphs that mix styles: `new TextBlock([new("Due ", body), new("today", body with { Bold = true })])`.
 
-[All types](#types) · Members: [`Link`](#link), [`LinkDescription`](#linkdescription), [`Style`](#style-2), [`Text`](#text-1)
+[All types](#types) · Members: [`ActualText`](#actualtext), [`Expansion`](#expansion), [`Language`](#language-1), [`Link`](#link), [`LinkDescription`](#linkdescription), [`Style`](#style-2), [`Text`](#text-1)
 
 ### Constructors
 
@@ -3844,6 +3976,32 @@ TextSpan(string Text, TextStyle Style)
 - `Style`: How the run looks.
 
 ### Properties
+
+#### `ActualText`
+
+```csharp
+string? ActualText { get; init; }
+```
+
+What a screen reader says in place of the span's text: "yes" for a tick, "minus 3" for "−3". The text is still what is seen and copied. Null (the default) for the text itself. Keep such a span short enough to stay on one page.
+
+#### `Expansion`
+
+```csharp
+string? Expansion { get; init; }
+```
+
+What an abbreviation stands for, such as "value added tax" for "VAT": a screen reader can say it in full. Null (the default) for none.
+
+#### `Language`
+
+```csharp
+string? Language { get; init; }
+```
+
+The language of the span when it is not the paragraph's, as a tag such as "sv" or "en-GB": a screen reader then says the words as that language says them. Null (the default) for the language around it. Used in a tagged document.
+
+**Throws** `ArgumentException`: The value is not a language tag.
 
 #### `Link`
 

@@ -14,6 +14,7 @@
 ## Layers
 
 ```
+Arkki.Pdf.Invoicing  Invoice <-> UBL, CII and Finvoice XML; rules; Invoice -> PDF (layout) and hybrid PDF
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
 (sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
 Arkki.Pdf        Template: JSON + data -> Element tree, and back       (DocumentTemplate)
@@ -22,6 +23,7 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
                  Objects:  fonts, images, page graphics, barcodes      (PdfFont, PdfImage, PdfGraphic, barcodes)
                  Writer:   objects, streams, xref                      (PdfWriter, internal)
                  Reader:   xref, objects, page tree of existing files  (PdfReader)
+                 Pictures: page content -> pixels, with a report        (PdfReader.RenderPage)
                  Merging:  copy pages and what they reference          (PageImporter, internal)
 ```
 
@@ -34,6 +36,11 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   stream. The catalog and the encryption dictionary stand by themselves: the first so that a damaged file can be
   repaired, the second because the standard says so. Strings in an object stream are not encrypted one by one, since
   the stream is encrypted whole.
+- **E-invoices** (`Arkki.Pdf.Invoicing`). One `Invoice` stands between everything: each syntax has a writer and a reader
+  to and from it, and the rules look at the invoice and never at XML, so a rule is written once for every format. A
+  writer reports what its format has no place for as an issue, and cuts nothing. A reader goes through `XmlIn`, which
+  remembers the elements that were asked for: the rest is `NotRead`, so nothing is left out without a word. The
+  invoice always has a credit note's amounts positive; only the Finvoice pair turns the signs.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -41,12 +48,20 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   subset is a CID-keyed CFF whose charset is the identity, so a CID is a glyph id. Glyphs and
   subroutines that are not used are emptied and keep their numbers, so no charstring is rewritten. What cannot be
   followed with certainty is embedded whole.
-- **Shaping.** There is no shaping engine. A style may ask for pair kerning (GPOS `kern`, else the
+- **Shaping.** Text that runs from left to right is not shaped unless asked: a style may ask for pair kerning (GPOS `kern`, else the
   `kern` table) and standard ligatures (GSUB `liga`); both tables are read on first use, from each
   script's default language system, and applied left to right by `GlyphShaper`. Kerning is never
   applied against a space, so a word measures the same alone and in a line, and a justified line
   can be drawn word by word. A fallback family is chosen character by character. The canvas never
-  shapes: forms are measured with `PdfFont.Width`.
+  kerns: forms are measured with `PdfFont.Width`.
+- **Right to left.** `BidiText` is the Unicode Bidirectional Algorithm, `RightToLeftShaper` the forms of Arabic
+  letters, ligatures (GSUB) and the places of marks (GPOS). `BidiText.Needed` is the gate: text without such letters
+  never enters either, which keeps other documents as they were. Text is shaped a word at a time, and Hebrew apart from
+  Arabic: a word then measures the same alone and in a line, which line breaking counts on, and each script gets its own lookups. `PdfFont.Show` writes whole operators, with
+  `/ActualText` where a glyph does not tell its letters. In the layout, `TextFragment` draws a line in stretches of one
+  direction (`LineLevels`), and `LayoutWalk` and the canvas carry the direction that `Directed` sets, by which each
+  container mirrors its own places when it draws; what is measured does not depend on it. The reader does the
+  reverse in `ReadingOrder`: runs are cut where the direction changes, and each line is put back in the order it is read.
 - **Images.** `PdfImage` is decoded and compressed once, then reused by every document. A PNG
   is stored in the smallest lossless form found: grey for grey RGB, an indexed palette for up to
   256 colours, and Flate with per-row PNG prediction only when that beats plain Flate. A JPEG's
@@ -55,8 +70,13 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   serialized objects whose references are left open, and forgets the reader: that makes it
   immutable and shareable like a `PdfImage`. A document that draws it numbers the objects and
   writes them once, the page as a form XObject whose box is the crop box; the canvas's matrix
-  applies the page's rotation. Vector art enters a document this way, so Arkki needs no SVG
-  parser.
+  applies the page's rotation.
+- **SVG.** `PdfGraphic.FromSvg` makes the same kind of object: pieces with open references, plus the fonts and images
+  that write themselves when a document is saved. `SvgNode` reads the elements, `SvgCss` gives each its values once,
+  and `SvgRenderer` walks them, keeping its own transformation so that the matrix of a gradient or pattern can be
+  written for the form it is in. One shape clips and fades with plain operators; several, a mask or a fading gradient
+  take a soft mask or a group. What is not drawn throws, because a logo with a part missing is worse than none. All
+  that is drawn is counted against one limit, since `<use>` lets a few lines ask for any amount.
 - **Reader.** `CrossReferenceLoader` reads the cross-reference once, when the file opens (tables, streams, `/Prev`
   chains, hybrid files), and falls back to scanning for `n g obj` when it is missing or wrong. The scan finds the
   trailer before it opens object streams, because an encrypted file's streams can be read only once decryption is set
@@ -66,6 +86,15 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   through the file's own links (the page tree, name trees, outline chains, forms that paint forms) is
   visited once and limited in depth and count. What hangs off the pages has a reader class of its own beside it:
   form fields (`FormFieldReader`), annotations, page labels, destinations, outline, attachments, active content.
+- **Filters.** `StreamDecoder` decodes a stream by its filters; those of any length are in `Reading/Filters`, and
+  JPEG is `JpegFile` (the file's coefficients, which redaction also blanks) and `JpegDecoder` (samples, in whole
+  numbers only, so every machine gets the same). Each filter writes through `FilterOutput`, which holds the limit.
+  JBIG2 and JPEG 2000 are not decoded: `GetReadReport` names such pictures.
+- **What a character is.** `TextFonts` asks a font's /ToUnicode map first and `CodeText` for what it leaves out: the
+  encoding, the glyph names (`GlyphNames`, a 23 kB table of the Adobe Glyph List) and last the embedded font program
+  (`FontProgram`), which is decoded only when a code needs it. `EmbeddedTrueType` is not `TrueTypeFont`: a font in a PDF
+  may lack tables the public class rightly demands. A code nothing explains is U+FFFD and counted for
+  `GetReadReport`; there is no guess, because wrong text looks like right text.
 - **Text in reading order.** `TextLines` groups a page's runs by direction, then into lines by baseline. It does not
   guess at columns, because an invoice's label and amount look like two columns too. The search runs twice instead:
   over the lines, and over chains of line pieces standing under one another, where a wide gap cuts a line; what
@@ -91,6 +120,8 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   pages: a bookmark with everything it had, pointing at the page's copy, an attachment with its stream
   as stored. Page labels are kept with the pages they belong to and written again as ranges; named
   destinations keep their names byte for byte, because the copied links use them.
+- **PDF/A after the fact.** An update of a PDF/A file (`PdfForm.Fill`, `PdfSigner`) collects in `PdfAClaim` what it
+  would do against the standard and refuses before it writes. Only what the update adds is looked at.
 - **Hybrid documents.** A Factur-X invoice is a PDF/A-3 file with XML attached, a relationship on the
   attachment and four properties in the XMP. The core has the general hooks (an attachment's
   relationship, custom XMP properties with the PDF/A extension schema) and no invoice code; the
@@ -102,6 +133,16 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   in. Thumbnails and application private data (`/Thumb`, `/PieceInfo`) are dropped. Merged forms share one `/DR`:
   when two of them use one name for different fonts, `MergedFormFonts` gives the later font a new name and rewrites
   the `/DA` of the fields that type in it.
+- **Pages as pictures.** `PagePicture` sets the size and the turn, and `PageRenderer` walks the content: `ContentReader`
+  gives operators, `GraphicsState` keeps what they set, and everything becomes a path that `Raster/` fills in bands
+  with exact area coverage, in 8 bits to a channel. Letters are paths too: `Fonts/` reads the outlines of TrueType, CFF
+  and Type 1 programs without their hinting, and `CodeMap` finds the glyph of a code by the rules of the standard. A group,
+  a soft mask or a pattern is drawn on a surface of its own and then laid on the page. Nothing asks the machine:
+  no fonts, no graphics card, no culture, so the pixels are the same everywhere, and a test holds their SHA-256.
+  What cannot be drawn goes to `RenderReport`, never silently past. `RenderBudget` counts the work, in pixels touched
+  and pieces of path, because a small file can ask for the same big pattern a million times.
+  `standard-fonts.bin` has parts of open fonts for text whose font the file only names, and the widths
+  of the 14 standard fonts; `tools/make_standard_fonts.py` makes it.
 - **Updates.** `IncrementalUpdate` appends new and replaced objects, with a cross-reference section of
   their own, after the bytes a file already has. Signing (`Arkki.Pdf.Signing`) and `PdfForm.Fill` both go
   through it, because both must leave what earlier signatures cover exactly as it is.
@@ -157,6 +198,10 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   says whether it is repeated. At save `StructureView` drops what is empty or on removed pages and follows the order
   of the pages, `TaggingRules` refuses what cannot be written, and `StructureWriter` writes the elements and the
   parent tree that leads back from each page. In a document that is not tagged `Mark` is one test of a null.
+- **Tags of opened files.** `SourceStructure` reads a file's tree with limits, and `StructureCopy` plans what stays once
+  the pages are written: an element is kept when something it holds is. Pages, annotations and forms get new keys in one
+  parent tree (`PageImporter.StructureKeys`) before they are copied. `TagPolicy` is where flattening and redaction say
+  what became of the content; redaction copies only entries it knows. A file without tags is written as before.
 - **Redaction.** `PdfRedactor` never edits a file: `RedactionWriter` writes a new one that holds only what the pages need.
   `ContentRewriter` interprets a page that has areas as a viewer would, with its forms, and writes the operations back
   from what it understood; what it does not understand ends the call. Three things are written late in
@@ -198,7 +243,7 @@ each package has its root namespace, and `Arkki.Pdf` adds `Fonts`, `Barcodes`, `
 src/Arkki.Pdf/
   Document/      PdfDocument, PdfPage, PdfInfo                      (Arkki.Pdf)
   Drawing/       PdfCanvas (text, shapes, paths), Color, Unit, PageSize, NumberStyle   (Arkki.Pdf)
-  Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf)
+  Fonts/         TrueTypeFont (Arkki.Pdf.Fonts), PdfFont (Arkki.Pdf); Shaping/ for Arabic and Hebrew
   Images/        PdfImage, lossless image encoder                   (Arkki.Pdf)
   Barcodes/      BarcodeMatrix, IBarcodeSymbology, Code128, Ean13, Itf14, QrCode, DataMatrix, Pdf417 (Arkki.Pdf.Barcodes)
   Layout/        element tree and pagination                        (Arkki.Pdf.Layout)
@@ -211,10 +256,21 @@ src/Arkki.Pdf/
     Pagination/  FlowDocument, Margins, PageContext, FlowMeasure, LayoutReport and its parts, the break notes and the walk
     Templates/   DocumentTemplate, TemplateResources, TemplateData, TemplateTheme, the JSON reader and writer
   Reading/       PdfReader, parser, object model                    (Arkki.Pdf.Reading)
-  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic (Arkki.Pdf)
+  Merging/       PageImporter (Arkki.Pdf.Merging, internal), PdfGraphic and its pieces (Arkki.Pdf)
+  Svg/           SvgOptions (Arkki.Pdf); the parser, style sheets, paths and renderer of SVG files (Arkki.Pdf.Svg, internal)
+  Rendering/     PdfRenderOptions, PdfPageImage, PdfRenderIssue (Arkki.Pdf.Reading); the rest internal (Arkki.Pdf.Rendering)
+    Raster/      paths, strokes, coverage, surfaces and blending
+    Fonts/       glyph outlines, codes to glyphs, the letters for fonts a file only names
+    Colors/      colour spaces, functions, shadings
+    Images/      pictures on the page; the PNG and JPEG writers
   Redaction/     PdfRedactor, its plan and result, the content rewriter, the check   (Arkki.Pdf)
   Tagging/       PdfTag, the structure tree and the PDF/UA rules    (Arkki.Pdf)
   Internal/      PDF object writer, byte buffer
+src/Arkki.Pdf.Invoicing/                                             (Arkki.Pdf.Invoicing)
+  Model/         Invoice and its parts, totals, issues, the codes and check digits
+  Xml/           a writer and a reader for UBL, CII and Finvoice
+  Rules/         EN 16931, its sums, and the rules of the formats
+  Pdf/           the printed invoice: layout, words in four languages, payment codes
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
   Formatting/    FiFormat, JSON text loader
@@ -281,15 +337,16 @@ Open points, to be checked against a printed original:
   would shrink the form and the barcode.
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
 - In CI, Mustang checks the XML of the Factur-X samples and the Peppol messages of the showcase against the schemas and
-  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA.
+  the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA. Of invoices from the model it checks every kind
+  of tax and of invoice in each European format, a Finvoice of another sender converted to them, deliveries said in
+  part, an invoice of many rows, and the hybrid PDFs of Factur-X and XRechnung.
 
 ## Roadmap
 
 Library:
 
-1. Extend PDF/A beyond new, unsigned documents without form fields.
-2. Hyphenation.
-3. A lambda-style builder on top of the element tree.
-4. Keeping the structure of opened tagged files.
+1. Hyphenation.
+2. A lambda-style builder on top of the element tree.
+
 
 Finvoice sample: Swedish and English texts.

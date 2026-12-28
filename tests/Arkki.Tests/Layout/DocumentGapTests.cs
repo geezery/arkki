@@ -237,7 +237,4 @@ internal static class DocumentGapTests
         Throws<InvalidDataException>("a negative space in a template fails",
             () => TemplateSamples.Render(json.Replace("\"spaceBefore\": 5", "\"spaceBefore\": -5"), new TemplateData()));
     }
-
-    private static void Close(string name, double expected, double actual, double tolerance) =>
-        Check(name, Math.Abs(expected - actual) <= tolerance, $"expected {expected}, got {actual}");
 }

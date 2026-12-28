@@ -90,17 +90,18 @@ document embeds it. The same file gives the same document on every machine.
 - A **`PdfFont`** is that font in one document (`doc.AddFont(face)`). It
   records which glyphs the document draws, and saving embeds a subset of just
   those, with a map back to Unicode so text can be searched and copied.
-  OpenType fonts with CFF outlines (.otf) are embedded whole unless
-  `SubsetCffFonts` is set or the document is PDF/A.
+  OpenType fonts with CFF outlines (.otf) are subset too, unless
+  `SubsetCffFonts` is set to false and the document is not PDF/A.
 - A **`FontFamily`** groups the regular, bold, italic and bold italic faces,
   and may name **fallback families** for characters its own font lacks.
 - A **`TextStyle`** is a family, a size, a weight, a colour and the rest of
   what text looks like. It is a record: `body with { Bold = true }` makes a
   variant.
 
-Text is set left to right one character at a time, with optional kerning and
-standard ligatures. There is no shaping engine, so Arabic, Hebrew and Indic
-scripts are not supported. A character no font has is drawn as the font's
+Text is set one character at a time, with optional kerning and standard
+ligatures. Arabic and Hebrew run from right to left with their letters joined;
+see [[Right-to-left text|Right-to-Left-Text]]. Indic scripts are not
+supported. A character no font has is drawn as the font's
 empty box; [[Diagnostics]] shows how to find such characters before a
 customer does.
 
@@ -108,7 +109,7 @@ customer does.
 
 A **`PdfImage`** (PNG or JPEG) is decoded and compressed once, then embedded
 once in every document that uses it. A **`PdfGraphic`** is one page of another
-PDF, kept as vector drawing: a letterhead or a logo that stays sharp. Both are
+PDF, or an SVG file, kept as vector drawing: a letterhead or a logo that stays sharp. Both are
 immutable and shareable like fonts.
 
 ## New files, rewritten files and updated files

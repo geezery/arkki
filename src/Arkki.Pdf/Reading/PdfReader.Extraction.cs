@@ -77,6 +77,36 @@ public sealed partial class PdfReader
     }
 
     /// <summary>
+    /// What of a page (zero-based) could not be read: characters whose font does not say what they are, which text
+    /// extraction gives as U+FFFD, content that could not be decoded, and pictures in a coding Arkki does not read.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The page holds more text than any real page does, or goes over a limit of <see cref="PdfReaderOptions"/>.</exception>
+    public PdfReadReport GetReadReport(int pageIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, PageCount);
+        return new PdfReadReport(Issues(pageIndex));
+    }
+
+    /// <summary>What of the whole document could not be read; see <see cref="GetReadReport(int)"/>.</summary>
+    /// <exception cref="InvalidDataException">A page holds more text than any real page does, or goes over a limit of <see cref="PdfReaderOptions"/>.</exception>
+    public PdfReadReport GetReadReport() => new([.. Enumerable.Range(0, PageCount).SelectMany(Issues)]);
+
+    private List<PdfReadIssue> Issues(int pageIndex)
+    {
+        var text = new TextExtractor(this);
+        text.Extract(_pages[pageIndex]);
+        var issues = new List<PdfReadIssue>();
+        foreach (var why in text.Unreadable.GroupBy(m => m, StringComparer.Ordinal))
+            issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnreadableContent, PageIndex = pageIndex, Count = why.Count(), Detail = why.Key });
+        foreach (var (font, count) in text.Unknown)
+            issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnknownCharacters, PageIndex = pageIndex, Count = count, FontName = font.Length == 0 ? null : font });
+        foreach (var why in text.UnreadableImages.GroupBy(m => m.Value, StringComparer.Ordinal))
+            issues.Add(new PdfReadIssue { Kind = PdfReadIssueKind.UnreadableImage, PageIndex = pageIndex, Count = why.Count(), Detail = why.Key });
+        return issues;
+    }
+
+    /// <summary>
     /// Finds every place <paramref name="text"/> is written on a page (zero-based) and returns each as a run holding
     /// just the found text and its box: for putting a signature field next to "Signature:", say. The text is looked
     /// for inside each run of <see cref="ExtractTextRuns"/>, so it is found when it lies on one line; letters are

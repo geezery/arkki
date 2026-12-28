@@ -17,8 +17,8 @@ internal static class FallbackFontTests
     private static TrueTypeFont LatinOnly(string file, TrueTypeFont full) =>
         TrueTypeFont.Load(new FontBuilder(File.ReadAllBytes(Path.Combine(TestData.Root, "samples", "fonts", file))).WithOnly(Latin, full.GlyphIndex).Build());
 
-    private static readonly TrueTypeFont LatinRegular = LatinOnly("LiberationSans-Regular.ttf", TestData.Regular);
-    private static readonly TrueTypeFont LatinBold = LatinOnly("LiberationSans-Bold.ttf", TestData.Bold);
+    internal static readonly TrueTypeFont LatinRegular = LatinOnly("LiberationSans-Regular.ttf", TestData.Regular);
+    internal static readonly TrueTypeFont LatinBold = LatinOnly("LiberationSans-Bold.ttf", TestData.Bold);
 
     private sealed class Fonts
     {

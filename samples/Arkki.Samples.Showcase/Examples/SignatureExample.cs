@@ -24,7 +24,9 @@ public static class SignatureExample
         {
             Timestamp = timestamps, ExtraCertificates = issuers, FieldLock = PdfFieldLock.Only("total", "account"),
             // Room for the signature, its certificates and the timestamp; the default suits most, a long chain needs more.
-            ReservedSize = 24_000, PageIndex = 0, ReaderOptions = new PdfReaderOptions { MaxPages = 2_000 },
+            ReservedSize = 24_000, PageIndex = 0,
+            // A PDF/A file stays one: a signature that would end that is refused.
+            AllowBreakingPdfA = false, ReaderOptions = new PdfReaderOptions { MaxPages = 2_000 },
         }, ct).ConfigureAwait(false);
         byte[] proven = await PdfSigner.AddValidationDataAsync(signed, revocation, issuers, ct).ConfigureAwait(false);
         return await PdfSigner.AddDocumentTimestampAsync(proven, timestamps, cancellationToken: ct).ConfigureAwait(false);
