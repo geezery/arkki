@@ -6,8 +6,9 @@ project uses [semantic versioning](https://semver.org/).
 ## [1.4.1] - 2026-12-28
 
 Checks: the tags of any file, two pictures of a page, an e-invoice with the place of each finding, and a hybrid invoice
-whose two halves must agree. Everything new is asked for: a document is written byte for byte as by 1.4.0, apart from
-what is repaired under Fixed, and the public API only grew.
+whose two halves must agree. Arabic and Hebrew are shaped and read back right in more cases. Everything new is asked
+for: a document is written byte for byte as by 1.4.0, apart from what is listed under Changed and Fixed, and the public
+API only grew.
 
 ### Added
 
@@ -40,6 +41,13 @@ what is repaired under Fixed, and the public API only grew.
 
 ### Changed
 
+- `PdfDocument.Language` chooses a font's forms for a language written from right to left (ar, fa, ur, sd, ks, ps, ku,
+  ug, ms, pa, he, yi), when the font has them: with `"ur"`, Amiri and IBM Plex Sans Arabic draw the Urdu shapes of ۴, ۶
+  and ۷, and with `"he"`, IBM Plex Sans Hebrew draws its Hebrew sheqel sign. Set the language before text is measured.
+  A document without a language, with another language, or with a font that has nothing for it is written byte for
+  byte as before.
+- `ExtractTextRuns` may cut the runs of a line with Hebrew or Arabic at other places: a pair of brackets stays with its
+  Latin words, and a sign with its number.
 - `InvoiceXml.Check` names the rule of the very amount. An amount with more than two decimals was told by the rule of
   another amount; each now has its own (BR-DEC-01 to BR-DEC-28). The rate and the registration of a kind of tax on a
   discount or a charge of the invoice were told by the rule of a line (BR-S-05, BR-S-02); they are now BR-S-06 and -03
@@ -48,6 +56,29 @@ what is repaired under Fixed, and the public API only grew.
 
 ### Fixed
 
+The first five change the bytes of documents that have such text, and of no other.
+
+- Hebrew with vowel signs: a dagesh or the dot of shin that follows a vowel sign, which is the order Unicode normalizes
+  to, was shaped where it was typed. In fonts that place them only next to the letter, such as Liberation Sans, the
+  dagesh was drawn beside its letter and the dot at the wrong end of the shin, which reads as sin. Marks are now put
+  in the order fonts are made for before they are shaped.
+- Arabic: a shadda typed after two vowel signs, a hamza typed after a vowel, and a madda over another mark were shaped
+  where they were typed. They now go where Unicode Technical Report 53 puts them.
+- A letter whose marks were typed in Unicode's order, fatha then shadda, was read back with the two the other way
+  round, so `SearchText` did not find the word. Such a letter is now told with its marks in the order they were typed.
+- A zero-width joiner between two Arabic letters was passed over by the font's rules, so lam, joiner, alef became the
+  lam-alef the joiner asks not to make. They are now two joined letters.
+- A mark on a letter that a font divides into two glyphs, as Amiri does a lam before a keheh, hung from the second
+  glyph. It now hangs from the first unless the font has a place for it on the second.
+- `ExtractText`, `GetTextLines` and `SearchText`: a number after Arabic letters was read with its signs on the wrong
+  side: `15%` as `%15`, `10-20` as `20-10`, `2026-12-28` as `28-12-2026`. They are read as written.
+- A line from right to left whose first word ends in `!`, `.`, `:` or the like and has a Latin word after it was read
+  from left to right.
+- A long web or e-mail address in an Arabic or Hebrew sentence turned the sentence around on a page with little other
+  text.
+- Brackets beside other punctuation, a pair of brackets around Latin words or a number at the end of a Latin phrase,
+  and a plus or minus before a number written between U+2066 and U+2069 were read at the wrong side.
+- An `/ActualText` of marks alone was passed over when a file was read.
 - The amount of an invoice line was compared with its quantity and price after they were rounded, which let through an
   amount two and a half cents off that Peppol refuses. It is now compared before rounding (PEPPOL-EN16931-R120,
   ARKKI-LINE-NET).

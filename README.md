@@ -653,7 +653,7 @@ invoice.Lines.Add(new()
 });
 
 foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.PeppolBis))
-    Console.WriteLine(issue);                // the rule, and what is wrong
+    Console.WriteLine($"{issue} ({issue.Term}, {issue.Path})");   // the rule, what is wrong, and where
 byte[] peppol = InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis);
 byte[] finvoice = InvoiceXml.Write(invoice, InvoiceFormat.Finvoice);
 
