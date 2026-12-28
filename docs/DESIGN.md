@@ -347,6 +347,19 @@ Library:
 
 1. Hyphenation.
 2. A lambda-style builder on top of the element tree.
+3. The tags of a file as an API: the tree with the text of each element, so that a person or a test can hold the
+   order a file is read in, and the order can be changed. `GetTagReport` only says what is wrong with the tags.
+4. PDF/A-4 as profiles of `PdfAProfile`: the archival standard on PDF 2.0, without the levels a, b and u. Most of what
+   PDF/A-2 and PDF/A-3 needed is there, and veraPDF is in CI to judge the result. Factur-X stays PDF/A-3.
+5. PDF/UA-2: the tags of PDF 2.0, with their namespaces, the new types (Title, Em, Strong, FENote) and MathML for
+   formulas. It goes with item 3, since both make the structure tree something that is written to a plan.
+6. Document parts (PDF 2.0): each invoice of a merged batch as a part with metadata of its own, for printing in bulk.
+   Only when someone asks for it.
+
+PDF 2.0 is not a goal by itself. Arkki reads such files and already writes what documents need of it (AES-256, PAdES,
+associated files); the rest of that standard is for print shops, 3D and media. Items 4 to 6 are settings to ask for,
+never the default: a document that does not ask is written as it is now. Their requirements are to be read from the
+ISO texts before any of it is written.
 
 
 Finvoice sample: Swedish and English texts.
