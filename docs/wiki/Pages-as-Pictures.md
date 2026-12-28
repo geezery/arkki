@@ -13,6 +13,7 @@ are made with it.
 [A part of a page](#a-part-of-a-page) ·
 [What is not in the picture](#what-is-not-in-the-picture) ·
 [Fonts the file does not have](#fonts-the-file-does-not-have) ·
+[Did anything change?](#did-anything-change) ·
 [What is drawn](#what-is-drawn) ·
 [Files from strangers](#files-from-strangers) ·
 [Limits](#limits)
@@ -113,6 +114,46 @@ PdfPageImage right = reader.RenderPage(0, own);
 
 The name is as the file has it, often with the style: `Calibri-Bold`,
 `Arial,Italic`.
+
+## Did anything change?
+
+`Compare` lays two pictures over each other and tells what differs: the page
+made by last month's template against today's, or the file you sent against the
+one that came back. Since the same file gives the same pixels on every machine,
+a test can hold the looks of a document with it, on a laptop and in CI alike.
+
+<!-- snippet: picture-compare -->
+```csharp
+PdfReader before = PdfReader.Open(approved), after = PdfReader.Open(made);
+for (int i = 0; i < Math.Min(before.PageCount, after.PageCount); i++)
+{
+    PdfImageDifference difference = before.RenderPage(i).Compare(after.RenderPage(i));
+    if (difference.IsSame) continue;
+    Console.WriteLine($"Page {i + 1}: {difference}");   // "403 of 891662 pixels differ, in 1 area."
+    foreach (PdfBox area in difference.Areas)
+    {
+        string was = before.ExtractText(i, area), now = after.ExtractText(i, area);
+        Console.WriteLine($"  \"{was}\" is now \"{now}\"");      // "" is now "PAID"
+    }
+    File.WriteAllBytes($"page-{i + 1}-changes.png", difference.ToPng());
+}
+```
+
+- `DifferentPixels` counts the pixels that are not the same, and `IsSame` is
+  true when there are none. Pictures of two sizes are never the same: what only
+  one of them has counts as different.
+- `Areas` are boxes around the differences, in the coordinates of the page, so
+  they go straight to `ExtractText(page, area)` or to a stamp that marks the
+  place. Differences that lie close together are one area: a changed word is
+  one box and not one for each letter.
+- `ToPng` is the first picture in pale grey with every difference in red.
+- `Compare(other, tolerance)` forgives small differences of colour, from 0 to
+  255 for each of red, green, blue and opacity. Arkki's own pictures need none.
+  A picture that went through JPEG does.
+
+It compares what the pages look like and nothing else: two files that look the
+same may differ in their text, their tags and their metadata. Compare
+`ExtractText` for the words, and render both pages at the same resolution.
 
 ## What is drawn
 

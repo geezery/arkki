@@ -74,5 +74,25 @@ internal static partial class Recipes
         });
         #endregion
         Check("wiki: a part of a page", cut.Width is > 100 and < 300 && cut.Pixels.Span[3] == 0, $"{cut.Width}");
+        PdfDocument changed = PdfDocument.Open(pdf);
+        changed.Pages[0].Canvas.Text(changed.AddFont(TestData.Bold), 14, 100, 300, "PAID");
+        byte[] approved = pdf, made = changed.ToArray();
+        using var said = new Printed();
+        #region picture-compare
+        PdfReader before = PdfReader.Open(approved), after = PdfReader.Open(made);
+        for (int i = 0; i < Math.Min(before.PageCount, after.PageCount); i++)
+        {
+            PdfImageDifference difference = before.RenderPage(i).Compare(after.RenderPage(i));
+            if (difference.IsSame) continue;
+            Console.WriteLine($"Page {i + 1}: {difference}");   // "403 of 891662 pixels differ, in 1 area."
+            foreach (PdfBox area in difference.Areas)
+            {
+                string was = before.ExtractText(i, area), now = after.ExtractText(i, area);
+                Console.WriteLine($"  \"{was}\" is now \"{now}\"");      // "" is now "PAID"
+            }
+            File.WriteAllBytes($"page-{i + 1}-changes.png", difference.ToPng());
+        }
+        #endregion
+        Check("wiki: two versions compared", said.Text.StartsWith("Page 1: ", StringComparison.Ordinal) && said.Text.Contains("403 of 891662 pixels differ, in 1 area.\n  \"\" is now \"PAID\"") && written.ContainsKey("page-1-changes.png"), said.Text);
     }
 }

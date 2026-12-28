@@ -217,3 +217,7 @@ Assert.Equal(1, m.PageCount);                     // a short invoice stays on on
 Assert.True(m.LastPageFree >= Unit.Mm(100));      // with room for the payment slip
 Assert.Empty(doc.FontUsage.SelectMany(u => u.MissingCharacters));
 ```
+
+To hold what a document looks like, keep a file you have approved and compare
+its pages with the ones made now: [[Pages as Pictures]] has `Compare`, which
+says how many pixels differ and where.
