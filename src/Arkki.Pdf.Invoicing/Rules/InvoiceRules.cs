@@ -155,7 +155,8 @@ internal sealed partial class InvoiceRules
         {
             string reference = Iban.Compact(_v.PaymentReference!);
             bool rf = reference.StartsWith("RF", StringComparison.Ordinal) && reference.Length > 4 && char.IsAsciiDigit(reference[2]) && char.IsAsciiDigit(reference[3]);
-            bool finnish = _v.Seller.Address.Country == "FI" && reference.All(char.IsAsciiDigit);
+            // Estonian reference numbers are checked as Finnish ones are, with the weights 7, 3 and 1.
+            bool finnish = _v.Seller.Address.Country is "FI" or "EE" && reference.All(char.IsAsciiDigit);
             Must(!rf || Iban.IsRf(reference), "ARKKI-REFERENCE", $"The check digits of the reference {_v.PaymentReference} are wrong.", false);
             Must(!finnish || Iban.IsFinnishReference(reference), "ARKKI-REFERENCE", $"The check digit of the reference number {_v.PaymentReference} is wrong.", false);
         }

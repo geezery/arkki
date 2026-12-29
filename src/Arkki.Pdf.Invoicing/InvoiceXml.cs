@@ -56,11 +56,12 @@ public static class InvoiceXml
             (Invoice invoice, string? specification, InvoiceFormat? format) = root.Name switch
             {
                 "Finvoice" => (FinvoiceReader.Read(root.WithDecimalCommas()), InvoiceFormat.Finvoice),
+                "E_Invoice" => (EstonianReader.Read(root), InvoiceFormat.EstonianEInvoice),
                 "Invoice" when root.Namespace == UblWriter.InvoiceNamespace => Ubl(root),
                 "CreditNote" when root.Namespace == UblWriter.CreditNoteNamespace => Ubl(root),
                 "CrossIndustryInvoice" when root.Namespace == CiiWriter.RootNamespace => Cii(root),
                 "CrossIndustryDocument" => throw new NotSupportedException("The invoice is ZUGFeRD 1.0, which was replaced in 2019. Arkki reads version 2 and Factur-X."),
-                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice)."),
+                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice, the Estonian e-invoice)."),
             } switch { var ((i, s), f) => (i, s, f) };
             return new InvoiceMessage(invoice, format, specification, root.Unread(), xml);
         }
@@ -89,6 +90,7 @@ public static class InvoiceXml
             XElement xml = format switch
             {
                 InvoiceFormat.Finvoice => FinvoiceWriter.Write(invoice, issues),
+                InvoiceFormat.EstonianEInvoice => EstonianWriter.Write(invoice, issues),
                 InvoiceFormat.PeppolBis or InvoiceFormat.XRechnungUbl => UblWriter.Write(invoice, format),
                 _ => CiiWriter.Write(invoice, format, issues),
             };

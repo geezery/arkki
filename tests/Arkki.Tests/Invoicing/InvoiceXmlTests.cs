@@ -282,7 +282,7 @@ internal static class InvoiceXmlTests
     {
         Throws<ArgumentNullException>("no file", () => InvoiceXml.Read(null!));
         Throws<ArgumentNullException>("no invoice", () => InvoiceXml.Write(null!, InvoiceFormat.PeppolBis));
-        Throws<ArgumentOutOfRangeException>("no such format", () => InvoiceXml.Check(new Invoice(), (InvoiceFormat)9));
+        Throws<ArgumentOutOfRangeException>("no such format", () => InvoiceXml.Check(new Invoice(), (InvoiceFormat)99));
         foreach ((string name, string xml) in new[]
         {
             ("nothing", ""), ("not XML", "hello"), ("another XML", "<html/>"), ("an invoice of no namespace", "<Invoice/>"), ("half a message", "<Finvoice><InvoiceDetails>"), ("an empty Finvoice", "<Finvoice/>"),

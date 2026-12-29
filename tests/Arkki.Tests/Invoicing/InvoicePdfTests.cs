@@ -41,13 +41,13 @@ internal static class InvoicePdfTests
             // The kinds of tax and the credit note, whose XML the validator counts through.
             foreach (VatCategory category in Enum.GetValues<VatCategory>().Except([VatCategory.CanaryIslands, VatCategory.CeutaMelilla]))
                 Mustang.Validate($"Invoice from the model, {category}", Hybrid(OfKind(category), InvoiceFormat.FacturX, accessible: false));
-            // Not Finvoice, which the validator does not know.
-            foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(f => f != InvoiceFormat.Finvoice))
+            // Only what the validator knows: UBL and the Cross Industry Invoice.
+            foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(Validated))
                 foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.For(format)), ("credit note", Invoices.For(format, InvoiceType.CreditNote)), ("German invoice", Invoices.German()) })
                     Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
             Mustang.Validate("Credit note from the model", Hybrid(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.FacturX, accessible: false));
             foreach ((string name, Func<Invoice> make) in Others())
-                foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(f => f != InvoiceFormat.Finvoice))
+                foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(Validated))
                 {
                     Invoice invoice = Fitted(make(), format);
                     // Peppol takes an invoice and a credit note, and of the other kinds only the prepayment.
@@ -101,10 +101,19 @@ internal static class InvoicePdfTests
         static Invoice With(Action<Invoice> change) { Invoice v = Invoices.Full(); change(v); return v; }
     }
 
-    /// <summary>The profiles Basic and Basic WL of Factur-X have no place for a rounding, so an invoice goes to them without one.</summary>
+    /// <summary>True for the formats Mustang validates; Finvoice and the Estonian e-invoice it does not know.</summary>
+    private static bool Validated(InvoiceFormat format) => format is not (InvoiceFormat.Finvoice or InvoiceFormat.EstonianEInvoice);
+
+    /// <summary>
+    /// An invoice as a format can carry it: the profiles Basic and Basic WL of Factur-X have no place for a rounding, and the
+    /// Estonian e-invoice has twenty characters for the buyer's reference and needs the registry code of the seller.
+    /// </summary>
     private static Invoice Fitted(Invoice invoice, InvoiceFormat format)
     {
         if (format is InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) invoice.Rounding = 0;
+        if (format != InvoiceFormat.EstonianEInvoice) return invoice;
+        if (invoice.BuyerReference is { Length: > 20 } reference) invoice.BuyerReference = reference[..20].Trim();
+        invoice.Seller.CompanyId ??= new("HRB 1");
         return invoice;
     }
 

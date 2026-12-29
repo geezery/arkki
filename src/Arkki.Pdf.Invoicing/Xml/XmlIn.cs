@@ -69,6 +69,9 @@ internal sealed class XmlIn
 
     public string? Text(string path) => this[path]?.Value;
 
+    /// <summary>The text at a path without counting it as read: for a value that is taken only when it is of the right kind.</summary>
+    public string? Peek(string path) => this[path]?._element is { HasElements: false } element && element.Value.Trim() is { Length: > 0 } text ? text : null;
+
     public string? Attribute(string name) => _element.Attributes().FirstOrDefault(a => a.Name.LocalName == name)?.Value.Trim() is { Length: > 0 } text ? text : null;
 
     public decimal? Number(string path) => this[path]?.Decimal;
@@ -93,6 +96,9 @@ internal sealed class XmlIn
             if (this[path] is { } found)
                 _used.UnionWith(found._element.DescendantsAndSelf());
     }
+
+    /// <summary>Counts every element of a name, with what is in it, as read.</summary>
+    public void SkipAll(string name) => _used.UnionWith(_element.Elements().Where(e => e.Name.LocalName == name).SelectMany(e => e.DescendantsAndSelf()));
 
     /// <summary>The paths of the elements that have text and were not asked for, each path once.</summary>
     public List<string> Unread() =>

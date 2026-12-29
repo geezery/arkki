@@ -24,4 +24,9 @@ public enum InvoiceFormat
     FacturXBasic,
     /// <summary>Factur-X or ZUGFeRD in the profile Extended: all of EN 16931, and of what the standard has no place for, the interest on late payment.</summary>
     FacturXExtended,
+    /// <summary>
+    /// The Estonian e-invoice (e-arve, EVS 923), which Estonian operators and banks carry: version 1.2 with the extensions of
+    /// EN 16931 (1.2.EN), so that a program that knows only the Estonian elements reads it too.
+    /// </summary>
+    EstonianEInvoice,
 }
