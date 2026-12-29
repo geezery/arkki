@@ -25,7 +25,7 @@ public sealed class InvoiceLine
     public decimal Quantity { get; set; } = 1;
     /// <summary>The unit as a code of UN/ECE Recommendation 20: C62 one (the default), HUR hour, DAY day, KGM kilogram, MTR metre, LTR litre.</summary>
     public string? Unit { get; set; } = "C62";
-    /// <summary>The unit as people write it, such as "h" or "kpl"; null uses what is common for the code. Printed, and sent in Finvoice.</summary>
+    /// <summary>The unit as people write it, such as "h" or "kpl"; null uses what is common for the code. Printed, and sent in Finvoice and TEAPPSXML.</summary>
     public string? UnitText { get; set; }
     /// <summary>The price without tax, for <see cref="PriceQuantity"/> units, after any discount that is in the price. Not negative.</summary>
     public decimal UnitPrice { get; set; }

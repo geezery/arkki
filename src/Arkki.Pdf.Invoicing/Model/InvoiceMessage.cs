@@ -10,7 +10,7 @@ public sealed class InvoiceMessage
     public Invoice Invoice { get; }
     /// <summary>The format of the message, or null for UBL or CII of some other specification.</summary>
     public InvoiceFormat? Format { get; }
-    /// <summary>What the message says it follows, such as urn:cen.eu:en16931:2017; for Finvoice its version.</summary>
+    /// <summary>What the message says it follows, such as urn:cen.eu:en16931:2017; for Finvoice, TEAPPSXML and the Estonian e-invoice the version.</summary>
     public string? Specification { get; }
     /// <summary>
     /// The elements of the message that have a value and no place in <see cref="Invoicing.Invoice"/>, as paths such as

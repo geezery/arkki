@@ -1,7 +1,8 @@
 # Third-party notices
 
 Arkki is under the [Mozilla Public License 2.0](https://github.com/geezery/arkki/blob/main/LICENSE). `Arkki.Pdf`
-holds six pieces of data that others made. It has no other third-party code and no dependencies.
+holds six pieces of data that others made, and `Arkki.Pdf.Invoicing` one. They have no other third-party code and no
+dependencies but each other.
 
 ## PDF417 codeword patterns: ZXing and Barcode4J
 
@@ -217,6 +218,24 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## Code lists of e-invoices: EN 16931 validation artefacts and Peppol BIS Billing
+
+`src/Arkki.Pdf.Invoicing/Model/CodeLists.cs` holds the lists of codes an invoice is checked against: countries,
+currencies, units, ways to pay, reasons of discounts, charges and of no tax, and the schemes of identifiers and of
+electronic addresses. They are the lists the published checks have:
+
+- those of EN 16931, from the
+  [validation artefacts 1.3.17](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.17)
+  of the European Commission's eInvoicing building block, which are licensed under the
+  [European Union Public Licence 1.2](https://eupl.eu/1.2/en/);
+- the lists Peppol narrows, from the rules of
+  [Peppol BIS Billing 3.1.0](https://github.com/OpenPEPPOL/peppol-bis-invoice-3/tree/3.1.0) by OpenPeppol.
+
+**Changed:** only the codes are taken, and `tools/make_code_lists.py` stores them as C# sets. The codes themselves are
+those of ISO 3166-1, ISO 4217 and ISO/IEC 6523, UN/ECE Recommendations 20 and 21, UNTDID 4461, 5189 and 7161, and the
+Commission's EAS and VATEX lists. No rule and no text of either work is in Arkki: its rules are written anew in C#, under
+the names the published rules have.
 
 ## Apache License 2.0
 

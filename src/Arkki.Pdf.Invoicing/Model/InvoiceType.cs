@@ -7,7 +7,7 @@ public enum InvoiceType
     Partial = 326,
     /// <summary>An ordinary invoice (380).</summary>
     Invoice = 380,
-    /// <summary>A credit note (381). Its amounts are positive, as EN 16931 has them; Finvoice writes them negative, and Arkki turns the signs.</summary>
+    /// <summary>A credit note (381). Its amounts are positive, as EN 16931 has them; Finvoice, TEAPPSXML and the Estonian e-invoice write them negative, and Arkki turns the signs.</summary>
     CreditNote = 381,
     /// <summary>An invoice that corrects an earlier one, which <see cref="Invoicing.Invoice.PrecedingInvoices"/> names (384).</summary>
     Corrected = 384,

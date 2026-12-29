@@ -22,7 +22,7 @@ public enum InvoiceFormat
     FacturXBasicWl,
     /// <summary>Factur-X or ZUGFeRD in the profile Basic: an invoice with its lines, without attachments, contacts and the numbers of items and orders.</summary>
     FacturXBasic,
-    /// <summary>Factur-X or ZUGFeRD in the profile Extended: all of EN 16931, and of what the standard has no place for, the interest on late payment.</summary>
+    /// <summary>Factur-X or ZUGFeRD in the profile Extended: all of EN 16931, and of what the profile has beyond it, the interest on late payment.</summary>
     FacturXExtended,
     /// <summary>
     /// The Estonian e-invoice (e-arve, EVS 923), which Estonian operators and banks carry: version 1.2 with the extensions of

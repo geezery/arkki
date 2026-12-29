@@ -3,7 +3,10 @@ using Arkki.Pdf.Reading;
 
 namespace Arkki.Pdf.Invoicing;
 
-/// <summary>Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.</summary>
+/// <summary>
+/// Writes, reads and checks e-invoices: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung 3.0
+/// and the XML of Factur-X and ZUGFeRD in every profile.
+/// </summary>
 public static class InvoiceXml
 {
     /// <summary>The names under which a hybrid invoice carries its XML.</summary>
@@ -11,8 +14,9 @@ public static class InvoiceXml
 
     /// <summary>
     /// Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the
-    /// format's own rules, and the check digits of account numbers. An empty list means that nothing was found. It is not the
-    /// receiver's own check: the code lists are looked at only by their form, and the national rules of Peppol only for Germany.
+    /// format's own rules with the code lists and Peppol's rules for each country, and the check digits of account numbers. An
+    /// empty list means that nothing was found. The rules are those of the published validation artefacts, written as code; it is
+    /// still not the receiver's own check, which may ask for more.
     /// </summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="format">The format it is meant for.</param>
@@ -21,7 +25,7 @@ public static class InvoiceXml
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
     public static IReadOnlyList<InvoiceIssue> Check(Invoice invoice, InvoiceFormat format) => Build(invoice, format).Issues;
 
-    /// <summary>Writes an invoice as a message, in UTF-8.</summary>
+    /// <summary>Writes an invoice as a message, in UTF-8; TEAPPSXML is in ISO-8859-1, as its guide wants.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="format">The format to write.</param>
     /// <returns>The bytes of the message; the same invoice gives the same ones every time.</returns>

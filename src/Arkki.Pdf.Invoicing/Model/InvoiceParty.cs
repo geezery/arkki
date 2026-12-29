@@ -17,7 +17,7 @@ public sealed class InvoiceParty
     public string? LegalInformation { get; set; }
     /// <summary>The electronic address invoices are sent to or from. Peppol and XRechnung need the seller's and the buyer's.</summary>
     public InvoiceIdentifier? ElectronicAddress { get; set; }
-    /// <summary>The operator or bank that carries the party's Finvoice messages, such as NDEAFIHH. Only Finvoice has it.</summary>
+    /// <summary>The operator or bank that carries the party's messages in Finland, such as NDEAFIHH. Only Finvoice and TEAPPSXML have it.</summary>
     public string? Operator { get; set; }
     /// <summary>The postal address.</summary>
     /// <exception cref="ArgumentNullException">The value is null.</exception>

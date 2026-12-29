@@ -17,7 +17,7 @@ License 2.0.
 |---|---|
 | `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA: invisible and visible, with a local or an external key, RFC 3161 timestamps, long-term validation data, and verification with revocation checking |
-| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
+| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung and every profile of Factur-X / ZUGFeRD, written, read and checked against the rules and code lists of EN 16931 and Peppol, and printed as a PDF |
 
 Requires .NET 10.
 
@@ -641,11 +641,14 @@ InvoicePdf.Embed(pdf, invoice);              // Factur-X: the XML inside, and PD
 InvoiceMessage message = InvoiceXml.Read(peppol);    // any of the formats, or a hybrid PDF
 ```
 
-- **Formats:** Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 in UBL and in CII, and Factur-X / ZUGFeRD 2.
-- **Checks:** the sums and the mandatory fields by the rules of EN 16931, with the rules of the format. It is not the
-  receiver's validator: codes are checked by their form, and of the national rules in Peppol only Germany's are known.
-- **PDF:** Finnish, Swedish, English or German, with a SEPA payment QR code and the Finnish bank barcode, accessible
-  when you ask. `Embed` works with a layout of your own too.
+- **Formats:** Finvoice 3.0 and TEAPPSXML 3.0 (Finland), the Estonian e-invoice (e-arve), Peppol BIS Billing 3.0,
+  XRechnung 3.0 in UBL and in CII, and Factur-X / ZUGFeRD 2 in its five profiles, from Minimum to Extended.
+- **Checks:** the sums and the mandatory fields by the rules of EN 16931, the code lists, the rules of the format, and
+  Peppol's rules for each country that has some (Sweden, Norway, Denmark, the Netherlands, Italy, Greece, Iceland,
+  Slovakia, Germany) with its check digits. They are those of the published validation artefacts, written as code:
+  nothing is downloaded. It is still not the receiver's validator.
+- **PDF:** Finnish, Swedish, English, German, Estonian or French, with a SEPA payment QR code and the Finnish bank
+  barcode, accessible when you ask. `Embed` works with a layout of your own too, and with any profile of Factur-X.
 - **It sends nothing:** give the message to your operator or Peppol access point.
 
 [The wiki's page](https://github.com/geezery/arkki/wiki/E-Invoices) tells more, with the limits.
@@ -701,7 +704,7 @@ every barcode is read back (CI installs them on Linux and fails if an external c
 widen the fuzz run.
 
 [The gallery](https://geezery.github.io/arkki/gallery.html) shows some forty documents with their pictures, features
-and code: invoices of six countries, reports, forms, tickets, labels, signed agreements and documents that are only
+and code: invoices of seven countries, reports, forms, tickets, labels, signed agreements and documents that are only
 JSON. They are in [`docs/showcase`](https://github.com/geezery/arkki/tree/main/docs/showcase), made by `samples/Arkki.Samples.Showcase`.
 
 The `samples` folder also has a complete Finnish Finvoice invoice with the credit transfer form, its bank barcode

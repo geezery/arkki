@@ -23,8 +23,8 @@ public static class InvoicePdf
     }
 
     /// <summary>
-    /// Makes a PDF of an invoice a hybrid one: attaches the same invoice as XML, marks it as another form of the document, says so in
-    /// the metadata, and makes the file PDF/A-3. The document may be one from <see cref="Render"/> or of your own layout, as long as it
+    /// Makes a PDF of an invoice a hybrid one: attaches the same invoice as XML, marks it as another form of the document (for the
+    /// two profiles without lines, as data beside it), says so in the metadata, and makes the file PDF/A-3. The document may be one from <see cref="Render"/> or of your own layout, as long as it
     /// is new and holds nothing that PDF/A forbids.
     /// </summary>
     /// <param name="document">The document that shows the invoice.</param>
