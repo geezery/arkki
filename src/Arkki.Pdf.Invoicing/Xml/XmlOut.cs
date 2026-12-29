@@ -20,6 +20,8 @@ internal static class XmlOut
                 case XAttribute attribute: element.Add(attribute); break;
                 case string text: if (text.Trim() is { Length: > 0 } trimmed) { element.Add(trimmed); any = true; } break;
                 case XElement child: element.Add(child); any = true; break;
+                // A text given as a node is written as it is, with the spaces and line breaks at its ends.
+                case XText exact: if (exact.Value.Length > 0) { element.Add(exact); any = true; } break;
                 case IEnumerable<XElement?> children: foreach (XElement? child in children) if (child is not null) { element.Add(child); any = true; } break;
                 default: throw new ArgumentException($"A {item.GetType().Name} cannot be written into an invoice.");
             }
@@ -27,6 +29,13 @@ internal static class XmlOut
     }
 
     public static XAttribute? Attribute(string name, string? value) => string.IsNullOrWhiteSpace(value) ? null : new XAttribute(name, value.Trim());
+
+    /// <summary>
+    /// The terms of payment as a message carries them. A German cash discount is a row of its own that begins and ends with #, and
+    /// the checks of XRechnung want a line break after the last one, which trimming would take away.
+    /// </summary>
+    public static object? Terms(string? terms) =>
+        terms?.Trim() is { Length: > 0 } text ? text.EndsWith('#') && text[(text.LastIndexOf('\n') + 1)..].TrimStart().StartsWith('#') ? new XText(text + "\n") : text : null;
 
     public static string Amount(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 

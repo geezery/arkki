@@ -133,8 +133,9 @@ internal static class InvoiceXmlTests
         Equal("CII: the specification", "urn:cen.eu:en16931:2017", cii.Descendants().Single(e => e.Name.LocalName == "GuidelineSpecifiedDocumentContextParameter").Value);
         // Outside the scope of tax there is no rate at all, not a rate of zero.
         Invoice outside = Invoices.German(VatCategory.OutsideScope, 0);
-        (outside.Seller.VatNumber, outside.Buyer.VatNumber, outside.Seller.CompanyId) = (null, null, new("HRB 1", null));
-        Check("no rate outside the scope of tax", new[] { InvoiceFormat.XRechnungUbl, InvoiceFormat.FacturX }.All(f => !Xml(outside, f).Descendants().Any(e => e.Name.LocalName is "Percent" or "RateApplicablePercent")));
+        // Not within Germany, though: XRechnung wants a rate on every row of the breakdown, and so has no place for this kind of tax.
+        (outside.Seller.VatNumber, outside.Buyer.VatNumber, outside.Seller.CompanyId, outside.Buyer.Address.Country) = (null, null, new("HRB 1", null), "AT");
+        Check("no rate outside the scope of tax", new[] { InvoiceFormat.PeppolBis, InvoiceFormat.FacturX }.All(f => !Xml(outside, f).Descendants().Any(e => e.Name.LocalName is "Percent" or "RateApplicablePercent")));
         Equal("a known reason is written by itself", ("VATEX-EU-AE", "Reverse charge"), (One(Xml(Invoices.German(VatCategory.ReverseCharge, 0), InvoiceFormat.XRechnungUbl), "TaxExemptionReasonCode"), One(Xml(Invoices.German(VatCategory.ReverseCharge, 0), InvoiceFormat.XRechnungUbl), "TaxExemptionReason")));
     }
 

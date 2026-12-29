@@ -188,6 +188,7 @@ Action[] suites =
     () => FacturXTests.Run(),
     InvoiceXmlTests.Run,
     InvoiceRulesTests.Run,
+    InvoiceNationalRulesTests.Run,
     () => InvoicePdfTests.Run(),
 
     // The report sample

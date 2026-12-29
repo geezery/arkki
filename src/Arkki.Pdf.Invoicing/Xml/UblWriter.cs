@@ -41,13 +41,20 @@ internal sealed class UblWriter
             _credit ? v.ProjectReference is null ? null : A("AdditionalDocumentReference", B("ID", v.ProjectReference), B("DocumentTypeCode", ProjectCode)) : A("ProjectReference", B("ID", v.ProjectReference)),
             A("AccountingSupplierParty", Party(v.Seller, seller: true)), A("AccountingCustomerParty", Party(v.Buyer, seller: false)),
             A("Delivery", Date("ActualDeliveryDate", v.DeliveryDate), A("DeliveryLocation", Address("Address", v.DeliveryAddress)), A("DeliveryParty", A("PartyName", B("Name", v.DeliveryName)))),
-            Payment(), A("PaymentTerms", B("Note", v.PaymentTerms)),
+            Payment(), A("PaymentTerms", Node(Cbc + "Note", Terms(v.PaymentTerms))),
             v.Allowances.Select(a => Allowance(a, withTax: true)),
             A("TaxTotal", Money("TaxAmount", sums.Vat), sums.VatBreakdown.Select(Subtotal)),
             A("LegalMonetaryTotal", Money("LineExtensionAmount", sums.Lines), Money("TaxExclusiveAmount", sums.Net), Money("TaxInclusiveAmount", sums.Gross),
                 Unless(sums.Allowances, "AllowanceTotalAmount"), Unless(sums.Charges, "ChargeTotalAmount"), Unless(v.Prepaid, "PrepaidAmount"), Unless(v.Rounding, "PayableRoundingAmount"), Money("PayableAmount", sums.Payable)),
             v.Lines.Select(Line))!;
     }
+
+    /// <summary>
+    /// The code of the way to pay as the message has it, or null when it says nothing of payment. The due date of a credit note and
+    /// the reference are inside the element, which cannot be without a code: 1 says that the way to pay is not told.
+    /// </summary>
+    public static string? Means(Invoice v) =>
+        v.MeansCode ?? (v.Type == InvoiceType.CreditNote && v.DueDate is not null || !string.IsNullOrWhiteSpace(v.PaymentReference) ? "1" : null);
 
     private static XElement? A(string name, params ReadOnlySpan<object?> content) => Node(Cac + name, content);
     private static XElement? B(string name, string? text, XAttribute? first = null, XAttribute? second = null) => Node(Cbc + name, first, second, text);
@@ -81,7 +88,7 @@ internal sealed class UblWriter
     {
         // A credit note has its due date here, and the element cannot be without a code: 1 says that the way to pay is not told.
         XElement? due = _credit ? Date("PaymentDueDate", _invoice.DueDate) : null;
-        string? code = _invoice.MeansCode ?? (due is null && string.IsNullOrWhiteSpace(_invoice.PaymentReference) ? null : "1");
+        string? code = Means(_invoice);
         if (code is null) yield break;
         foreach (InvoiceAccount? account in _invoice.Accounts.DefaultIfEmpty<InvoiceAccount?>(null))
         {
