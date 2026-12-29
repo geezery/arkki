@@ -46,6 +46,9 @@ internal static class InvoicePdfTests
                 foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.For(format)), ("credit note", Invoices.For(format, InvoiceType.CreditNote)), ("German invoice", Invoices.German()) })
                     Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
             Mustang.Validate("Credit note from the model", Hybrid(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.FacturX, accessible: false));
+            // Finvoice, which Mustang does not know, is held against the schema of its publisher.
+            foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.Full()), ("credit note", Invoices.Full(InvoiceType.CreditNote)), ("German invoice", Invoices.German()) }.Concat(Others().Select(o => (o.Name, o.Make()))))
+                Schemas.Validate($"Finvoice, {name}", InvoiceXml.Write(invoice, InvoiceFormat.Finvoice), Schemas.Finvoice);
             foreach ((string name, Func<Invoice> make) in Others())
                 foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(Validated))
                 {
