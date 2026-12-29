@@ -3,7 +3,7 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-29
 
 E-invoices grow in every direction: two more formats, every profile of Factur-X, the code lists, and Peppol's rules for
 each country that has some. The public API only grew.
@@ -721,6 +721,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.5.0]: https://github.com/geezery/arkki/releases/tag/v1.5.0
 [1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0

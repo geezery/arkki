@@ -22,13 +22,13 @@ a part of the job. Arkki is one library for all of it.
 
 Arkki is Finnish for a sheet of paper.
 
-## New in 1.4
+## New in 1.5
 
-Pages as pictures, Arabic and Hebrew, SVG files as vector graphics, and
-e-invoices in a package of their own. Files from other producers are read
-further, and keep their tags and PDF/A conformance when they are changed. See
-[[What's New in 1.4|Whats-New-in-1-4]], and [[1.3|Whats-New-in-1-3]] and
-[[1.2|Whats-New-in-1-2]] before it.
+More of e-invoices: TEAPPSXML and the Estonian e-invoice, every profile of
+Factur-X, and checks by the published rules of EN 16931 and Peppol, with the
+code lists and the rules of each country. See
+[[What's New in 1.5|Whats-New-in-1-5]], and [[1.4|Whats-New-in-1-4]],
+[[1.3|Whats-New-in-1-3]] and [[1.2|Whats-New-in-1-2]] before it.
 
 ## Start here
 
