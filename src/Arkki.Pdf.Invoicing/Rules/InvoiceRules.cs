@@ -67,8 +67,8 @@ internal sealed partial class InvoiceRules
                 || (a.MediaType is "application/xml" or "text/xml" && _format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii or InvoiceFormat.FacturX),
                 "BR-CL-24", $"The attachment '{a.Id}' is of the kind {a.MediaType}, which an invoice may not carry.");
         }
-        Must(_format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST",
-            "Only Finvoice and the profile Extended of Factur-X have a place for the interest on late payment. Say it in the payment terms too.", false);
+        Must(_format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended or InvoiceFormat.TeappsXml || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST",
+            "Only Finvoice, TEAPPSXML and the profile Extended of Factur-X have a place for the interest on late payment. Say it in the payment terms too.", false);
     }
 
     private void Period(InvoicePeriod? period, string needed, string order, string where)

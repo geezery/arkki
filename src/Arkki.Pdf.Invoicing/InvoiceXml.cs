@@ -33,7 +33,7 @@ public static class InvoiceXml
         (XElement? xml, List<InvoiceIssue> issues) = Build(invoice, format);
         if (issues.Where(i => i.IsError).ToList() is { Count: > 0 } errors || xml is null)
             throw new InvalidOperationException($"The invoice cannot be sent as {format}:\n" + string.Join('\n', issues.Where(i => i.IsError)));
-        return XmlOut.Bytes(xml);
+        return XmlOut.Bytes(xml, latin1: format == InvoiceFormat.TeappsXml);
     }
 
     /// <summary>
@@ -57,11 +57,12 @@ public static class InvoiceXml
             {
                 "Finvoice" => (FinvoiceReader.Read(root.WithDecimalCommas()), InvoiceFormat.Finvoice),
                 "E_Invoice" => (EstonianReader.Read(root), InvoiceFormat.EstonianEInvoice),
+                "INVOICE_CENTER" => (TeappsReader.Read(root), InvoiceFormat.TeappsXml),
                 "Invoice" when root.Namespace == UblWriter.InvoiceNamespace => Ubl(root),
                 "CreditNote" when root.Namespace == UblWriter.CreditNoteNamespace => Ubl(root),
                 "CrossIndustryInvoice" when root.Namespace == CiiWriter.RootNamespace => Cii(root),
                 "CrossIndustryDocument" => throw new NotSupportedException("The invoice is ZUGFeRD 1.0, which was replaced in 2019. Arkki reads version 2 and Factur-X."),
-                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice, the Estonian e-invoice)."),
+                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice, the Estonian e-invoice, TEAPPSXML)."),
             } switch { var ((i, s), f) => (i, s, f) };
             return new InvoiceMessage(invoice, format, specification, root.Unread(), xml);
         }
@@ -91,6 +92,7 @@ public static class InvoiceXml
             {
                 InvoiceFormat.Finvoice => FinvoiceWriter.Write(invoice, issues),
                 InvoiceFormat.EstonianEInvoice => EstonianWriter.Write(invoice, issues),
+                InvoiceFormat.TeappsXml => TeappsWriter.Write(invoice, issues),
                 InvoiceFormat.PeppolBis or InvoiceFormat.XRechnungUbl => UblWriter.Write(invoice, format),
                 _ => CiiWriter.Write(invoice, format, issues),
             };

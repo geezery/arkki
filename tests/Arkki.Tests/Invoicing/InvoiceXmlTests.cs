@@ -52,7 +52,7 @@ internal static class InvoiceXmlTests
         {
             Invoice sent = Invoices.Full();
             if (format != InvoiceFormat.Finvoice) sent.Attachments.Add(new("Tunnit", "Tuntilista") { FileName = "tunnit.csv", MediaType = "text/csv", Content = "a;b\n1;2\n"u8.ToArray() });
-            if (format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended) sent.LateInterestPercent = 10.5m;
+            if (format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended or InvoiceFormat.TeappsXml) sent.LateInterestPercent = 10.5m;
             byte[] xml = InvoiceXml.Write(sent, format);
             InvoiceMessage read = InvoiceXml.Read(xml);
             Equal($"{format}: the format is known again", format, read.Format);
@@ -63,13 +63,17 @@ internal static class InvoiceXmlTests
             foreach (InvoiceAccount account in sent.Accounts.ToArray()) sent.Accounts[sent.Accounts.IndexOf(account)] = account with { Number = account.Number.Replace(" ", "") };
             // A reference for the bank is written without the spaces it has on paper.
             sent.PaymentReference = sent.PaymentReference!.Replace(" ", "");
-            foreach (InvoiceLine line in sent.Lines) if (format == InvoiceFormat.Finvoice) line.UnitText ??= "kpl"; else line.UnitText = null;
-            // Finvoice has one name for a link, and the other formats have no operators.
+            // The two Finnish formats have the unit in words beside its code, and the operators of the parties.
+            bool finnish = format is InvoiceFormat.Finvoice or InvoiceFormat.TeappsXml;
+            foreach (InvoiceLine line in sent.Lines) if (finnish) line.UnitText ??= "kpl"; else line.UnitText = null;
+            // Finvoice has one name for a link. TEAPPSXML has the link alone, and names a file that travels beside the message.
             if (format == InvoiceFormat.Finvoice) sent.Attachments[0] = new("Käyttöohjeet") { Link = sent.Attachments[0].Link };
-            string[] without = format == InvoiceFormat.Finvoice ? [] : ["Operator"];
+            if (format == InvoiceFormat.TeappsXml) (sent.Attachments[0], sent.Attachments[1]) = (new(sent.Attachments[0].Link!) { Link = sent.Attachments[0].Link }, new("tunnit.csv", "Tuntilista") { FileName = "tunnit.csv" });
+            string[] without = finnish ? [] : ["Operator"];
             Same($"{format}: the invoice comes back whole", sent, read.Invoice, without);
             // The published checks of Factur-X want one described attachment at the most, and the invoice of this test has two.
-            Equal($"{format}: the read invoice has nothing wrong", format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended ? "warning CII-SR-475: Factur-X should describe only one of its attachments." : "",
+            Equal($"{format}: the read invoice has nothing wrong", format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended ? "warning CII-SR-475: Factur-X should describe only one of its attachments."
+                : format == InvoiceFormat.TeappsXml ? "warning ARKKI-TEAPPS-ATTACHMENT: TEAPPSXML carries its attachments as files beside the message, in the same package. Send with it: tunnit.csv." : "",
                 string.Join("; ", InvoiceXml.Check(read.Invoice, format)));
             Check($"{format}: the same bytes when written again", InvoiceXml.Write(read.Invoice, format).AsSpan().SequenceEqual(xml));
             Check($"{format}: UTF-8 with LF and no mark", xml[0] == (byte)'<' && !xml.Contains((byte)'\r'));

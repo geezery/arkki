@@ -46,11 +46,14 @@ internal static class XmlOut
 
     public static string Compact(DateOnly date) => date.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
-    /// <summary>UTF-8 without a byte order mark and with LF, so that the same invoice is the same bytes everywhere.</summary>
-    public static byte[] Bytes(XElement root)
+    /// <summary>
+    /// UTF-8 without a byte order mark and with LF, so that the same invoice is the same bytes everywhere. TEAPPSXML is in
+    /// ISO-8859-1 instead, where a character that has no byte of its own is written as a character reference.
+    /// </summary>
+    public static byte[] Bytes(XElement root, bool latin1 = false)
     {
         using var stream = new MemoryStream();
-        using (var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, NewLineChars = "\n", NewLineHandling = NewLineHandling.Entitize }))
+        using (var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = latin1 ? Encoding.Latin1 : new UTF8Encoding(false), Indent = true, NewLineChars = "\n", NewLineHandling = NewLineHandling.Entitize }))
             new XDocument(root).Save(writer);
         return stream.ToArray();
     }

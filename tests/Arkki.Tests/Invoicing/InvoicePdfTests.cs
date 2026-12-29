@@ -104,16 +104,18 @@ internal static class InvoicePdfTests
         static Invoice With(Action<Invoice> change) { Invoice v = Invoices.Full(); change(v); return v; }
     }
 
-    /// <summary>True for the formats Mustang validates; Finvoice and the Estonian e-invoice it does not know.</summary>
-    private static bool Validated(InvoiceFormat format) => format is not (InvoiceFormat.Finvoice or InvoiceFormat.EstonianEInvoice);
+    /// <summary>True for the formats Mustang validates; Finvoice, the Estonian e-invoice and TEAPPSXML it does not know.</summary>
+    private static bool Validated(InvoiceFormat format) => format is not (InvoiceFormat.Finvoice or InvoiceFormat.EstonianEInvoice or InvoiceFormat.TeappsXml);
 
     /// <summary>
-    /// An invoice as a format can carry it: the profiles Basic and Basic WL of Factur-X have no place for a rounding, and the
-    /// Estonian e-invoice has twenty characters for the buyer's reference and needs the registry code of the seller.
+    /// An invoice as a format can carry it: the profiles Basic and Basic WL of Factur-X have no place for a rounding, the
+    /// Estonian e-invoice has twenty characters for the buyer's reference and needs the registry code of the seller, and
+    /// TEAPPSXML needs the seller's electronic address.
     /// </summary>
     private static Invoice Fitted(Invoice invoice, InvoiceFormat format)
     {
         if (format is InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) invoice.Rounding = 0;
+        if (format == InvoiceFormat.TeappsXml) invoice.Seller.ElectronicAddress ??= new("003712345671", "0216");
         if (format != InvoiceFormat.EstonianEInvoice) return invoice;
         if (invoice.BuyerReference is { Length: > 20 } reference) invoice.BuyerReference = reference[..20].Trim();
         invoice.Seller.CompanyId ??= new("HRB 1");

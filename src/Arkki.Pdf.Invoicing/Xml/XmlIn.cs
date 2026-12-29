@@ -97,6 +97,9 @@ internal sealed class XmlIn
                 _used.UnionWith(found._element.DescendantsAndSelf());
     }
 
+    /// <summary>Counts this element, with what is in it, as read.</summary>
+    public void SkipSelf() => _used.UnionWith(_element.DescendantsAndSelf());
+
     /// <summary>Counts every element of a name, with what is in it, as read.</summary>
     public void SkipAll(string name) => _used.UnionWith(_element.Elements().Where(e => e.Name.LocalName == name).SelectMany(e => e.DescendantsAndSelf()));
 

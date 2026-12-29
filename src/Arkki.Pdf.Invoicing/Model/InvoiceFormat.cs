@@ -29,4 +29,9 @@ public enum InvoiceFormat
     /// EN 16931 (1.2.EN), so that a program that knows only the Estonian elements reads it too.
     /// </summary>
     EstonianEInvoice,
+    /// <summary>
+    /// TEAPPSXML 3.0, the message of Tietoevry's invoice centre and the other Finnish e-invoice beside Finvoice. It is written in
+    /// ISO-8859-1, as its guide wants, and carries its attachments as files beside the message.
+    /// </summary>
+    TeappsXml,
 }
