@@ -90,7 +90,7 @@ public static class InvoiceXml
             {
                 InvoiceFormat.Finvoice => FinvoiceWriter.Write(invoice, issues),
                 InvoiceFormat.PeppolBis or InvoiceFormat.XRechnungUbl => UblWriter.Write(invoice, format),
-                _ => CiiWriter.Write(invoice, format),
+                _ => CiiWriter.Write(invoice, format, issues),
             };
             if (XmlOut.Unwritable(xml) is { } name) issues.Add(new("ARKKI-CHARACTERS", $"The text of {name} has a character that XML cannot carry, such as a control character."));
             return (xml, issues);

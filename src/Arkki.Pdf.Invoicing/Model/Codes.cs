@@ -45,7 +45,8 @@ internal static class Codes
     public static VatExemption? Exemption(Invoice invoice, VatCategory category)
     {
         if (category is VatCategory.Standard or VatCategory.ZeroRated or VatCategory.CanaryIslands or VatCategory.CeutaMelilla) return null;
-        if (invoice.VatExemptions.FirstOrDefault(e => e.Category == category && (!string.IsNullOrWhiteSpace(e.Reason) || !string.IsNullOrWhiteSpace(e.Code))) is { } given) return given;
+        // The code is written in capitals: the list has it so, and some checks do not take it otherwise.
+        if (invoice.VatExemptions.FirstOrDefault(e => e.Category == category && (!string.IsNullOrWhiteSpace(e.Reason) || !string.IsNullOrWhiteSpace(e.Code))) is { } given) return given with { Code = given.Code?.Trim().ToUpperInvariant() };
         return category switch
         {
             VatCategory.ReverseCharge => new(category, "Reverse charge", "VATEX-EU-AE"),

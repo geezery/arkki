@@ -13,9 +13,11 @@ internal static class InvoicePdfTests
 
     public static void Run(bool validate = false)
     {
-        foreach (InvoiceFormat format in new[] { InvoiceFormat.FacturX, InvoiceFormat.XRechnungCii })
+        // Every profile of the Cross Industry Invoice goes inside a PDF, each under the name and the relationship its profile has.
+        foreach ((InvoiceFormat format, string level) in new[] { (InvoiceFormat.FacturXMinimum, "MINIMUM"), (InvoiceFormat.FacturXBasicWl, "BASIC WL"), (InvoiceFormat.FacturXBasic, "BASIC"), (InvoiceFormat.FacturX, "EN 16931"),
+            (InvoiceFormat.FacturXExtended, "EXTENDED"), (InvoiceFormat.XRechnungCii, "XRECHNUNG") })
         {
-            byte[] pdf = Hybrid(Invoices.Full(), format, accessible: true);
+            byte[] pdf = Hybrid(Invoices.For(format), format, accessible: true);
             if (validate)
             {
                 PdfA3bTests.Validate($"Invoice from the model, {format}", pdf, "3a");
@@ -23,12 +25,14 @@ internal static class InvoicePdfTests
                 continue;
             }
             InvoiceMessage read = InvoiceXml.Read(pdf);
-            Equal($"{format}: read from inside the PDF", (format, "2026-1042", 315.45m), (read.Format!.Value, read.Invoice.Number, read.Invoice.Totals!.Payable));
+            Equal($"{format}: read from inside the PDF", (format, "2026-1042", format is InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl ? 315.43m : 315.45m), (read.Format!.Value, read.Invoice.Number, read.Invoice.Totals!.Payable));
             PdfReader reader = PdfReader.Open(pdf);
             PdfAttachment inside = reader.GetAttachments().Single();
-            Equal($"{format}: the attachment", (format == InvoiceFormat.FacturX ? "factur-x.xml" : "xrechnung.xml", PdfAttachmentRelationship.Alternative), (inside.Name, inside.Relationship));
+            // The two profiles without lines are not the whole invoice, so their message is data beside the page and no alternative to it.
+            bool xrechnung = format == InvoiceFormat.XRechnungCii, part = format is InvoiceFormat.FacturXMinimum or InvoiceFormat.FacturXBasicWl;
+            Equal($"{format}: the attachment", (xrechnung ? "xrechnung.xml" : "factur-x.xml", part ? PdfAttachmentRelationship.Data : PdfAttachmentRelationship.Alternative), (inside.Name, inside.Relationship));
             XElement xmp = XmpTests.Packet(pdf)!;
-            Equal($"{format}: the metadata", format == InvoiceFormat.FacturX ? "INVOICE|factur-x.xml|1.0|EN 16931" : "INVOICE|xrechnung.xml|3.0|XRECHNUNG",
+            Equal($"{format}: the metadata", xrechnung ? "INVOICE|xrechnung.xml|3.0|XRECHNUNG" : $"INVOICE|factur-x.xml|1.0|{level}",
                 string.Join('|', new[] { "DocumentType", "DocumentFileName", "Version", "ConformanceLevel" }.Select(n => xmp.Descendants(Fx + n).Single().Value)));
             External.QpdfClean($"Invoice from the model, {format}", pdf);
         }
@@ -39,13 +43,13 @@ internal static class InvoicePdfTests
                 Mustang.Validate($"Invoice from the model, {category}", Hybrid(OfKind(category), InvoiceFormat.FacturX, accessible: false));
             // Not Finvoice, which the validator does not know.
             foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(f => f != InvoiceFormat.Finvoice))
-                foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.Full()), ("credit note", Invoices.Full(InvoiceType.CreditNote)), ("German invoice", Invoices.German()) })
+                foreach ((string name, Invoice invoice) in new[] { ("invoice", Invoices.For(format)), ("credit note", Invoices.For(format, InvoiceType.CreditNote)), ("German invoice", Invoices.German()) })
                     Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
             Mustang.Validate("Credit note from the model", Hybrid(Invoices.Full(InvoiceType.CreditNote), InvoiceFormat.FacturX, accessible: false));
             foreach ((string name, Func<Invoice> make) in Others())
                 foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>().Where(f => f != InvoiceFormat.Finvoice))
                 {
-                    Invoice invoice = make();
+                    Invoice invoice = Fitted(make(), format);
                     // Peppol takes an invoice and a credit note, and of the other kinds only the prepayment.
                     if (format == InvoiceFormat.PeppolBis && invoice.Type is InvoiceType.Partial or InvoiceType.Corrected or InvoiceType.SelfBilled) continue;
                     Mustang.Validate($"{format}, {name}", InvoiceXml.Write(invoice, format), ".xml");
@@ -57,10 +61,11 @@ internal static class InvoicePdfTests
         foreach ((string name, Func<Invoice> make) in Others())
             foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>())
             {
-                Invoice invoice = make();
+                Invoice invoice = Fitted(make(), format);
                 if (format == InvoiceFormat.PeppolBis && invoice.Type is InvoiceType.Partial or InvoiceType.Corrected or InvoiceType.SelfBilled) continue;
                 Invoice back = InvoiceXml.Read(InvoiceXml.Write(invoice, format)).Invoice;
-                Equal($"{format}, {name}: comes back with its sums and rows", (invoice.Number, invoice.Type, Sums(invoice), invoice.Lines.Count), (back.Number, back.Type, Sums(back), back.Lines.Count));
+                Equal($"{format}, {name}: comes back with its sums and rows", (invoice.Number, invoice.Type, Sums(invoice), format is InvoiceFormat.FacturXMinimum or InvoiceFormat.FacturXBasicWl ? 0 : invoice.Lines.Count),
+                    (back.Number, back.Type, Sums(back), back.Lines.Count));
             }
         Texts();
         Codes();
@@ -94,6 +99,13 @@ internal static class InvoicePdfTests
         yield return ("a corrected German invoice", () => { Invoice v = Invoices.German(); v.Type = InvoiceType.Corrected; v.PrecedingInvoices.Add(new("R-0", new(2026, 10, 1))); return v; });
 
         static Invoice With(Action<Invoice> change) { Invoice v = Invoices.Full(); change(v); return v; }
+    }
+
+    /// <summary>The profiles Basic and Basic WL of Factur-X have no place for a rounding, so an invoice goes to them without one.</summary>
+    private static Invoice Fitted(Invoice invoice, InvoiceFormat format)
+    {
+        if (format is InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) invoice.Rounding = 0;
+        return invoice;
     }
 
     private static (decimal, decimal, decimal) Sums(Invoice v) => (v.Sums.Net, v.Sums.Vat, v.Sums.Payable);

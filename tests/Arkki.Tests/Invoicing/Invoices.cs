@@ -35,6 +35,17 @@ internal static class Invoices
         return v;
     }
 
+    /// <summary>The full invoice as a format can carry it: the profiles Basic and Basic WL of Factur-X have no place for a rounding.</summary>
+    public static Invoice For(InvoiceFormat format, InvoiceType type = InvoiceType.Invoice)
+    {
+        Invoice v = Full(type);
+        if (format is InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) v.Rounding = 0;
+        return v;
+    }
+
+    /// <summary>True for the profiles of Factur-X that carry less than EN 16931 has, so that an invoice does not come back whole from them.</summary>
+    public static bool IsSmaller(InvoiceFormat format) => format is InvoiceFormat.FacturXMinimum or InvoiceFormat.FacturXBasicWl or InvoiceFormat.FacturXBasic;
+
     /// <summary>The least an invoice between two German companies needs, with one line of 100 euros.</summary>
     public static Invoice German(VatCategory category = VatCategory.Standard, decimal rate = 19)
     {

@@ -25,8 +25,20 @@ internal sealed partial class InvoiceRules
         rules.Payment();
         if (format == InvoiceFormat.PeppolBis) rules.Peppol();
         if (format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii) rules.XRechnung();
+        // Factur-X has room for the description of one attachment and for one file inside the message, by its published checks.
+        if (format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended)
+        {
+            rules.Must(invoice.Attachments.Count(a => !No(a.Description)) <= 1, "CII-SR-475", "Factur-X should describe only one of its attachments.", false);
+            rules.Must(invoice.Attachments.Count(a => a.Content is not null) <= 1, "CII-SR-476", "Factur-X should carry only one attachment inside the message.", false);
+        }
+        // Basic and Basic WL check that the amount to pay is the total less what is paid, and have no place for a rounding between them.
+        rules.Must(format is not (InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) || invoice.Rounding == 0, "ARKKI-PROFILE",
+            $"The profile {Specifications.ProfileName(format)} of Factur-X has no place for the rounding of the amount to pay, and without it the sums of the message do not add up. Use the profile EN 16931.");
         return rules._issues;
     }
+
+    /// <summary>The two smallest profiles of Factur-X carry no lines, so an invoice read from one has none, and its sums stand by themselves.</summary>
+    private bool Lineless => _format is InvoiceFormat.FacturXMinimum or InvoiceFormat.FacturXBasicWl;
 
     private static bool No(string? text) => string.IsNullOrWhiteSpace(text);
     private static bool Decimals(decimal value) => decimal.Round(value, 2) == value;
@@ -43,7 +55,7 @@ internal sealed partial class InvoiceRules
         Must(_v.IssueDate is not null, "BR-03", "The invoice has no date.");
         Must(Enum.IsDefined(_v.Type), "BR-CL-01", $"{(int)_v.Type} is not a type of invoice.");
         Must(CodeLists.Currencies.Contains(_v.Currency), "BR-CL-04", $"The currency is '{_v.Currency}', not a code of ISO 4217 such as EUR.");
-        Must(_v.Lines.Count > 0, "BR-16", "The invoice has no lines.");
+        Must(_v.Lines.Count > 0 || Lineless, "BR-16", "The invoice has no lines.");
         Period(_v.Period, "BR-CO-19", "BR-29", "the invoice");
         foreach (InvoiceReference preceding in _v.PrecedingInvoices) Must(!No(preceding.Number), "BR-55", "An earlier invoice is named without its number.");
         foreach (InvoiceAttachment a in _v.Attachments)
@@ -55,7 +67,8 @@ internal sealed partial class InvoiceRules
                 || (a.MediaType is "application/xml" or "text/xml" && _format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii or InvoiceFormat.FacturX),
                 "BR-CL-24", $"The attachment '{a.Id}' is of the kind {a.MediaType}, which an invoice may not carry.");
         }
-        Must(_format == InvoiceFormat.Finvoice || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST", "Only Finvoice has a place for the interest on late payment. Say it in the payment terms too.", false);
+        Must(_format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST",
+            "Only Finvoice and the profile Extended of Factur-X have a place for the interest on late payment. Say it in the payment terms too.", false);
     }
 
     private void Period(InvoicePeriod? period, string needed, string order, string where)
@@ -147,7 +160,7 @@ internal sealed partial class InvoiceRules
             Must(!finnish || Iban.IsFinnishReference(reference), "ARKKI-REFERENCE", $"The check digit of the reference number {_v.PaymentReference} is wrong.", false);
         }
         // The standard has this rule, but its published checks no longer do, so no receiver refuses the invoice for it.
-        Must(_v.Type == InvoiceType.CreditNote || _v.Sums.Payable <= 0 || _v.DueDate is not null || !No(_v.PaymentTerms), "BR-CO-25", "There is something to pay, and neither a due date nor payment terms.", false);
+        Must(_format == InvoiceFormat.FacturXMinimum || _v.Type == InvoiceType.CreditNote || _v.Sums.Payable <= 0 || _v.DueDate is not null || !No(_v.PaymentTerms), "BR-CO-25", "There is something to pay, and neither a due date nor payment terms.", false);
         Must(_v.Type != InvoiceType.CreditNote || _v.Sums.Gross >= 0, "ARKKI-CREDIT-SIGN", "The credit note is negative, which would make it a claim. Its amounts are positive in every format; Finvoice's signs are turned by Arkki.", false);
     }
 }

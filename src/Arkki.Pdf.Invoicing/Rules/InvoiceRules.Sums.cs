@@ -54,6 +54,13 @@ internal sealed partial class InvoiceRules
     {
         Must(Decimals(_v.Prepaid) && Decimals(_v.Rounding), "BR-DEC-16", "What is paid already or the rounding has more than two decimals.");
         if (_v.Totals is not { } sums || _v.Lines.Any(l => l.PriceQuantity <= 0)) return;
+        if (Lineless && _v.Lines.Count == 0)
+        {
+            Same(sums.Gross, sums.Net + sums.Vat, "BR-CO-15", "The total with tax");
+            // The smallest profile says what is to pay and not what was paid already, so the two cannot be held against each other.
+            if (_format != InvoiceFormat.FacturXMinimum) Same(sums.Payable, sums.Gross - _v.Prepaid + _v.Rounding, "BR-CO-16", "The amount to pay");
+            return;
+        }
         InvoiceTotals right = _v.CalculateTotals();
         Same(sums.Lines, right.Lines, "BR-CO-10", "The sum of the lines");
         Same(sums.Allowances, right.Allowances, "BR-CO-11", "The sum of the discounts");

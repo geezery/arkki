@@ -9,8 +9,10 @@ internal static class InvoiceRulesTests
     public static void Run()
     {
         Totals();
+        // A smaller profile of Factur-X says once what it leaves out, and that is no error.
         foreach (InvoiceFormat format in Enum.GetValues<InvoiceFormat>())
-            Equal($"a right invoice has no issues as {format}", "", string.Join("; ", InvoiceXml.Check(Invoices.Full(), format)));
+            Equal($"a right invoice has no issues as {format}", Invoices.IsSmaller(format) ? "warning ARKKI-PROFILE" : "",
+                string.Join("; ", InvoiceXml.Check(Invoices.For(format), format).Select(i => Invoices.IsSmaller(format) ? (i.IsError ? "" : "warning ") + i.Rule : i.ToString())));
         Equal("a right German invoice has none either", "", string.Join("; ", InvoiceXml.Check(Invoices.German(), InvoiceFormat.XRechnungUbl).Concat(InvoiceXml.Check(Invoices.German(), InvoiceFormat.PeppolBis))));
         Standard();
         Categories();

@@ -47,11 +47,12 @@ internal static class InvoiceXmlTests
 
     private static void RoundTrips()
     {
-        foreach (InvoiceFormat format in Formats)
+        // The smaller profiles of Factur-X leave things out by design; Profiles() has what comes back from them.
+        foreach (InvoiceFormat format in Formats.Where(f => !Invoices.IsSmaller(f)))
         {
             Invoice sent = Invoices.Full();
             if (format != InvoiceFormat.Finvoice) sent.Attachments.Add(new("Tunnit", "Tuntilista") { FileName = "tunnit.csv", MediaType = "text/csv", Content = "a;b\n1;2\n"u8.ToArray() });
-            else sent.LateInterestPercent = 10.5m;
+            if (format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended) sent.LateInterestPercent = 10.5m;
             byte[] xml = InvoiceXml.Write(sent, format);
             InvoiceMessage read = InvoiceXml.Read(xml);
             Equal($"{format}: the format is known again", format, read.Format);
@@ -67,7 +68,9 @@ internal static class InvoiceXmlTests
             if (format == InvoiceFormat.Finvoice) sent.Attachments[0] = new("Käyttöohjeet") { Link = sent.Attachments[0].Link };
             string[] without = format == InvoiceFormat.Finvoice ? [] : ["Operator"];
             Same($"{format}: the invoice comes back whole", sent, read.Invoice, without);
-            Equal($"{format}: the read invoice has nothing wrong", "", string.Join("; ", InvoiceXml.Check(read.Invoice, format)));
+            // The published checks of Factur-X want one described attachment at the most, and the invoice of this test has two.
+            Equal($"{format}: the read invoice has nothing wrong", format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended ? "warning CII-SR-475: Factur-X should describe only one of its attachments." : "",
+                string.Join("; ", InvoiceXml.Check(read.Invoice, format)));
             Check($"{format}: the same bytes when written again", InvoiceXml.Write(read.Invoice, format).AsSpan().SequenceEqual(xml));
             Check($"{format}: UTF-8 with LF and no mark", xml[0] == (byte)'<' && !xml.Contains((byte)'\r'));
         }
@@ -80,7 +83,7 @@ internal static class InvoiceXmlTests
 
     private static void CreditNotes()
     {
-        foreach (InvoiceFormat format in Formats)
+        foreach (InvoiceFormat format in Formats.Where(f => !Invoices.IsSmaller(f)))
         {
             Invoice sent = Invoices.Full(InvoiceType.CreditNote);
             byte[] xml = InvoiceXml.Write(sent, format);
@@ -294,7 +297,7 @@ internal static class InvoiceXmlTests
         string[] values = ["", "-", "99999999999999999999999999999", "79228162514264337593543950335", "0.0000000000000000000000000001", "NaN", "1e9", "2026-13-40", "\u20AC", "AE", "381", new string('7', 5000)];
         foreach (InvoiceFormat format in Formats)
         {
-            byte[] good = InvoiceXml.Write(Invoices.Full(), format);
+            byte[] good = InvoiceXml.Write(Invoices.For(format), format);
             int leaves = XElement.Parse(Encoding.UTF8.GetString(good)).Descendants().Count(e => !e.HasElements);
             string? wrong = null;
             for (int i = 0; i < 400 && wrong is null; i++)
