@@ -11,4 +11,8 @@ public enum InvoiceLanguage
     English,
     /// <summary>German: 27.12.2026, 1.234,50.</summary>
     German,
+    /// <summary>Estonian: 27.12.2026, 1 234,50.</summary>
+    Estonian,
+    /// <summary>French: 27/12/2026, 1 234,50.</summary>
+    French,
 }

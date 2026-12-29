@@ -134,13 +134,17 @@ internal static class InvoicePdfTests
         foreach (InvoiceLanguage language in Enum.GetValues<InvoiceLanguage>())
         {
             PdfReader printed = PdfReader.Open(InvoicePdf.Render(Invoices.Full(), Options(language)).ToArray());
-            string heading = language switch { InvoiceLanguage.Finnish => "Veron peruste", InvoiceLanguage.Swedish => "Underlag", InvoiceLanguage.English => "Taxable amount", _ => "Bemessungsgrundlage" };
+            string heading = language switch
+            {
+                InvoiceLanguage.Finnish => "Veron peruste", InvoiceLanguage.Swedish => "Underlag", InvoiceLanguage.English => "Taxable amount", InvoiceLanguage.Estonian => "Maksustatav summa", InvoiceLanguage.French => "Base HT", _ => "Bemessungsgrundlage",
+            };
             Check($"{language}: the heading of the tax table is on one line", printed.FindText(0, heading).Count > 0, printed.ExtractText(0));
         }
         foreach ((InvoiceLanguage language, string[] words) in new (InvoiceLanguage, string[])[]
         {
             (InvoiceLanguage.Finnish, ["Lasku", "23.12.2026", "RF18 5390 0754 7034", "FI21 1234 5600 0007 85", "Maksettavaa EUR", "315,45", "Kausialennus 5 %", "Mallitilaaja Oy Ab", "kpl"]),
             (InvoiceLanguage.Swedish, ["Faktura", "2026-12-23", "Att betala EUR", "315,45"]), (InvoiceLanguage.English, ["Invoice", "23 Dec 2026", "To pay EUR", "315.45"]), (InvoiceLanguage.German, ["Rechnung", "23.12.2026", "Zahlbetrag EUR", "315,45"]),
+            (InvoiceLanguage.Estonian, ["Arve", "23.12.2026", "Tasuda EUR", "315,45", "Käibemaks", "Makseandmed"]), (InvoiceLanguage.French, ["Facture", "23/12/2026", "Net à payer EUR", "315,45", "Total HT", "Paiement"]),
         })
         {
             byte[] pdf = InvoicePdf.Render(Invoices.Full(), Options(language)).ToArray();
