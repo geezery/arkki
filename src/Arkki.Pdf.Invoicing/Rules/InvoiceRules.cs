@@ -42,7 +42,7 @@ internal sealed partial class InvoiceRules
         Must(!No(_v.Number), "BR-02", "The invoice has no number.");
         Must(_v.IssueDate is not null, "BR-03", "The invoice has no date.");
         Must(Enum.IsDefined(_v.Type), "BR-CL-01", $"{(int)_v.Type} is not a type of invoice.");
-        Must(_v.Currency is { Length: 3 } c && c.All(char.IsAsciiLetterUpper), "BR-CL-04", $"The currency is '{_v.Currency}', not three letters such as EUR.");
+        Must(CodeLists.Currencies.Contains(_v.Currency), "BR-CL-04", $"The currency is '{_v.Currency}', not a code of ISO 4217 such as EUR.");
         Must(_v.Lines.Count > 0, "BR-16", "The invoice has no lines.");
         Period(_v.Period, "BR-CO-19", "BR-29", "the invoice");
         foreach (InvoiceReference preceding in _v.PrecedingInvoices) Must(!No(preceding.Number), "BR-55", "An earlier invoice is named without its number.");
@@ -78,8 +78,8 @@ internal sealed partial class InvoiceRules
         Country(p.Address.Country, country, "address of the " + who);
         if (p.ElectronicAddress is { } address)
             if (No(address.Scheme)) Must(false, scheme, $"The electronic address of the {who} does not say which list it is from, such as 0216.");
-            else Must(address.Scheme is "EM" or "AN" or "AQ" or "AS" or "AU" || address.Scheme is { Length: 4 } s && s.All(char.IsAsciiDigit), "BR-CL-25", $"'{address.Scheme}' is not a list of electronic addresses.");
-        Must(No(p.CompanyId?.Scheme) || p.CompanyId!.Scheme is { Length: 4 } id && id.All(char.IsAsciiDigit), "BR-CL-11", $"'{p.CompanyId?.Scheme}' is not a list of company numbers; they have four digits, such as 0212.");
+            else Must(CodeLists.ElectronicAddresses.Contains(address.Scheme!), "BR-CL-25", $"'{address.Scheme}' is not a list of electronic addresses, such as 0216 or EM.");
+        Must(No(p.CompanyId?.Scheme) || CodeLists.Identifiers.Contains(p.CompanyId!.Scheme!), "BR-CL-11", $"'{p.CompanyId?.Scheme}' is not a list of company numbers of ISO 6523, such as 0212.");
         Must(No(p.VatNumber) || p.VatNumber!.Length > 2 && (Codes.IsCountry(p.VatNumber[..2]) || p.VatNumber.StartsWith("EL", StringComparison.Ordinal)), "BR-CO-09", $"The VAT number of the {who}, '{p.VatNumber}', does not begin with a country such as FI.");
     }
 
@@ -95,8 +95,10 @@ internal sealed partial class InvoiceRules
         Must(l.UnitPrice >= 0, "BR-27", $"The price of {where} is negative. Make the quantity negative instead.");
         Must(l.PriceQuantity > 0, "PEPPOL-EN16931-R121", $"The price of {where} is for {N(l.PriceQuantity)} units.");
         if (No(l.Unit)) Must(false, "BR-23", $"The quantity of {where} has no unit{(No(l.UnitText) ? "" : $", for '{l.UnitText}' is not a unit Arkki knows the code of")}.");
-        else Must(l.Unit is { Length: 2 or 3 } unit && unit.All(ch => char.IsAsciiLetterUpper(ch) || char.IsAsciiDigit(ch)), "BR-CL-23", $"The unit of {where} is '{l.Unit}', not a code of UN/ECE such as C62 or HUR.");
-        Must(l.StandardItemId is null || !No(l.StandardItemId.Scheme), "BR-64", $"The standard item number of {where} does not say which list it is from, such as 0160 for a GTIN.");
+        else Must(CodeLists.Units.Contains(l.Unit!), "BR-CL-23", $"The unit of {where} is '{l.Unit}', not a code of UN/ECE such as C62 or HUR.");
+        if (l.StandardItemId is { } item)
+            if (No(item.Scheme)) Must(false, "BR-64", $"The standard item number of {where} does not say which list it is from, such as 0160 for a GTIN.");
+            else Must(CodeLists.Identifiers.Contains(item.Scheme!), "BR-CL-21", $"'{item.Scheme}', the list of the standard item number of {where}, is not one of ISO 6523, such as 0160 for a GTIN.");
         Period(l.Period, "BR-CO-20", "BR-30", where);
         foreach (InvoiceAllowance allowance in l.Allowances) Allowance(allowance, where, onLine: true);
         Must(l.NetAmount is not { } net || Decimals(net), "BR-DEC-23", $"The amount of {where} has more than two decimals.");
@@ -112,6 +114,9 @@ internal sealed partial class InvoiceRules
         string what = a.IsCharge ? "charge" : "discount";
         Must(!No(a.Reason) || !No(a.ReasonCode), (onLine, a.IsCharge) switch { (false, false) => "BR-33", (false, true) => "BR-38", (true, false) => "BR-42", _ => "BR-44" }, $"A {what} on {where} has neither a reason nor a code for it.");
         Must(Decimals(a.Amount) && Decimals(a.BaseAmount ?? 0), "BR-DEC-01", $"A {what} on {where} has more than two decimals.");
+        if (!No(a.ReasonCode))
+            if (a.IsCharge) Must(CodeLists.ChargeReasons.Contains(a.ReasonCode!.Trim()), "BR-CL-20", $"'{a.ReasonCode}' on {where} is not a reason for a charge in UNTDID 7161, such as FC for freight.");
+            else Must(CodeLists.AllowanceReasons.Contains(a.ReasonCode!.Trim()), "BR-CL-19", $"'{a.ReasonCode}' on {where} is not a reason for a discount in UNTDID 5189, such as 95.");
         if (Strict)
         {
             Must(a.Percent is null || a.BaseAmount is not null, "PEPPOL-EN16931-R041", $"A {what} on {where} has a percentage but not the amount it is of.");
@@ -124,7 +129,7 @@ internal sealed partial class InvoiceRules
     private void Payment()
     {
         string? means = _v.MeansCode;
-        Must(means is null || means == "ZZZ" || means.Length is 1 or 2 && means.All(char.IsAsciiDigit), "BR-CL-16", $"'{means}' is not a way to pay; the codes are such as 58 and 30.");
+        Must(means is null || CodeLists.PaymentMeans.Contains(means), "BR-CL-16", $"'{means}' is not a way to pay in UNTDID 4461; the codes are such as 58 and 30.");
         Must(means is not ("30" or "58") || _v.Accounts.Count > 0, "BR-61", "A credit transfer needs an account to pay to.");
         foreach (InvoiceAccount account in _v.Accounts)
         {

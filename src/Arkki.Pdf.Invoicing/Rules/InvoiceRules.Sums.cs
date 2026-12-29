@@ -46,8 +46,8 @@ internal sealed partial class InvoiceRules
             Must(exemption.Code switch
             {
                 null or "" => true, "VATEX-EU-AE" => exemption.Category == VatCategory.ReverseCharge, "VATEX-EU-IC" => exemption.Category == VatCategory.IntraCommunity, "VATEX-EU-G" => exemption.Category == VatCategory.Export,
-                "VATEX-EU-O" => exemption.Category == VatCategory.OutsideScope, _ => exemption.Code.StartsWith("VATEX-", StringComparison.Ordinal),
-            }, "BR-CL-22", $"The reason {exemption.Code} is not one for the VAT category {Codes.Of(exemption.Category)}.");
+                "VATEX-EU-O" => exemption.Category == VatCategory.OutsideScope, _ => CodeLists.VatExemptions.Contains(exemption.Code.Trim().ToUpperInvariant()),
+            }, "BR-CL-22", $"The reason {exemption.Code} is not one of the VATEX list for the VAT category {Codes.Of(exemption.Category)}.");
     }
 
     private void Sums()
