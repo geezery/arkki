@@ -24,11 +24,15 @@ internal static class Iban
         return (10 - sum % 10) % 10 == s[^1] - '0';
     }
 
-    /// <summary>In groups of four from the left; a Finnish reference in groups of five from the right.</summary>
-    public static string Grouped(string text)
+    /// <summary>
+    /// In groups of four from the left; a Finnish reference in groups of five from the right. Other countries have numbers with
+    /// the same check digit and write them in one piece, so the groups of five are for a Finnish seller only.
+    /// </summary>
+    public static string Grouped(string text, bool finnish = true)
     {
         string s = Compact(text);
         bool national = IsFinnishReference(s);
+        if (national && !finnish) return s;
         if (national) s = s.TrimStart('0');
         else if (!IsRf(s) && !IsValid(s)) return text.Trim();
         int size = national ? 5 : 4, first = national ? s.Length % 5 : 0;

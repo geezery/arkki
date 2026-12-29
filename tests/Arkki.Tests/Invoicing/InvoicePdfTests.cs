@@ -168,6 +168,13 @@ internal static class InvoicePdfTests
         }
         string credit = PdfReader.Open(InvoicePdf.Render(Invoices.Full(InvoiceType.CreditNote), Options()).ToArray()).ExtractText();
         Check("a credit note says so, names the invoice, and asks for no payment", credit.Contains("Hyvityslasku") && credit.Contains("2026-1001") && !credit.Contains("Maksettavaa") && !credit.Contains("FI21"), credit);
+        // A Finnish reference number is printed in groups of five; an Estonian one has the same check digit and is one piece.
+        Invoice estonian = EstonianInvoiceTests.Estonian();
+        estonian.PaymentReference = "12345672";
+        Invoice finnish = Invoices.Full();
+        finnish.PaymentReference = "12345672";
+        Equal("a reference number as its country writes it", (true, true), (PdfReader.Open(InvoicePdf.Render(estonian, Options(InvoiceLanguage.Estonian)).ToArray()).ExtractText().Contains("12345672", StringComparison.Ordinal),
+            PdfReader.Open(InvoicePdf.Render(finnish, Options()).ToArray()).ExtractText().Contains("123 45672", StringComparison.Ordinal)));
         string reverse = PdfReader.Open(InvoicePdf.Render(OfKind(VatCategory.ReverseCharge), Options(InvoiceLanguage.English)).ToArray()).ExtractText();
         Check("the reason for no tax is on the paper", reverse.Contains("AE: Reverse charge"), reverse);
     }
