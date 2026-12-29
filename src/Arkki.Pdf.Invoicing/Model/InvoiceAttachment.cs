@@ -1,6 +1,10 @@
 namespace Arkki.Pdf.Invoicing;
 
-/// <summary>A document that goes with the invoice, such as a list of hours: inside the message, or behind a link. Finvoice sends attachments in a message of their own, so it carries none.</summary>
+/// <summary>
+/// A document that goes with the invoice, such as a list of hours: inside the message, or behind a link. Finvoice sends attachments
+/// in a message of their own, so it carries none. TEAPPSXML names a file and carries it beside the message; one read from there has
+/// its name and no content.
+/// </summary>
 /// <param name="Id">What the document is called or numbered.</param>
 /// <param name="Description">What it is, in words.</param>
 public sealed record InvoiceAttachment(string Id, string? Description = null)

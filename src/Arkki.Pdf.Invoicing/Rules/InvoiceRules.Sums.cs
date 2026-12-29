@@ -46,14 +46,21 @@ internal sealed partial class InvoiceRules
             Must(exemption.Code switch
             {
                 null or "" => true, "VATEX-EU-AE" => exemption.Category == VatCategory.ReverseCharge, "VATEX-EU-IC" => exemption.Category == VatCategory.IntraCommunity, "VATEX-EU-G" => exemption.Category == VatCategory.Export,
-                "VATEX-EU-O" => exemption.Category == VatCategory.OutsideScope, _ => exemption.Code.StartsWith("VATEX-", StringComparison.Ordinal),
-            }, "BR-CL-22", $"The reason {exemption.Code} is not one for the VAT category {Codes.Of(exemption.Category)}.");
+                "VATEX-EU-O" => exemption.Category == VatCategory.OutsideScope, _ => CodeLists.VatExemptions.Contains(exemption.Code.Trim().ToUpperInvariant()),
+            }, "BR-CL-22", $"The reason {exemption.Code} is not one of the VATEX list for the VAT category {Codes.Of(exemption.Category)}.");
     }
 
     private void Sums()
     {
         Must(Decimals(_v.Prepaid) && Decimals(_v.Rounding), "BR-DEC-16", "What is paid already or the rounding has more than two decimals.");
         if (_v.Totals is not { } sums || _v.Lines.Any(l => l.PriceQuantity <= 0)) return;
+        if (Lineless && _v.Lines.Count == 0)
+        {
+            Same(sums.Gross, sums.Net + sums.Vat, "BR-CO-15", "The total with tax");
+            // The smallest profile says what is to pay and not what was paid already, so the two cannot be held against each other.
+            if (_format != InvoiceFormat.FacturXMinimum) Same(sums.Payable, sums.Gross - _v.Prepaid + _v.Rounding, "BR-CO-16", "The amount to pay");
+            return;
+        }
         InvoiceTotals right = _v.CalculateTotals();
         Same(sums.Lines, right.Lines, "BR-CO-10", "The sum of the lines");
         Same(sums.Allowances, right.Allowances, "BR-CO-11", "The sum of the discounts");

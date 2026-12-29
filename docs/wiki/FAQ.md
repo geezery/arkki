@@ -157,8 +157,9 @@ before drawing. See the
 ### Can it make a Factur-X or ZUGFeRD invoice?
 
 Yes, with the package `Arkki.Pdf.Invoicing`: `InvoicePdf.Embed` writes the XML and
-puts it inside a PDF/A-3 file, one `InvoicePdf.Render` made or your own. The same
-invoice can be written as Finvoice, Peppol BIS and XRechnung. See [[E-Invoices]].
+puts it inside a PDF/A-3 file, one `InvoicePdf.Render` made or your own, in any of
+the five profiles from Minimum to Extended. The same invoice can be written as
+Finvoice, TEAPPSXML, the Estonian e-invoice, Peppol BIS and XRechnung. See [[E-Invoices]].
 If your system already has the XML, attach it yourself: the
 [Factur-X sample](https://github.com/geezery/arkki/tree/main/samples/Arkki.Samples.FacturX)
 shows how.

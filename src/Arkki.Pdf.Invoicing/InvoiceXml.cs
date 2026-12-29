@@ -3,7 +3,10 @@ using Arkki.Pdf.Reading;
 
 namespace Arkki.Pdf.Invoicing;
 
-/// <summary>Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.</summary>
+/// <summary>
+/// Writes, reads and checks e-invoices: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung 3.0
+/// and the XML of Factur-X and ZUGFeRD in every profile.
+/// </summary>
 public static class InvoiceXml
 {
     /// <summary>The names under which a hybrid invoice carries its XML.</summary>
@@ -11,8 +14,9 @@ public static class InvoiceXml
 
     /// <summary>
     /// Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the
-    /// format's own rules, and the check digits of account numbers. An empty list means that nothing was found. It is not the
-    /// receiver's own check: the code lists are looked at only by their form, and the national rules of Peppol only for Germany.
+    /// format's own rules with the code lists and Peppol's rules for each country, and the check digits of account numbers. An
+    /// empty list means that nothing was found. The rules are those of the published validation artefacts, written as code; it is
+    /// still not the receiver's own check, which may ask for more.
     /// </summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="format">The format it is meant for.</param>
@@ -21,7 +25,7 @@ public static class InvoiceXml
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not one of the formats.</exception>
     public static IReadOnlyList<InvoiceIssue> Check(Invoice invoice, InvoiceFormat format) => Build(invoice, format).Issues;
 
-    /// <summary>Writes an invoice as a message, in UTF-8.</summary>
+    /// <summary>Writes an invoice as a message, in UTF-8; TEAPPSXML is in ISO-8859-1, as its guide wants.</summary>
     /// <param name="invoice">The invoice.</param>
     /// <param name="format">The format to write.</param>
     /// <returns>The bytes of the message; the same invoice gives the same ones every time.</returns>
@@ -33,7 +37,7 @@ public static class InvoiceXml
         (XElement? xml, List<InvoiceIssue> issues) = Build(invoice, format);
         if (issues.Where(i => i.IsError).ToList() is { Count: > 0 } errors || xml is null)
             throw new InvalidOperationException($"The invoice cannot be sent as {format}:\n" + string.Join('\n', issues.Where(i => i.IsError)));
-        return XmlOut.Bytes(xml);
+        return XmlOut.Bytes(xml, latin1: format == InvoiceFormat.TeappsXml);
     }
 
     /// <summary>
@@ -56,11 +60,13 @@ public static class InvoiceXml
             (Invoice invoice, string? specification, InvoiceFormat? format) = root.Name switch
             {
                 "Finvoice" => (FinvoiceReader.Read(root.WithDecimalCommas()), InvoiceFormat.Finvoice),
+                "E_Invoice" => (EstonianReader.Read(root), InvoiceFormat.EstonianEInvoice),
+                "INVOICE_CENTER" => (TeappsReader.Read(root), InvoiceFormat.TeappsXml),
                 "Invoice" when root.Namespace == UblWriter.InvoiceNamespace => Ubl(root),
                 "CreditNote" when root.Namespace == UblWriter.CreditNoteNamespace => Ubl(root),
                 "CrossIndustryInvoice" when root.Namespace == CiiWriter.RootNamespace => Cii(root),
                 "CrossIndustryDocument" => throw new NotSupportedException("The invoice is ZUGFeRD 1.0, which was replaced in 2019. Arkki reads version 2 and Factur-X."),
-                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice)."),
+                _ => throw new InvalidDataException($"The XML begins with '{root.Name}', which is none of the invoices Arkki reads (Finvoice, UBL, Cross Industry Invoice, the Estonian e-invoice, TEAPPSXML)."),
             } switch { var ((i, s), f) => (i, s, f) };
             return new InvoiceMessage(invoice, format, specification, root.Unread(), xml);
         }
@@ -89,8 +95,10 @@ public static class InvoiceXml
             XElement xml = format switch
             {
                 InvoiceFormat.Finvoice => FinvoiceWriter.Write(invoice, issues),
+                InvoiceFormat.EstonianEInvoice => EstonianWriter.Write(invoice, issues),
+                InvoiceFormat.TeappsXml => TeappsWriter.Write(invoice, issues),
                 InvoiceFormat.PeppolBis or InvoiceFormat.XRechnungUbl => UblWriter.Write(invoice, format),
-                _ => CiiWriter.Write(invoice, format),
+                _ => CiiWriter.Write(invoice, format, issues),
             };
             if (XmlOut.Unwritable(xml) is { } name) issues.Add(new("ARKKI-CHARACTERS", $"The text of {name} has a character that XML cannot carry, such as a control character."));
             return (xml, issues);

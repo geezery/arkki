@@ -77,6 +77,8 @@ internal static class CiiReader
         }
         Reading.Means(v, code);
         (v.PaymentTerms, v.DueDate) = (s.Text("SpecifiedTradePaymentTerms/Description"), s.Date("SpecifiedTradePaymentTerms/DueDateDateTime" + Day));
+        // Only the profile Extended has the interest on late payment.
+        v.LateInterestPercent = s.Number("SpecifiedTradePaymentTerms/ApplicableTradePaymentPenaltyTerms/CalculationPercent");
         v.PrecedingInvoices.AddRange(s.All("InvoiceReferencedDocument").Select(d => new InvoiceReference(d.Text("IssuerAssignedID") ?? "", d.Date("FormattedIssueDateTime" + Day))));
         v.AccountingReference = s.Text("ReceivableSpecifiedTradeAccountingAccount/ID");
         v.Allowances.AddRange(s.All("SpecifiedTradeAllowanceCharge").Select(a => Allowance(a, withTax: true)));
@@ -100,7 +102,8 @@ internal static class CiiReader
 
     private static (VatCategory, decimal) Tax(XmlIn? tax)
     {
-        tax?.Skip("TypeCode");
+        // The profile Extended says the reason for no tax again on a line and a discount; it is read where the tax is broken down.
+        tax?.Skip("TypeCode", "ExemptionReason", "ExemptionReasonCode");
         return (Codes.Category(tax?.Text("CategoryCode")), tax?.Number("RateApplicablePercent") ?? 0);
     }
 

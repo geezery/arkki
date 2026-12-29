@@ -14,6 +14,8 @@ internal static partial class Recipes
         Invoice invoice = InvoicesWrite();
         InvoicesRead(InvoiceXml.Write(invoice, InvoiceFormat.PeppolBis));
         InvoicesPdf(invoice);
+        InvoicesProfiles(invoice);
+        InvoicesNational(invoice);
     }
 
     private static Invoice InvoicesWrite()
@@ -100,5 +102,46 @@ internal static partial class Recipes
         #endregion
         Check("recipe invoices-pdf shows the invoice", PdfReader.Open(file).ExtractText(0).Contains("2026-318"));
         Equal("recipe invoices-pdf carries the invoice", "2026-318", InvoiceXml.Read(file).Invoice.Number);
+    }
+
+    private static void InvoicesProfiles(Invoice invoice)
+    {
+        var (regular, bold) = (TestData.Regular, TestData.Bold);
+        #region invoices-profiles
+        // A smaller profile says once what it has no place for; the invoice is still written.
+        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.FacturXBasic))
+            Console.WriteLine(issue);                         // warning ARKKI-PROFILE: … no place for the BIC …
+
+        invoice.LateInterestPercent = 8;                      // Extended has a place for it
+        PdfDocument pdf = InvoicePdf.Render(invoice, new InvoicePdfOptions
+        {
+            Font = regular, BoldFont = bold, Language = InvoiceLanguage.French,
+        });
+        InvoicePdf.Embed(pdf, invoice, InvoiceFormat.FacturXExtended);
+        InvoiceMessage inside = InvoiceXml.Read(pdf.ToArray());   // Format is FacturXExtended
+        #endregion
+        Equal("recipe invoices-profiles is read as the profile it was written in", (InvoiceFormat.FacturXExtended, 8m), (inside.Format!.Value, inside.Invoice.LateInterestPercent!.Value));
+        Check("recipe invoices-profiles: a small invoice fits Basic", InvoiceXml.Check(invoice, InvoiceFormat.FacturXBasic).All(i => !i.IsError));
+    }
+
+    private static void InvoicesNational(Invoice invoice)
+    {
+        byte[] hours = "%PDF-1.7"u8.ToArray();
+        #region invoices-national
+        // The Estonian e-invoice is carried by the registry codes of the two parties.
+        invoice.Buyer.CompanyId = new InvoiceIdentifier("7654321-3", "0212");
+        byte[] earve = InvoiceXml.Write(invoice, InvoiceFormat.EstonianEInvoice);
+
+        // TEAPPSXML names a file and carries it beside the message, in the same package.
+        invoice.Attachments.Add(new InvoiceAttachment("Hours", "Hours of November")
+        {
+            FileName = "hours.pdf", MediaType = "application/pdf", Content = hours,
+        });
+        foreach (InvoiceIssue issue in InvoiceXml.Check(invoice, InvoiceFormat.TeappsXml))
+            Console.WriteLine(issue);                         // warning ARKKI-TEAPPS-ATTACHMENT: … hours.pdf.
+        byte[] teapps = InvoiceXml.Write(invoice, InvoiceFormat.TeappsXml);   // ISO-8859-1, as its guide wants
+        #endregion
+        Equal("recipe invoices-national writes both", (InvoiceFormat.EstonianEInvoice, InvoiceFormat.TeappsXml), (InvoiceXml.Read(earve).Format!.Value, InvoiceXml.Read(teapps).Format!.Value));
+        Check("recipe invoices-national names the file", Encoding.Latin1.GetString(teapps).Contains("<IMAGE_FILE IMAGE_TYPE=\"pdf\">hours.pdf</IMAGE_FILE>"));
     }
 }

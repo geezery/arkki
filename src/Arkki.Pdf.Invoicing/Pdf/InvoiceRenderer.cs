@@ -144,7 +144,7 @@ internal sealed class InvoiceRenderer
         if (!pays && string.IsNullOrWhiteSpace(_v.PaymentTerms)) return null;
         string accounts = string.Join('\n', _v.Accounts.Select(a => Iban.Grouped(a.Number) + (string.IsNullOrWhiteSpace(a.Bic) ? "" : $" ({a.Bic})")));
         Table facts = Facts(34, (_w.Recipient, pays && _v.Accounts.Count > 0 ? _v.Accounts[0].Name ?? _v.Seller.Name : null, false), (_w.Account, pays ? accounts : null, true),
-            (_w.Reference, pays && _v.PaymentReference is { } reference ? Iban.Grouped(reference) : null, true), (_w.DueDate, pays && _v.DueDate is { } due ? _w.Day(due) : null, true),
+            (_w.Reference, pays && _v.PaymentReference is { } reference ? Iban.Grouped(reference, _v.Seller.Address.Country is null or "FI") : null, true), (_w.DueDate, pays && _v.DueDate is { } due ? _w.Day(due) : null, true),
             (_w.Payable, pays ? $"{_w.Money(_sums.Payable)} {_v.Currency}" : null, true), (_w.Terms, _v.PaymentTerms, false), (_w.LateInterest, interest, false));
         if (facts.RowCount == 0) return null;
         var row = new Row { Spacing = Unit.Mm(6) }.Add(Len.Star(), new Column(new TextBlock(_w.Payment, _heading) { HeadingLevel = 2, SpaceAfter = 3 }, facts));

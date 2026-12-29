@@ -22,13 +22,13 @@ a part of the job. Arkki is one library for all of it.
 
 Arkki is Finnish for a sheet of paper.
 
-## New in 1.4
+## New in 1.5
 
-Pages as pictures, Arabic and Hebrew, SVG files as vector graphics, and
-e-invoices in a package of their own. Files from other producers are read
-further, and keep their tags and PDF/A conformance when they are changed. See
-[[What's New in 1.4|Whats-New-in-1-4]], and [[1.3|Whats-New-in-1-3]] and
-[[1.2|Whats-New-in-1-2]] before it.
+More of e-invoices: TEAPPSXML and the Estonian e-invoice, every profile of
+Factur-X, and checks by the published rules of EN 16931 and Peppol, with the
+code lists and the rules of each country. See
+[[What's New in 1.5|Whats-New-in-1-5]], and [[1.4|Whats-New-in-1-4]],
+[[1.3|Whats-New-in-1-3]] and [[1.2|Whats-New-in-1-2]] before it.
 
 ## Start here
 
@@ -59,7 +59,7 @@ further, and keep their tags and PDF/A conformance when they are changed. See
 | [[Pages as Pictures]] | A page as PNG or JPEG: previews, thumbnails, and what a picture lacks |
 | [[Editing and Merging]] | Open a file, stamp it, move its pages, merge, bookmark, attach, redact |
 | [[Encryption and Signing]] | AES-256, and PAdES signatures from B-B to B-LTA: visible, locking fields, verified with later changes judged |
-| [[E-Invoices]] | Finvoice, Peppol, XRechnung and Factur-X: write, read, check and print one invoice |
+| [[E-Invoices]] | Finvoice, TEAPPSXML, the Estonian e-invoice, Peppol, XRechnung and Factur-X: write, read, check and print one invoice |
 | [[Cookbook Existing Files]] | Recipes for received invoices, contracts to fill and sign, files to check |
 
 ## Help and reference
@@ -83,7 +83,7 @@ of tests that run on every change, so they work with the version they describe.
 |---|---|
 | `Arkki.Pdf` | Writer, layout engine, TrueType/OpenType fonts, PNG/JPEG images, barcodes, tagged PDF, PDF/A, reader, pages as pictures, merging, page operations, stamping, redaction, forms, links, bookmarks, attachments, encryption |
 | `Arkki.Pdf.Signing` | PAdES digital signatures from B-B to B-LTA, visible or invisible, with a local or an external key, and their verification with revocation checking |
-| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung and Factur-X / ZUGFeRD, written, read and checked against the rules of EN 16931, and printed as a PDF |
+| `Arkki.Pdf.Invoicing` | E-invoices from one invoice: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung and every profile of Factur-X / ZUGFeRD, written, read and checked against the rules and code lists of EN 16931 and Peppol, and printed as a PDF |
 
 All require .NET 10.
 

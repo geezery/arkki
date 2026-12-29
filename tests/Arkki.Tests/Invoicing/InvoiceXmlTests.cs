@@ -47,11 +47,12 @@ internal static class InvoiceXmlTests
 
     private static void RoundTrips()
     {
-        foreach (InvoiceFormat format in Formats)
+        // The smaller profiles of Factur-X leave things out by design; Profiles() has what comes back from them.
+        foreach (InvoiceFormat format in Formats.Where(f => !Invoices.IsSmaller(f)))
         {
             Invoice sent = Invoices.Full();
             if (format != InvoiceFormat.Finvoice) sent.Attachments.Add(new("Tunnit", "Tuntilista") { FileName = "tunnit.csv", MediaType = "text/csv", Content = "a;b\n1;2\n"u8.ToArray() });
-            else sent.LateInterestPercent = 10.5m;
+            if (format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended or InvoiceFormat.TeappsXml) sent.LateInterestPercent = 10.5m;
             byte[] xml = InvoiceXml.Write(sent, format);
             InvoiceMessage read = InvoiceXml.Read(xml);
             Equal($"{format}: the format is known again", format, read.Format);
@@ -62,12 +63,18 @@ internal static class InvoiceXmlTests
             foreach (InvoiceAccount account in sent.Accounts.ToArray()) sent.Accounts[sent.Accounts.IndexOf(account)] = account with { Number = account.Number.Replace(" ", "") };
             // A reference for the bank is written without the spaces it has on paper.
             sent.PaymentReference = sent.PaymentReference!.Replace(" ", "");
-            foreach (InvoiceLine line in sent.Lines) if (format == InvoiceFormat.Finvoice) line.UnitText ??= "kpl"; else line.UnitText = null;
-            // Finvoice has one name for a link, and the other formats have no operators.
+            // The two Finnish formats have the unit in words beside its code, and the operators of the parties.
+            bool finnish = format is InvoiceFormat.Finvoice or InvoiceFormat.TeappsXml;
+            foreach (InvoiceLine line in sent.Lines) if (finnish) line.UnitText ??= "kpl"; else line.UnitText = null;
+            // Finvoice has one name for a link. TEAPPSXML has the link alone, and names a file that travels beside the message.
             if (format == InvoiceFormat.Finvoice) sent.Attachments[0] = new("Käyttöohjeet") { Link = sent.Attachments[0].Link };
-            string[] without = format == InvoiceFormat.Finvoice ? [] : ["Operator"];
+            if (format == InvoiceFormat.TeappsXml) (sent.Attachments[0], sent.Attachments[1]) = (new(sent.Attachments[0].Link!) { Link = sent.Attachments[0].Link }, new("tunnit.csv", "Tuntilista") { FileName = "tunnit.csv" });
+            string[] without = finnish ? [] : ["Operator"];
             Same($"{format}: the invoice comes back whole", sent, read.Invoice, without);
-            Equal($"{format}: the read invoice has nothing wrong", "", string.Join("; ", InvoiceXml.Check(read.Invoice, format)));
+            // The published checks of Factur-X want one described attachment at the most, and the invoice of this test has two.
+            Equal($"{format}: the read invoice has nothing wrong", format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended ? "warning CII-SR-475: Factur-X should describe only one of its attachments."
+                : format == InvoiceFormat.TeappsXml ? "warning ARKKI-TEAPPS-ATTACHMENT: TEAPPSXML carries its attachments as files beside the message, in the same package. Send with it: tunnit.csv." : "",
+                string.Join("; ", InvoiceXml.Check(read.Invoice, format)));
             Check($"{format}: the same bytes when written again", InvoiceXml.Write(read.Invoice, format).AsSpan().SequenceEqual(xml));
             Check($"{format}: UTF-8 with LF and no mark", xml[0] == (byte)'<' && !xml.Contains((byte)'\r'));
         }
@@ -80,7 +87,7 @@ internal static class InvoiceXmlTests
 
     private static void CreditNotes()
     {
-        foreach (InvoiceFormat format in Formats)
+        foreach (InvoiceFormat format in Formats.Where(f => !Invoices.IsSmaller(f)))
         {
             Invoice sent = Invoices.Full(InvoiceType.CreditNote);
             byte[] xml = InvoiceXml.Write(sent, format);
@@ -133,8 +140,9 @@ internal static class InvoiceXmlTests
         Equal("CII: the specification", "urn:cen.eu:en16931:2017", cii.Descendants().Single(e => e.Name.LocalName == "GuidelineSpecifiedDocumentContextParameter").Value);
         // Outside the scope of tax there is no rate at all, not a rate of zero.
         Invoice outside = Invoices.German(VatCategory.OutsideScope, 0);
-        (outside.Seller.VatNumber, outside.Buyer.VatNumber, outside.Seller.CompanyId) = (null, null, new("HRB 1", null));
-        Check("no rate outside the scope of tax", new[] { InvoiceFormat.XRechnungUbl, InvoiceFormat.FacturX }.All(f => !Xml(outside, f).Descendants().Any(e => e.Name.LocalName is "Percent" or "RateApplicablePercent")));
+        // Not within Germany, though: XRechnung wants a rate on every row of the breakdown, and so has no place for this kind of tax.
+        (outside.Seller.VatNumber, outside.Buyer.VatNumber, outside.Seller.CompanyId, outside.Buyer.Address.Country) = (null, null, new("HRB 1", null), "AT");
+        Check("no rate outside the scope of tax", new[] { InvoiceFormat.PeppolBis, InvoiceFormat.FacturX }.All(f => !Xml(outside, f).Descendants().Any(e => e.Name.LocalName is "Percent" or "RateApplicablePercent")));
         Equal("a known reason is written by itself", ("VATEX-EU-AE", "Reverse charge"), (One(Xml(Invoices.German(VatCategory.ReverseCharge, 0), InvoiceFormat.XRechnungUbl), "TaxExemptionReasonCode"), One(Xml(Invoices.German(VatCategory.ReverseCharge, 0), InvoiceFormat.XRechnungUbl), "TaxExemptionReason")));
     }
 
@@ -278,7 +286,7 @@ internal static class InvoiceXmlTests
     {
         Throws<ArgumentNullException>("no file", () => InvoiceXml.Read(null!));
         Throws<ArgumentNullException>("no invoice", () => InvoiceXml.Write(null!, InvoiceFormat.PeppolBis));
-        Throws<ArgumentOutOfRangeException>("no such format", () => InvoiceXml.Check(new Invoice(), (InvoiceFormat)9));
+        Throws<ArgumentOutOfRangeException>("no such format", () => InvoiceXml.Check(new Invoice(), (InvoiceFormat)99));
         foreach ((string name, string xml) in new[]
         {
             ("nothing", ""), ("not XML", "hello"), ("another XML", "<html/>"), ("an invoice of no namespace", "<Invoice/>"), ("half a message", "<Finvoice><InvoiceDetails>"), ("an empty Finvoice", "<Finvoice/>"),
@@ -293,7 +301,7 @@ internal static class InvoiceXmlTests
         string[] values = ["", "-", "99999999999999999999999999999", "79228162514264337593543950335", "0.0000000000000000000000000001", "NaN", "1e9", "2026-13-40", "\u20AC", "AE", "381", new string('7', 5000)];
         foreach (InvoiceFormat format in Formats)
         {
-            byte[] good = InvoiceXml.Write(Invoices.Full(), format);
+            byte[] good = InvoiceXml.Write(Invoices.For(format), format);
             int leaves = XElement.Parse(Encoding.UTF8.GetString(good)).Descendants().Count(e => !e.HasElements);
             string? wrong = null;
             for (int i = 0; i < 400 && wrong is null; i++)

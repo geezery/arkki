@@ -25,7 +25,7 @@ Generated from the code; see [[API Reference]] for the other namespaces. `using 
 | [InvoiceReference](#invoicereference-record) | record | An earlier invoice, such as the one a credit note is for. |
 | [InvoiceTotals](#invoicetotals-record) | record | The sums of an invoice. |
 | [InvoiceType](#invoicetype-enum) | enum | What kind of invoice it is; each value is the code of UNTDID 1001 that the messages carry. |
-| [InvoiceXml](#invoicexml-static-class) | static class | Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD. |
+| [InvoiceXml](#invoicexml-static-class) | static class | Writes, reads and checks e-invoices: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD in every profile. |
 | [VatCategory](#vatcategory-enum) | enum | How value added tax applies to a line, by the codes of UNTDID 5305 that EN 16931 uses. |
 | [VatExemption](#vatexemption-record) | record | Why no tax is charged in a category. |
 | [VatSubtotal](#vatsubtotal-record) | record | The tax of one category and rate. |
@@ -154,7 +154,7 @@ The date of the invoice.
 decimal? LateInterestPercent { get; set; }
 ```
 
-The interest on late payment, as a percentage. Printed, and sent in Finvoice; the other messages have it only in [`Invoice.PaymentTerms`](#paymentterms).
+The interest on late payment, as a percentage. Printed, and sent in Finvoice, in TEAPPSXML and in the profile Extended of Factur-X; the other messages have it only in [`Invoice.PaymentTerms`](#paymentterms).
 
 #### `Lines`
 
@@ -510,7 +510,7 @@ The rate of tax as a percentage. On a line it is the line's own, and this does n
 public sealed record InvoiceAttachment
 ```
 
-A document that goes with the invoice, such as a list of hours: inside the message, or behind a link. Finvoice sends attachments in a message of their own, so it carries none.
+A document that goes with the invoice, such as a list of hours: inside the message, or behind a link. Finvoice sends attachments in a message of their own, so it carries none. TEAPPSXML names a file and carries it beside the message; one read from there has its name and no content.
 
 [All types](#types) · Members: [`Content`](#content), [`Description`](#description), [`FileName`](#filename), [`Id`](#id), [`Link`](#link), [`MediaType`](#mediatype)
 
@@ -624,6 +624,12 @@ The messages an invoice can be written as.
 | `XRechnungUbl` | XRechnung 3.0 in UBL 2.1, for public buyers in Germany. |
 | `XRechnungCii` | XRechnung 3.0 in UN/CEFACT Cross Industry Invoice. |
 | `FacturX` | The XML inside a Factur-X or ZUGFeRD PDF, in the profile EN 16931 (in Germany also called Comfort). |
+| `FacturXMinimum` | Factur-X or ZUGFeRD in the profile Minimum: the parties, the number, the date and the sums, and nothing else. It helps a buyer book what the PDF shows; by German law it is not an invoice. |
+| `FacturXBasicWl` | Factur-X or ZUGFeRD in the profile Basic WL: the whole invoice without its lines. Like Minimum, a help in booking and not an invoice by German law. |
+| `FacturXBasic` | Factur-X or ZUGFeRD in the profile Basic: an invoice with its lines, without attachments, contacts and the numbers of items and orders. |
+| `FacturXExtended` | Factur-X or ZUGFeRD in the profile Extended: all of EN 16931, and of what the profile has beyond it, the interest on late payment. |
+| `EstonianEInvoice` | The Estonian e-invoice (e-arve, EVS 923), which Estonian operators and banks carry: version 1.2 with the extensions of EN 16931 (1.2.EN), so that a program that knows only the Estonian elements reads it too. |
+| `TeappsXml` | TEAPPSXML 3.0, the message of Tietoevry's invoice centre and the other Finnish e-invoice beside Finvoice. It is written in ISO-8859-1, as its guide wants, and carries its attachments as files beside the message. |
 
 [All types](#types)
 
@@ -734,6 +740,8 @@ The language of the words Arkki prints on an invoice, and with it how dates and 
 | `Swedish` | Swedish: 2026-12-27, 1 234,50. |
 | `English` | English: 27 Dec 2026, 1,234.50. |
 | `German` | German: 27.12.2026, 1.234,50. |
+| `Estonian` | Estonian: 27.12.2026, 1 234,50. |
+| `French` | French: 27/12/2026, 1 234,50. |
 
 [All types](#types)
 
@@ -875,7 +883,7 @@ The price without tax, for [`InvoiceLine.PriceQuantity`](#pricequantity) units, 
 string? UnitText { get; set; }
 ```
 
-The unit as people write it, such as "h" or "kpl"; null uses what is common for the code. Printed, and sent in Finvoice.
+The unit as people write it, such as "h" or "kpl"; null uses what is common for the code. Printed, and sent in Finvoice and TEAPPSXML.
 
 #### `VatCategory`
 
@@ -947,7 +955,7 @@ The elements of the message that have a value and no place in [`Invoice`](#invoi
 string? Specification { get; }
 ```
 
-What the message says it follows, such as urn:cen.eu:en16931:2017; for Finvoice its version.
+What the message says it follows, such as urn:cen.eu:en16931:2017; for Finvoice, TEAPPSXML and the Estonian e-invoice the version.
 
 #### `Xml`
 
@@ -1027,7 +1035,7 @@ The registered name.
 string? Operator { get; set; }
 ```
 
-The operator or bank that carries the party's Finvoice messages, such as NDEAFIHH. Only Finvoice has it.
+The operator or bank that carries the party's messages in Finland, such as NDEAFIHH. Only Finvoice and TEAPPSXML have it.
 
 #### `TaxRegistration`
 
@@ -1074,11 +1082,11 @@ static void Embed(
     InvoiceFormat format = InvoiceFormat.FacturX)
 ```
 
-Makes a PDF of an invoice a hybrid one: attaches the same invoice as XML, marks it as another form of the document, says so in the metadata, and makes the file PDF/A-3. The document may be one from [`InvoicePdf.Render`](#render) or of your own layout, as long as it is new and holds nothing that PDF/A forbids.
+Makes a PDF of an invoice a hybrid one: attaches the same invoice as XML, marks it as another form of the document (for the two profiles without lines, as data beside it), says so in the metadata, and makes the file PDF/A-3. The document may be one from [`InvoicePdf.Render`](#render) or of your own layout, as long as it is new and holds nothing that PDF/A forbids.
 
 - `document`: The document that shows the invoice.
 - `invoice`: The same invoice.
-- `format`: [`InvoiceFormat.FacturX`](#invoiceformat-enum) (the default), or [`InvoiceFormat.XRechnungCii`](#invoiceformat-enum) for a ZUGFeRD file in the profile XRechnung.
+- `format`: [`InvoiceFormat.FacturX`](#invoiceformat-enum) (the default, the profile EN 16931), another profile of Factur-X ([`InvoiceFormat.FacturXMinimum`](#invoiceformat-enum), [`InvoiceFormat.FacturXBasicWl`](#invoiceformat-enum), [`InvoiceFormat.FacturXBasic`](#invoiceformat-enum), [`InvoiceFormat.FacturXExtended`](#invoiceformat-enum)), or [`InvoiceFormat.XRechnungCii`](#invoiceformat-enum) for a ZUGFeRD file in the profile XRechnung.
 
 **Throws** `ArgumentNullException`: An argument is null.
 
@@ -1351,7 +1359,7 @@ What kind of invoice it is; each value is the code of UNTDID 1001 that the messa
 |---|---|
 | `Partial` | An invoice made in parts, such as for construction work (326). |
 | `Invoice` | An ordinary invoice (380). |
-| `CreditNote` | A credit note (381). Its amounts are positive, as EN 16931 has them; Finvoice writes them negative, and Arkki turns the signs. |
+| `CreditNote` | A credit note (381). Its amounts are positive, as EN 16931 has them; Finvoice, TEAPPSXML and the Estonian e-invoice write them negative, and Arkki turns the signs. |
 | `Corrected` | An invoice that corrects an earlier one, which [`Invoice.PrecedingInvoices`](#precedinginvoices) names (384). |
 | `Prepayment` | An invoice for a payment in advance (386). |
 | `SelfBilled` | An invoice the buyer makes on behalf of the seller (389). |
@@ -1364,7 +1372,7 @@ What kind of invoice it is; each value is the code of UNTDID 1001 that the messa
 public static class InvoiceXml
 ```
 
-Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD.
+Writes, reads and checks e-invoices: Finvoice 3.0, TEAPPSXML 3.0, the Estonian e-invoice, Peppol BIS Billing 3.0, XRechnung 3.0 and the XML of Factur-X and ZUGFeRD in every profile.
 
 [All types](#types)
 
@@ -1376,7 +1384,7 @@ Writes, reads and checks e-invoices: Finvoice 3.0, Peppol BIS Billing 3.0, XRech
 static IReadOnlyList<InvoiceIssue> Check(Invoice invoice, InvoiceFormat format)
 ```
 
-Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the format's own rules, and the check digits of account numbers. An empty list means that nothing was found. It is not the receiver's own check: the code lists are looked at only by their form, and the national rules of Peppol only for Germany.
+Says what is wrong with an invoice for a format: the rules of EN 16931 on what must be there and how the sums go together, the format's own rules with the code lists and Peppol's rules for each country, and the check digits of account numbers. An empty list means that nothing was found. The rules are those of the published validation artefacts, written as code; it is still not the receiver's own check, which may ask for more.
 
 - `invoice`: The invoice.
 - `format`: The format it is meant for.
@@ -1413,7 +1421,7 @@ Reads an invoice from a message in any of the formats, or from a PDF that has on
 static byte[] Write(Invoice invoice, InvoiceFormat format)
 ```
 
-Writes an invoice as a message, in UTF-8.
+Writes an invoice as a message, in UTF-8; TEAPPSXML is in ISO-8859-1, as its guide wants.
 
 - `invoice`: The invoice.
 - `format`: The format to write.

@@ -32,7 +32,7 @@ internal static class ModelInvoice
         var invoice = new Invoice
         {
             Number = "2026-0318", IssueDate = new(2026, 11, 27), DueDate = new(2026, 12, 27), Currency = "EUR", Type = InvoiceType.Invoice,
-            BuyerReference = "Projekt Nordhafen / K. Vogt", OrderReference = "NH-4471", SalesOrderReference = "SO-0092", ContractReference = "FA-2025-11", ProjectReference = "Nordhafen", AccountingReference = "6300",
+            BuyerReference = "Nordhafen / K. Vogt", OrderReference = "NH-4471", SalesOrderReference = "SO-0092", ContractReference = "FA-2025-11", ProjectReference = "Nordhafen", AccountingReference = "6300",
             Period = new(new(2026, 11, 1), new(2026, 11, 30)), DeliveryDate = new(2026, 11, 26), TaxPointDate = new(2026, 11, 30),
             DeliveryName = "Site office", DeliveryAddress = new() { Street = "Kaistraße 7", Street2 = "Gate 3", Street3 = "Pier B", PostCode = "24159", Town = "Kiel", Region = "Schleswig-Holstein", Country = "DE" },
             PaymentReference = "RF18 5390 0754 7034", PaymentMeans = "58", PaymentTerms = "30 days net", LateInterestPercent = 9.5m, Prepaid = 1500m, Rounding = 0m,
@@ -100,6 +100,82 @@ internal static class ModelInvoice
             Font = Faces.Sans, BoldFont = Faces.SansBold, Language = InvoiceLanguage.German, Accent = Color.FromHex("#3F6B2A"), Accessible = true, PdfA = PdfAProfile.A3a, PaymentCodes = true,
         });
         InvoicePdf.Embed(document, invoice, InvoiceFormat.XRechnungCii);
+        return document.ToArray();
+    }
+
+    /// <summary>
+    /// A French studio bills a French customer. The profile Extended of Factur-X has a place for the penalty for late payment,
+    /// which a French invoice has to state, so the message says it as a number and not only in words.
+    /// </summary>
+    public static byte[] BuildFrench()
+    {
+        var invoice = new Invoice
+        {
+            Number = "FA-2026-0147", IssueDate = new(2026, 12, 3), DueDate = new(2027, 1, 2), BuyerReference = "Service achats", OrderReference = "BC-2026-388", DeliveryDate = new(2026, 11, 30),
+            PaymentReference = "FA-2026-0147", PaymentTerms = "Paiement à 30 jours, sans escompte. Indemnité forfaitaire pour frais de recouvrement : 40 €.", LateInterestPercent = 10.15m,
+        };
+        invoice.Seller = new InvoiceParty
+        {
+            Name = "Atelier Lumière SARL", VatNumber = "FR11123456782", CompanyId = new("123456782", "0002"), LegalInformation = "SARL au capital de 20 000 €, RCS Lyon 123 456 782",
+            ElectronicAddress = new("123456782", "0002"), Address = new() { Street = "14 rue des Tanneurs", PostCode = "69005", Town = "Lyon", Country = "FR" },
+            Contact = new() { Name = "Claire Morel", Phone = "+33 4 55 55 01 47", Email = "facturation@atelier-lumiere.example" },
+        };
+        invoice.Buyer = new InvoiceParty
+        {
+            Name = "Musée des Arts du Verre", VatNumber = "FR14987654324", CompanyId = new("987654324", "0002"), ElectronicAddress = new("987654324", "0002"),
+            Address = new() { Street = "2 place de la Verrerie", PostCode = "54000", Town = "Nancy", Country = "FR" }, Contact = new() { Name = "Hélène Petit" },
+        };
+        invoice.Accounts.Add(new("FR76 3000 6000 0112 3456 7890 189", "AGRIFRPP", "Atelier Lumière SARL"));
+        invoice.Lines.Add(new() { Name = "Conception de l'éclairage", Description = "Salles 3 à 5, étude et plans", Quantity = 42, Unit = "HUR", UnitPrice = 85, VatRate = 20 });
+        invoice.Lines.Add(new() { Name = "Projecteur à LED, 3000 K", Description = "Fourni et réglé", Quantity = 24, Unit = "H87", UnitPrice = 139.50m, VatRate = 20 });
+        invoice.Lines.Add(new() { Name = "Catalogue de l'exposition", Description = "Taux réduit", Quantity = 60, Unit = "H87", UnitPrice = 12, VatRate = 5.5m });
+        invoice.Allowances.Add(new() { Reason = "Remise partenaire", ReasonCode = "95", Percent = 5, BaseAmount = 3570, Amount = 178.50m, VatRate = 20 });
+        if (InvoiceXml.Check(invoice, InvoiceFormat.FacturXExtended).FirstOrDefault(i => i.IsError) is { } error) throw new InvalidOperationException(error.ToString());
+        PdfDocument document = InvoicePdf.Render(invoice, new InvoicePdfOptions
+        {
+            Font = Faces.Sans, BoldFont = Faces.SansBold, Language = InvoiceLanguage.French, Accent = Color.FromHex("#7A3B69"), Accessible = true, PdfA = PdfAProfile.A3a, PaymentCodes = true,
+        });
+        InvoicePdf.Embed(document, invoice, InvoiceFormat.FacturXExtended);
+        return document.ToArray();
+    }
+
+    /// <summary>The name under which the Estonian message is inside the printed invoice.</summary>
+    public const string EstonianFileName = "e-arve.xml";
+
+    /// <summary>
+    /// An Estonian sawmill bills an Estonian builder: printed in Estonian, and inside it the Estonian e-invoice (e-arve), which
+    /// the operators and banks of Estonia carry. The reference number is the one the buyer's bank asks for.
+    /// </summary>
+    public static byte[] BuildEstonian()
+    {
+        var invoice = new Invoice
+        {
+            Number = "A-2026-0911", IssueDate = new(2026, 12, 4), DueDate = new(2026, 12, 18), BuyerReference = "Objekt Ranna 7", ContractReference = "L-2026-14", DeliveryDate = new(2026, 12, 2),
+            PaymentReference = "1234561", PaymentTerms = "14 päeva",
+        };
+        invoice.Seller = new InvoiceParty
+        {
+            Name = "Tammiku Puit OÜ", VatNumber = "EE123456789", CompanyId = new("12345678", "0191"), ElectronicAddress = new("12345678", "0191"),
+            Address = new() { Street = "Saeveski tee 5", PostCode = "80010", Town = "Pärnu", Country = "EE" }, Contact = new() { Name = "Mari Tamm", Phone = "+372 5555 0911", Email = "arved@tammikupuit.example" },
+        };
+        invoice.Buyer = new InvoiceParty
+        {
+            Name = "Rannaehitus AS", VatNumber = "EE987654321", CompanyId = new("87654321", "0191"), ElectronicAddress = new("87654321", "0191"),
+            Address = new() { Street = "Ranna puiestee 7", PostCode = "10150", Town = "Tallinn", Country = "EE" }, Contact = new() { Name = "Jüri Õun" },
+        };
+        invoice.Accounts.Add(new("EE38 2200 2210 2014 5685", "HABAEE2X"));
+        invoice.Lines.Add(new() { Name = "Höövelmaterjal, kuusk 45 × 95", Description = "C24, pikkus 4,2 m", Quantity = 6.5m, Unit = "MTQ", UnitPrice = 412, VatRate = 24 });
+        invoice.Lines.Add(new() { Name = "Terrassilaud, lehis 28 × 120", Quantity = 180, Unit = "MTR", UnitPrice = 4.85m, VatRate = 24 });
+        var delivery = new InvoiceLine { Name = "Vedu objektile", Quantity = 1, UnitPrice = 95, VatRate = 24 };
+        delivery.Allowances.Add(new() { Reason = "Püsikliendi soodustus", ReasonCode = "95", Percent = 20, BaseAmount = 95, Amount = 19 });
+        invoice.Lines.Add(delivery);
+        if (InvoiceXml.Check(invoice, InvoiceFormat.EstonianEInvoice).FirstOrDefault(i => i.IsError) is { } error) throw new InvalidOperationException(error.ToString());
+        PdfDocument document = InvoicePdf.Render(invoice, new InvoicePdfOptions
+        {
+            Font = Faces.Sans, BoldFont = Faces.SansBold, Language = InvoiceLanguage.Estonian, Accent = Color.FromHex("#1F4E79"), Accessible = true, PdfA = PdfAProfile.A3b, PaymentCodes = true,
+        });
+        PdfAttachment message = document.Attach(EstonianFileName, InvoiceXml.Write(invoice, InvoiceFormat.EstonianEInvoice), "text/xml", "Sama arve Eesti e-arvena");
+        message.Relationship = PdfAttachmentRelationship.Alternative;
         return document.ToArray();
     }
 

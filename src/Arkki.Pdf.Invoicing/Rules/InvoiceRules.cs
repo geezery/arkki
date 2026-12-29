@@ -25,8 +25,20 @@ internal sealed partial class InvoiceRules
         rules.Payment();
         if (format == InvoiceFormat.PeppolBis) rules.Peppol();
         if (format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii) rules.XRechnung();
+        // Factur-X has room for the description of one attachment and for one file inside the message, by its published checks.
+        if (format is InvoiceFormat.FacturX or InvoiceFormat.FacturXExtended)
+        {
+            rules.Must(invoice.Attachments.Count(a => !No(a.Description)) <= 1, "CII-SR-475", "Factur-X should describe only one of its attachments.", false);
+            rules.Must(invoice.Attachments.Count(a => a.Content is not null) <= 1, "CII-SR-476", "Factur-X should carry only one attachment inside the message.", false);
+        }
+        // Basic and Basic WL check that the amount to pay is the total less what is paid, and have no place for a rounding between them.
+        rules.Must(format is not (InvoiceFormat.FacturXBasic or InvoiceFormat.FacturXBasicWl) || invoice.Rounding == 0, "ARKKI-PROFILE",
+            $"The profile {Specifications.ProfileName(format)} of Factur-X has no place for the rounding of the amount to pay, and without it the sums of the message do not add up. Use the profile EN 16931.");
         return rules._issues;
     }
+
+    /// <summary>The two smallest profiles of Factur-X carry no lines, so an invoice read from one has none, and its sums stand by themselves.</summary>
+    private bool Lineless => _format is InvoiceFormat.FacturXMinimum or InvoiceFormat.FacturXBasicWl;
 
     private static bool No(string? text) => string.IsNullOrWhiteSpace(text);
     private static bool Decimals(decimal value) => decimal.Round(value, 2) == value;
@@ -42,8 +54,8 @@ internal sealed partial class InvoiceRules
         Must(!No(_v.Number), "BR-02", "The invoice has no number.");
         Must(_v.IssueDate is not null, "BR-03", "The invoice has no date.");
         Must(Enum.IsDefined(_v.Type), "BR-CL-01", $"{(int)_v.Type} is not a type of invoice.");
-        Must(_v.Currency is { Length: 3 } c && c.All(char.IsAsciiLetterUpper), "BR-CL-04", $"The currency is '{_v.Currency}', not three letters such as EUR.");
-        Must(_v.Lines.Count > 0, "BR-16", "The invoice has no lines.");
+        Must(CodeLists.Currencies.Contains(_v.Currency), "BR-CL-04", $"The currency is '{_v.Currency}', not a code of ISO 4217 such as EUR.");
+        Must(_v.Lines.Count > 0 || Lineless, "BR-16", "The invoice has no lines.");
         Period(_v.Period, "BR-CO-19", "BR-29", "the invoice");
         foreach (InvoiceReference preceding in _v.PrecedingInvoices) Must(!No(preceding.Number), "BR-55", "An earlier invoice is named without its number.");
         foreach (InvoiceAttachment a in _v.Attachments)
@@ -55,7 +67,8 @@ internal sealed partial class InvoiceRules
                 || (a.MediaType is "application/xml" or "text/xml" && _format is InvoiceFormat.XRechnungUbl or InvoiceFormat.XRechnungCii or InvoiceFormat.FacturX),
                 "BR-CL-24", $"The attachment '{a.Id}' is of the kind {a.MediaType}, which an invoice may not carry.");
         }
-        Must(_format == InvoiceFormat.Finvoice || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST", "Only Finvoice has a place for the interest on late payment. Say it in the payment terms too.", false);
+        Must(_format is InvoiceFormat.Finvoice or InvoiceFormat.FacturXExtended or InvoiceFormat.TeappsXml || _v.LateInterestPercent is null || !No(_v.PaymentTerms), "ARKKI-LATE-INTEREST",
+            "Only Finvoice, TEAPPSXML and the profile Extended of Factur-X have a place for the interest on late payment. Say it in the payment terms too.", false);
     }
 
     private void Period(InvoicePeriod? period, string needed, string order, string where)
@@ -78,8 +91,8 @@ internal sealed partial class InvoiceRules
         Country(p.Address.Country, country, "address of the " + who);
         if (p.ElectronicAddress is { } address)
             if (No(address.Scheme)) Must(false, scheme, $"The electronic address of the {who} does not say which list it is from, such as 0216.");
-            else Must(address.Scheme is "EM" or "AN" or "AQ" or "AS" or "AU" || address.Scheme is { Length: 4 } s && s.All(char.IsAsciiDigit), "BR-CL-25", $"'{address.Scheme}' is not a list of electronic addresses.");
-        Must(No(p.CompanyId?.Scheme) || p.CompanyId!.Scheme is { Length: 4 } id && id.All(char.IsAsciiDigit), "BR-CL-11", $"'{p.CompanyId?.Scheme}' is not a list of company numbers; they have four digits, such as 0212.");
+            else Must(CodeLists.ElectronicAddresses.Contains(address.Scheme!), "BR-CL-25", $"'{address.Scheme}' is not a list of electronic addresses, such as 0216 or EM.");
+        Must(No(p.CompanyId?.Scheme) || CodeLists.Identifiers.Contains(p.CompanyId!.Scheme!), "BR-CL-11", $"'{p.CompanyId?.Scheme}' is not a list of company numbers of ISO 6523, such as 0212.");
         Must(No(p.VatNumber) || p.VatNumber!.Length > 2 && (Codes.IsCountry(p.VatNumber[..2]) || p.VatNumber.StartsWith("EL", StringComparison.Ordinal)), "BR-CO-09", $"The VAT number of the {who}, '{p.VatNumber}', does not begin with a country such as FI.");
     }
 
@@ -95,8 +108,10 @@ internal sealed partial class InvoiceRules
         Must(l.UnitPrice >= 0, "BR-27", $"The price of {where} is negative. Make the quantity negative instead.");
         Must(l.PriceQuantity > 0, "PEPPOL-EN16931-R121", $"The price of {where} is for {N(l.PriceQuantity)} units.");
         if (No(l.Unit)) Must(false, "BR-23", $"The quantity of {where} has no unit{(No(l.UnitText) ? "" : $", for '{l.UnitText}' is not a unit Arkki knows the code of")}.");
-        else Must(l.Unit is { Length: 2 or 3 } unit && unit.All(ch => char.IsAsciiLetterUpper(ch) || char.IsAsciiDigit(ch)), "BR-CL-23", $"The unit of {where} is '{l.Unit}', not a code of UN/ECE such as C62 or HUR.");
-        Must(l.StandardItemId is null || !No(l.StandardItemId.Scheme), "BR-64", $"The standard item number of {where} does not say which list it is from, such as 0160 for a GTIN.");
+        else Must(CodeLists.Units.Contains(l.Unit!), "BR-CL-23", $"The unit of {where} is '{l.Unit}', not a code of UN/ECE such as C62 or HUR.");
+        if (l.StandardItemId is { } item)
+            if (No(item.Scheme)) Must(false, "BR-64", $"The standard item number of {where} does not say which list it is from, such as 0160 for a GTIN.");
+            else Must(CodeLists.Identifiers.Contains(item.Scheme!), "BR-CL-21", $"'{item.Scheme}', the list of the standard item number of {where}, is not one of ISO 6523, such as 0160 for a GTIN.");
         Period(l.Period, "BR-CO-20", "BR-30", where);
         foreach (InvoiceAllowance allowance in l.Allowances) Allowance(allowance, where, onLine: true);
         Must(l.NetAmount is not { } net || Decimals(net), "BR-DEC-23", $"The amount of {where} has more than two decimals.");
@@ -112,6 +127,9 @@ internal sealed partial class InvoiceRules
         string what = a.IsCharge ? "charge" : "discount";
         Must(!No(a.Reason) || !No(a.ReasonCode), (onLine, a.IsCharge) switch { (false, false) => "BR-33", (false, true) => "BR-38", (true, false) => "BR-42", _ => "BR-44" }, $"A {what} on {where} has neither a reason nor a code for it.");
         Must(Decimals(a.Amount) && Decimals(a.BaseAmount ?? 0), "BR-DEC-01", $"A {what} on {where} has more than two decimals.");
+        if (!No(a.ReasonCode))
+            if (a.IsCharge) Must(CodeLists.ChargeReasons.Contains(a.ReasonCode!.Trim()), "BR-CL-20", $"'{a.ReasonCode}' on {where} is not a reason for a charge in UNTDID 7161, such as FC for freight.");
+            else Must(CodeLists.AllowanceReasons.Contains(a.ReasonCode!.Trim()), "BR-CL-19", $"'{a.ReasonCode}' on {where} is not a reason for a discount in UNTDID 5189, such as 95.");
         if (Strict)
         {
             Must(a.Percent is null || a.BaseAmount is not null, "PEPPOL-EN16931-R041", $"A {what} on {where} has a percentage but not the amount it is of.");
@@ -124,7 +142,7 @@ internal sealed partial class InvoiceRules
     private void Payment()
     {
         string? means = _v.MeansCode;
-        Must(means is null || means == "ZZZ" || means.Length is 1 or 2 && means.All(char.IsAsciiDigit), "BR-CL-16", $"'{means}' is not a way to pay; the codes are such as 58 and 30.");
+        Must(means is null || CodeLists.PaymentMeans.Contains(means), "BR-CL-16", $"'{means}' is not a way to pay in UNTDID 4461; the codes are such as 58 and 30.");
         Must(means is not ("30" or "58") || _v.Accounts.Count > 0, "BR-61", "A credit transfer needs an account to pay to.");
         foreach (InvoiceAccount account in _v.Accounts)
         {
@@ -137,12 +155,13 @@ internal sealed partial class InvoiceRules
         {
             string reference = Iban.Compact(_v.PaymentReference!);
             bool rf = reference.StartsWith("RF", StringComparison.Ordinal) && reference.Length > 4 && char.IsAsciiDigit(reference[2]) && char.IsAsciiDigit(reference[3]);
-            bool finnish = _v.Seller.Address.Country == "FI" && reference.All(char.IsAsciiDigit);
+            // Estonian reference numbers are checked as Finnish ones are, with the weights 7, 3 and 1.
+            bool finnish = _v.Seller.Address.Country is "FI" or "EE" && reference.All(char.IsAsciiDigit);
             Must(!rf || Iban.IsRf(reference), "ARKKI-REFERENCE", $"The check digits of the reference {_v.PaymentReference} are wrong.", false);
             Must(!finnish || Iban.IsFinnishReference(reference), "ARKKI-REFERENCE", $"The check digit of the reference number {_v.PaymentReference} is wrong.", false);
         }
         // The standard has this rule, but its published checks no longer do, so no receiver refuses the invoice for it.
-        Must(_v.Type == InvoiceType.CreditNote || _v.Sums.Payable <= 0 || _v.DueDate is not null || !No(_v.PaymentTerms), "BR-CO-25", "There is something to pay, and neither a due date nor payment terms.", false);
+        Must(_format == InvoiceFormat.FacturXMinimum || _v.Type == InvoiceType.CreditNote || _v.Sums.Payable <= 0 || _v.DueDate is not null || !No(_v.PaymentTerms), "BR-CO-25", "There is something to pay, and neither a due date nor payment terms.", false);
         Must(_v.Type != InvoiceType.CreditNote || _v.Sums.Gross >= 0, "ARKKI-CREDIT-SIGN", "The credit note is negative, which would make it a claim. Its amounts are positive in every format; Finvoice's signs are turned by Arkki.", false);
     }
 }

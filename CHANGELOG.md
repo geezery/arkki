@@ -3,6 +3,51 @@
 All notable changes to Arkki. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [semantic versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-29
+
+E-invoices grow in every direction: two more formats, every profile of Factur-X, the code lists, and Peppol's rules for
+each country that has some. The public API only grew.
+
+### Added
+
+- `InvoiceFormat.TeappsXml`: TEAPPSXML 3.0, the message of Tietoevry's invoice centre, written and read. It is in
+  ISO-8859-1, as its guide wants; a character beyond that is a character reference, with the warning
+  `ARKKI-TEAPPS-CHARACTERS`. Attachments are named in the message and travel as files beside it
+  (`ARKKI-TEAPPS-ATTACHMENT` lists them). Files of the versions 2 are read too.
+- `InvoiceFormat.EstonianEInvoice`: the Estonian e-invoice (e-arve, EVS 923), version 1.2 with the extensions of
+  EN 16931, written and read. The Estonian elements are as Estonian programs write them, so a program that knows only
+  those reads the invoice; the limits of the schema are issues named `ARKKI-ESTONIAN-…`.
+- `InvoiceFormat.FacturXMinimum`, `FacturXBasicWl`, `FacturXBasic` and `FacturXExtended`: the other four profiles of
+  Factur-X and ZUGFeRD, written, read and put inside a PDF with `InvoicePdf.Embed`. A smaller profile says in one
+  warning, `ARKKI-PROFILE`, what it has no place for. Extended carries the interest on late payment.
+- The code lists of EN 16931 and of Peppol: countries, currencies, units, ways to pay, reasons of discounts, charges
+  and of no tax, schemes of identifiers and of electronic addresses (`BR-CL-…`, `PEPPOL-EN16931-CL…`,
+  `PEPPOL-EN16931-P01…`). A code was checked by its form only.
+- Peppol's rules for a seller in Sweden, Norway, Denmark, the Netherlands, Italy, Greece, Iceland and Slovakia
+  (`SE-R-…`, `NO-R-…`, `DK-R-…`, `NL-R-…`, `IT-R-…`, `GR-R-…`, `IS-R-…`, `SK-R-…`), and the check digits of the
+  identifiers Peppol checks (`PEPPOL-COMMON-R040` to `R062`). Only Germany's were known.
+- The rest of the German rules of XRechnung 3.0.2 and of Peppol: `BR-DE-2`, `14`, `16`, `20` and `23` to `25`,
+  `BR-TMP-2` and `BR-DE-TMP-32`, and the mandate of a direct debit (`PEPPOL-EN16931-R061`).
+- `InvoiceLanguage.Estonian` and `InvoiceLanguage.French` for the printed invoice.
+- In the showcase, a French invoice in the profile Extended and an Estonian one with its e-arve inside.
+
+### Changed
+
+- The checks follow the validation artefacts EN 16931 1.3.17, Peppol BIS Billing 3.1.0, XRechnung 3.0.2 and Factur-X
+  1.10 with ZUGFeRD 2.6. An invoice that passed may now have findings: a code that is on no list is an error, and the
+  published checks of Factur-X warn about more than one described or embedded attachment (`CII-SR-475`, `CII-SR-476`).
+- A Factur-X file in the profile Minimum, Basic WL, Basic or Extended is read as that profile: `InvoiceMessage.Format`
+  was `FacturX` for each of them.
+- The warning `ARKKI-NATIONAL` is gone, for the rules it stood in for are checked.
+- An email address is checked as XRechnung 3.0.2 checks it.
+- A reference number is printed in groups of five only for a Finnish seller. Estonian reference numbers have the same
+  check digit, get the warning `ARKKI-REFERENCE` when it is wrong, and are printed in one piece.
+
+### Fixed
+
+- The line break after the last row of a German cash discount (`#SKONTO#…#`) in the payment terms was trimmed away, and
+  the checks of XRechnung then refused the invoice (`BR-DE-18`).
+
 ## [1.4.0] - 2026-12-28
 
 Pages as pictures, Arabic and Hebrew, SVG, and e-invoices in a package of their own. Files from other producers are read
@@ -676,6 +721,7 @@ The first release candidate. Arkki is a general-purpose PDF library for .NET 10 
   revocation checking, and signing with external devices or services.
 - A `PdfDocument` or `PdfReader` is used by one thread at a time; fonts and images can be shared.
 
+[1.5.0]: https://github.com/geezery/arkki/releases/tag/v1.5.0
 [1.4.0]: https://github.com/geezery/arkki/releases/tag/v1.4.0
 [1.3.1]: https://github.com/geezery/arkki/releases/tag/v1.3.1
 [1.3.0]: https://github.com/geezery/arkki/releases/tag/v1.3.0

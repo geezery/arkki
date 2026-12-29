@@ -12,7 +12,7 @@ internal sealed class InvoiceWords
 
     public static InvoiceWords Of(InvoiceLanguage language) => language switch
     {
-        InvoiceLanguage.Finnish => Finnish, InvoiceLanguage.Swedish => Swedish, InvoiceLanguage.German => German, _ => English,
+        InvoiceLanguage.Finnish => Finnish, InvoiceLanguage.Swedish => Swedish, InvoiceLanguage.German => German, InvoiceLanguage.Estonian => Estonian, InvoiceLanguage.French => French, _ => English,
     };
 
     private static readonly InvoiceWords Finnish = new()
@@ -49,6 +49,24 @@ internal sealed class InvoiceWords
         Description = "Beschreibung", Quantity = "Menge", Unit = "Einheit", Price = "Einzelpreis", VatRate = "USt. %", Amount = "Netto", Discount = "Rabatt", Charge = "Zuschlag", Lines = "Summe der Positionen", Net = "Summe netto", Vat = "Umsatzsteuer",
         Gross = "Summe brutto", Prepaid = "Bereits gezahlt", Rounding = "Rundung", Payable = "Zahlbetrag", VatBase = "Bemessungsgrundlage", VatCategory = "USt.", Payment = "Zahlung", Recipient = "Empfänger", Account = "Konto",
         Terms = "Zahlungsbedingungen", LateInterest = "Verzugszinsen", QrCode = "QR-Code zum Bezahlen in der Banking-App", BankBarcode = "Finnischer Bankstrichcode", Group = ".", Decimal = ",", DateFormat = "dd.MM.yyyy",
+    };
+
+    private static readonly InvoiceWords Estonian = new()
+    {
+        Tag = "et", Invoice = "Arve", CreditNote = "Kreeditarve", Page = "Lk", Number = "Arve number", Date = "Arve kuupäev", DueDate = "Maksetähtaeg", Reference = "Viitenumber", OrderNumber = "Tellimuse number", Contract = "Leping",
+        Project = "Projekt", BuyerReference = "Teie viide", Credits = "Krediteeritav arve", Period = "Arveldusperiood", DeliveryDate = "Tarnekuupäev", DeliveredTo = "Tarnekoht", Contact = "Kontaktisik", CompanyId = "Registrikood", VatNumber = "KMKR nr",
+        Description = "Kirjeldus", Quantity = "Kogus", Unit = "Ühik", Price = "Ühiku hind", VatRate = "KM %", Amount = "Summa km-ta", Discount = "Allahindlus", Charge = "Lisatasu", Lines = "Read kokku", Net = "Summa käibemaksuta", Vat = "Käibemaks",
+        Gross = "Summa käibemaksuga", Prepaid = "Ettemaks", Rounding = "Ümardamine", Payable = "Tasuda", VatBase = "Maksustatav summa", VatCategory = "Käibemaks", Payment = "Makseandmed", Recipient = "Saaja", Account = "Arvelduskonto",
+        Terms = "Maksetingimus", LateInterest = "Viivis", QrCode = "QR-kood arve maksmiseks panga rakenduses", BankBarcode = "Soome pangavöötkood", Group = "\u00A0", Decimal = ",", DateFormat = "dd.MM.yyyy",
+    };
+
+    private static readonly InvoiceWords French = new()
+    {
+        Tag = "fr", Invoice = "Facture", CreditNote = "Avoir", Page = "Page", Number = "Numéro de facture", Date = "Date de facture", DueDate = "Date d'échéance", Reference = "Référence de paiement", OrderNumber = "Numéro de commande", Contract = "Contrat",
+        Project = "Projet", BuyerReference = "Votre référence", Credits = "Facture d'origine", Period = "Période de facturation", DeliveryDate = "Date de livraison", DeliveredTo = "Livré à", Contact = "Contact", CompanyId = "N° d'immatriculation", VatNumber = "N° de TVA",
+        Description = "Désignation", Quantity = "Quantité", Unit = "Unité", Price = "Prix unitaire HT", VatRate = "TVA %", Amount = "Montant HT", Discount = "Remise", Charge = "Frais", Lines = "Total des lignes", Net = "Total HT", Vat = "TVA",
+        Gross = "Total TTC", Prepaid = "Déjà payé", Rounding = "Arrondi", Payable = "Net à payer", VatBase = "Base HT", VatCategory = "TVA", Payment = "Paiement", Recipient = "Bénéficiaire", Account = "Compte",
+        Terms = "Conditions de paiement", LateInterest = "Pénalités de retard", QrCode = "Code QR pour payer la facture dans l'application de la banque", BankBarcode = "Code-barres bancaire finlandais", Group = "\u00A0", Decimal = ",", DateFormat = "dd/MM/yyyy",
     };
 
     public string Day(DateOnly date) => date.ToString(DateFormat, CultureInfo.InvariantCulture);

@@ -14,7 +14,7 @@
 ## Layers
 
 ```
-Arkki.Pdf.Invoicing  Invoice <-> UBL, CII and Finvoice XML; rules; Invoice -> PDF (layout) and hybrid PDF
+Arkki.Pdf.Invoicing  Invoice <-> UBL, CII, Finvoice, TEAPPSXML and e-arve XML; rules; Invoice -> PDF (layout) and hybrid PDF
 (sample)         Arkki.Samples.Finvoice: reader -> model -> renderer, giro form, bank barcode, payment QR
 (sample)         Arkki.Samples.FacturX:  the same invoice as a hybrid, with CII XML inside
 Arkki.Pdf        Template: JSON + data -> Element tree, and back       (DocumentTemplate)
@@ -40,7 +40,17 @@ Arkki.Pdf        Template: JSON + data -> Element tree, and back       (Document
   to and from it, and the rules look at the invoice and never at XML, so a rule is written once for every format. A
   writer reports what its format has no place for as an issue, and cuts nothing. A reader goes through `XmlIn`, which
   remembers the elements that were asked for: the rest is `NotRead`, so nothing is left out without a word. The
-  invoice always has a credit note's amounts positive; only the Finvoice pair turns the signs.
+  invoice always has a credit note's amounts positive; the pairs of Finvoice, TEAPPSXML and the Estonian e-invoice turn
+  the signs, and read a file with either. The rules are those of the published validation artefacts (EN 16931, Peppol
+  BIS Billing with its national rules, XRechnung, Factur-X), written as C# under the names the artefacts give them, and
+  the code lists are data that `tools/make_code_lists.py` takes from the same artefacts: the checks of a receiver and
+  Arkki's then say the same of an invoice, with nothing downloaded and nothing to run but .NET. While they were written
+  they were held against the artefacts themselves, by running a few hundred invoices through both; where Arkki knowingly
+  differs, the wiki's page says so. A profile of Factur-X is one writer with a level: an element says from which
+  profile on it is written, and what a smaller profile leaves out is collected into one warning. The two national
+  formats follow their own customs where a program that knows nothing of EN 16931 reads them (the signs of a credit
+  invoice, a discount below zero in the Estonian element, ISO-8859-1 in TEAPPSXML), and carry what EN 16931 adds in
+  the places their guides give for it.
 - **Fonts.** `TrueTypeFont` is parsed once and is immutable. Each document tracks the glyphs it
   uses and embeds a subset as a CID font (Identity-H) with a ToUnicode map, so text stays
   searchable. Subsetting keeps glyph ids, so content streams need no re-mapping.
@@ -268,9 +278,9 @@ src/Arkki.Pdf/
   Internal/      PDF object writer, byte buffer
 src/Arkki.Pdf.Invoicing/                                             (Arkki.Pdf.Invoicing)
   Model/         Invoice and its parts, totals, issues, the codes and check digits
-  Xml/           a writer and a reader for UBL, CII and Finvoice
-  Rules/         EN 16931, its sums, and the rules of the formats
-  Pdf/           the printed invoice: layout, words in four languages, payment codes
+  Xml/           a writer and a reader for UBL, CII, Finvoice, TEAPPSXML and the Estonian e-invoice
+  Rules/         EN 16931, its sums, the code lists, Peppol's national rules and check digits, the rules of the formats
+  Pdf/           the printed invoice: layout, words in six languages, payment codes
 samples/Arkki.Samples.Finvoice/   not part of the library          (Arkki.Samples.Finvoice)
   Payments/      Iban, PaymentReference, BankBarcode, PaymentQr
   Formatting/    FiFormat, JSON text loader
@@ -338,8 +348,13 @@ Open points, to be checked against a printed original:
 - The sample Finvoice file has not been validated against the Finvoice 3.0 XSD.
 - In CI, Mustang checks the XML of the Factur-X samples and the Peppol messages of the showcase against the schemas and
   the business rules of EN 16931, and veraPDF checks PDF/A and PDF/UA. Of invoices from the model it checks every kind
-  of tax and of invoice in each European format, a Finvoice of another sender converted to them, deliveries said in
-  part, an invoice of many rows, and the hybrid PDFs of Factur-X and XRechnung.
+  of tax and of invoice in each European format and in every profile of Factur-X, a Finvoice of another sender
+  converted to them, deliveries said in part, an invoice of many rows, and the hybrid PDFs of every profile and of
+  XRechnung.
+- Finvoice, TEAPPSXML and the Estonian e-invoice, which Mustang does not know, are held against their publishers' own
+  schemas by xmllint in the same job. The schemas are not in the repository: the job fetches them at a fixed commit and
+  checks their hashes. They have no published business rules to run, so beyond the schema these three are checked by
+  the tests alone.
 
 ## Roadmap
 

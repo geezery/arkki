@@ -57,7 +57,7 @@ public sealed class Invoice
     public List<InvoiceAccount> Accounts { get; } = [];
     /// <summary>The terms of payment in words.</summary>
     public string? PaymentTerms { get; set; }
-    /// <summary>The interest on late payment, as a percentage. Printed, and sent in Finvoice; the other messages have it only in <see cref="PaymentTerms"/>.</summary>
+    /// <summary>The interest on late payment, as a percentage. Printed, and sent in Finvoice, in TEAPPSXML and in the profile Extended of Factur-X; the other messages have it only in <see cref="PaymentTerms"/>.</summary>
     public decimal? LateInterestPercent { get; set; }
     /// <summary>The rows.</summary>
     public List<InvoiceLine> Lines { get; } = [];

@@ -34,6 +34,8 @@ if (args is ["--pdfa"])
     XmpTests.Run(validate: true);
     FacturXTests.Run(validate: true);
     InvoicePdfTests.Run(validate: true);
+    EstonianInvoiceTests.Run(validate: true);
+    TeappsInvoiceTests.Run(validate: true);
     TableStripeTests.Archival(validate: true);
     ReportSampleTests.Run(validate: true);
     InvoiceRenderTests.Run(validate: true);
@@ -188,6 +190,10 @@ Action[] suites =
     () => FacturXTests.Run(),
     InvoiceXmlTests.Run,
     InvoiceRulesTests.Run,
+    InvoiceNationalRulesTests.Run,
+    FacturXProfileTests.Run,
+    () => EstonianInvoiceTests.Run(),
+    () => TeappsInvoiceTests.Run(),
     () => InvoicePdfTests.Run(),
 
     // The report sample

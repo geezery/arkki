@@ -106,5 +106,30 @@ jobs:
           printf "#!/bin/sh\nexec java -Dfile.encoding=UTF-8 -jar %s \"\$@\"\n" "$RUNNER_TEMP/mustang/mustang.jar" > mustang/mustang
           chmod +x mustang/mustang
           echo "$RUNNER_TEMP/mustang" >> "$GITHUB_PATH"
+      - name: Fetch the schemas of the national e-invoices
+        # Finvoice, the Estonian e-invoice and TEAPPSXML are held against their publishers' own schemas, which are not in
+        # this repository. They come from the validation artefacts that phive collects, at a fixed commit of each.
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+          mkdir schemas
+          rules=https://raw.githubusercontent.com/phax/phive-rules/b51bca42578be9edeb208c6cf967eb6dcf49015d
+          foundations=https://raw.githubusercontent.com/phax/phive-rules-foundations/78ede7b8dc97e2cc5c977075f67343e3ddd66950
+          curl --fail --silent --show-error --location \
+            "$foundations/phive-rules-finvoice/src/main/resources/external/schemas/Finvoice3.0.xsd" \
+            --output schemas/Finvoice3.0.xsd
+          curl --fail --silent --show-error --location \
+            "$foundations/phive-rules-teapps/src/main/resources/external/schemas/teappsxmlv30_schema_invoices_0.xsd" \
+            --output schemas/teappsxmlv30_schema_invoices_0.xsd
+          curl --fail --silent --show-error --location \
+            "$rules/phive-rules-estonian/docs/v1.2/e-invoice_ver1.2.EN.xsd.xml" \
+            --output e-invoice.xsd.xml
+          echo '5f35c5367ea51f4404bab106b27478fbce24cb60685f4ad7bddfe4b5eacb6de0  schemas/Finvoice3.0.xsd' | sha256sum --check
+          echo '68b344c22a26a8fcb3415ce4efca4e4af20e3a5e29d0c6b29c7fe8bda8839f9a  schemas/teappsxmlv30_schema_invoices_0.xsd' | sha256sum --check
+          echo '9dc291b558e95dca98ee5824c476f49429d609ce333beba385b648ef2f8db410  e-invoice.xsd.xml' | sha256sum --check
+          # This copy of the Estonian schema has a licence note before its XML declaration, which no parser takes.
+          awk 'f || /^<\?xml/ { f = 1; print }' e-invoice.xsd.xml > schemas/e-invoice_ver1.2.EN.xsd
+          echo "ARKKI_SCHEMAS=$RUNNER_TEMP/schemas" >> "$GITHUB_ENV"
       - name: Validate PDF/A, PDF/UA and e-invoice output
         run: dotnet run -c Release --project tests/Arkki.Tests -- --pdfa
